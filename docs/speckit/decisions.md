@@ -1,0 +1,75 @@
+# Technical Decisions
+
+Short records of the main decisions behind the constitution and specifications. Each one states the decision, why, and what would make it change.
+
+## D1. Go for everything, no Rust
+
+- **Decision**: All product code in Go, one static binary, CGO disabled.
+- **Why**: The per-packet work is tiny (read a 12-byte RTP header and update counters); at 10,000 packets per second Go stays well under 1% of a core if the hot path does not allocate. Rust would save a few megabytes of runtime memory and garbage collection that is negligible with this design, at the cost of a second language and lower auditability. The big savings come from architecture: kernel filtering with truncation, counters instead of packets, compressed per-call blocks.
+- **Revisit if**: Agent benchmarks miss the budgets after tier 1 optimizations and tier 2 (eBPF) is not possible.
+
+## D2. Kernel filtering with per-type truncation (capture tier 1)
+
+- **Decision**: AF_PACKET with a TPACKET_V3 ring and a classic BPF filter that returns full length for SIP and RTCP and only the header length for RTP.
+- **Why**: Works on any kernel from 3.2, needs no libpcap or CGO, and keeps audio payload in the kernel.
+- **Revisit if**: Benchmarks fail; then add tier 2 (eBPF counting in kernel, kernel 5.8 or newer) behind the same interface.
+
+## D3. PostgreSQL only, no TimescaleDB, no ClickHouse (for now)
+
+- **Decision**: Plain PostgreSQL 14+ with native daily partitions. SQLite for standalone.
+- **Why**: Low idle memory, write-once insert-only data with partition drops gives minimal disk I/O, B-tree point lookups for Call-ID and numbers are predictable, and one engine halves testing. The collector computes aggregates itself, so TimescaleDB's continuous aggregates are unnecessary; its compression, continuous aggregates and retention policies are also under a source-available license that cannot be offered as a service.
+- **Estimated headroom**: a few million calls per day (thousands of concurrent calls) on modest hardware, to be confirmed by load tests.
+- **Revisit if**: A measured deployment reaches tens of millions of calls per day and needs long-range analysis on raw rows; then build a ClickHouse backend behind the storage interface, tuned from the start (daily MergeTree partitions with TTL, ordering key for common filters, LowCardinality columns, ZSTD codecs, bloom filter indexes, large batch inserts, strict query profiles).
+
+## D4. One row plus one compressed block per call
+
+- **Decision**: Searchable summary row per call; all detail (raw SIP, RTCP reports, RTP series) in one zstd block compressed with a SIP-trained dictionary.
+- **Why**: Search never reads detail; opening a call is two point reads; RTCP and series stored as rows would outweigh SIP (a five-minute call with two legs produces about 240 RTCP reports).
+
+## D5. Agents send counters, not packets; zero inbound
+
+- **Decision**: Agents parse and summarize at the edge and only connect outbound with mutual TLS. The only remote instructions are bounded RTP capture and live audio forwarding, both disableable locally.
+- **Why**: Minimal footprint on production hosts, and a compromised collector cannot reach into telephony hosts.
+
+## D6. Server-Sent Events for live data
+
+- **Decision**: SSE for live updates, WebSocket only for audio.
+- **Why**: Live data only flows to the browser; SSE is simpler, lighter, reconnects automatically and works through standard HTTP infrastructure.
+
+## D7. No CI in the public repository
+
+- **Decision**: No workflow files. The maintainer builds releases with `make release` on a trusted machine; builds are reproducible and artifacts signed.
+- **Why**: Automated workflows in public repositories are a common vector for injecting code and stealing secrets. Reproducibility lets anyone verify releases.
+
+## D8. heplify as an external, first-class input
+
+- **Decision**: Supported through HEP, installed by scripts from its official releases, never vendored.
+- **Why**: Covers Windows hosts and migrations from Homer. heplify uses the same license as Aztarn (AGPL-3.0), so there is no licensing obstacle; installing from upstream releases avoids maintaining a fork.
+
+## D9. Windows hosts observed from Linux neighbors
+
+- **Decision**: No Windows agent. When media is anchored by Linux hosts (no direct media), both legs of a Windows-based media server are visible from them. heplify with Npcap remains an option (Npcap's free license covers five installations and forbids redistribution).
+
+## D10. English first, Spanish first translation
+
+- **Decision**: Everything in English; message catalogs with a complete Spanish translation; logs and API in English; stable error codes.
+
+## D12. Measure, explain, never decide
+
+- **Decision**: Diagnostics are findings from configurable, versioned rules with thresholds and evidence; a conservative default profile; optional suggestions; no automatic actions.
+- **Why**: Professionals work in very different environments. A tool that draws conclusions on its own produces false positives that cannot be interpreted elsewhere and erodes trust.
+
+## D13. Automatic versioning from commits
+
+- **Decision**: Conventional Commits enforced by a hook; next version and changelog computed by `make version` and `make changelog`; signed tags created by `make release`.
+- **Why**: No hand-typed versions, consistent release notes, and it works without CI.
+
+## D14. GNU AGPL, version 3 or later
+
+- **Decision**: Aztarn is licensed `AGPL-3.0-or-later`. There is no contributor license agreement: contributions are accepted under the same license (inbound equals outbound) and contributors keep their copyright.
+- **Why**: A copyleft license, as with Linux, keeps every distributed version free. Aztarn is used through a browser, and the plain GPL does not cover software offered over a network: a modified version could run as a service without sharing its changes. The AGPL closes that gap. Homer and heplify use the same license, which keeps the ecosystem consistent. Running Aztarn inside an organization, modified or not, only requires the Source code link to point to the code that runs. "Or later" keeps the project compatible with future versions of the license.
+- **Trade-off**: Some organizations do not allow AGPL code inside products they redistribute; they can still run Aztarn as a tool. Without a CLA, relicensing later requires the agreement of every contributor, which is accepted.
+
+## D11. Neutral project
+
+- **Decision**: No company, customer or private environment names anywhere. Authorship: Benjamín Peker, https://peker.cloud. License: see D14.

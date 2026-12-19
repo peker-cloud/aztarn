@@ -1,0 +1,100 @@
+# UI Reference
+
+Visual language for the Aztarn web UI. The look is a current take on the classic Aqua desktop style: a window with soft depth, a translucent sidebar, controls with subtle volume, alternating table rows, the operating system font and a single blue accent. It must read as a professional tool, dense but calm, and not as a generic web template.
+
+Avoid: orange accents, monospace fonts outside raw SIP and code, heavy gradients, glossy "gel" buttons split in half, pinstripe backgrounds, emoji, and anything that copies Apple's identity (window traffic-light buttons, Apple marks).
+
+## Tokens
+
+### Color (light theme)
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--bg-desktop` | radial gradient `#E8EDF4` to `#D5DCE6` | Page background behind the window |
+| `--window` | `rgba(255,255,255,.86)` | Main window surface |
+| `--sidebar` | `rgba(232,237,244,.78)` | Sidebar, translucent |
+| `--toolbar` | `rgba(250,251,253,.9)` | Window toolbar |
+| `--card` | `#FFFFFF` | Cards |
+| `--row-alt` | `#F7F9FC` | Alternating table rows |
+| `--fill-subtle` | `#EEF1F5` | Search fields, chips, segmented track (`#E7EAEF`) |
+| `--border` | `rgba(0,0,0,.08)` | Card and window borders (`.12` for the window) |
+| `--divider` | `rgba(0,0,0,.05)` | Row separators |
+| `--text` | `#1C1F24` | Primary text |
+| `--text-secondary` | `#4B5260` | Secondary text |
+| `--text-tertiary` | `#6B7380` | Captions, labels |
+| `--accent` | `#1769E0` | Single accent (links, primary buttons, selection) |
+| `--accent-strong` | `#0F4FAE` | Selected text, hover |
+| `--accent-tint` | `rgba(23,105,224,.13)` | Selected sidebar item, badges (`#E7EFFC`) |
+| `--ok` | `#2BA84A` | Within threshold, node connected |
+| `--sev-critical` | `#E0362C` (text `#C4241B`, tint `#FDECEA`) | Critical findings, failed responses |
+| `--sev-warning` | `#E8A317` (text `#9A6500`, tint `#FDF3DC`) | Warning findings, values above a warning threshold |
+| `--sev-notice` | `#1769E0` (text `#0F4FAE`, tint `#E7EFFC`) | Notice findings |
+| `--sev-info` | `#8A94A3` (text `#4B5260`, tint `#EEF1F5`) | Info findings |
+
+Red, amber and green are reserved for severity, status and quality scales; they are never decorative. A finding's color always comes from its effective severity, so the same condition looks different under different analysis profiles.
+| `--leg-b` | `#8A5CF6` | Second leg in call flows (dashed when probable) |
+
+### Color (dark theme)
+
+| Token | Value |
+| --- | --- |
+| `--bg-desktop` | radial gradient `#1B1F26` to `#121418` |
+| `--window` | `rgba(30,34,40,.92)` |
+| `--sidebar` | `rgba(40,45,54,.80)` |
+| `--toolbar` | `rgba(34,38,45,.92)` |
+| `--card` | `#1E2228` |
+| `--row-alt` | `#232830` |
+| `--text` / `--text-secondary` / `--text-tertiary` | `#E6E9EE` / `#B4BAC4` / `#8E96A3` |
+| `--accent` | `#3D8BF2` |
+
+All text and status colors must meet WCAG 2.1 AA contrast in both themes; status is never conveyed by color alone (always a word or icon as well).
+
+### Typography
+
+- Font stack: `-apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`. No web fonts.
+- Raw SIP and code: `ui-monospace, "SF Mono", Menlo, Consolas, monospace` at 11.5 px.
+- Sizes: page title 20 px / 700; section title 15 px / 650; body 13 px; captions 11.5–12 px; KPI numbers 30 px / 650 with tabular numerals.
+- Numbers in tables and counters use `font-variant-numeric: tabular-nums`.
+
+### Shape and depth
+
+- Window: radius 16 px, border `rgba(0,0,0,.12)`, shadow `0 30px 60px rgba(16,24,40,.18), 0 2px 6px rgba(16,24,40,.08)`.
+- Cards: radius 14 px, shadow `0 1px 2px rgba(16,24,40,.05), 0 6px 18px rgba(16,24,40,.06)`.
+- Controls: radius 8 px. Default button: gradient `#FFFFFF` to `#F3F5F8`, border `rgba(0,0,0,.14)`, inner top highlight. Primary button: gradient `#3D8BF2` to `#1769E0`, border `#1459C2`, subtle inner highlight.
+- Status dots: 10 px circles with a soft inner shadow (`inset 0 -1px 2px rgba(0,0,0,.25), inset 0 1px 1px rgba(255,255,255,.6)`).
+- Live indicator: green dot with a pulsing ring; no animation under reduced motion.
+
+## Layout
+
+- A centered window (max width about 1384 px) on the desktop background, with a left sidebar (210–240 px) and the content area.
+- Sidebar: app icon and name, navigation (Live, Search, Quality, Nodes and alerts), contextual lists (trunks with status and active count, nodes with clock offset, saved searches, configuration sections), user and "About" at the bottom.
+- Wording follows `docs/speckit/terminology.md`: measurements and observations, thresholds next to values, no judgments.
+- Toolbar: page title and subtitle (for example "Updated 1 s ago · 7 of 7 nodes"), segmented control for views, search field, actions (default buttons, one primary).
+- Content: cards with 18 px gaps.
+- Below 1024 px the sidebar collapses; tables scroll horizontally inside their card.
+
+## Components
+
+- **Segmented control**: track `--fill-subtle`, selected segment white with a small shadow.
+- **Search field with tokens**: filters render as blue chips inside the field (`to: *8888`, `trunk: carrier-a`), focus ring `0 0 0 3px rgba(23,105,224,.15)`.
+- **Tables**: header 11.5 px tertiary text, rows 13 px with alternating `--row-alt`, numeric columns right-aligned.
+- **RTP bars**: two thin capsules per call (6 px high), outbound and inbound, track `#E9ECF1`, fill blue gradient; a failing direction uses the red gradient and bold red count.
+- **Quality strip / heatmap**: rounded 4 px cells, within threshold `#BFE3C8`, above warning threshold `#F6D58A`, above critical threshold `#EE7C73`, with a legend and tooltips.
+- **Concurrency chart**: area for active calls (accent with light fill), line for calls with active findings (red), dashed gray line for the same period last week; annotation of notable moments.
+- **Switch**: 36 × 20 px, blue gradient when on.
+- **Badges**: count badges in `--accent-tint`; state badges ("firing") in the bad tint.
+- **Call flow ladder**: lanes per node with name and IP header row; messages as arrows with the label above; leg A solid accent, leg B `--leg-b` dashed when probable; duplicates in gray; time-correction marker "+4 ms" in the label; selected row tinted `rgba(23,105,224,.10)`; rows virtualized.
+- **Raw SIP pane**: light gray block (`#F4F6F9`) with monospace text, wrapped, scrollable.
+- **Diagnostics panel**: header with the analysis profile in use and a "Re-evaluate" control; findings list ordered by severity, each with severity dot, rule name, measured value against threshold, evidence links (jump to message, stream or time range), acknowledge and suppress actions; suggestions in a separate collapsible section shown only when the user's assistance level includes them.
+- **About dialog**: centered card with the 64 px icon, "Aztarn", version with commit and build date, the Wellington quotation in italics with its attribution, "Made by Benjamín Peker" and the link https://peker.cloud, "Free software · GNU AGPL v3 or later" with a link to the license text, a "Source code" link to the running version, and a Close button. The sidebar footer repeats the "Source code" link. It does not explain the name or the icon.
+
+## Screens
+
+The reference mockups cover: Login, Live panel, Call detail, Search, Nodes and alerts, and About. Their content and behavior are specified in `specs/005-web-ui/spec.md`. Mockups were drawn with Spanish copy; the product's default language is English and every string comes from the message catalogs.
+
+## Brand
+
+- Icon: `assets/brand/aztarn-icon.svg`, a white snail leaving a dotted trail on the blue gradient tile. The sidebar and login use it; small sizes use the favicon.
+- Mark without background (single color, uses `currentColor`): `assets/brand/aztarn-mark.svg`.
+- Favicon (simplified for 16–32 px, thicker strokes, no trail): `assets/brand/favicon.svg`.
+- Wordmark: "aztarn" in lowercase, system font, weight 700, letter spacing -0.03em, next to the icon.

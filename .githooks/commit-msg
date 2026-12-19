@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# 1. Enforces Conventional Commits on the subject line (needed for automatic
+#    versioning and changelog generation).
+# 2. Blocks commit messages (including trailers such as Co-authored-by) that
+#    contain personal email addresses.
+set -euo pipefail
+
+msg_file="$1"
+subject="$(grep -v '^#' "$msg_file" | sed '/^[[:space:]]*$/d' | head -n1)"
+
+types='feat|fix|perf|docs|refactor|test|build|chore|revert|style|ci'
+if ! printf '%s' "$subject" | grep -Eq "^(($types)(\([a-z0-9._/-]+\))?!?: [^ ].*|Merge .+|Revert \".+\"|(fixup|squash|amend)! .+)$"; then
+  echo "commit-msg: the subject must follow Conventional Commits, for example:" >&2
+  echo "  feat(agent): count RTP per direction" >&2
+  echo "  fix(collector): order ACK after its 2xx" >&2
+  echo "  feat(api)!: rename search fields   (breaking change)" >&2
+  echo "Allowed types: ${types//|/, }" >&2
+  exit 1
+fi
+
+allowed='(users\.noreply\.github\.com|noreply@anthropic\.com|@example\.(com|org|net)\b)'
+email_re='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+found="$(grep -v '^#' "$msg_file" | grep -Eo "$email_re" | grep -Ev "$allowed" | sort -u || true)"
+if [ -n "$found" ]; then
+  echo "commit-msg: the commit message contains email addresses that are not allowed:" >&2
+  printf '  %s\n' $found >&2
+  exit 1
+fi

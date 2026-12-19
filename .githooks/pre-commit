@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Blocks commits that would expose personal email addresses, either in the
+# git identity (author/committer) or in the staged changes.
+set -euo pipefail
+
+allowed='(users\.noreply\.github\.com|noreply@anthropic\.com|git@github\.com|@example\.(com|org|net)\b)'
+email_re='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+
+ident_email() { git var "$1" | sed -n 's/.*<\(.*\)>.*/\1/p'; }
+
+for var in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
+  email="$(ident_email "$var")"
+  if ! printf '%s' "$email" | grep -Eq "$allowed"; then
+    echo "pre-commit: the git identity uses '$email'." >&2
+    echo "Set the GitHub no-reply address for this repository:" >&2
+    echo "  git config user.email \"<id>+<user>@users.noreply.github.com\"" >&2
+    exit 1
+  fi
+done
+
+found="$(git diff --cached -U0 --no-color -- . ':(exclude).githooks/*' \
+  | grep -E '^\+[^+]' \
+  | grep -Eo "$email_re" \
+  | grep -Ev "$allowed" \
+  | sort -u || true)"
+
+if [ -n "$found" ]; then
+  echo "pre-commit: the staged changes contain email addresses that are not allowed:" >&2
+  printf '  %s\n' $found >&2
+  echo "Use example.com addresses in code, tests and docs." >&2
+  exit 1
+fi
