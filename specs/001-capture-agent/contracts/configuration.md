@@ -43,11 +43,11 @@ File: `/etc/aztarn/agent.yaml` (override with `--config`). Unknown keys are erro
 | `batch.max_bytes` | `262144` | sighup | |
 | `queue.max_bytes` | `8MiB` | sighup | Shrinking drops oldest immediately |
 | `clock.offset_interval` | `5m` | sighup | |
-| `instructions.capture.enabled` | `true` | sighup | FR-023 |
+| `instructions.capture.enabled` | `false` | sighup | FR-023; the installer asks |
 | `instructions.capture.max_duration` | `1h` | sighup | |
 | `instructions.capture.max_bytes` | `100MiB` | sighup | |
 | `instructions.capture.max_active` | `16` | sighup | |
-| `instructions.live.enabled` | `true` | sighup | FR-023 |
+| `instructions.live.enabled` | `false` | sighup | FR-023; the installer asks |
 | `instructions.live.max_duration` | `30m` | sighup | |
 | `instructions.live.max_bytes` | `50MiB` | sighup | |
 | `instructions.live.max_active` | `4` | sighup | |

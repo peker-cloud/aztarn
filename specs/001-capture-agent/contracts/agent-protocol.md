@@ -77,6 +77,8 @@ The agent records t4 on receipt and reports `offset = ((t2 − t1) + (t3 − t4)
 
 Unknown values are encoded as absent fields (Protobuf `optional`), never as 0 (Principle I).
 
+Extracted fields longer than their bound (for example a Call-ID over 256 bytes, [data-model.md](../data-model.md#dialog) `Dialog.call_id`) are truncated and listed in `truncated_fields`. The collector MUST then re-extract them from `raw`, which is always complete, before joining messages into calls.
+
 ## Instructions (closed set, FR-022)
 
 | Message | Fields | Agent behavior |

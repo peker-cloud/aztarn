@@ -35,7 +35,7 @@ An operator installs the agent on an Asterisk server that carries 100 concurrent
 
 **Acceptance Scenarios**:
 
-1. **Given** an agent configured with the host's interfaces and default SIP ports, **When** a call is established with SDP on both sides, **Then** the collector receives every SIP message of the dialog with capture timestamps and the agent starts reporting RTP counters for both directions within one second of the first RTP packet.
+1. **Given** an agent configured with the host's interfaces and default SIP ports, **When** a call is established with SDP on both sides, **Then** the collector receives every SIP message of the dialog with capture timestamps and RTP counters for both directions are included in the next batch after the first RTP packet and reach the collector within the time set by SC-006 (1.5 seconds at p95).
 2. **Given** a call where one side stops sending RTP, **When** the next reporting interval passes, **Then** the counters for that direction stop increasing while the other direction keeps increasing, so one-way media is visible.
 3. **Given** SRTP media, **When** RTP flows, **Then** packets, sequence gaps and jitter are still counted from the unencrypted RTP header.
 4. **Given** 100 concurrent calls (about 10,000 RTP packets per second), **When** the agent runs for one hour, **Then** its average CPU usage stays below 1% of one core and its resident memory below 30 MB.
@@ -126,7 +126,7 @@ During a migration, an operator configures the agent to also send SIP and RTCP a
 - **FR-002**: The agent MUST attach a kernel filter that only accepts SIP on the configured ports (UDP and TCP) and UDP in the configured RTP/RTCP port ranges, and that limits the captured length per type: full SIP, RTP truncated to the end of the RTP header (including CSRC and extensions up to a configured maximum), full RTCP. Truncation MUST NOT apply to the packets the agent needs whole: the first N packets of a new flow used for the payload fingerprint (FR-012) and packets of a call covered by an active on-demand RTP capture or live audio forward (FR-022).
 - **FR-003**: The agent MUST use the kernel capture timestamp of each packet as its time of observation.
 - **FR-004**: The agent MUST NOT enable promiscuous mode unless explicitly configured (for mirror ports).
-- **FR-005**: Interfaces, SIP ports, RTP port ranges, extra filter expressions and RTP truncation length MUST be configurable, with automatic detection of interfaces and listening SIP ports offered by the installer.
+- **FR-005**: Interfaces, SIP ports, RTP port ranges, extra include and exclude rules (by address range, port and VLAN) and RTP truncation length MUST be configurable. Automatic detection of interfaces and listening SIP ports is offered by the installer (spec 011).
 
 **SIP and SDP**
 
@@ -150,16 +150,16 @@ During a migration, an operator configures the agent to also send SIP and RTCP a
 
 **Transport and identity**
 
-- **FR-017**: The agent MUST connect to collectors only through outbound TCP connections with mutual TLS, using a certificate obtained through one-time-token enrollment. When several collector addresses are configured, they form an ordered failover list: the agent keeps exactly one active connection, and when it fails it tries the next address in order with backoff (FR-020). All addresses share one queue (FR-019) and one set of drop counters, and the agent's status reports which collector is active.
+- **FR-017**: The agent MUST connect to collectors only through outbound TCP connections with mutual TLS, using a certificate obtained through one-time-token enrollment and renewed over the same connection before it expires. Writing the key and certificate files at enrollment and renewal are the agent's only disk writes outside on-demand capture. When several collector addresses are configured, they form an ordered failover list: the agent keeps exactly one active connection, and when it fails it tries the next address in order with backoff (FR-020). All addresses share one queue (FR-019) and one set of drop counters, and the agent's status reports which collector is active.
 - **FR-018**: The agent MUST send data in batches at a configurable interval (default 1 second) or when a batch reaches a size limit, encoded compactly and compressed.
-- **FR-019**: The agent MUST keep a bounded in-memory queue for unsent batches, limited by total encoded size (default 8 MB, configurable; about 45 seconds of data at 100 concurrent calls), drop the oldest batches when full, and report drop counts.
+- **FR-019**: The agent MUST keep a bounded in-memory queue for unsent batches, limited by total encoded size (default 8 MiB, configurable; about 45 seconds of data at 100 concurrent calls), drop the oldest batches when full, and report drop counts.
 - **FR-020**: The agent MUST reconnect with exponential backoff and jitter, and MUST support the collector's protocol version and the previous one.
 - **FR-021**: The agent MAY send SIP and RTCP as HEP v3 to additional destinations, each with its own node ID, password, transport (UDP, TCP or TLS), queue and drop counters.
 
 **Commands from the collector**
 
-- **FR-022**: The agent MUST accept only these typed instructions over its own connection: start and stop an on-demand RTP capture rule, and start and stop a live audio forward for one call. Each instruction MUST carry a maximum duration and size, which the agent enforces independently of the collector.
-- **FR-023**: Both instruction types MUST be disableable in the agent's local configuration. When disabled, the agent rejects them and reports the rejection.
+- **FR-022**: The agent MUST accept only these typed instructions over its own connection: start and stop an on-demand RTP capture rule, and start and stop a live audio forward for one call. Each instruction MUST carry a maximum duration and size, which the agent enforces independently of the collector. Storing, rotating and retrieving captured RTP on the agent's disk is specified in 010 (FR-008, FR-009); this feature delivers the instruction handling, matching and limits.
+- **FR-023**: Both instruction types MUST be disableable in the agent's local configuration and are disabled by default; the installer asks whether to enable each one. When disabled, the agent rejects them and reports the rejection.
 - **FR-024**: The agent MUST NOT listen on any network socket, execute commands, read arbitrary files, apply configuration received from the network or update itself.
 
 **Local operation**
@@ -177,7 +177,7 @@ During a migration, an operator configures the agent to also send SIP and RTCP a
 - **Agent identity**: node ID, display name, certificate, enrollment state, allowed instruction types.
 - **Dialog**: Call-ID, tags, state, timestamps, expected media flows.
 - **Media flow**: 5-tuple, direction, SDP origin, counters, fingerprint, SSRC history.
-- **Batch**: sequence number, agent ID, time window, SIP messages, flow counter deltas, RTCP reports, non-INVITE summaries, self metrics.
+- **Batch**: sequence number, agent ID, time window, SIP messages, cumulative flow counter snapshots (the collector derives deltas), RTCP reports, non-INVITE summaries, self metrics.
 - **Drop record**: reason, count, time window.
 
 ## Success Criteria *(mandatory)*

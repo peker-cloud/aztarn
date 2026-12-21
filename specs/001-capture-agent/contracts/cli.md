@@ -8,7 +8,7 @@ Subcommands of the single binary. Help strings and the human status view go thro
 |---|---|---|
 | `aztarn agent run [--config PATH]` | Runs the agent in the foreground (systemd `ExecStart`). Enrolls first if no identity exists and a token is configured | 0 clean stop; 1 runtime failure; 2 configuration error; 3 kernel too old (AZ-1001); 4 enrollment failed |
 | `aztarn agent enroll --collector HOST:PORT --token TOKEN [--config PATH]` | Enrollment only (R-12); prints node ID | 0; 4 with AZ-1010..1012, AZ-1014 CA pin mismatch |
-| `aztarn agent status [--json] [--socket PATH]` | Queries the status socket | 0; 5 agent not running or socket missing (AZ-1050); 6 permission denied (AZ-1051) |
+| `aztarn agent status [--json \| --diag] [--socket PATH]` | Queries the status socket. `--diag` writes the agent's `diag` bundle (status, effective configuration with secrets removed, version, kernel and capability information, last 100 rate-limited log lines kept in memory) as one JSON document to standard output | 0; 5 agent not running or socket missing (AZ-1050); 6 permission denied (AZ-1051) |
 | `aztarn agent --check-config [--config PATH] [--no-system]` | Validates configuration, prints problems with key paths | 0 valid; 2 invalid |
 
 Signals for `run`: `SIGHUP` reloads (R-16); `SIGTERM`/`SIGINT` stop: close dialogs with reason `shutdown`, flush one last batch for up to 2 s, close the connection.
@@ -17,7 +17,7 @@ Signals for `run`: `SIGHUP` reloads (R-16); `SIGTERM`/`SIGINT` stop: close dialo
 
 Unix stream socket, mode 0660, group `status.group`, peer checked with `SO_PEERCRED` (UID 0 or group member). One request per connection, 1 s timeout.
 
-Request: `{"v":1,"cmd":"status"}\n`
+Request: `{"v":1,"cmd":"status"}\n` or `{"v":1,"cmd":"diag"}\n`
 
 Response (one line of JSON):
 

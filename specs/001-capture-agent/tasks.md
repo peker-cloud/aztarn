@@ -82,7 +82,7 @@ description: "Task list for the capture agent (001)"
 - [ ] T025 [P] [US1] Filter tests: run the generated cBPF in `x/net/bpf.VM` over crafted packets (Ethernet, one VLAN tag, QinQ, no link header, IPv4 with options, IPv6, IPv4 and IPv6 fragments, SIP over UDP, TCP and WebSocket ports, RTP with CSRC and extensions, rtcp-mux, odd-port RTCP, STUN, DTLS, include and exclude rules, full-length set hits and misses). Compare each result with an independent reference function, in `internal/capture/filter/filter_test.go` and `internal/capture/filter/reference_test.go`
 - [ ] T026 [P] [US1] `FuzzFilterVsReference` in `internal/capture/filter/fuzz_test.go`
 - [ ] T027 [P] [US1] RTP stream statistics tests: RFC 3550 A.1 sequence handling with wraparound, probation and restarts, loss never negative, duplicates, out-of-order, maximum burst loss, jitter (RFC 3550 6.4.1) against an independent reference implementation in the test, unknown jitter without a clock rate, SSRC change segments, silence periods, in `internal/rtp/stats_test.go`
-- [ ] T028 [P] [US1] TCP reassembly and WebSocket tests: split and coalesced messages, out-of-order hold of 8, buffer and stream caps, resync on a start line, HTTP upgrade skip, masked frames, in `internal/stream/tcp_test.go` and `internal/stream/websocket_test.go`
+- [ ] T028 [P] [US1] TCP reassembly and WebSocket tests: split and coalesced messages, out-of-order hold of 8, buffer and stream caps, resync on a start line, TLS records on SIP ports counted as `tls_record` and not parsed, HTTP upgrade skip, masked frames, in `internal/stream/tcp_test.go` and `internal/stream/websocket_test.go`
 - [ ] T029 [P] [US1] `FuzzTCPReassembly` and `FuzzWebSocket` in `internal/stream/fuzz_test.go`
 - [ ] T030 [P] [US1] Dialog lifecycle tests with the fake clock: every transition and close reason of the state machine in [data-model.md](./data-model.md#dialog), the four timeouts with their defaults, eviction of the oldest idle dialog, refusal when none is idle, in `internal/agent/dialog/dialog_test.go`
 - [ ] T031 [P] [US1] Flow matching tests: offer and answer endpoints, re-INVITE and UPDATE updates by media index without duplicates, port 0 close, hold and resume direction history, NAT match by local port with `sdp_address_mismatch`, candidate promotion and expiry, flow eviction, in `internal/agent/flow/flow_test.go`
@@ -93,30 +93,33 @@ description: "Task list for the capture agent (001)"
 - [ ] T036 [P] [US1] Register the golden stages `sip`, `counters`, `rtcp` and `dialogs` and their tests, running the pipeline over each case's pcapng with the fake clock, in `internal/agent/pipeline/golden_test.go` (build tag `golden`)
 - [ ] T037 [P] [US1] Zero-allocation benchmarks `BenchmarkRTPPath`, `BenchmarkRTCPPath`, `BenchmarkSIPIndex` and `BenchmarkFilterVM`, with `testing.AllocsPerRun == 0` assertions for FR-014, in `internal/agent/pipeline/bench_test.go` and `internal/capture/filter/bench_test.go`
 - [ ] T038 [US1] Integration test in a network namespace: real AF_PACKET capture of `aztarn replay --iface` traffic, a stub collector receives the expected SIP sequence and counters, live counters arrive within 1.5 s at p95 (SC-006), in `internal/agent/integration_capture_test.go` (build tag `integration`)
+- [ ] T039 [P] [US1] Interface lifecycle test in a network namespace: delete and recreate the veth under a running reader, which must report `down` with AZ-1002, retry with backoff and resume capture on the new interface index, in `internal/capture/afpacket/lifecycle_linux_test.go` (build tag `integration`)
+- [ ] T040 [P] [US1] Promiscuous mode test: membership is added only when `capture.promiscuous` is true (FR-004), checked through the interface flags in a namespace, in `internal/capture/afpacket/promisc_linux_test.go` (build tag `integration`)
+- [ ] T041 [P] [US1] Limits test: `GOMAXPROCS` and the Go soft memory limit match `limits.max_procs` and `limits.memory_soft` after start and after `SIGHUP` (FR-028), in `internal/agent/limits_test.go`
 
 ### Golden corpus for User Story 1
 
-- [ ] T039 [US1] Add the golden cases listed in the spec's Testing Requirements with `make golden-add`, using the 012 synthetic generator where no anonymized field capture exists: basic call, cancelled, busy, re-INVITE with hold, codec change, early media, SRTP, TLS duplicated in clear, SIP over TCP split and coalesced, WebSocket SIP, rtcp-mux, NAT mismatch, one-way media, loss bursts, sequence wraparound, SSRC change, calls without BYE. Review each expected file, under `testdata/golden/<case>/`
+- [ ] T042 [US1] Add the golden cases listed in the spec's Testing Requirements with `make golden-add`, using the 012 synthetic generator where no anonymized field capture exists: basic call, cancelled, busy, re-INVITE with hold, codec change, early media, SRTP, TLS duplicated in clear, SIP over TCP split and coalesced, WebSocket SIP, rtcp-mux, NAT mismatch, one-way media, loss bursts, sequence wraparound, SSRC change, calls without BYE. Review each expected file, under `testdata/golden/<case>/`
 
 ### Implementation for User Story 1
 
-- [ ] T040 [P] [US1] Implement the cBPF generator: link-layer variants, IPv4 and IPv6, fragments, SIP and WebSocket ports, RTP port ranges, STUN and DTLS drop, RTCP detection, RTP header length computation capped by `capture.rtp.max_header_bytes`, and include and exclude rules (research.md R-02), in `internal/capture/filter/filter.go`
-- [ ] T041 [US1] Implement the full-length set as two balanced port trees with address leaves, the 512 and 128 caps, and re-attach coalescing every 50 ms (research.md R-03; data-model.md Full-length entry.endpoint, Full-length entry.purpose, Full-length entry.owner, Full-length entry.expires_at), in `internal/capture/filter/fulllength.go`
-- [ ] T042 [US1] Implement the TPACKET_V3 ring reader: socket per interface, ring setup from `capture.ring.*`, `poll` with a 100 ms timeout, block walk with kernel timestamps, block release, `PACKET_STATISTICS` each second, optional promiscuous membership (FR-004), and filter attach and replace, in `internal/capture/afpacket/ring_linux.go` and `internal/capture/afpacket/stats_linux.go`
-- [ ] T043 [P] [US1] Implement RTP per-direction statistics (data-model.md Media flow.counters, Media flow.ssrc_history) in `internal/rtp/stats.go`
-- [ ] T044 [P] [US1] Implement TCP reassembly and WebSocket deframing (data-model.md TCP stream.key, TCP stream.next_seq, TCP stream.buffer, TCP stream.held_segments, TCP stream.mode, TCP stream.last_at) in `internal/stream/tcp.go` and `internal/stream/websocket.go`. Wire IP fragment reassembly through `internal/netpkt` with the `capture.fragment_table` bound
-- [ ] T045 [US1] Implement the dialog table with slab, free list, Call-ID hash map, timer wheel, close reasons and eviction (data-model.md Dialog.key, Dialog.call_id, Dialog.from_tag, Dialog.to_tag, Dialog.state, Dialog.created_at, Dialog.answered_at, Dialog.last_message_at, Dialog.last_media_at, Dialog.session_expires, Dialog.media, Dialog.close_reason), in `internal/agent/dialog/table.go` and `internal/agent/dialog/timers.go`
-- [ ] T046 [US1] Implement expected media from SDP offers and answers, with re-INVITE and UPDATE handling (data-model.md Expected media.index, Expected media.offer_endpoint, Expected media.answer_endpoint, Expected media.rtcp_endpoint, Expected media.rtcp_mux, Expected media.payload_types, Expected media.direction, Expected media.secure), in `internal/agent/dialog/media.go`
-- [ ] T047 [US1] Implement the flow table and candidates: matching by 5-tuple and local port, NAT flag, promotion and expiry, eviction (data-model.md Media flow.key, Media flow.dialog, Media flow.media_index, Media flow.direction, Media flow.sdp_origin, Media flow.sdp_address_mismatch, Media flow.rtcp; Flow candidate.key, Flow candidate.first_at, Flow candidate.last_at, Flow candidate.counters), in `internal/agent/flow/table.go` and `internal/agent/flow/candidates.go`
-- [ ] T048 [US1] Implement fingerprints that hash in place without copying, and add and remove fingerprint entries in the full-length set (data-model.md Fingerprint.flow, Fingerprint.first_seq, Fingerprint.first_timestamp, Fingerprint.hashes, Fingerprint.complete; Media flow.fingerprint), in `internal/agent/flow/fingerprint.go`
-- [ ] T049 [P] [US1] Implement the non-INVITE summary table (data-model.md Non-INVITE summary row.source_ip, Non-INVITE summary row.method_or_class, Non-INVITE summary row.transport, Non-INVITE summary row.count, Non-INVITE summary row.first_at, Non-INVITE summary row.last_at) in `internal/agent/summary/summary.go`
-- [ ] T050 [US1] Implement the pipeline loop that owns all state. It decodes link, IP, UDP and TCP; dispatches to SIP (forward or summarize), SDP and dialogs, RTP and flows, and RTCP; releases blocks; and runs timers once per second. Drop records are kept per reason and kind (data-model.md Drop record.reason, Drop record.kind, Drop record.count, Drop record.window_start, Drop record.window_end). Files: `internal/agent/pipeline/pipeline.go` and `internal/agent/pipeline/decode.go`
-- [ ] T051 [US1] Implement the batch builder with a reusable arena and a zstd encoder (data-model.md Batch.agent_id, Batch.boot_id, Batch.seq, Batch.window_start, Batch.window_end, Batch.sip_messages, Batch.flow_snapshots, Batch.fingerprints, Batch.dialog_closes, Batch.rtcp_reports, Batch.non_invite_summary, Batch.drops, Batch.clock, Batch.metrics), in `internal/agent/batch/builder.go`
-- [ ] T052 [US1] Implement clock status from adjtimex and step detection (data-model.md Clock status.synchronized, Clock status.estimated_error_us, Clock status.max_error_us, Clock status.kernel_offset_us, Clock status.steps), in `internal/agent/clocksync/status_linux.go` and `internal/agent/clocksync/steps.go`
-- [ ] T053 [US1] Implement the session client for one collector: TLS 1.3 with ALPN `aztarn-agent/1`, client certificate files from `identity.dir`, length-prefixed frames up to 4 MiB, Hello and HelloAck, Ping and Pong, sending batches in order, and handling `Ack`. Add the bounded queue with drop-oldest (data-model.md Queue entry.seq, Queue entry.encoded, Queue entry.counts, Queue entry.sent). Files: `internal/agent/transport/session.go`, `internal/agent/transport/frame.go`, `internal/agent/transport/queue.go`
-- [ ] T054 [US1] Implement the clock offset probes over the session, best of 8 every `clock.offset_interval` (data-model.md Clock status.collector_offset_ns, Clock status.round_trip_ns, Clock status.probe_at), in `internal/agent/clocksync/offset.go`
-- [ ] T055 [US1] Wire `aztarn agent run`. Startup order: load config, kernel check, open sockets, start the pipeline, sender and clock goroutines. Then set `GOMAXPROCS` and the Go soft memory limit from `limits.*`, send self metrics every 60 s, and handle `SIGTERM` with a final flush of up to 2 s. Files: `internal/agent/run.go` and `internal/cli/agent.go`
-- [ ] T056 [US1] Add the agent reference profile to `bench/profiles/reference.yaml` and the agent harness in `tools/bench`: namespace, collector stub, replay at 100 calls and 10,000 packets/s, and measurement of `agent.cpu`, `agent.rss`, `agent.disk_writes` and `agent.net_per_call` (SC-001), in `tools/bench/agent.go`
+- [ ] T043 [P] [US1] Implement the cBPF generator: link-layer variants, IPv4 and IPv6, fragments, SIP and WebSocket ports, RTP port ranges, STUN and DTLS drop, RTCP detection, RTP header length computation capped by `capture.rtp.max_header_bytes`, and include and exclude rules (research.md R-02), in `internal/capture/filter/filter.go`
+- [ ] T044 [US1] Implement the full-length set as two balanced port trees with address leaves, the 512 and 128 caps, and re-attach coalescing every 50 ms (research.md R-03; data-model.md Full-length entry.endpoint, Full-length entry.purpose, Full-length entry.owner, Full-length entry.expires_at), in `internal/capture/filter/fulllength.go`
+- [ ] T045 [US1] Implement the TPACKET_V3 ring reader: socket per interface, ring setup from `capture.ring.*`, `poll` with a 100 ms timeout, block walk with kernel timestamps, block release, `PACKET_STATISTICS` each second, optional promiscuous membership (FR-004), filter attach and replace, and re-opening with backoff when an interface disappears or is recreated (AZ-1002, status `down`), in `internal/capture/afpacket/ring_linux.go` and `internal/capture/afpacket/stats_linux.go`
+- [ ] T046 [P] [US1] Implement RTP per-direction statistics (data-model.md Media flow.counters, Media flow.ssrc_history) in `internal/rtp/stats.go`
+- [ ] T047 [P] [US1] Implement TCP reassembly and WebSocket deframing (data-model.md TCP stream.key, TCP stream.next_seq, TCP stream.buffer, TCP stream.held_segments, TCP stream.mode, TCP stream.last_at) in `internal/stream/tcp.go` and `internal/stream/websocket.go`. Count TLS records on SIP ports as `sip_parse_errors{reason="tls_record"}` without parsing them (research.md R-07). Wire IP fragment reassembly through `internal/netpkt` with the `capture.fragment_table` bound
+- [ ] T048 [US1] Implement the dialog table with slab, free list, Call-ID hash map, timer wheel, close reasons and eviction (data-model.md Dialog.key, Dialog.call_id, Dialog.from_tag, Dialog.to_tag, Dialog.state, Dialog.created_at, Dialog.answered_at, Dialog.last_message_at, Dialog.last_media_at, Dialog.session_expires, Dialog.media, Dialog.close_reason), in `internal/agent/dialog/table.go` and `internal/agent/dialog/timers.go`
+- [ ] T049 [US1] Implement expected media from SDP offers and answers, with re-INVITE and UPDATE handling (data-model.md Expected media.index, Expected media.offer_endpoint, Expected media.answer_endpoint, Expected media.rtcp_endpoint, Expected media.rtcp_mux, Expected media.payload_types, Expected media.direction, Expected media.secure), in `internal/agent/dialog/media.go`
+- [ ] T050 [US1] Implement the flow table and candidates: matching by 5-tuple and local port, NAT flag, promotion and expiry, eviction (data-model.md Media flow.key, Media flow.dialog, Media flow.media_index, Media flow.direction, Media flow.sdp_origin, Media flow.sdp_address_mismatch, Media flow.rtcp; Flow candidate.key, Flow candidate.first_at, Flow candidate.last_at, Flow candidate.counters), in `internal/agent/flow/table.go` and `internal/agent/flow/candidates.go`
+- [ ] T051 [US1] Implement fingerprints that hash in place without copying, and add and remove fingerprint entries in the full-length set (data-model.md Fingerprint.flow, Fingerprint.first_seq, Fingerprint.first_timestamp, Fingerprint.hashes, Fingerprint.complete; Media flow.fingerprint), in `internal/agent/flow/fingerprint.go`
+- [ ] T052 [P] [US1] Implement the non-INVITE summary table (data-model.md Non-INVITE summary row.source_ip, Non-INVITE summary row.method_or_class, Non-INVITE summary row.transport, Non-INVITE summary row.count, Non-INVITE summary row.first_at, Non-INVITE summary row.last_at) in `internal/agent/summary/summary.go`
+- [ ] T053 [US1] Implement the pipeline loop that owns all state. It decodes link, IP, UDP and TCP; dispatches to SIP (forward or summarize), SDP and dialogs, RTP and flows, and RTCP; releases blocks; and runs timers once per second. Drop records are kept per reason and kind (data-model.md Drop record.reason, Drop record.kind, Drop record.count, Drop record.window_start, Drop record.window_end). Files: `internal/agent/pipeline/pipeline.go` and `internal/agent/pipeline/decode.go`
+- [ ] T054 [US1] Implement the batch builder with a reusable arena and a zstd encoder (data-model.md Batch.agent_id, Batch.boot_id, Agent identity.boot_id generated once per process start, Batch.seq, Batch.window_start, Batch.window_end, Batch.sip_messages, Batch.flow_snapshots, Batch.fingerprints, Batch.dialog_closes, Batch.rtcp_reports, Batch.non_invite_summary, Batch.drops, Batch.clock, Batch.metrics), in `internal/agent/batch/builder.go`
+- [ ] T055 [US1] Implement clock status from adjtimex and step detection (data-model.md Clock status.synchronized, Clock status.estimated_error_us, Clock status.max_error_us, Clock status.kernel_offset_us, Clock status.steps), in `internal/agent/clocksync/status_linux.go` and `internal/agent/clocksync/steps.go`
+- [ ] T056 [US1] Implement the session client for one collector: TLS 1.3 with ALPN `aztarn-agent/1`, client certificate files from `identity.dir`, length-prefixed frames up to 4 MiB, Hello and HelloAck, Ping and Pong, sending batches in order, and handling `Ack`. Add the bounded queue with drop-oldest (data-model.md Queue entry.seq, Queue entry.encoded, Queue entry.counts, Queue entry.sent). Files: `internal/agent/transport/session.go`, `internal/agent/transport/frame.go`, `internal/agent/transport/queue.go`
+- [ ] T057 [US1] Implement the clock offset probes over the session, best of 8 every `clock.offset_interval` (data-model.md Clock status.collector_offset_ns, Clock status.round_trip_ns, Clock status.probe_at), in `internal/agent/clocksync/offset.go`
+- [ ] T058 [US1] Wire `aztarn agent run`. Startup order: load config, kernel check, open sockets, start the pipeline, sender and clock goroutines. Then set `GOMAXPROCS` and the Go soft memory limit from `limits.*`, send self metrics every 60 s, and handle `SIGTERM` with a final flush of up to 2 s. Files: `internal/agent/run.go` and `internal/cli/agent.go`
+- [ ] T059 [US1] Add the agent reference profile to `bench/profiles/reference.yaml` and the agent harness in `tools/bench`: namespace, collector stub, replay at 100 calls and 10,000 packets/s, and measurement of `agent.cpu`, `agent.rss`, `agent.disk_writes` and `agent.net_per_call` (SC-001), in `tools/bench/agent.go`
 
 **Checkpoint**: User Story 1 works on its own with a pre-provisioned test certificate: golden stages pass, benchmarks meet the budgets, and the stub collector receives correct data.
 
@@ -130,21 +133,21 @@ description: "Task list for the capture agent (001)"
 
 ### Tests for User Story 2 (write first, see them fail)
 
-- [ ] T057 [P] [US2] Token decoding and enrollment client tests against a stub with the 012 test PKI: valid token, expired (AZ-1010), used (AZ-1011), unknown (AZ-1012), CA pin mismatch (AZ-1014), files written 0600 in a 0700 directory, token errors retried no faster than once a minute, in `internal/agent/enroll/enroll_test.go`
-- [ ] T058 [P] [US2] Renewal and revocation tests: renewal at two thirds of the lifetime with a new key, revoked certificate leads to idle with backoff and AZ-1013 logged once per step, in `internal/agent/enroll/renew_test.go` and `internal/agent/transport/reject_test.go`
-- [ ] T059 [P] [US2] Instruction tests: only the four types exist (the generated oneof checked against the table in [contracts/agent-protocol.md](./contracts/agent-protocol.md)); clamping to local maximums; refusal codes AZ-1031 to AZ-1035; locally disabled types; duration and byte limits enforced with the fake clock while the collector is unreachable; live forward ends when the connection drops, in `internal/agent/instr/instr_test.go`
-- [ ] T060 [P] [US2] `FuzzProtocolFrame` over collector-to-agent frames in `internal/agent/transport/fuzz_test.go`
-- [ ] T061 [P] [US2] Privilege tests in a user namespace: kernel version check (AZ-1001 below 3.2), capability sets reduced to `CAP_NET_RAW`, `NO_NEW_PRIVS` set, user switch when started as root, in `internal/agent/privs/privs_linux_test.go` (build tag `integration`)
-- [ ] T062 [US2] Integration test: enroll against a test collector, run, and check that `/proc/net/{tcp,tcp6,udp,udp6,raw}` show no listening socket owned by the agent's socket inodes (SC-003), in `internal/agent/integration_security_test.go` (build tag `integration`)
+- [ ] T060 [P] [US2] Token decoding and enrollment client tests against a stub with the 012 test PKI: valid token, expired (AZ-1010), used (AZ-1011), unknown (AZ-1012), CA pin mismatch (AZ-1014), files written 0600 in a 0700 directory, token errors retried no faster than once a minute, in `internal/agent/enroll/enroll_test.go`, and `FuzzToken` over the token decoder in `internal/agent/enroll/fuzz_test.go`
+- [ ] T061 [P] [US2] Renewal and revocation tests: renewal at two thirds of the lifetime with a new key, revoked certificate leads to idle with backoff and AZ-1013 logged once per step, in `internal/agent/enroll/renew_test.go` and `internal/agent/transport/reject_test.go`
+- [ ] T062 [P] [US2] Instruction tests: only the four types exist (the generated oneof checked against the table in [contracts/agent-protocol.md](./contracts/agent-protocol.md)); clamping to local maximums; refusal codes AZ-1031 to AZ-1035; both types disabled by default and refused with AZ-1031 until enabled; duration and byte limits enforced with the fake clock while the collector is unreachable; live forward ends when the connection drops, in `internal/agent/instr/instr_test.go`
+- [ ] T063 [P] [US2] `FuzzProtocolFrame` over collector-to-agent frames in `internal/agent/transport/fuzz_test.go`
+- [ ] T064 [P] [US2] Privilege tests in a user namespace: kernel version check (AZ-1001 below 3.2), capability sets reduced to `CAP_NET_RAW`, `NO_NEW_PRIVS` set, user switch when started as root, in `internal/agent/privs/privs_linux_test.go` (build tag `integration`)
+- [ ] T065 [US2] Integration test: enroll against a test collector, run, check that `/proc/net/{tcp,tcp6,udp,udp6,raw}` show no listening socket owned by the agent's socket inodes, and run a TCP and UDP connect scan of the namespace addresses that finds no port answered by the agent (SC-003), in `internal/agent/integration_security_test.go` (build tag `integration`)
 
 ### Implementation for User Story 2
 
-- [ ] T063 [US2] Implement token decoding, key and CSR generation, pinned TLS with ALPN `aztarn-enroll/1`, and credential writes through temp file, fsync and rename (data-model.md Agent identity.node_id, Agent identity.display_name, Agent identity.certificate, Agent identity.ca_certificate, Agent identity.enrollment_state), in `internal/agent/enroll/enroll.go` and `internal/agent/enroll/files.go`
-- [ ] T064 [US2] Implement certificate renewal and the `rejected` state with backoff (data-model.md Agent identity.enrollment_state), in `internal/agent/enroll/renew.go` and `internal/agent/transport/session.go`
-- [ ] T065 [US2] Complete `aztarn agent enroll`, and enrollment during `run` when `enrollment.token` is set, in `internal/cli/agent.go` and `internal/agent/run.go`
-- [ ] T066 [US2] Implement the kernel check, capability reduction, `NO_NEW_PRIVS` and the user switch, run right after the sockets are opened (data-model.md Agent identity.boot_id set at start), in `internal/agent/privs/privs_linux.go` and `internal/agent/run.go`
-- [ ] T067 [US2] Implement instruction handling: validation, clamping, the state machine, full-length entries for matched calls, `CaptureSink` with an in-memory implementation, live forward over `MediaChunk` with its 1 MiB buffer, and `InstructionResult` (data-model.md Instruction.id, Instruction.type, Instruction.target, Instruction.max_duration, Instruction.max_bytes, Instruction.effective_duration, Instruction.effective_bytes, Instruction.state, Instruction.started_at, Instruction.bytes_used, Instruction.packets; Agent identity.instructions_allowed). Files: `internal/agent/instr/instr.go`, `internal/agent/instr/sink.go`, `internal/agent/instr/live.go`
-- [ ] T068 [US2] Advertise `capabilities{capture, live}` in `Hello` from local configuration, and route instruction frames from the session to the pipeline, in `internal/agent/transport/session.go`
+- [ ] T066 [US2] Implement token decoding, key and CSR generation, pinned TLS with ALPN `aztarn-enroll/1`, and credential writes through temp file, fsync and rename (data-model.md Agent identity.node_id, Agent identity.display_name, Agent identity.certificate, Agent identity.ca_certificate, Agent identity.enrollment_state), in `internal/agent/enroll/enroll.go` and `internal/agent/enroll/files.go`
+- [ ] T067 [US2] Implement certificate renewal and the `rejected` state with backoff (data-model.md Agent identity.enrollment_state), in `internal/agent/enroll/renew.go` and `internal/agent/transport/session.go`
+- [ ] T068 [US2] Complete `aztarn agent enroll`, and enrollment during `run` when `enrollment.token` is set, in `internal/cli/agent.go` and `internal/agent/run.go`
+- [ ] T069 [US2] Implement the kernel check, capability reduction, `NO_NEW_PRIVS` and the user switch, run right after the sockets are opened, in `internal/agent/privs/privs_linux.go` and `internal/agent/run.go`
+- [ ] T070 [US2] Implement instruction handling: validation, clamping, the state machine, full-length entries for matched calls, `CaptureSink` with an in-memory implementation, live forward over `MediaChunk` with its 1 MiB buffer, and `InstructionResult` (data-model.md Instruction.id, Instruction.type, Instruction.target, Instruction.max_duration, Instruction.max_bytes, Instruction.effective_duration, Instruction.effective_bytes, Instruction.state, Instruction.started_at, Instruction.bytes_used, Instruction.packets; Agent identity.instructions_allowed). Files: `internal/agent/instr/instr.go`, `internal/agent/instr/sink.go`, `internal/agent/instr/live.go`
+- [ ] T071 [US2] Advertise `capabilities{capture, live}` in `Hello` from local configuration, and route instruction frames from the session to the pipeline, in `internal/agent/transport/session.go`
 
 **Checkpoint**: Enrollment, zero inbound sockets, least privilege and the closed instruction set are verified on their own.
 
@@ -158,14 +161,16 @@ description: "Task list for the capture agent (001)"
 
 ### Tests for User Story 3 (write first, see them fail)
 
-- [ ] T069 [P] [US3] Queue tests: the 8 MiB default, drop-oldest with per-kind counts, `queue_full` drop records in the next batch, shrinking on reload, resend from `resume_from_seq` in order, in `internal/agent/transport/queue_test.go`
-- [ ] T070 [P] [US3] Failover and backoff tests with the fake clock: ordered list, a single active connection, exponential backoff (1 s base, factor 2, 60 s cap, ±20 % jitter) after the whole list fails, probing the first address every 5 minutes and moving back at a batch boundary, in `internal/agent/transport/failover_test.go`
-- [ ] T071 [US3] Integration outage tests: a 20 s outage with full ordered delivery; a 10 min outage with drop-oldest, an accurate drop count after reconnection and RSS under the cap; `/proc/<pid>/io` `write_bytes` unchanged (SC-004), in `internal/agent/integration_outage_test.go` (build tag `integration`)
+- [ ] T072 [P] [US3] Queue tests: the 8 MiB default, drop-oldest with per-kind counts, `queue_full` drop records in the next batch, shrinking on reload, resend from `resume_from_seq` in order, in `internal/agent/transport/queue_test.go`
+- [ ] T073 [P] [US3] Failover and backoff tests with the fake clock: ordered list, a single active connection, exponential backoff (1 s base, factor 2, 60 s cap, ±20 % jitter) after the whole list fails, probing the first address every 5 minutes and moving back at a batch boundary, in `internal/agent/transport/failover_test.go`
+- [ ] T074 [P] [US3] Protocol version tests: `Hello` offers the current and the previous version; the agent uses the version chosen in `HelloAck`; `Reject{AZ-1021}` leaves the agent idle with backoff and shows the offered versions in status (FR-020), in `internal/agent/transport/version_test.go`
+- [ ] T075 [US3] Integration outage tests: a 20 s outage with full ordered delivery; a 10 min outage with drop-oldest, an accurate drop count after reconnection and RSS under the cap; `/proc/<pid>/io` `write_bytes` unchanged (SC-004), in `internal/agent/integration_outage_test.go` (build tag `integration`)
 
 ### Implementation for User Story 3
 
-- [ ] T072 [US3] Implement the failover list, backoff with jitter, probing back to the first address and status of the active address (`collector.addresses`), in `internal/agent/transport/failover.go`
-- [ ] T073 [US3] Implement resend from `resume_from_seq` after `HelloAck`, drop accounting into drop records (data-model.md Queue entry.counts, Drop record.reason), and queue resizing on `SIGHUP`, in `internal/agent/transport/queue.go` and `internal/agent/transport/session.go`
+- [ ] T076 [US3] Implement the failover list, backoff with jitter, probing back to the first address and status of the active address (`collector.addresses`), in `internal/agent/transport/failover.go`
+- [ ] T077 [US3] Implement resend from `resume_from_seq` after `HelloAck`, drop accounting into drop records (data-model.md Queue entry.counts, Drop record.reason), and queue resizing on `SIGHUP`, in `internal/agent/transport/queue.go` and `internal/agent/transport/session.go`
+- [ ] T078 [US3] Implement version negotiation: the offered list from the versions compiled in, the selection from `HelloAck`, and the AZ-1021 idle state with backoff, in `internal/agent/transport/version.go` and `internal/agent/transport/session.go`
 
 **Checkpoint**: Outages are survived within bounds. User Stories 1–3 (all P1) are complete.
 
@@ -179,16 +184,18 @@ description: "Task list for the capture agent (001)"
 
 ### Tests for User Story 4 (write first, see them fail)
 
-- [ ] T074 [P] [US4] Status server tests: request parsing, one request per connection, 1 s timeout, 4 concurrent connections, the JSON schema of [contracts/cli.md](./contracts/cli.md) with `null` for unknown values and no secrets, in `internal/agent/status/server_test.go`
-- [ ] T075 [P] [US4] `FuzzStatusRequest` in `internal/agent/status/fuzz_test.go`
-- [ ] T076 [P] [US4] Human view tests in English and Spanish (catalog keys, values with their caps, no judgment words) in `internal/agent/status/view_test.go`
-- [ ] T077 [US4] Integration test with three users: root, a group member, and another user who gets exit code 6 and AZ-1051, in `internal/agent/integration_status_test.go` (build tag `integration`)
+- [ ] T079 [P] [US4] Status server tests: request parsing, one request per connection, 1 s timeout, 4 concurrent connections, the JSON schema of [contracts/cli.md](./contracts/cli.md) with `null` for unknown values and no secrets, in `internal/agent/status/server_test.go`
+- [ ] T080 [P] [US4] `FuzzStatusRequest` in `internal/agent/status/fuzz_test.go`
+- [ ] T081 [P] [US4] Diag bundle tests: `{"cmd":"diag"}` returns status, effective configuration, version, kernel and capability information and the last 100 log lines; no secret (enrollment token, HEP passwords, key material) appears in the output, in `internal/agent/status/diag_test.go`
+- [ ] T082 [P] [US4] Human view tests in English and Spanish (catalog keys, values with their caps, no judgment words) in `internal/agent/status/view_test.go`
+- [ ] T083 [US4] Integration test with three users: root, a group member, and another user who gets exit code 6 and AZ-1051, in `internal/agent/integration_status_test.go` (build tag `integration`)
 
 ### Implementation for User Story 4
 
-- [ ] T078 [US4] Implement the status snapshot taken from the pipeline, transport, clock, instructions, HEP outputs and metrics, in `internal/agent/status/snapshot.go`
-- [ ] T079 [US4] Implement the Unix socket server with mode 0660, group `status.group` and the `SO_PEERCRED` check, in `internal/agent/status/server_linux.go`
-- [ ] T080 [US4] Implement the client, the human view through the catalogs, `--json`, and exit codes 5 and 6, in `internal/agent/status/client.go`, `internal/agent/status/view.go` and `internal/cli/agent.go`
+- [ ] T084 [US4] Implement the status snapshot taken from the pipeline, transport, clock, instructions, HEP outputs and metrics, in `internal/agent/status/snapshot.go`
+- [ ] T085 [US4] Implement the Unix socket server with mode 0660, group `status.group` and the `SO_PEERCRED` check, in `internal/agent/status/server_linux.go`
+- [ ] T086 [US4] Implement the client, the human view through the catalogs, `--json`, and exit codes 5 and 6, in `internal/agent/status/client.go`, `internal/agent/status/view.go` and `internal/cli/agent.go`
+- [ ] T087 [US4] Implement the `diag` request and `aztarn agent status --diag`: configuration with secrets removed, version, kernel and capability information, and the last 100 log lines from a bounded in-memory buffer fed by the rate-limited log handler, in `internal/agent/status/diag.go`, `internal/agent/ratelog/ring.go` and `internal/cli/agent.go`
 
 **Checkpoint**: Local status works for the right users and is refused for everyone else.
 
@@ -202,14 +209,14 @@ description: "Task list for the capture agent (001)"
 
 ### Tests for User Story 5 (write first, see them fail)
 
-- [ ] T081 [P] [US5] HEP output tests: chunks for SIP (type 1) and RTCP (type 5), node ID, password, correlation ID; UDP, TCP and TLS; queue drop-oldest; a down destination does not slow the pipeline, in `internal/agent/hepout/hepout_test.go`
-- [ ] T082 [P] [US5] `FuzzHEPEncodeDecode` round trip in `internal/agent/hepout/fuzz_test.go`
-- [ ] T083 [US5] Integration test with a HEP decoder stub, with the destination up and then down, while checking that the primary batches are unaffected, in `internal/agent/integration_hep_test.go` (build tag `integration`)
+- [ ] T088 [P] [US5] HEP output tests: chunks for SIP (type 1) and RTCP (type 5), node ID, password, correlation ID; UDP, TCP and TLS; queue drop-oldest; a down destination does not slow the pipeline, in `internal/agent/hepout/hepout_test.go`
+- [ ] T089 [P] [US5] `FuzzHEPEncodeDecode` round trip in `internal/agent/hepout/fuzz_test.go`
+- [ ] T090 [US5] Integration test with a HEP decoder stub, with the destination up and then down, while checking that the primary batches are unaffected, in `internal/agent/integration_hep_test.go` (build tag `integration`)
 
 ### Implementation for User Story 5
 
-- [ ] T084 [US5] Implement HEP destinations with one goroutine, queue and set of counters each, and reconnects for TCP and TLS (data-model.md HEP destination.name, HEP destination.address, HEP destination.transport, HEP destination.node_id, HEP destination.password, HEP destination.queue_bytes, HEP destination.counters), in `internal/agent/hepout/hepout.go`
-- [ ] T085 [US5] Have the pipeline offer SIP messages and RTCP reports to each destination without blocking, and apply `hep.destinations` changes on `SIGHUP`, in `internal/agent/pipeline/pipeline.go` and `internal/agent/run.go`
+- [ ] T091 [US5] Implement HEP destinations with one goroutine, queue and set of counters each, and reconnects for TCP and TLS (data-model.md HEP destination.name, HEP destination.address, HEP destination.transport, HEP destination.node_id, HEP destination.password, HEP destination.queue_bytes, HEP destination.counters), in `internal/agent/hepout/hepout.go`
+- [ ] T092 [US5] Have the pipeline offer SIP messages and RTCP reports to each destination without blocking, and apply `hep.destinations` changes on `SIGHUP`, in `internal/agent/pipeline/pipeline.go` and `internal/agent/run.go`
 
 **Checkpoint**: All user stories work on their own.
 
@@ -219,19 +226,19 @@ description: "Task list for the capture agent (001)"
 
 **Purpose**: Reload, flood resilience, documentation, references and final gates.
 
-- [ ] T086 Tests for `SIGHUP` reload: `sighup` keys apply atomically, changes that affect the filter re-attach it, `restart` keys log AZ-1042, in `internal/agent/reload_test.go`
-- [ ] T087 Implement `SIGHUP` handling that passes new values to the pipeline between blocks, in `internal/agent/run.go` and `internal/agent/pipeline/reload.go`
-- [ ] T088 [P] Add the `sip-flood` profile (10,000 SIP requests/s from one source, a SIP responder, runs with and without the agent, p95 INVITE-to-provisional time compared within 5 %, agent CPU at most 2 % of a core) for SC-005, in `bench/profiles/sip-flood.yaml` and `tools/bench/agent_flood.go`
-- [ ] T089 [P] Add a `make check` rule that rejects `slog` calls in `internal/agent/pipeline`, `internal/rtp`, `internal/rtcp` and `internal/sip` (FR-030), in `tools/check/nolog.go`
-- [ ] T090 [P] Write `docs/en/agent/how-it-works.md` and `docs/es/agent/how-it-works.md`, covering the pipeline from kernel to collector and including the bounded fingerprint exception
-- [ ] T091 [P] Write `docs/en/agent/install-and-enroll.md` and `docs/es/agent/install-and-enroll.md`
-- [ ] T092 [P] Write `docs/en/agent/configuration.md` and `docs/es/agent/configuration.md`, linking the generated configuration reference
-- [ ] T093 [P] Write `docs/en/agent/limits.md` and `docs/es/agent/limits.md` from the bounds summary in data-model.md: each bound, its default and what happens when it is reached
-- [ ] T094 [P] Write `docs/en/agent/troubleshooting.md` and `docs/es/agent/troubleshooting.md`: no data, drops by reason, clock warnings (AZ-1060, AZ-1061), kernel too old (AZ-1001)
-- [ ] T095 [P] Write `docs/en/agent/hardening.md` and `docs/es/agent/hardening.md`, and `docs/en/agent/status-command.md` and `docs/es/agent/status-command.md`
-- [ ] T096 Add the agent pages to `docs/map.yaml`, then run `make docs-gen` and commit the regenerated configuration, metrics and error-code references in `docs/en/reference/` and `docs/es/reference/`
-- [ ] T097 Run `make check`, `make test`, `make fuzz` (release gate time for every touched parser) and `make bench` for both profiles, and record the measured values in the feature's notes in `specs/001-capture-agent/quickstart.md` only if a documented expectation changed
-- [ ] T098 Run every section of [quickstart.md](./quickstart.md) on a Linux test host and fix any command that does not work as written
+- [ ] T093 Tests for `SIGHUP` reload: `sighup` keys apply atomically, changes that affect the filter re-attach it, `restart` keys log AZ-1042, in `internal/agent/reload_test.go`
+- [ ] T094 Implement `SIGHUP` handling that passes new values to the pipeline between blocks, in `internal/agent/run.go` and `internal/agent/pipeline/reload.go`
+- [ ] T095 [P] Add the `sip-flood` profile (10,000 SIP requests/s from one source, a SIP responder, runs with and without the agent, p95 INVITE-to-provisional time compared within 5 %, agent CPU at most 2 % of a core) for SC-005, in `bench/profiles/sip-flood.yaml` and `tools/bench/agent_flood.go`
+- [ ] T096 [P] Add a `make check` rule that rejects `slog` calls in `internal/agent/pipeline`, `internal/rtp`, `internal/rtcp` and `internal/sip` (FR-030), in `tools/check/nolog.go`
+- [ ] T097 [P] Write `docs/en/agent/how-it-works.md` and `docs/es/agent/how-it-works.md`, covering the pipeline from kernel to collector and including the bounded fingerprint exception
+- [ ] T098 [P] Write `docs/en/agent/install-and-enroll.md` and `docs/es/agent/install-and-enroll.md`
+- [ ] T099 [P] Write `docs/en/agent/configuration.md` and `docs/es/agent/configuration.md`, linking the generated configuration reference
+- [ ] T100 [P] Write `docs/en/agent/limits.md` and `docs/es/agent/limits.md` from the bounds summary in data-model.md: each bound, its default and what happens when it is reached
+- [ ] T101 [P] Write `docs/en/agent/troubleshooting.md` and `docs/es/agent/troubleshooting.md`: no data, drops by reason, clock warnings (AZ-1060, AZ-1061), kernel too old (AZ-1001)
+- [ ] T102 [P] Write `docs/en/agent/hardening.md` and `docs/es/agent/hardening.md`, and `docs/en/agent/status-command.md` and `docs/es/agent/status-command.md`
+- [ ] T103 Add the agent pages to `docs/map.yaml`, then run `make docs-gen` and commit the regenerated configuration, metrics and error-code references in `docs/en/reference/` and `docs/es/reference/`
+- [ ] T104 Run `make check`, `make test`, `make fuzz` (release gate time for every touched parser) and `make bench` for the `reference` and `sip-flood` profiles; commit the bench report under `bench/reports/` and update `specs/001-capture-agent/quickstart.md` only if a command or an expected value changed
+- [ ] T105 Run every section of [quickstart.md](./quickstart.md) on a Linux test host and fix any command that does not work as written
 
 ---
 
@@ -242,10 +249,10 @@ description: "Task list for the capture agent (001)"
 - **Setup (Phase 1)**: Depends on the 012 foundation pass.
 - **Foundational (Phase 2)**: Depends on Setup. Blocks every story.
 - **US1 (Phase 3)**: Depends on Foundational. It is the MVP and supplies the session, pipeline and batch that the other stories extend.
-- **US2 (Phase 4)**: Depends on Foundational. T064, T067 and T068 extend `transport/session.go` from T053, so finish T053 first.
-- **US3 (Phase 5)**: Depends on T053 (session and queue).
-- **US4 (Phase 6)**: Depends on Foundational. T078 reads snapshots from components of US1–US3 and US5, and shows only what exists.
-- **US5 (Phase 7)**: Depends on T050 (pipeline) for the hook. The HEP encoder comes from 012.
+- **US2 (Phase 4)**: Depends on Foundational. T067, T070 and T071 extend `transport/session.go` from T056, so finish T056 first.
+- **US3 (Phase 5)**: Depends on T056 (session and queue).
+- **US4 (Phase 6)**: Depends on Foundational. T084 reads snapshots from components of US1–US3 and US5, and shows only what exists.
+- **US5 (Phase 7)**: Depends on T053 (pipeline) for the hook. The HEP encoder comes from 012.
 - **Polish (Phase 8)**: After the stories it covers.
 
 ### User Story Dependencies
@@ -268,9 +275,9 @@ Setup → Foundational → US1 ─┬─> US2 (session extensions)
 
 - Setup: T002, T003 and T005 together after T001.
 - Foundational tests T006–T015 are all [P]. Implementations T017–T023 are [P] once their tests exist.
-- US1: tests T025–T037 are [P]. T040, T043, T044 and T049 are [P]. T045–T048 share the dialog and flow tables, so run them in order.
+- US1: tests T025–T037 and T039–T041 are [P]. T043, T046, T047 and T052 are [P]. T048–T051 share the dialog and flow tables, so run them in order.
 - After US1: US2, US3 and US5 can proceed in parallel, keeping the `transport/session.go` edits in US2 and US3 sequential.
-- Docs T090–T095 are all [P].
+- Docs T097–T102 are all [P].
 
 ---
 
@@ -317,5 +324,5 @@ Task: "Non-INVITE summary table in internal/agent/summary/summary.go"
 - [P] tasks touch different files and have no dependency on incomplete tasks.
 - Each task's tests reference the FR IDs they verify (`// Requirements: 001/FR-xxx`), so `tools/reqcov` reports coverage.
 - The quota-limited disk writer for on-demand capture, rotation and retrieval belong to 010. Here `CaptureSink` has only an in-memory implementation.
-- The constitution clarification for the fingerprint exception (plan Complexity Tracking) is a separate change through `/speckit-constitution`, not a task of this feature.
+- The fingerprint and capture exceptions to RTP truncation, and the credential writes, follow constitution 1.0.1 (Principles II and III).
 - Commit after each task or logical group, with Conventional Commits messages.

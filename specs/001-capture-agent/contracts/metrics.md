@@ -18,7 +18,7 @@ Sent every 60 s in `Batch.metrics` (FR-029). The collector exposes them per node
 | `full_length_entries` | gauge | `purpose` | |
 | `evictions_total` | counter | `table` (`dialogs`, `flows`) | |
 | `dialogs_closed_total` | counter | `reason` | Close reasons of the data model |
-| `sip_parse_errors_total` | counter | `reason` | |
+| `sip_parse_errors_total` | counter | `reason` | Includes `tls_record` for TLS on SIP ports, which is never decrypted |
 | `rtcp_parse_errors_total` | counter | `reason` | |
 | `tcp_resync_total` | counter | | |
 | `non_invite_overflow_total` | counter | | |
