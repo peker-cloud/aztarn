@@ -8,6 +8,7 @@
 
 GO ?= go
 BUILD := build
+EXE := $(shell $(GO) env GOEXE)
 
 # Variables (see the contract for their meaning).
 STRICT ?= 0
@@ -27,11 +28,13 @@ export AZTARN_TEST_PG_DSN AZTARN_PG_BIN AZTARN_CHROME GOVULNDB
 
 SUITE_NAMES := unit golden storage integration e2e security
 
-# tool runs tools/<name> with arguments, or reports that the tool is not
-# implemented yet and fails.
+# tool builds and runs tools/<name> with arguments, or reports that the tool
+# is not implemented yet and fails. It builds first because `go run` turns
+# every non-zero exit into 1, and the tools' exit codes carry meaning (for
+# example 3 = regression only for bench).
 define tool
 	@if [ -f tools/$(1)/main.go ]; then \
-		$(GO) run ./tools/$(1) $(2); \
+		$(GO) build -o $(BUILD)/tools/$(1)$(EXE) ./tools/$(1) && $(BUILD)/tools/$(1)$(EXE) $(2); \
 	else \
 		echo "make: tools/$(1) is not implemented yet" >&2; exit 1; \
 	fi
@@ -39,12 +42,12 @@ endef
 
 .PHONY: help doctor test $(addprefix test-,$(SUITE_NAMES)) test-race test-quickstart \
 	check fuzz bench bench-micro bench-system golden-add docs docs-gen docs-translated \
-	docs-links-external screenshots pull-test-images clean
+	docs-links-external screenshots pull-test-images proto clean
 
 help:
 	@echo "Targets: doctor test test-<suite> test-race test-quickstart check fuzz"
 	@echo "         bench bench-micro bench-system golden-add docs docs-gen"
-	@echo "         docs-translated docs-links-external screenshots pull-test-images clean"
+	@echo "         docs-translated docs-links-external screenshots pull-test-images proto clean"
 	@echo "Suites:  $(SUITE_NAMES)"
 
 $(BUILD):
@@ -102,6 +105,9 @@ screenshots:
 
 pull-test-images:
 	$(call tool,doctor,pull-test-images)
+
+proto: | $(BUILD)
+	$(call tool,protogen,)
 
 clean:
 	rm -rf $(BUILD)

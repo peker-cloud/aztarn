@@ -49,6 +49,17 @@ func main() {
 		fmt.Fprintln(os.Stderr, "check:", err)
 		os.Exit(1)
 	}
+	if len(os.Args) > 1 && os.Args[1] == "translated" {
+		if len(os.Args) != 3 {
+			fmt.Fprintln(os.Stderr, "usage: check translated <page>")
+			os.Exit(1)
+		}
+		if err := runTranslated(root, os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, "check:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	os.Exit(run(&Ctx{Root: root}, os.Args[1:]))
 }
 
@@ -84,7 +95,7 @@ func run(c *Ctx, names []string) int {
 			return 1
 		}
 		fmt.Printf("%-16s %s\n", k.Name, status)
-		if !r.OK {
+		if !r.OK || k.Name == "docs" { // docs reports stub counts even when it passes
 			for _, l := range r.Lines {
 				fmt.Printf("    %s\n", l)
 			}

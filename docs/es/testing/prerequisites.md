@@ -1,0 +1,49 @@
+---
+title: Requisitos previos
+section: 11
+status: complete
+source_sha256: 5abbadb14da535c6c3db67bba3c20b68fb8505c27b05335b9dc8a725d6f87a7f
+---
+
+# Requisitos previos
+
+Las baterías unitaria y golden solo necesitan la versión de Go indicada en `go.mod`. Las demás baterías necesitan algunas cosas del equipo. `make doctor` las comprueba todas e indica cómo resolver cada una que falte:
+
+```bash
+make doctor
+```
+
+## PostgreSQL para la batería de almacenamiento
+
+La batería de almacenamiento ejecuta cada consulta contra SQLite y PostgreSQL. Usa la primera de estas opciones que funcione:
+
+1. `AZTARN_TEST_PG_DSN`, un servidor existente donde las pruebas pueden crear y eliminar bases de datos.
+2. `initdb` y `postgres` en el `PATH`, o en el directorio indicado por `AZTARN_PG_BIN`: se inicia un clúster temporal en un socket Unix y se elimina al terminar.
+3. Docker o Podman con la imagen fijada en `internal/testkit/pg/image.txt`, solo si la imagen ya está descargada.
+
+```bash
+export AZTARN_TEST_PG_DSN="postgres://aztarn:secret@192.0.2.40:5432/postgres?sslmode=disable"
+export AZTARN_PG_BIN=/usr/lib/postgresql/17/bin
+make pull-test-images
+```
+
+`make pull-test-images` es el único paso de preparación que usa la red. Sin ninguna de las tres opciones, la mitad de PostgreSQL de la batería se omite y se indica el motivo.
+
+## Chromium para la batería de extremo a extremo y la documentación
+
+La batería e2e, `make screenshots` y los diagramas de `make docs` controlan un Chromium sin interfaz gráfica. Se busca en el `PATH` (`chromium`, `chromium-browser`, `google-chrome`), o se puede indicar su ruta:
+
+```bash
+export AZTARN_CHROME=/usr/bin/chromium
+```
+
+## Espacios de nombres de red para la batería de integración
+
+Las pruebas de integración y de seguridad ejecutan procesos y sockets reales dentro de un espacio de nombres de red privado, de modo que nunca tocan la red del equipo. Necesitan espacios de nombres de usuario sin privilegios:
+
+```bash
+sysctl kernel.unprivileged_userns_clone
+sysctl user.max_user_namespaces
+```
+
+Si los espacios de nombres de usuario sin privilegios están desactivados, las pruebas intentan `sudo -n unshare`. Si nada de eso funciona, la batería se omite y `make doctor` indica qué parámetro cambiar.

@@ -156,19 +156,19 @@ description: "Task list for the test strategy and documentation set (012)"
 
 ### Tests for User Story 3 (write first, see them fail)
 
-- [ ] T067 [P] [US3] Budget sync test `TestBudgetsMatchConstitution`: every row of the budget table in `docs/speckit/constitution.md` has an entry in `bench/budgets.yaml` with the same value, in `tools/bench/budgets_test.go`
-- [ ] T068 [P] [US3] Comparison tests: comparators, `informational` budgets never failing, regression by median with significance (`x/perf/benchmath`), `BENCH_REGRESSION`, exit codes 0, 1 and 3, in `tools/bench/compare_test.go`
-- [ ] T069 [P] [US3] Report tests: JSON and Markdown per [contracts/reports.md](./contracts/reports.md), baseline selection by profile, host fingerprint recorded, in `tools/bench/report_test.go`
-- [ ] T070 [P] [US3] Process measurement tests over fixture `/proc` files: CPU from `stat` over a window, RSS from `status` VmHWM, `io` write_bytes, in `tools/bench/proc_test.go`
+- [X] T067 [P] [US3] Budget sync test `TestBudgetsMatchConstitution`: every row of the budget table in `docs/speckit/constitution.md` has an entry in `bench/budgets.yaml` with the same value, in `tools/bench/budgets_test.go`
+- [X] T068 [P] [US3] Comparison tests: comparators, `informational` budgets never failing, regression by median with significance (`x/perf/benchmath`), `BENCH_REGRESSION`, exit codes 0, 1 and 3, in `tools/bench/compare_test.go`
+- [X] T069 [P] [US3] Report tests: JSON and Markdown per [contracts/reports.md](./contracts/reports.md), baseline selection by profile, host fingerprint recorded, in `tools/bench/report_test.go`
+- [X] T070 [P] [US3] Process measurement tests over fixture `/proc` files: CPU from `stat` over a window, RSS from `status` VmHWM, `io` write_bytes, in `tools/bench/proc_test.go`
 
 ### Implementation for User Story 3
 
-- [ ] T071 [P] [US3] Write `bench/budgets.yaml` with every constitution budget (data-model.md Budget.id, Budget.metric, Budget.comparator, Budget.value, Budget.unit, Budget.source, Budget.informational), including `agent.net_per_call` at 4096 B/s and `storage.bytes_per_call` as informational
-- [ ] T072 [P] [US3] Write `bench/profiles/reference.yaml` (data-model.md Benchmark profile.name, Benchmark profile.hardware, Benchmark profile.collector_limits, Benchmark profile.rates, Benchmark profile.dataset) describing the hardware class of R-17 without vendor or model names
-- [ ] T073 [US3] Implement micro benchmark runs (`go test -run '^$' -bench . -benchmem -count=6`), parsing with `x/perf/benchfmt` and comparison, in `tools/bench/micro.go` and `tools/bench/compare.go`
-- [ ] T074 [US3] Implement the system benchmark framework: a profile registry that features fill (001 adds the agent profile, the completion pass adds collector profiles), process start and steady-window measurement from `/proc`, and cgroup limits through `systemd-run --scope` or container flags, in `tools/bench/system.go` and `tools/bench/proc_linux.go`
-- [ ] T075 [US3] Implement the reports (data-model.md Benchmark report.version, Benchmark report.commit, Benchmark report.date, Benchmark report.profile, Benchmark report.results, Benchmark report.baseline) in `tools/bench/report.go`, and add the fixture `testdata/bench/baseline-faster.json`
-- [ ] T076 [US3] Wire `make bench`, `make bench-micro` and `make bench-system` with `BENCH_PROFILE`, `BENCH_REGRESSION` and `BENCH_BASELINE`, in `tools/bench/main.go` and `Makefile`
+- [X] T071 [P] [US3] Write `bench/budgets.yaml` with every constitution budget (data-model.md Budget.id, Budget.metric, Budget.comparator, Budget.value, Budget.unit, Budget.source, Budget.informational), including `agent.net_per_call` at 4096 B/s and `storage.bytes_per_call` as informational
+- [X] T072 [P] [US3] Write `bench/profiles/reference.yaml` (data-model.md Benchmark profile.name, Benchmark profile.hardware, Benchmark profile.collector_limits, Benchmark profile.rates, Benchmark profile.dataset) describing the hardware class of R-17 without vendor or model names
+- [X] T073 [US3] Implement micro benchmark runs (`go test -run '^$' -bench . -benchmem -count=6`), parsing with `x/perf/benchfmt` and comparison, in `tools/bench/micro.go` and `tools/bench/compare.go`
+- [X] T074 [US3] Implement the system benchmark framework: a profile registry that features fill (001 adds the agent profile, the completion pass adds collector profiles), process start and steady-window measurement from `/proc`, and cgroup limits through `systemd-run --scope` or container flags, in `tools/bench/system.go` and `tools/bench/proc_linux.go`
+- [X] T075 [US3] Implement the reports (data-model.md Benchmark report.version, Benchmark report.commit, Benchmark report.date, Benchmark report.profile, Benchmark report.results, Benchmark report.baseline) in `tools/bench/report.go`, and add the fixture `testdata/bench/baseline-faster.json`
+- [X] T076 [US3] Wire `make bench`, `make bench-micro` and `make bench-system` with `BENCH_PROFILE`, `BENCH_REGRESSION` and `BENCH_BASELINE`, in `tools/bench/main.go` and `Makefile`
 
 **Checkpoint**: Budgets and regressions are checked; features add their own profiles.
 
@@ -182,22 +182,22 @@ description: "Task list for the test strategy and documentation set (012)"
 
 ### Tests for User Story 4 (write first, see them fail)
 
-- [ ] T077 [P] [US4] Docs check tests over fixture trees: map coverage, page outside the map, heading sequence, code block count and info strings, byte-identical shell/PowerShell/YAML blocks, image and diagram references, `source_sha256` mismatch, broken links and anchors (same slug function as the site), banned words with `<!-- vocab-ok -->`, stub reporting and `STRICT_REQ=1` failure, in `tools/check/docs_test.go`
-- [ ] T078 [P] [US4] Docgen tests: configuration reference from struct tags (`yaml`, `default`, `reload`, `doc`, env var name), metrics, error codes, glossary from `docs/speckit/terminology.md`, missing catalog key fails, generated header line, in `tools/docgen/docgen_test.go`
-- [ ] T079 [P] [US4] Drift check tests: regenerate into a temporary directory and fail on any difference, in `tools/check/drift_test.go`
-- [ ] T080 [P] [US4] Site builder tests: navigation from `docs/map.yaml`, GFM tables, heading IDs, cross-language links, no `<script>` in output, Mermaid blocks replaced by inline SVG (with a stub renderer), in `tools/docsite/docsite_test.go`
-- [ ] T081 [P] [US4] Names check tests (FR-014): the authorship line `Benjamín Peker — https://peker.cloud` is required on `overview/what-is-aztarn.md` in both languages; when `AZTARN_DENYLIST` points to a file outside the repository, every listed name found in tracked files fails with file and line only; a denylist path inside the working tree is refused, in `tools/check/names_test.go`
+- [X] T077 [P] [US4] Docs check tests over fixture trees: map coverage, page outside the map, heading sequence, code block count and info strings, byte-identical shell/PowerShell/YAML blocks, image and diagram references, `source_sha256` mismatch, broken links and anchors (same slug function as the site), banned words with `<!-- vocab-ok -->`, stub reporting and `STRICT_REQ=1` failure, in `tools/check/docs_test.go`
+- [X] T078 [P] [US4] Docgen tests: configuration reference from struct tags (`yaml`, `default`, `reload`, `doc`, env var name), metrics, error codes, glossary from `docs/speckit/terminology.md`, missing catalog key fails, generated header line, in `tools/docgen/docgen_test.go`
+- [X] T079 [P] [US4] Drift check tests: regenerate into a temporary directory and fail on any difference, in `tools/check/drift_test.go`
+- [X] T080 [P] [US4] Site builder tests: navigation from `docs/map.yaml`, GFM tables, heading IDs, cross-language links, no `<script>` in output, Mermaid blocks replaced by inline SVG (with a stub renderer), in `tools/docsite/docsite_test.go`
+- [X] T081 [P] [US4] Names check tests (FR-014): the authorship line `Benjamín Peker — https://peker.cloud` is required on `overview/what-is-aztarn.md` in both languages; when `AZTARN_DENYLIST` points to a file outside the repository, every listed name found in tracked files fails with file and line only; a denylist path inside the working tree is refused, in `tools/check/names_test.go`
 
 ### Implementation for User Story 4
 
-- [ ] T082 [US4] Write `docs/map.yaml` with all 13 sections of spec FR-010 and their pages (data-model.md Documentation page.path, Documentation page.section), and create every page under `docs/en/` and `docs/es/` with front matter (data-model.md Documentation page.lang, Documentation page.title, Documentation page.generated, Documentation page.source_sha256) and `status: stub` where the feature is not built yet, per [contracts/docs-conventions.md](./contracts/docs-conventions.md)
-- [ ] T083 [US4] Implement the `docs` sub-check and `make docs-translated PAGE=<path>` (data-model.md Documentation page.quickstart_steps parsed for later use by T096), in `tools/check/docs.go` and `tools/check/translated.go`
-- [ ] T084 [US4] Implement `tools/docgen` with the configuration, metrics, error-code and glossary generators (the API generator waits for 004, T097) and wire `make docs-gen`, in `tools/docgen/main.go`, `tools/docgen/config.go`, `tools/docgen/metrics.go`, `tools/docgen/errors.go`, `tools/docgen/glossary.go`
-- [ ] T085 [US4] Implement the `drift` sub-check in `tools/check/drift.go`
-- [ ] T086 [US4] Implement the `names` sub-check in `tools/check/names.go`, and add the authorship line to the stub pages `docs/en/overview/what-is-aztarn.md` and `docs/es/overview/what-is-aztarn.md`
-- [ ] T087 [US4] Implement `tools/docsite` with goldmark and the Mermaid pre-rendering through a minimal headless browser launcher in `internal/testkit/browser/launch.go` (vendored, version-pinned `tools/docsite/vendor/mermaid.min.js`, MIT), producing `build/docs/` per the contract, and wire `make docs`, in `tools/docsite/main.go` and `tools/docsite/mermaid.go`
-- [ ] T088 [P] [US4] Write section 11 (Testing) completely in English and Spanish, because its tools exist after this pass: how to run each suite, prerequisites and `make doctor`, golden corpus and `golden-add`, anonymization, fuzzing, benchmarks and the reference hardware, reading the reports, in `docs/en/testing/*.md` and `docs/es/testing/*.md`
-- [ ] T089 [P] [US4] Write the parts of section 12 (Development and release) that exist after this pass, in both languages: repository layout, coding standards, Conventional Commits and hooks, the Spec Kit workflow, translations and catalogs, SPDX headers and accepted licenses, in `docs/en/development/*.md` and `docs/es/development/*.md`
+- [X] T082 [US4] Write `docs/map.yaml` with all 13 sections of spec FR-010 and their pages (data-model.md Documentation page.path, Documentation page.section), and create every page under `docs/en/` and `docs/es/` with front matter (data-model.md Documentation page.lang, Documentation page.title, Documentation page.generated, Documentation page.source_sha256) and `status: stub` where the feature is not built yet, per [contracts/docs-conventions.md](./contracts/docs-conventions.md)
+- [X] T083 [US4] Implement the `docs` sub-check and `make docs-translated PAGE=<path>` (data-model.md Documentation page.quickstart_steps parsed for later use by T096), in `tools/check/docs.go` and `tools/check/translated.go`
+- [X] T084 [US4] Implement `tools/docgen` with the configuration, metrics, error-code and glossary generators (the API generator waits for 004, T097) and wire `make docs-gen`, in `tools/docgen/main.go`, `tools/docgen/config.go`, `tools/docgen/metrics.go`, `tools/docgen/errors.go`, `tools/docgen/glossary.go`
+- [X] T085 [US4] Implement the `drift` sub-check in `tools/check/drift.go`
+- [X] T086 [US4] Implement the `names` sub-check in `tools/check/names.go`, and add the authorship line to the stub pages `docs/en/overview/what-is-aztarn.md` and `docs/es/overview/what-is-aztarn.md`
+- [X] T087 [US4] Implement `tools/docsite` with goldmark and the Mermaid pre-rendering through a minimal headless browser launcher in `internal/testkit/browser/launch.go` (vendored, version-pinned `tools/docsite/vendor/mermaid.min.js`, MIT), producing `build/docs/` per the contract, and wire `make docs`, in `tools/docsite/main.go` and `tools/docsite/mermaid.go`
+- [X] T088 [P] [US4] Write section 11 (Testing) completely in English and Spanish, because its tools exist after this pass: how to run each suite, prerequisites and `make doctor`, golden corpus and `golden-add`, anonymization, fuzzing, benchmarks and the reference hardware, reading the reports, in `docs/en/testing/*.md` and `docs/es/testing/*.md`
+- [X] T089 [P] [US4] Write the parts of section 12 (Development and release) that exist after this pass, in both languages: repository layout, coding standards, Conventional Commits and hooks, the Spec Kit workflow, translations and catalogs, SPDX headers and accepted licenses, in `docs/en/development/*.md` and `docs/es/development/*.md`
 
 **Checkpoint**: Foundation pass complete. Feature 001 can start: it adds its stages, profiles, catalogs, error codes and docs to what exists here.
 

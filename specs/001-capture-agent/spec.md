@@ -2,7 +2,7 @@
 
 **Feature Branch**: `001-capture-agent`
 **Created**: 2026-12-19
-**Status**: Draft
+**Status**: Implementing
 **Input**: A capture agent for Linux telephony nodes that sees SIP, follows the RTP flows announced in SDP, counts and measures them per direction, parses RTCP, and sends compact batches to the collector over an outbound-only encrypted connection, with a near-zero footprint on the host.
 
 ## Context

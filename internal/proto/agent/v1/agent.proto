@@ -1,0 +1,485 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Agent ↔ collector protocol, version 1 (spec 001,
+// contracts/agent-protocol.md). Frames travel over TLS 1.3 as a uint32
+// big-endian length followed by one encoded Frame (at most 4 MiB).
+//
+// Values that are not known are absent (proto3 optional), never 0
+// (constitution Principle I). Regenerate the Go code with `make proto`.
+syntax = "proto3";
+
+package aztarn.agent.v1;
+
+option go_package = "github.com/peker-cloud/aztarn/internal/proto/agent/v1;agentv1";
+
+// Frame is the only top-level message. Unknown cases are counted and
+// ignored, except inside Instruction, which is a closed set.
+message Frame {
+  oneof msg {
+    Hello hello = 1;
+    HelloAck hello_ack = 2;
+    ClockProbe clock_probe = 3;
+    ClockReply clock_reply = 4;
+    BatchEnvelope batch = 5;
+    Ack ack = 6;
+    Instruction instruction = 7;
+    InstructionResult instruction_result = 8;
+    MediaChunk media_chunk = 9;
+    EnrollRequest enroll_request = 10;
+    EnrollOK enroll_ok = 11;
+    RenewRequest renew_request = 12;
+    RenewOK renew_ok = 13;
+    Reject reject = 14;
+    Ping ping = 15;
+    Pong pong = 16;
+  }
+}
+
+// ---- Enrollment (ALPN aztarn-enroll/1) ----
+
+message EnrollRequest {
+  bytes token_id = 1;
+  bytes secret = 2; // never logged
+  bytes csr_der = 3;
+  string hostname = 4;
+  string agent_version = 5;
+}
+
+message EnrollOK {
+  string node_id = 1;
+  bytes certificate_der = 2;
+  repeated bytes ca_chain_der = 3;
+}
+
+message RenewRequest {
+  bytes csr_der = 1;
+}
+
+message RenewOK {
+  bytes certificate_der = 1;
+}
+
+// Reject ends an enrollment or a session; code is an AZ-NNNN identifier.
+message Reject {
+  string code = 1;
+  string message = 2;
+}
+
+// ---- Session (ALPN aztarn-agent/1) ----
+
+message Capabilities {
+  bool capture = 1;
+  bool live = 2;
+}
+
+message Hello {
+  string node_id = 1;
+  string boot_id = 2;
+  string agent_version = 3;
+  repeated uint32 protocol_versions = 4;
+  optional uint64 last_acked_seq_known = 5;
+  Capabilities capabilities = 6;
+}
+
+message HelloAck {
+  uint32 protocol_version = 1;
+  int64 server_time_ns = 2;
+  uint64 resume_from_seq = 3;
+}
+
+message ClockProbe {
+  uint32 id = 1;
+  int64 t1_ns = 2;
+}
+
+message ClockReply {
+  uint32 id = 1;
+  int64 t1_ns = 2;
+  int64 t2_ns = 3;
+  int64 t3_ns = 4;
+}
+
+message Ack {
+  uint64 up_to_seq = 1;
+}
+
+message Ping {
+  int64 sent_ns = 1;
+}
+
+message Pong {
+  int64 sent_ns = 1;
+}
+
+// ---- Batches ----
+
+enum Codec {
+  CODEC_UNSPECIFIED = 0;
+  CODEC_ZSTD = 1;
+}
+
+message BatchEnvelope {
+  uint64 seq = 1;
+  Codec codec = 2;
+  uint32 uncompressed_size = 3;
+  bytes data = 4; // an encoded Batch, compressed with codec
+}
+
+message Batch {
+  string agent_id = 1;
+  string boot_id = 2;
+  uint64 seq = 3;
+  int64 window_start_ns = 4;
+  int64 window_end_ns = 5;
+  repeated SipMessage sip_messages = 6;
+  repeated FlowSnapshot flow_snapshots = 7;
+  repeated Fingerprint fingerprints = 8;
+  repeated DialogClose dialog_closes = 9;
+  repeated RtcpReport rtcp_reports = 10;
+  repeated NonInviteRow non_invite_summary = 11;
+  repeated DropRecord drops = 12;
+  optional ClockStatus clock = 13;
+  optional AgentMetrics metrics = 14;
+}
+
+enum Transport {
+  TRANSPORT_UNSPECIFIED = 0;
+  TRANSPORT_UDP = 1;
+  TRANSPORT_TCP = 2;
+  TRANSPORT_WS = 3;
+}
+
+// Endpoint is an IP address (4 or 16 bytes) and a port.
+message Endpoint {
+  bytes ip = 1;
+  uint32 port = 2;
+}
+
+// FlowKey is the UDP 5-tuple of a media flow.
+message FlowKey {
+  Endpoint src = 1;
+  Endpoint dst = 2;
+}
+
+message SipMessage {
+  bytes raw = 1; // always complete
+  int64 ts_ns = 2;
+  Endpoint src = 3;
+  Endpoint dst = 4;
+  Transport transport = 5;
+  string interface = 6;
+  bytes call_id = 7;
+  optional string method = 8;
+  optional uint32 status = 9;
+  optional uint32 cseq_num = 10;
+  optional string cseq_method = 11;
+  bytes from_uri = 12;
+  bytes from_tag = 13;
+  bytes to_uri = 14;
+  bytes to_tag = 15;
+  bytes via_branch = 16;
+  bytes contact = 17;
+  bytes user_agent = 18;
+  bytes reason = 19;
+  map<string, bytes> custom_headers = 20;
+  // Names of extracted fields that were truncated; re-extract them from raw.
+  repeated string truncated_fields = 21;
+}
+
+enum Direction {
+  DIRECTION_UNSPECIFIED = 0;
+  DIRECTION_OFFERER_TO_ANSWERER = 1;
+  DIRECTION_ANSWERER_TO_OFFERER = 2;
+}
+
+enum SdpOrigin {
+  SDP_ORIGIN_UNSPECIFIED = 0;
+  SDP_ORIGIN_OFFER = 1;
+  SDP_ORIGIN_ANSWER = 2;
+  SDP_ORIGIN_REINVITE = 3;
+  SDP_ORIGIN_UPDATE = 4;
+  SDP_ORIGIN_CANDIDATE_PROMOTED = 5;
+}
+
+message AddressMismatch {
+  Endpoint announced = 1;
+  Endpoint observed = 2;
+}
+
+message SilencePeriod {
+  int64 start_ns = 1;
+  int64 length_ns = 2;
+}
+
+// RtpStats are cumulative since the flow began (data-model.md).
+message RtpStats {
+  uint64 packets = 1;
+  uint64 bytes = 2;
+  int64 first_at_ns = 3;
+  int64 last_at_ns = 4;
+  uint32 ssrc = 5;
+  uint32 payload_type = 6;
+  uint32 payload_type_changes = 7;
+  uint64 ext_highest_seq = 8;
+  uint64 base_seq = 9;
+  uint64 expected = 10;
+  uint64 received = 11;
+  uint64 lost = 12;
+  uint64 duplicates = 13;
+  uint64 out_of_order = 14;
+  uint64 max_burst_loss = 15;
+  optional uint32 jitter_ts = 16; // RTP timestamp units; absent without a clock rate
+  optional double jitter_ms = 17;
+  uint32 clock_rate = 18; // 0 when unknown
+  uint64 silence_count = 19;
+  int64 silence_total_ns = 20;
+  int64 silence_longest_ns = 21;
+  repeated SilencePeriod silence_recent = 22;
+}
+
+message SsrcEntry {
+  uint32 ssrc = 1;
+  int64 first_seen_ns = 2;
+  uint64 packets = 3;
+}
+
+message RtcpCounters {
+  uint64 sr = 1;
+  uint64 rr = 2;
+  uint64 sdes = 3;
+  uint64 bye = 4;
+  uint64 xr = 5;
+}
+
+message FlowSnapshot {
+  FlowKey key = 1;
+  bytes call_id = 2;
+  uint32 media_index = 3;
+  Direction direction = 4;
+  SdpOrigin sdp_origin = 5;
+  optional AddressMismatch sdp_address_mismatch = 6;
+  RtpStats stats = 7;
+  repeated SsrcEntry ssrc_history = 8;
+  uint64 ssrc_history_overflow = 9;
+  RtcpCounters rtcp = 10;
+}
+
+message Fingerprint {
+  FlowKey key = 1;
+  uint32 first_seq = 2;
+  uint32 first_timestamp = 3;
+  repeated fixed64 hashes = 4; // FNV-1a 64 of each payload
+  bool complete = 5;
+}
+
+enum CloseReason {
+  CLOSE_REASON_UNSPECIFIED = 0;
+  CLOSE_REASON_BYE = 1;
+  CLOSE_REASON_CANCEL = 2;
+  CLOSE_REASON_REJECTED = 3;
+  CLOSE_REASON_TIMEOUT_NO_MEDIA = 4;
+  CLOSE_REASON_TIMEOUT_SESSION_TIMER = 5;
+  CLOSE_REASON_TIMEOUT_MAX_DURATION = 6;
+  CLOSE_REASON_TIMEOUT_UNANSWERED = 7;
+  CLOSE_REASON_EVICTED = 8;
+  CLOSE_REASON_SHUTDOWN = 9;
+}
+
+message DialogClose {
+  bytes call_id = 1;
+  bytes from_tag = 2;
+  bytes to_tag = 3;
+  CloseReason close_reason = 4;
+  int64 closed_at_ns = 5;
+  int64 created_at_ns = 6;
+  optional int64 answered_at_ns = 7;
+  repeated FlowSnapshot flows = 8;
+}
+
+message RtcpReportBlock {
+  uint32 ssrc = 1;
+  uint32 fraction_lost = 2;
+  int32 cumulative_lost = 3;
+  uint32 highest_seq = 4;
+  uint32 jitter = 5;
+  uint32 lsr = 6;
+  uint32 dlsr = 7;
+}
+
+message RtcpSenderInfo {
+  uint64 ntp_timestamp = 1;
+  uint32 rtp_timestamp = 2;
+  uint32 packet_count = 3;
+  uint32 octet_count = 4;
+}
+
+// RtcpVoipMetrics is the RFC 3611 block type 7.
+message RtcpVoipMetrics {
+  uint32 ssrc = 1;
+  uint32 loss_rate = 2;
+  uint32 discard_rate = 3;
+  uint32 burst_density = 4;
+  uint32 gap_density = 5;
+  uint32 burst_duration = 6;
+  uint32 gap_duration = 7;
+  uint32 round_trip_delay = 8;
+  uint32 end_system_delay = 9;
+  uint32 signal_level = 10;
+  uint32 noise_level = 11;
+  uint32 rerl = 12;
+  uint32 gmin = 13;
+  uint32 r_factor = 14;
+  uint32 ext_r_factor = 15;
+  uint32 mos_lq = 16;
+  uint32 mos_cq = 17;
+  uint32 rx_config = 18;
+  uint32 jb_nominal = 19;
+  uint32 jb_maximum = 20;
+  uint32 jb_abs_max = 21;
+}
+
+message RtcpPacket {
+  uint32 type = 1; // 200 SR, 201 RR, 202 SDES, 203 BYE, 207 XR
+  uint32 ssrc = 2;
+  optional RtcpSenderInfo sender = 3;
+  repeated RtcpReportBlock reports = 4;
+  optional string cname = 5;
+  repeated uint32 bye_ssrcs = 6;
+  repeated RtcpVoipMetrics voip_metrics = 7;
+}
+
+message RtcpReport {
+  int64 ts_ns = 1;
+  Endpoint src = 2;
+  Endpoint dst = 3;
+  optional FlowKey flow = 4;
+  bytes call_id = 5;
+  repeated RtcpPacket packets = 6;
+  bytes raw = 7; // up to 1,500 bytes
+  bool encrypted = 8;
+}
+
+message NonInviteRow {
+  bytes source_ip = 1;
+  string method_or_class = 2; // method, 1xx..6xx, or "other"
+  Transport transport = 3;
+  uint64 count = 4;
+  int64 first_at_ns = 5;
+  int64 last_at_ns = 6;
+}
+
+message DropRecord {
+  string reason = 1;
+  string kind = 2;
+  uint64 count = 3;
+  int64 window_start_ns = 4;
+  int64 window_end_ns = 5;
+}
+
+message ClockStep {
+  int64 at_ns = 1;
+  int64 size_ns = 2;
+}
+
+message ClockStatus {
+  optional bool synchronized = 1;
+  optional int64 estimated_error_us = 2;
+  optional int64 max_error_us = 3;
+  optional int64 kernel_offset_us = 4;
+  optional int64 collector_offset_ns = 5;
+  optional int64 round_trip_ns = 6;
+  optional int64 probe_at_ns = 7;
+  repeated ClockStep steps = 8;
+}
+
+message Label {
+  string name = 1;
+  string value = 2;
+}
+
+message Metric {
+  string name = 1; // without the aztarn_agent_ prefix
+  repeated Label labels = 2;
+  double value = 3;
+}
+
+message AgentMetrics {
+  int64 at_ns = 1;
+  repeated Metric counters = 2;
+  repeated Metric gauges = 3;
+}
+
+// ---- Instructions (closed set, FR-022) ----
+
+message CaptureCriteria {
+  repeated string numbers = 1; // normalized by the collector
+  repeated Endpoint endpoints = 2;
+}
+
+message StartCapture {
+  string id = 1;
+  oneof target {
+    bytes call_id = 2;
+    CaptureCriteria criteria = 3;
+  }
+  int64 max_duration_ns = 4;
+  uint64 max_bytes = 5;
+}
+
+message StopCapture {
+  string id = 1;
+}
+
+message StartLiveForward {
+  string id = 1;
+  bytes call_id = 2;
+  int64 max_duration_ns = 3;
+  uint64 max_bytes = 4;
+}
+
+message StopLiveForward {
+  string id = 1;
+}
+
+// Instruction carries exactly one of the four types. An empty kind (an
+// unknown type from a newer collector) is refused with AZ-1035.
+message Instruction {
+  oneof kind {
+    StartCapture start_capture = 1;
+    StopCapture stop_capture = 2;
+    StartLiveForward start_live_forward = 3;
+    StopLiveForward stop_live_forward = 4;
+  }
+}
+
+enum InstructionStatus {
+  INSTRUCTION_STATUS_UNSPECIFIED = 0;
+  INSTRUCTION_STATUS_ACCEPTED = 1;
+  INSTRUCTION_STATUS_REFUSED = 2;
+  INSTRUCTION_STATUS_ENDED = 3;
+}
+
+message InstructionResult {
+  string id = 1;
+  InstructionStatus status = 2;
+  string code = 3; // AZ-1031..AZ-1035 when refused
+  int64 effective_duration_ns = 4;
+  uint64 effective_bytes = 5;
+  string end_reason = 6; // stop, duration, bytes, call_end, connection_lost
+  uint64 bytes_used = 7;
+}
+
+message MediaPacket {
+  int64 ts_ns = 1;
+  Endpoint src = 2;
+  Endpoint dst = 3;
+  bytes raw = 4;
+}
+
+// MediaChunk carries live forward packets, at most 64 KiB, outside the
+// batch queue.
+message MediaChunk {
+  string instruction_id = 1;
+  repeated MediaPacket packets = 2;
+}

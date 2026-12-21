@@ -1,0 +1,128 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The documentation map: the 13 sections of spec 012 FR-010 and their
+# pages. Navigation and `make check` (docs) read it; every page listed
+# here exists in docs/en and docs/es, and no other page exists.
+schema: 1
+sections:
+  - id: 1
+    slug: overview
+    title: {en: Overview, es: Descripción general}
+    pages:
+      - overview/what-is-aztarn.md
+      - overview/architecture.md
+      - overview/data-flow.md
+  - id: 2
+    slug: concepts
+    title: {en: Concepts, es: Conceptos}
+    pages:
+      - concepts/calls-legs-hops.md
+      - concepts/clocks-and-ordering.md
+      - concepts/quality.md
+      - concepts/analysis.md
+      - concepts/correlation.md
+      - concepts/aggregates.md
+  - id: 3
+    slug: quickstart
+    title: {en: Quick start, es: Inicio rápido}
+    pages:
+      - quickstart/index.md
+  - id: 4
+    slug: installation
+    title: {en: Installation, es: Instalación}
+    pages:
+      - installation/server.md
+      - installation/agent.md
+      - installation/heplify.md
+      - installation/standalone.md
+  - id: 5
+    slug: reference
+    title: {en: Configuration reference, es: Referencia de configuración}
+    pages:
+      - {path: reference/configuration.md, generated: docgen:config}
+      - {path: reference/metrics.md, generated: docgen:metrics}
+      - {path: reference/error-codes.md, generated: docgen:errors}
+      - {path: reference/api.md, generated: docgen:api}
+  - id: 6
+    slug: user-guide
+    title: {en: User guide, es: Guía de uso}
+    pages:
+      - user-guide/screens.md
+      - user-guide/search.md
+      - user-guide/deep-search.md
+      - user-guide/call-detail.md
+      - user-guide/exports.md
+      - user-guide/capture-and-audio.md
+  - id: 7
+    slug: administration
+    title: {en: Administration, es: Administración}
+    pages:
+      - administration/users-and-roles.md
+      - administration/sso-and-tokens.md
+      - administration/nodes.md
+      - administration/trunks.md
+      - administration/correlation-settings.md
+      - administration/retention.md
+      - administration/alerts.md
+  - id: 8
+    slug: operations
+    title: {en: Operations, es: Operación}
+    pages:
+      - operations/monitoring.md
+      - operations/dashboards.md
+      - operations/capacity.md
+      - operations/database-tuning.md
+      - operations/backup-and-restore.md
+      - operations/upgrade.md
+      - operations/troubleshooting.md
+  - id: 9
+    slug: security
+    title: {en: Security, es: Seguridad}
+    pages:
+      - security/threat-model.md
+      - security/hardening.md
+      - security/firewall.md
+      - security/reduction-mode.md
+      - security/audit-log.md
+      - security/vulnerabilities.md
+  - id: 10
+    slug: integrations
+    title: {en: Integrations, es: Integraciones}
+    pages:
+      - integrations/hep-sources.md
+      - integrations/homer.md
+      - integrations/prometheus-grafana.md
+      - integrations/alerting.md
+      - integrations/correlation-sources.md
+      - integrations/api-guide.md
+  - id: 11
+    slug: testing
+    title: {en: Testing, es: Pruebas}
+    pages:
+      - testing/running-tests.md
+      - testing/prerequisites.md
+      - testing/golden-corpus.md
+      - testing/anonymization.md
+      - testing/replay-and-synthetic-traffic.md
+      - testing/fuzzing.md
+      - testing/benchmarks.md
+      - testing/reports.md
+  - id: 12
+    slug: development
+    title: {en: Development and release, es: Desarrollo y publicación}
+    pages:
+      - development/repository-layout.md
+      - development/coding-standards.md
+      - development/commits-and-hooks.md
+      - development/spec-kit.md
+      - development/translations.md
+      - development/licensing.md
+      - development/versioning.md
+      - development/release.md
+  - id: 13
+    slug: glossary
+    title: {en: Glossary and FAQ, es: Glosario y preguntas frecuentes}
+    pages:
+      - {path: glossary/index.md, generated: docgen:glossary}
+      - glossary/faq.md

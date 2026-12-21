@@ -28,11 +28,11 @@ description: "Task list for the capture agent (001)"
 
 **Purpose**: Dependencies, package skeletons and the protocol definition.
 
-- [ ] T001 Add `golang.org/x/sys`, `golang.org/x/net`, `google.golang.org/protobuf` and `github.com/klauspost/compress` to `go.mod` with pinned versions, and record their licenses in the license allowlist checked by `make check` (research.md R-19)
-- [ ] T002 [P] Pin `github.com/bufbuild/buf` and `google.golang.org/protobuf/cmd/protoc-gen-go` in `tools/devtools/go.mod`, and add a `make proto` target that regenerates `internal/proto/agent/v1/*.pb.go` and fails `make check` on drift (Makefile)
-- [ ] T003 [P] Create package skeletons with SPDX headers and package docs, as listed in the plan's Source Code tree: `internal/capture/{source.go,afpacket,filter}`, `internal/{sip,sdp,stream,rtp,rtcp}`, `internal/agent/{config,pipeline,dialog,flow,summary,batch,transport,enroll,clocksync,instr,hepout,status,privs,metrics,ratelog}`. Add the `//aztarn:parser` marker to `sip`, `sdp`, `stream`, `rtp`, `rtcp`, `capture/filter` and `agent/transport`
-- [ ] T004 Write `internal/proto/agent/v1/agent.proto` with every message of [contracts/agent-protocol.md](./contracts/agent-protocol.md) (Frame oneof, Hello, HelloAck, ClockProbe, ClockReply, BatchEnvelope, Batch and its parts, Ack, the four instructions, InstructionResult, MediaChunk, EnrollRequest, EnrollOK, RenewRequest, RenewOK, Reject, Ping, Pong). Unknown values are `optional` fields. Generate the Go code with `make proto`
-- [ ] T005 [P] Register the agent error codes AZ-1001 to AZ-1061 from [contracts/cli.md](./contracts/cli.md) in `internal/errcode/agent.go`, with English and Spanish message keys in the catalogs
+- [X] T001 Add `golang.org/x/sys`, `golang.org/x/net`, `google.golang.org/protobuf` and `github.com/klauspost/compress` to `go.mod` with pinned versions, and record their licenses in the license allowlist checked by `make check` (research.md R-19)
+- [X] T002 [P] Pin `github.com/bufbuild/buf` and `google.golang.org/protobuf/cmd/protoc-gen-go` in `tools/devtools/go.mod`, and add a `make proto` target that regenerates `internal/proto/agent/v1/*.pb.go` and fails `make check` on drift (Makefile)
+- [X] T003 [P] Create package skeletons with SPDX headers and package docs, as listed in the plan's Source Code tree: `internal/capture/{source.go,afpacket,filter}`, `internal/{sip,sdp,stream,rtp,rtcp}`, `internal/agent/{config,pipeline,dialog,flow,summary,batch,transport,enroll,clocksync,instr,hepout,status,privs,metrics,ratelog}`. Add the `//aztarn:parser` marker to `sip`, `sdp`, `stream`, `rtp`, `rtcp`, `capture/filter` and `agent/transport`
+- [X] T004 Write `internal/proto/agent/v1/agent.proto` with every message of [contracts/agent-protocol.md](./contracts/agent-protocol.md) (Frame oneof, Hello, HelloAck, ClockProbe, ClockReply, BatchEnvelope, Batch and its parts, Ack, the four instructions, InstructionResult, MediaChunk, EnrollRequest, EnrollOK, RenewRequest, RenewOK, Reject, Ping, Pong). Unknown values are `optional` fields. Generate the Go code with `make proto`
+- [X] T005 [P] Register the agent error codes AZ-1001 to AZ-1061 from [contracts/cli.md](./contracts/cli.md) in `internal/errcode/agent.go`, with English and Spanish message keys in the catalogs
 
 ---
 
@@ -44,28 +44,28 @@ description: "Task list for the capture agent (001)"
 
 ### Tests for the foundation (write first, see them fail)
 
-- [ ] T006 [P] Configuration tests: defaults, unknown key rejection, `AZTARN_AGENT_*` overrides, every validation rule of [contracts/configuration.md](./contracts/configuration.md), and the `reload` tag on every key, in `internal/agent/config/config_test.go`
-- [ ] T007 [P] Rate-limited log handler tests (10 per key per minute, summary line with suppressed count, fake clock) in `internal/agent/ratelog/ratelog_test.go`
-- [ ] T008 [P] Metrics registry tests: fixed names and labels from [contracts/metrics.md](./contracts/metrics.md), no allocation on increment, in `internal/agent/metrics/metrics_test.go`
-- [ ] T009 [P] pcapng `PacketSource` tests: kernel timestamps preserved, link type reported, in `internal/capture/source_test.go`
-- [ ] T010 [P] SIP parser tests: start line, header index, compact forms, folded headers, `Content-Length`, the limits from research.md R-05, and field extraction for FR-007 (method or status, Call-ID, From/To URI and tag, CSeq, Via branch, Contact, User-Agent, Reason, Session-Expires, custom headers), in `internal/sip/parser_test.go`
-- [ ] T011 [P] `FuzzSIP` with seeds pulled from the golden corpus, in `internal/sip/fuzz_test.go`
-- [ ] T012 [P] SDP parser tests: `c=`, `m=`, `a=rtpmap`, direction attributes, `a=rtcp`, `a=rtcp-mux`, `a=crypto` and `a=fingerprint`, the limits of 16 media sections and 64 attributes, in `internal/sdp/parser_test.go`
-- [ ] T013 [P] `FuzzSDP` in `internal/sdp/fuzz_test.go`
-- [ ] T014 [P] RTP header parser tests (version, CC, X, extension length, marker, payload type) in `internal/rtp/header_test.go`, and `FuzzRTPHeader` in `internal/rtp/fuzz_test.go`
-- [ ] T015 [P] RTCP compound packet tests (SR, RR report blocks, SDES CNAME only, BYE, XR VoIP Metrics block type 7, 1,500-byte bound, SRTCP marked encrypted) in `internal/rtcp/parser_test.go`, and `FuzzRTCP` in `internal/rtcp/fuzz_test.go`
+- [X] T006 [P] Configuration tests: defaults, unknown key rejection, `AZTARN_AGENT_*` overrides, every validation rule of [contracts/configuration.md](./contracts/configuration.md), and the `reload` tag on every key, in `internal/agent/config/config_test.go`
+- [X] T007 [P] Rate-limited log handler tests (10 per key per minute, summary line with suppressed count, fake clock) in `internal/agent/ratelog/ratelog_test.go`
+- [X] T008 [P] Metrics registry tests: fixed names and labels from [contracts/metrics.md](./contracts/metrics.md), no allocation on increment, in `internal/agent/metrics/metrics_test.go`
+- [X] T009 [P] pcapng `PacketSource` tests: kernel timestamps preserved, link type reported, in `internal/capture/source_test.go`
+- [X] T010 [P] SIP parser tests: start line, header index, compact forms, folded headers, `Content-Length`, the limits from research.md R-05, and field extraction for FR-007 (method or status, Call-ID, From/To URI and tag, CSeq, Via branch, Contact, User-Agent, Reason, Session-Expires, custom headers), in `internal/sip/parser_test.go`
+- [X] T011 [P] `FuzzSIP` with seeds pulled from the golden corpus, in `internal/sip/fuzz_test.go`
+- [X] T012 [P] SDP parser tests: `c=`, `m=`, `a=rtpmap`, direction attributes, `a=rtcp`, `a=rtcp-mux`, `a=crypto` and `a=fingerprint`, the limits of 16 media sections and 64 attributes, in `internal/sdp/parser_test.go`
+- [X] T013 [P] `FuzzSDP` in `internal/sdp/fuzz_test.go`
+- [X] T014 [P] RTP header parser tests (version, CC, X, extension length, marker, payload type) in `internal/rtp/header_test.go`, and `FuzzRTPHeader` in `internal/rtp/fuzz_test.go`
+- [X] T015 [P] RTCP compound packet tests (SR, RR report blocks, SDES CNAME only, BYE, XR VoIP Metrics block type 7, 1,500-byte bound, SRTCP marked encrypted) in `internal/rtcp/parser_test.go`, and `FuzzRTCP` in `internal/rtcp/fuzz_test.go`
 
 ### Implementation
 
-- [ ] T016 Implement the configuration structs with `yaml`, `default`, `reload` and `doc` tags for every key of [contracts/configuration.md](./contracts/configuration.md), plus environment overrides and validation, in `internal/agent/config/config.go` and `internal/agent/config/validate.go`
-- [ ] T017 [P] Implement the rate-limited `slog` handler in `internal/agent/ratelog/ratelog.go`
-- [ ] T018 [P] Implement the fixed counter and gauge registry, with the metric names and labels of [contracts/metrics.md](./contracts/metrics.md), in `internal/agent/metrics/metrics.go`
-- [ ] T019 [P] Define the `PacketSource` interface (block iteration, timestamp, link type, release) and the pcapng implementation over `internal/pcapio`, in `internal/capture/source.go` and `internal/capture/pcapng.go`
-- [ ] T020 [P] Implement the zero-copy SIP parser and header index in `internal/sip/parser.go` and `internal/sip/fields.go`
-- [ ] T021 [P] Implement the SDP parser, with clock rates from `a=rtpmap` and the RFC 3551 static table, in `internal/sdp/parser.go` and `internal/sdp/static_pt.go`
-- [ ] T022 [P] Implement the RTP header parser in `internal/rtp/header.go`
-- [ ] T023 [P] Implement the RTCP parser in `internal/rtcp/parser.go`
-- [ ] T024 Implement the `aztarn agent` command group (`run`, `enroll`, `status`, `--check-config`) with flags, catalog help strings and the exit codes of [contracts/cli.md](./contracts/cli.md), as stubs that later phases fill in, in `internal/cli/agent.go`. `--check-config` is complete here (exit 0 or 2 with key paths, AZ-1040 and AZ-1041)
+- [X] T016 Implement the configuration structs with `yaml`, `default`, `reload` and `doc` tags for every key of [contracts/configuration.md](./contracts/configuration.md), plus environment overrides and validation, in `internal/agent/config/config.go` and `internal/agent/config/validate.go`
+- [X] T017 [P] Implement the rate-limited `slog` handler in `internal/agent/ratelog/ratelog.go`
+- [X] T018 [P] Implement the fixed counter and gauge registry, with the metric names and labels of [contracts/metrics.md](./contracts/metrics.md), in `internal/agent/metrics/metrics.go`
+- [X] T019 [P] Define the `PacketSource` interface (block iteration, timestamp, link type, release) and the pcapng implementation over `internal/pcapio`, in `internal/capture/source.go` and `internal/capture/pcapng.go`
+- [X] T020 [P] Implement the zero-copy SIP parser and header index in `internal/sip/parser.go` and `internal/sip/fields.go`
+- [X] T021 [P] Implement the SDP parser, with clock rates from `a=rtpmap` and the RFC 3551 static table, in `internal/sdp/parser.go` and `internal/sdp/static_pt.go`
+- [X] T022 [P] Implement the RTP header parser in `internal/rtp/header.go`
+- [X] T023 [P] Implement the RTCP parser in `internal/rtcp/parser.go`
+- [X] T024 Implement the `aztarn agent` command group (`run`, `enroll`, `status`, `--check-config`) with flags, catalog help strings and the exit codes of [contracts/cli.md](./contracts/cli.md), as stubs that later phases fill in, in `internal/cli/agent.go`. `--check-config` is complete here (exit 0 or 2 with key paths, AZ-1040 and AZ-1041)
 
 **Checkpoint**: Configuration, logging, metrics, packet sources and parsers are ready. User story work can begin.
 
@@ -80,10 +80,10 @@ description: "Task list for the capture agent (001)"
 ### Tests for User Story 1 (write first, see them fail)
 
 - [ ] T025 [P] [US1] Filter tests: run the generated cBPF in `x/net/bpf.VM` over crafted packets (Ethernet, one VLAN tag, QinQ, no link header, IPv4 with options, IPv6, IPv4 and IPv6 fragments, SIP over UDP, TCP and WebSocket ports, RTP with CSRC and extensions, rtcp-mux, odd-port RTCP, STUN, DTLS, include and exclude rules, full-length set hits and misses). Compare each result with an independent reference function, in `internal/capture/filter/filter_test.go` and `internal/capture/filter/reference_test.go`
-- [ ] T026 [P] [US1] `FuzzFilterVsReference` in `internal/capture/filter/fuzz_test.go`
+- [ ] T026 [P] [US1] `FuzzFilterVsReference` in `internal/capture/filter/fuzz_test.go`; add the `//aztarn:parser` line to the package's `doc.go` in the same change
 - [ ] T027 [P] [US1] RTP stream statistics tests: RFC 3550 A.1 sequence handling with wraparound, probation and restarts, loss never negative, duplicates, out-of-order, maximum burst loss, jitter (RFC 3550 6.4.1) against an independent reference implementation in the test, unknown jitter without a clock rate, SSRC change segments, silence periods, in `internal/rtp/stats_test.go`
 - [ ] T028 [P] [US1] TCP reassembly and WebSocket tests: split and coalesced messages, out-of-order hold of 8, buffer and stream caps, resync on a start line, TLS records on SIP ports counted as `tls_record` and not parsed, HTTP upgrade skip, masked frames, in `internal/stream/tcp_test.go` and `internal/stream/websocket_test.go`
-- [ ] T029 [P] [US1] `FuzzTCPReassembly` and `FuzzWebSocket` in `internal/stream/fuzz_test.go`
+- [ ] T029 [P] [US1] `FuzzTCPReassembly` and `FuzzWebSocket` in `internal/stream/fuzz_test.go`; add the `//aztarn:parser` line to the package's `doc.go` in the same change
 - [ ] T030 [P] [US1] Dialog lifecycle tests with the fake clock: every transition and close reason of the state machine in [data-model.md](./data-model.md#dialog), the four timeouts with their defaults, eviction of the oldest idle dialog, refusal when none is idle, in `internal/agent/dialog/dialog_test.go`
 - [ ] T031 [P] [US1] Flow matching tests: offer and answer endpoints, re-INVITE and UPDATE updates by media index without duplicates, port 0 close, hold and resume direction history, NAT match by local port with `sdp_address_mismatch`, candidate promotion and expiry, flow eviction, in `internal/agent/flow/flow_test.go`
 - [ ] T032 [P] [US1] Fingerprint tests: N hashes over the payload, stable FNV-1a values, `first_seq` and `first_timestamp`, a partial fingerprint when the entry expires, no payload kept after hashing, in `internal/agent/flow/fingerprint_test.go`
@@ -136,7 +136,7 @@ description: "Task list for the capture agent (001)"
 - [ ] T060 [P] [US2] Token decoding and enrollment client tests against a stub with the 012 test PKI: valid token, expired (AZ-1010), used (AZ-1011), unknown (AZ-1012), CA pin mismatch (AZ-1014), files written 0600 in a 0700 directory, token errors retried no faster than once a minute, in `internal/agent/enroll/enroll_test.go`, and `FuzzToken` over the token decoder in `internal/agent/enroll/fuzz_test.go`
 - [ ] T061 [P] [US2] Renewal and revocation tests: renewal at two thirds of the lifetime with a new key, revoked certificate leads to idle with backoff and AZ-1013 logged once per step, in `internal/agent/enroll/renew_test.go` and `internal/agent/transport/reject_test.go`
 - [ ] T062 [P] [US2] Instruction tests: only the four types exist (the generated oneof checked against the table in [contracts/agent-protocol.md](./contracts/agent-protocol.md)); clamping to local maximums; refusal codes AZ-1031 to AZ-1035; both types disabled by default and refused with AZ-1031 until enabled; duration and byte limits enforced with the fake clock while the collector is unreachable; live forward ends when the connection drops, in `internal/agent/instr/instr_test.go`
-- [ ] T063 [P] [US2] `FuzzProtocolFrame` over collector-to-agent frames in `internal/agent/transport/fuzz_test.go`
+- [ ] T063 [P] [US2] `FuzzProtocolFrame` over collector-to-agent frames in `internal/agent/transport/fuzz_test.go`; add the `//aztarn:parser` line to the package's `doc.go` in the same change
 - [ ] T064 [P] [US2] Privilege tests in a user namespace: kernel version check (AZ-1001 below 3.2), capability sets reduced to `CAP_NET_RAW`, `NO_NEW_PRIVS` set, user switch when started as root, in `internal/agent/privs/privs_linux_test.go` (build tag `integration`)
 - [ ] T065 [US2] Integration test: enroll against a test collector, run, check that `/proc/net/{tcp,tcp6,udp,udp6,raw}` show no listening socket owned by the agent's socket inodes, and run a TCP and UDP connect scan of the namespace addresses that finds no port answered by the agent (SC-003), in `internal/agent/integration_security_test.go` (build tag `integration`)
 

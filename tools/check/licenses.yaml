@@ -66,7 +66,26 @@ modules:
   - path: github.com/hashicorp/golang-lru/v2 # module graph only, not compiled
     license: MPL-2.0
 
+  - path: github.com/yuin/goldmark # tools/docsite
+    license: MIT
+
+  # Capture agent (001): agent protocol and batch compression.
+  - path: google.golang.org/protobuf
+    license: BSD-3-Clause
+  - path: github.com/klauspost/compress # zstd; gzhttp is Apache-2.0, xxhash MIT
+    license: BSD-3-Clause AND Apache-2.0 AND MIT
+  - path: github.com/golang/protobuf # module graph only, via google.golang.org/protobuf
+    license: BSD-3-Clause
+  - path: github.com/google/go-cmp # test dependency of google.golang.org/protobuf
+    license: BSD-3-Clause
+
   # Go project modules.
+  - path: golang.org/x/net # cBPF assembler and VM (internal/capture/filter)
+    license: BSD-3-Clause
+  - path: golang.org/x/crypto # module graph only, via golang.org/x/net
+    license: BSD-3-Clause
+  - path: golang.org/x/term # module graph only, via golang.org/x/net
+    license: BSD-3-Clause
   - path: golang.org/x/sys # internal/testkit/netns, also via modernc.org/libc
     license: BSD-3-Clause
   - path: golang.org/x/text
