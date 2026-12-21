@@ -302,3 +302,50 @@ func fromYAML(n *yaml.Node) (Node, error) {
 		return nil, fmt.Errorf("golden: line %d: unsupported YAML node", n.Line)
 	}
 }
+
+// Parse reads canonical (or any plain) YAML into a Node tree.
+func Parse(in []byte) (Node, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(in, &doc); err != nil {
+		return nil, err
+	}
+	if doc.Kind == 0 {
+		return Null(), nil
+	}
+	if doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 {
+		return nil, errors.New("golden: expected one YAML document")
+	}
+	return fromYAML(doc.Content[0])
+}
+
+// Get returns the value of key, or nil.
+func (m *Map) Get(key string) Node {
+	for i, k := range m.keys {
+		if k == key {
+			return m.vals[i]
+		}
+	}
+	return nil
+}
+
+// Keys returns the keys in order.
+func (m *Map) Keys() []string { return append([]string(nil), m.keys...) }
+
+// Text returns the plain text of a scalar (unquoted), "" for nil, and the
+// canonical YAML of a map or list.
+func Text(n Node) string {
+	switch v := n.(type) {
+	case nil:
+		return ""
+	case scalar:
+		s := string(v)
+		if strings.HasPrefix(s, `"`) {
+			if u, err := strconv.Unquote(s); err == nil {
+				return u
+			}
+		}
+		return s
+	default:
+		return strings.TrimSuffix(string(Marshal(n)), "\n")
+	}
+}
