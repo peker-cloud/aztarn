@@ -37,6 +37,16 @@ func (f *Fake) Pending() int {
 	return len(f.heap)
 }
 
+// Next returns the deadline of the earliest active timer or ticker.
+func (f *Fake) Next() (time.Time, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.heap) == 0 {
+		return time.Time{}, false
+	}
+	return f.heap[0].when, true
+}
+
 // Advance moves time forward by d, firing every timer due on the way.
 func (f *Fake) Advance(d time.Duration) {
 	f.AdvanceTo(f.Now().Add(d))

@@ -150,3 +150,24 @@ func ParseFlags(env *Env, fs *flag.FlagSet, args []string) (int, bool) {
 		return Fail(env, errcode.Wrap(errcode.CLIUsage, err, fs.Name()), ExitUsage), false
 	}
 }
+
+// ParseArgs parses flags that may come before, between or after the
+// positional arguments, and returns the positional arguments. It stops
+// like ParseFlags after -h or on a usage error.
+func ParseArgs(env *Env, fs *flag.FlagSet, args []string) ([]string, int, bool) {
+	var pos []string
+	for {
+		if code, ok := ParseFlags(env, fs, args); !ok {
+			return nil, code, false
+		}
+		rest := fs.Args()
+		if len(rest) == 0 {
+			return pos, ExitOK, true
+		}
+		if rest[0] == "--" {
+			return append(pos, rest[1:]...), ExitOK, true
+		}
+		pos = append(pos, rest[0])
+		args = rest[1:]
+	}
+}
