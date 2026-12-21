@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Command aztarn is the single Aztarn binary.
+package main
+
+import (
+	"context"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/peker-cloud/aztarn/internal/cli"
+	"github.com/peker-cloud/aztarn/internal/i18n"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	env := &cli.Env{Stdout: os.Stdout, Stderr: os.Stderr, Loc: i18n.Default()}
+	code := cli.Main(ctx, env, os.Args[1:])
+	stop()
+	os.Exit(code)
+}

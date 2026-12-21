@@ -22,12 +22,13 @@ coverage.*
 *.db-shm
 *.pcap
 *.pcapng
-!testdata/golden/**/*.pcap
-!testdata/golden/**/*.pcapng
+!testdata/**/*.pcap
+!testdata/**/*.pcapng
 
 # Benchmark and fuzz artifacts
 /bench/reports/local/
 /testdata/fuzz/**/corpus-local/
+testdata/**/fuzz/**/corpus-local/
 
 # Editors and OS
 .idea/

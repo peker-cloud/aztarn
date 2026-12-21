@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Email addresses allowed anywhere in the repository and its history.
+# One extended regular expression per line; blank lines and lines starting
+# with '#' are ignored. Read by .githooks/pre-commit, .githooks/commit-msg
+# and `make check` (tools/check emails), so the list cannot drift.
+users\.noreply\.github\.com
+noreply@anthropic\.com
+@example\.(com|org|net)\b
+git@github\.com

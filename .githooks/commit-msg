@@ -18,7 +18,8 @@ if ! printf '%s' "$subject" | grep -Eq "^(($types)(\([a-z0-9._/-]+\))?!?: [^ ].*
   exit 1
 fi
 
-allowed='(users\.noreply\.github\.com|noreply@anthropic\.com|@example\.(com|org|net)\b)'
+allowed_file="$(git rev-parse --show-toplevel)/.githooks/allowed-emails"
+allowed="($(grep -Ev '^[[:space:]]*(#|$)' "$allowed_file" | paste -sd'|' -))"
 email_re='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
 found="$(grep -v '^#' "$msg_file" | grep -Eo "$email_re" | grep -Ev "$allowed" | sort -u || true)"
 if [ -n "$found" ]; then

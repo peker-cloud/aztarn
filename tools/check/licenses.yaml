@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# License of every module in the product's build list (`go list -m all`),
+# checked against constitution Principle XII by `make check` (licenses).
+# Use SPDX identifiers; "prefix/..." covers every module below prefix.
+# Add a module here, after reading its LICENSE file, in the same commit that
+# adds it to go.mod.
+
+modules:
+  - path: go.yaml.in/yaml/v3
+    license: MIT AND Apache-2.0

@@ -31,13 +31,13 @@ description: "Task list for the test strategy and documentation set (012)"
 
 **Purpose**: Module, binary entry point, Makefile skeleton, repository hygiene.
 
-- [ ] T001 Set `**Status**: Implementing` in `specs/012-quality-docs-testing/spec.md` (R-03) and record the three clarifications listed at the end of research.md: `git@github.com` in the FR-015 allowlist; FR-007 enforcement by specification status, strict for releases; the quick start test runs as `make test-quickstart`, outside the offline `make test`. Check that the `## Delivery Passes` section lists FR-001 (e2e part), FR-006 and FR-012 as completion-pass requirements
-- [ ] T002 Create `go.mod` with module path `github.com/peker-cloud/aztarn`, `go 1.27` and a `toolchain` line pinning the current stable patch release, and add the product dependencies from the plan's Technical Context (`go.yaml.in/yaml/v3`, `github.com/jackc/pgx/v5`, `modernc.org/sqlite`, `github.com/yuin/goldmark`, `github.com/chromedp/chromedp`, `golang.org/x/perf`, `golang.org/x/sys`) as they are first imported; record their licenses in `tools/check/licenses.yaml`
-- [ ] T003 [P] Create `tools/devtools/go.mod` (separate module) pinning govulncheck, staticcheck, golangci-lint and gofumpt, plus `tools/devtools/tools.go` with blank imports
-- [ ] T004 [P] Update `.gitignore` so the test fixtures can be committed: un-ignore `testdata/**/*.pcap` and `testdata/**/*.pcapng` (the anonymizer fixture lives in `testdata/anonymize/`), and ignore `testdata/**/fuzz/**/corpus-local/`. Keep the existing `*.key`/`*.crt`/`*.pem` rules, because the test PKI is generated at run time
-- [ ] T005 [P] Create `cmd/aztarn/main.go` and `internal/cli/root.go`: subcommand registry that features add to, common flags (`--help`, `--version`), errors printed as `AZ-NNNN` plus English text on stderr, and per-command exit codes
-- [ ] T006 Create the `Makefile` with every target and variable of [contracts/make-targets.md](./contracts/make-targets.md), each delegating to a Go program under `tools/` (targets whose tool does not exist yet print "not implemented" and exit 1), and with the output locations under `build/`
-- [ ] T007 [P] Move the email allowlist to `.githooks/allowed-emails` (regex lines: GitHub no-reply, `noreply@anthropic.com`, `@example.(com|org|net)`, `git@github.com`) and make `.githooks/pre-commit` and `.githooks/commit-msg` read it, so hooks and `make check` share one list (R-19). Do not change their behavior otherwise
+- [X] T001 Set `**Status**: Implementing` in `specs/012-quality-docs-testing/spec.md` (R-03) and record the three clarifications listed at the end of research.md: `git@github.com` in the FR-015 allowlist; FR-007 enforcement by specification status, strict for releases; the quick start test runs as `make test-quickstart`, outside the offline `make test`. Check that the `## Delivery Passes` section lists FR-001 (e2e part), FR-006 and FR-012 as completion-pass requirements
+- [X] T002 Create `go.mod` with module path `github.com/peker-cloud/aztarn`, `go 1.27` and a `toolchain` line pinning the current stable patch release, and add the product dependencies from the plan's Technical Context (`go.yaml.in/yaml/v3`, `github.com/jackc/pgx/v5`, `modernc.org/sqlite`, `github.com/yuin/goldmark`, `github.com/chromedp/chromedp`, `golang.org/x/perf`, `golang.org/x/sys`) as they are first imported; record their licenses in `tools/check/licenses.yaml`
+- [X] T003 [P] Create `tools/devtools/go.mod` (separate module) pinning govulncheck, staticcheck, golangci-lint and gofumpt, plus `tools/devtools/tools.go` with blank imports
+- [X] T004 [P] Update `.gitignore` so the test fixtures can be committed: un-ignore `testdata/**/*.pcap` and `testdata/**/*.pcapng` (the anonymizer fixture lives in `testdata/anonymize/`), and ignore `testdata/**/fuzz/**/corpus-local/`. Keep the existing `*.key`/`*.crt`/`*.pem` rules, because the test PKI is generated at run time
+- [X] T005 [P] Create `cmd/aztarn/main.go` and `internal/cli/root.go`: subcommand registry that features add to, common flags (`--help`, `--version`), errors printed as `AZ-NNNN` plus English text on stderr, and per-command exit codes
+- [X] T006 Create the `Makefile` with every target and variable of [contracts/make-targets.md](./contracts/make-targets.md), each delegating to a Go program under `tools/` (targets whose tool does not exist yet print "not implemented" and exit 1), and with the output locations under `build/`
+- [X] T007 [P] Move the email allowlist to `.githooks/allowed-emails` (regex lines: GitHub no-reply, `noreply@anthropic.com`, `@example.(com|org|net)`, `git@github.com`) and make `.githooks/pre-commit` and `.githooks/commit-msg` read it, so hooks and `make check` share one list (R-19). Do not change their behavior otherwise
 
 ---
 
@@ -49,28 +49,28 @@ description: "Task list for the test strategy and documentation set (012)"
 
 ### Tests (write first, see them fail)
 
-- [ ] T008 [P] Clock tests: the real clock, and the fake clock whose time moves only through `Advance(d)`, with timers, tickers and `AfterFunc` firing in order, in `internal/clock/clock_test.go`
-- [ ] T009 [P] Error code registry tests: unique `AZ-NNNN`, a message key and an explanation key for every code, codes inside their specification's block, in `internal/errcode/errcode_test.go`
-- [ ] T010 [P] Catalog tests: the `en` and `es` catalogs have the same key set; a missing key is a build-time test failure (Principle VIII), in `internal/i18n/i18n_test.go`
-- [ ] T011 [P] Canonical YAML tests: fixed key order, integer microseconds, 3-digit decimals, stable output so regeneration gives an empty diff, in `internal/golden/canon_test.go`
-- [ ] T012 [P] pcap/pcapng tests: pcap in µs and ns, pcapng SHB/IDB/EPB/SPB, several interfaces with per-interface timestamp resolution, comment options kept, streaming write (R-08), in `internal/pcapio/pcapio_test.go`; `FuzzPcapng` in `internal/pcapio/fuzz_test.go`
-- [ ] T013 [P] Packet codec tests: Ethernet, 802.1Q, SLL, SLL2, IPv4, IPv6, UDP, TCP decode and encode; checksums with IPv4 and IPv6 pseudo-headers; bounded IPv4 fragment reassembly, in `internal/netpkt/netpkt_test.go`; `FuzzDecode` in `internal/netpkt/fuzz_test.go`
-- [ ] T014 [P] HEP v2/v3 encode and decode tests with every chunk the collector (002) and agent (001) use, in `internal/hep/hep_test.go`; `FuzzHEPDecode` in `internal/hep/fuzz_test.go`
-- [ ] T015 [P] License check tests: every module from `go list -m all` (fixture output) must appear in `tools/check/licenses.yaml` with a license on the accepted list of constitution Principle XII; GPL-2.0-only, SSPL, BUSL, Elastic License and Commons Clause are rejected; the devtools module is out of scope, in `tools/check/licenses_test.go`
-- [ ] T016 [P] Translation check tests: catalog key sets equal in `en` and `es`, and every key referenced in Go code through the `internal/i18n` lookup exists in both catalogs, in `tools/check/translations_test.go`
+- [X] T008 [P] Clock tests: the real clock, and the fake clock whose time moves only through `Advance(d)`, with timers, tickers and `AfterFunc` firing in order, in `internal/clock/clock_test.go`
+- [X] T009 [P] Error code registry tests: unique `AZ-NNNN`, a message key and an explanation key for every code, codes inside their specification's block, in `internal/errcode/errcode_test.go`
+- [X] T010 [P] Catalog tests: the `en` and `es` catalogs have the same key set; a missing key is a build-time test failure (Principle VIII), in `internal/i18n/i18n_test.go`
+- [X] T011 [P] Canonical YAML tests: fixed key order, integer microseconds, 3-digit decimals, stable output so regeneration gives an empty diff, in `internal/golden/canon_test.go`
+- [X] T012 [P] pcap/pcapng tests: pcap in µs and ns, pcapng SHB/IDB/EPB/SPB, several interfaces with per-interface timestamp resolution, comment options kept, streaming write (R-08), in `internal/pcapio/pcapio_test.go`; `FuzzPcapng` in `internal/pcapio/fuzz_test.go`
+- [X] T013 [P] Packet codec tests: Ethernet, 802.1Q, SLL, SLL2, IPv4, IPv6, UDP, TCP decode and encode; checksums with IPv4 and IPv6 pseudo-headers; bounded IPv4 fragment reassembly, in `internal/netpkt/netpkt_test.go`; `FuzzDecode` in `internal/netpkt/fuzz_test.go`
+- [X] T014 [P] HEP v2/v3 encode and decode tests with every chunk the collector (002) and agent (001) use, in `internal/hep/hep_test.go`; `FuzzHEPDecode` in `internal/hep/fuzz_test.go`
+- [X] T015 [P] License check tests: every module from `go list -m all` (fixture output) must appear in `tools/check/licenses.yaml` with a license on the accepted list of constitution Principle XII; GPL-2.0-only, SSPL, BUSL, Elastic License and Commons Clause are rejected; the devtools module is out of scope, in `tools/check/licenses_test.go`
+- [X] T016 [P] Translation check tests: catalog key sets equal in `en` and `es`, and every key referenced in Go code through the `internal/i18n` lookup exists in both catalogs, in `tools/check/translations_test.go`
 
 ### Implementation
 
-- [ ] T017 [P] Implement `Clock` (`Now`, `NewTimer`, `NewTicker`, `AfterFunc`) with real and fake implementations (R-20) in `internal/clock/clock.go` and `internal/clock/fake.go`
-- [ ] T018 [P] Implement the error code registry with a block per specification by the rule AZ-(900 + 100·NNN) to +99, so 001 gets AZ-1000–1099, 002 gets AZ-1100–1199 and 012 gets AZ-2100–2199, recorded in `internal/errcode/blocks.go` and checked by a test that rejects a code outside its spec's block, registering the 012 codes for `anonymize` and `replay` (contracts/cli.md exit causes), in `internal/errcode/errcode.go` and `internal/errcode/tools.go`
-- [ ] T019 [P] Implement the message catalogs: `internal/i18n/catalog/en.yaml` and `internal/i18n/catalog/es.yaml` embedded with `embed`, a lookup API with locale fallback, and the keys for every 012 CLI string, in `internal/i18n/i18n.go`. This location is not named in the plan; it is the location every later feature uses
-- [ ] T020 [P] Implement the canonical YAML writer in `internal/golden/canon.go`
-- [ ] T021 [P] Implement the streaming pcap/pcapng reader and pcapng writer in `internal/pcapio/reader.go` and `internal/pcapio/writer.go`; add the `//aztarn:parser` marker
-- [ ] T022 [P] Implement the packet decoder and encoder, checksums and fragment reassembly in `internal/netpkt/decode.go`, `internal/netpkt/encode.go`, `internal/netpkt/checksum.go`, `internal/netpkt/fragments.go`; add the `//aztarn:parser` marker
-- [ ] T023 [P] Implement the HEP v2/v3 encoder and decoder in `internal/hep/hep.go`; add the `//aztarn:parser` marker
-- [ ] T024 Implement the `tools/check` framework: a registry of sub-checks, each writing `build/check/<subcheck>.txt` and returning pass or fail, and a `make check` entry that runs gofumpt, `go vet`, staticcheck or golangci-lint and govulncheck (honoring `GOVULNDB`) through the devtools module, in `tools/check/main.go` and `tools/check/lint.go`
-- [ ] T025 [P] Implement the `licenses` sub-check (Principle XII) in `tools/check/licenses.go`; the SPDX header check stays with 011
-- [ ] T026 [P] Implement the `translations` sub-check (Principle VIII) in `tools/check/translations.go`
+- [X] T017 [P] Implement `Clock` (`Now`, `NewTimer`, `NewTicker`, `AfterFunc`) with real and fake implementations (R-20) in `internal/clock/clock.go` and `internal/clock/fake.go`
+- [X] T018 [P] Implement the error code registry with a block per specification by the rule AZ-(900 + 100·NNN) to +99, so 001 gets AZ-1000–1099, 002 gets AZ-1100–1199 and 012 gets AZ-2100–2199, recorded in `internal/errcode/blocks.go` and checked by a test that rejects a code outside its spec's block, registering the 012 codes for `anonymize` and `replay` (contracts/cli.md exit causes), in `internal/errcode/errcode.go` and `internal/errcode/tools.go`
+- [X] T019 [P] Implement the message catalogs: `internal/i18n/catalog/en.yaml` and `internal/i18n/catalog/es.yaml` embedded with `embed`, a lookup API with locale fallback, and the keys for every 012 CLI string, in `internal/i18n/i18n.go`. This location is not named in the plan; it is the location every later feature uses
+- [X] T020 [P] Implement the canonical YAML writer in `internal/golden/canon.go`
+- [X] T021 [P] Implement the streaming pcap/pcapng reader and pcapng writer in `internal/pcapio/reader.go` and `internal/pcapio/writer.go`; add the `//aztarn:parser` marker
+- [X] T022 [P] Implement the packet decoder and encoder, checksums and fragment reassembly in `internal/netpkt/decode.go`, `internal/netpkt/encode.go`, `internal/netpkt/checksum.go`, `internal/netpkt/fragments.go`; add the `//aztarn:parser` marker
+- [X] T023 [P] Implement the HEP v2/v3 encoder and decoder in `internal/hep/hep.go`; add the `//aztarn:parser` marker
+- [X] T024 Implement the `tools/check` framework: a registry of sub-checks, each writing `build/check/<subcheck>.txt` and returning pass or fail, and a `make check` entry that runs gofumpt, `go vet`, staticcheck or golangci-lint and govulncheck (honoring `GOVULNDB`) through the devtools module, in `tools/check/main.go` and `tools/check/lint.go`
+- [X] T025 [P] Implement the `licenses` sub-check (Principle XII) in `tools/check/licenses.go`; the SPDX header check stays with 011
+- [X] T026 [P] Implement the `translations` sub-check (Principle VIII) in `tools/check/translations.go`
 
 **Checkpoint**: Shared libraries are tested and ready.
 

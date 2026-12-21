@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Catálogo de mensajes en español. Cada clave debe existir también en
+# en.yaml con los mismos verbos de formato, en el mismo orden (se prueba).
+
+cli.usage: "Uso: aztarn <comando> [opciones] [argumentos]"
+cli.commands: "Comandos:"
+cli.help_hint: "Ejecute 'aztarn <comando> -h' para ver las opciones de un comando."
+cli.version: "aztarn %s"
+cli.flag.help: "Muestra esta ayuda y termina."
+cli.flag.version: "Muestra la versión y termina."
+
+err.AZ-2100.message: "argumentos no válidos para %s"
+err.AZ-2100.explanation: "Falta una opción o un argumento, o tiene un formato incorrecto. Ejecute el comando con -h para ver sus opciones."
+err.AZ-2101.message: "comando desconocido %q"
+err.AZ-2101.explanation: "El primer argumento debe ser el nombre de un comando. Ejecute 'aztarn --help' para ver la lista de comandos."
+err.AZ-2110.message: "no se puede interpretar la captura %s"
+err.AZ-2110.explanation: "La entrada no es un archivo pcap o pcapng válido, o usa un tipo de enlace no admitido (Ethernet, 802.1Q, Linux SLL y SLL2, IPv4 e IPv6 sin encapsulado)."
+err.AZ-2120.message: "se agotó el rango IPv4 de documentación tras %d direcciones"
+err.AZ-2120.explanation: "La anonimización asigna a cada dirección IPv4 una de las 762 direcciones de los rangos de documentación de la RFC 5737. Divida la captura o reduzca la cantidad de direcciones distintas."
+err.AZ-2121.message: "%d identificadores originales siguen presentes en la salida; se eliminó la salida"
+err.AZ-2121.explanation: "La verificación encontró valores originales en la captura anonimizada. Agregue los valores que faltan con --identifiers, o informe el campo del protocolo que no se reescribió."
+err.AZ-2122.message: "no se escribe la correspondencia dentro del repositorio git %s"
+err.AZ-2122.explanation: "La correspondencia relaciona los valores sintéticos con los reales. Escríbala fuera de cualquier repositorio para que nunca pueda confirmarse en él."
+err.AZ-2130.message: "no se puede conectar con el destino %s"
+err.AZ-2130.explanation: "El destino de la reproducción no aceptó la conexión. Revise la dirección, el puerto, el cortafuegos y, con TLS, los certificados."
+err.AZ-2131.message: "el destino %s rechazó los datos"
+err.AZ-2131.explanation: "El destino cerró la conexión o rechazó los paquetes, por ejemplo por una contraseña HEP incorrecta."
+err.AZ-2132.message: "el destino %s no está disponible en esta compilación"
+err.AZ-2132.explanation: "Este destino depende de una funcionalidad que todavía no está construida. Use --iface o --hep."

@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# English message catalog. Every key must also exist in es.yaml with the
+# same fmt verbs, in the same order (tested).
+
+cli.usage: "Usage: aztarn <command> [flags] [arguments]"
+cli.commands: "Commands:"
+cli.help_hint: "Run 'aztarn <command> -h' for the flags of a command."
+cli.version: "aztarn %s"
+cli.flag.help: "Show this help and exit."
+cli.flag.version: "Print the version and exit."
+
+err.AZ-2100.message: "invalid arguments for %s"
+err.AZ-2100.explanation: "A flag or argument is missing or malformed. Run the command with -h to see its flags."
+err.AZ-2101.message: "unknown command %q"
+err.AZ-2101.explanation: "The first argument must be a command name. Run 'aztarn --help' for the list of commands."
+err.AZ-2110.message: "cannot parse the capture %s"
+err.AZ-2110.explanation: "The input is not a valid pcap or pcapng file, or it uses a link type that is not supported (Ethernet, 802.1Q, Linux SLL and SLL2, raw IPv4 and IPv6)."
+err.AZ-2120.message: "the IPv4 documentation pool is exhausted after %d addresses"
+err.AZ-2120.explanation: "Anonymization maps every IPv4 address to one of the 762 addresses of the RFC 5737 documentation ranges. Split the capture, or lower the number of distinct addresses."
+err.AZ-2121.message: "%d original identifiers survive in the output; the output was deleted"
+err.AZ-2121.explanation: "Verification found original values in the anonymized capture. Add the missing values with --identifiers, or report the protocol field that was not rewritten."
+err.AZ-2122.message: "refusing to write the mapping inside the git working tree %s"
+err.AZ-2122.explanation: "The mapping links synthetic values to real ones. Write it outside any repository so it can never be committed."
+err.AZ-2130.message: "cannot connect to the sink %s"
+err.AZ-2130.explanation: "The replay destination did not accept the connection. Check the address, the port, the firewall and, for TLS, the certificates."
+err.AZ-2131.message: "the sink %s rejected the data"
+err.AZ-2131.explanation: "The destination closed the connection or refused the packets, for example because of a wrong HEP password."
+err.AZ-2132.message: "the sink %s is not available in this build"
+err.AZ-2132.explanation: "This sink depends on a feature that is not built yet. Use --iface or --hep instead."
