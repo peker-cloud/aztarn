@@ -13,6 +13,16 @@ The agent is its own packet capturer. It does not wrap tcpdump or libpcap: it us
 
 Related specifications: 002 (collector ingest), 007 (leg correlation inputs), 010 (on-demand capture and live audio), 011 (installation and enrollment).
 
+## Clarifications
+
+### Session 2026-12-21
+
+- Q: When an agent is configured with more than one collector, should it send every batch to all of them, or send to one and switch to another only when it can't reach the first? → A: Failover. Ordered list, one active connection at a time; on failure the next collector is tried with backoff; one shared queue.
+- Q: By default, how much memory should the queue of unsent batches be allowed to use? → A: 8 MB by default, configurable, limited by bytes.
+- Q: During a flood of 10,000 SIP requests per second, what measurable limit should show that the telephony processes on the host were not affected? → A: With the agent running, test calls' SIP response time (INVITE to 100/180) at p95 stays within 5% of the same flood with the agent stopped, and the agent's CPU stays at or below 2% of one core.
+- Q: For calls that never get a BYE, what default timeouts should the agent use to close them? → A: No media in either direction for 5 min after answer; Session-Expires plus 32 s when a session timer was negotiated; absolute maximum 24 h; unanswered INVITE dialogs closed 3 min after the last message.
+- Q: By default, how many active dialogs and followed media flows should the agent track at most? → A: 5,000 active dialogs and 20,000 followed flows, both configurable.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - See every call on a node with almost no cost (Priority: P1)
@@ -100,7 +110,7 @@ During a migration, an operator configures the agent to also send SIP and RTCP a
 - SDP with private IP that differs from the real source (NAT): flows must still be matched by observed addresses and the mismatch reported.
 - RTP arriving before the SDP that announces it (early media, reordering): short grace buffer of flow candidates with a bound.
 - Sequence number wraparound, SSRC change mid-call, out-of-order and duplicated packets, RTP with header extensions and CSRC lists, RTP/RTCP multiplexed on one port (`a=rtcp-mux`).
-- Calls that never receive BYE: closed by configurable timeouts (no-media timeout, session timer, absolute maximum duration).
+- Calls that never receive BYE: closed by configurable timeouts, with these defaults: no RTP or RTCP in either direction for 5 minutes after answer; Session-Expires plus 32 seconds without a refresh when a session timer was negotiated (RFC 4028); an absolute maximum of 24 hours; unanswered INVITE dialogs 3 minutes after their last message. The agent records which timeout closed the dialog.
 - SIP floods and scanners (for example thousands of OPTIONS or INVITE per second from one source): limits hold, non-INVITE traffic is aggregated, active dialog cap is enforced with drop counters.
 - Interface down or renamed, capture socket errors: retry with backoff and report in status.
 - Kernel older than 3.2: the agent refuses to start with an explanatory message recommending HEP or heplify for that node.
@@ -113,7 +123,7 @@ During a migration, an operator configures the agent to also send SIP and RTCP a
 **Capture**
 
 - **FR-001**: The agent MUST capture packets using a kernel packet socket with a shared memory ring, reading packets in blocks rather than one system call per packet.
-- **FR-002**: The agent MUST attach a kernel filter that only accepts SIP on the configured ports (UDP and TCP) and UDP in the configured RTP/RTCP port ranges, and that limits the captured length per type: full SIP, RTP truncated to the end of the RTP header (including CSRC and extensions up to a configured maximum), full RTCP.
+- **FR-002**: The agent MUST attach a kernel filter that only accepts SIP on the configured ports (UDP and TCP) and UDP in the configured RTP/RTCP port ranges, and that limits the captured length per type: full SIP, RTP truncated to the end of the RTP header (including CSRC and extensions up to a configured maximum), full RTCP. Truncation MUST NOT apply to the packets the agent needs whole: the first N packets of a new flow used for the payload fingerprint (FR-012) and packets of a call covered by an active on-demand RTP capture or live audio forward (FR-022).
 - **FR-003**: The agent MUST use the kernel capture timestamp of each packet as its time of observation.
 - **FR-004**: The agent MUST NOT enable promiscuous mode unless explicitly configured (for mirror ports).
 - **FR-005**: Interfaces, SIP ports, RTP port ranges, extra filter expressions and RTP truncation length MUST be configurable, with automatic detection of interfaces and listening SIP ports offered by the installer.
@@ -124,7 +134,7 @@ During a migration, an operator configures the agent to also send SIP and RTCP a
 - **FR-007**: The agent MUST extract at least: method or status code, Call-ID, From and To URIs and tags, CSeq, Via branch, Contact, User-Agent, Reason, and any configured custom headers, and MUST forward the raw message unchanged.
 - **FR-008**: The agent MUST parse SDP offers and answers and maintain, per dialog, the expected media flows (address, port, payload types, direction attributes, rtcp-mux), updating them on re-INVITE and UPDATE.
 - **FR-009**: Only INVITE dialogs create tracked calls. Other methods (OPTIONS, REGISTER, SUBSCRIBE, NOTIFY, MESSAGE and others) MUST be summarized as per-source and per-method counters by default, with an option to forward full messages or a sample.
-- **FR-010**: The agent MUST enforce a maximum number of active dialogs and followed flows, evicting the oldest inactive entries first and counting evictions.
+- **FR-010**: The agent MUST enforce a maximum number of active dialogs (default 5,000) and followed flows (default 20,000), both configurable, evicting the oldest inactive entries first and counting evictions.
 
 **RTP and RTCP**
 
@@ -140,9 +150,9 @@ During a migration, an operator configures the agent to also send SIP and RTCP a
 
 **Transport and identity**
 
-- **FR-017**: The agent MUST connect to one or more collectors only through outbound TCP connections with mutual TLS, using a certificate obtained through one-time-token enrollment.
+- **FR-017**: The agent MUST connect to collectors only through outbound TCP connections with mutual TLS, using a certificate obtained through one-time-token enrollment. When several collector addresses are configured, they form an ordered failover list: the agent keeps exactly one active connection, and when it fails it tries the next address in order with backoff (FR-020). All addresses share one queue (FR-019) and one set of drop counters, and the agent's status reports which collector is active.
 - **FR-018**: The agent MUST send data in batches at a configurable interval (default 1 second) or when a batch reaches a size limit, encoded compactly and compressed.
-- **FR-019**: The agent MUST keep a bounded in-memory queue for unsent batches, drop the oldest when full, and report drop counts.
+- **FR-019**: The agent MUST keep a bounded in-memory queue for unsent batches, limited by total encoded size (default 8 MB, configurable; about 45 seconds of data at 100 concurrent calls), drop the oldest batches when full, and report drop counts.
 - **FR-020**: The agent MUST reconnect with exponential backoff and jitter, and MUST support the collector's protocol version and the previous one.
 - **FR-021**: The agent MAY send SIP and RTCP as HEP v3 to additional destinations, each with its own node ID, password, transport (UDP, TCP or TLS), queue and drop counters.
 
@@ -178,7 +188,7 @@ During a migration, an operator configures the agent to also send SIP and RTCP a
 - **SC-002**: 100% of golden captures produce the expected SIP message sequence and per-direction RTP counters (exact packet counts, loss within 0.1 percentage points, jitter within 1 ms of the reference calculation).
 - **SC-003**: A port scan and socket listing show zero listening sockets owned by the agent.
 - **SC-004**: During a 10-minute collector outage the agent's memory never exceeds its configured cap and it writes zero bytes to disk.
-- **SC-005**: Under a synthetic flood of 10,000 SIP requests per second from a single source, host CPU usage attributable to the agent stays within twice its normal budget and no telephony process is affected.
+- **SC-005**: Under a synthetic flood of 10,000 SIP requests per second from a single source, the agent uses at most 2% of one CPU core, and the p95 time from INVITE to its first provisional response (100 or 180) for test calls placed during the flood stays within 5% of the same measurement taken during the same flood with the agent stopped.
 - **SC-006**: Live counters reach the collector within 1.5 seconds of capture at p95.
 
 ## Testing Requirements
