@@ -14,7 +14,7 @@ How to prove the agent works, scenario by scenario. Commands use the Makefile ta
 
 ```sh
 make test SUITES=unit,golden RUN='agent|sip|sdp|rtp|rtcp|stream|capture'
-make fuzz FUZZ='SIP|SDP|RTPHeader|RTCP|TCPReassembly|WebSocket|HEPEncodeDecode|FilterVsReference|ProtocolFrame|StatusRequest'
+make fuzz FUZZ='SIP|SDP|RTPHeader|RTCP|TCPReassembly|WebSocket|HEPEncodeDecode|FilterVsReference|ProtocolFrame|StatusRequest|Token'
 ```
 
 Expected: every golden case in the spec's Testing Requirements passes the `sip`, `counters`, `rtcp` and `dialogs` stages (SC-002), and no fuzz findings.

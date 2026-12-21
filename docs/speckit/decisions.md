@@ -10,7 +10,7 @@ Short records of the main decisions behind the constitution and specifications. 
 
 ## D2. Kernel filtering with per-type truncation (capture tier 1)
 
-- **Decision**: AF_PACKET with a TPACKET_V3 ring and a classic BPF filter that returns full length for SIP and RTCP and only the header length for RTP.
+- **Decision**: AF_PACKET with a TPACKET_V3 ring and a classic BPF filter that returns full length for SIP and RTCP and only the header length for RTP, except for the bounded exceptions in D15.
 - **Why**: Works on any kernel from 3.2, needs no libpcap or CGO, and keeps audio payload in the kernel.
 - **Revisit if**: Benchmarks fail; then add tier 2 (eBPF counting in kernel, kernel 5.8 or newer) behind the same interface.
 
@@ -73,3 +73,10 @@ Short records of the main decisions behind the constitution and specifications. 
 ## D11. Neutral project
 
 - **Decision**: No company, customer or private environment names anywhere. Authorship: Benjamín Peker, https://peker.cloud. License: see D14.
+
+## D15. Bounded exceptions to RTP truncation and to "no disk writes" (constitution 1.0.1)
+
+- **Decision**: RTP reaches user space whole only in two cases, both selected in the kernel filter and limited in count and time: packets of calls under an explicit on-demand capture or live listening, and the first packets of a new flow (default 20, or 3 seconds), which are hashed for the media fingerprint and never stored or forwarded. The agent may write its own credentials at enrollment and certificate renewal, in addition to the quota-limited files of on-demand capture.
+- **Why**: Leg correlation through an anchoring B2BUA that drops every header needs payload hashes (spec 007), and the kernel filter cannot hash. On-demand capture and live listening already needed whole packets in user space to forward them, which the earlier wording forbade literally. Certificate renewal keeps the private key on the host. The earlier text contradicted these requirements; the amendment states them with their limits instead of leaving them as unwritten exceptions.
+- **Specifications reviewed**: 001 (capture agent: plan, research and tasks aligned), 007 (fingerprints, unchanged), 010 (capture files, unchanged), 011 (agent unit given its state and runtime directories, and the installer asks about instructions).
+- **Revisit if**: Tier 2 (eBPF) is built; the fingerprint can then be computed in the kernel and this exception removed.

@@ -164,7 +164,7 @@ During a migration, an operator configures the agent to also send SIP and RTCP a
 
 **Local operation**
 
-- **FR-025**: The agent MUST expose a Unix domain socket readable only by root and the service group, used by `aztarn agent status` (human-readable and `--json`).
+- **FR-025**: The agent MUST expose a Unix domain socket readable only by root and the service group, used by `aztarn agent status` (human-readable and `--json`) and by `aztarn agent status --diag`, which produces the agent's diagnostic bundle without secrets (Constitution Principle XIII).
 - **FR-026**: The agent MUST read configuration from a YAML file with environment variable overrides, validate it with `--check-config`, and reload safe parameters on `SIGHUP`.
 - **FR-027**: After opening capture sockets the agent MUST drop every capability except the one needed to keep capturing, and run as a dedicated system user.
 - **FR-028**: The agent MUST respect hard limits for memory (runtime soft limit plus system limit) and CPU parallelism, configurable, with conservative defaults.

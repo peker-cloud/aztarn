@@ -253,4 +253,5 @@ Bound: 8 MiB of `encoded` in total; drop oldest.
 | Live forward buffer | 1 MiB | `instructions.live.buffer_bytes` | Drop, count |
 | Active instructions | 16 capture, 4 live | `instructions.*.max_active` | Refuse |
 | Status connections | 4 | fixed | Close extra |
+| Diag log buffer | 100 lines | fixed | Oldest line overwritten |
 | Go heap soft limit | 20 MiB | `limits.memory_soft` | GC pressure; RSS stays near the cap |
