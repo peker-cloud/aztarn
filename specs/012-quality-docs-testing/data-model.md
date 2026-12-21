@@ -52,7 +52,7 @@ Relationship: Golden case 1 — N expected files; each expected file 0..1 regist
 | Requirement | `spec` (NNN), `id` (FR-xxx[a-z]), `text`, `spec_status` | Parsed from `specs/NNN-*/spec.md` lines `- **FR-xxx**:`; key `NNN/FR-xxx` |
 | Annotation | `test` (package + function or file), `requirements` (list of keys), `suite` | From `// Requirements:` doc comments (Go) or `# Requirements:` headers; an unknown key is an error |
 
-Derived per requirement: `tests` (count), `passed`, `failed`, `status` ∈ {`covered`, `failing`, `uncovered`, `pending`}. A requirement is `pending` when it is uncovered and its specification status is `Draft` or `Planned`.
+Derived per requirement: `tests` (count), `passed`, `failed`, `status` ∈ {`covered`, `failing`, `uncovered`, `pending`}. A requirement is `pending` when it is uncovered and its specification status is `Draft` or `Planned`, or when it is listed under the specification's `## Delivery Passes` section and the status is not yet `Implemented`.
 
 ## Test suite run and test report
 

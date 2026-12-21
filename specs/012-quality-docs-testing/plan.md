@@ -64,7 +64,7 @@ The completion pass fills in the full documentation map, the security test corpo
 | IV | Secure by Design | FR-006 security suites: authorization matrix, scope isolation, XSS through SIP fields, SQL injection through the search language, headers, CSRF, login abuse, govulncheck. Every network parser gets a fuzz target, and `make check` fails if a parser package has none. | Pass |
 | V | Write Once, Read Cheap | The search and open-call benchmarks run against a generated data set with daily partitions and verify the access paths stated in the constitution. This feature adds no storage design of its own. | Pass |
 | VI | Test-First with Golden Captures | This feature implements the principle itself: the golden corpus, `golden-add` with a review gate, fuzz findings turned into committed corpus entries, benchmark budgets, and requirement coverage. Its own tools (anonymizer, checks, reqcov) are developed test-first. | Pass |
-| VII | One Language, One Binary | Everything is Go: tools, docs site generator, browser tests through chromedp. No Node, Python or Rust. Mermaid's JavaScript runs only inside the headless browser at build time and never in the product or in the generated site. `anonymize` and `replay` are subcommands of the single binary. | Pass |
+| VII | One Language, One Binary | Everything is Go: tools, docs site generator, browser tests through chromedp. No Node, Python or Rust. Mermaid's JavaScript runs only inside the headless browser at build time and never in the product or in the generated site; constitution 1.0.2 lists such pinned build-time assets as allowed non-Go code. `anonymize` and `replay` are subcommands of the single binary. | Pass |
 | VIII | English First, Localized Always | Docs are written in English with complete Spanish counterparts, and parity is enforced by checks. Generated references take their Spanish text from the message catalogs. Error codes are documented in both languages. | Pass |
 | IX | Configurable with Safe Defaults | Thresholds have defaults in versioned files: `bench/budgets.yaml`, the regression threshold (`BENCH_REGRESSION=10%`), `FUZZTIME`. The configuration reference is generated from code, including default and reload behavior for every key. | Pass |
 | X | Documentation Is Part of Done | The documentation map, parity, links, generated-reference drift and the automated quick start test turn this principle into checks that can fail. | Pass |
@@ -105,6 +105,7 @@ specs/012-quality-docs-testing/
 cmd/aztarn/                 # single binary entry point (subcommands registered by features)
 internal/
 ├── cli/                    # subcommand wiring; anonymize and replay commands
+├── i18n/                   # message catalogs catalog/{en,es}.yaml (embedded), lookup with fallback
 ├── clock/                  # Clock interface, real and fake (manual advance) implementations
 ├── pcapio/                 # pcap + pcapng reader/writer (pure Go, streaming)
 ├── netpkt/                 # Ethernet/VLAN/IPv4/IPv6/UDP/TCP decode+encode, checksums, IPv4 reassembly
@@ -113,12 +114,15 @@ internal/
 ├── replay/                 # pacing (speed, max), sinks: interface (AF_PACKET), HEP, agent (from 001)
 ├── synth/                  # synthetic traffic generator (call mix profiles, deterministic seed)
 ├── golden/                 # case loader, canonical YAML, stage registry, ladder renderer, diff
-├── errcode/                # AZ-NNNN registry (catalog keys); reference generator input
+├── errcode/                # AZ-NNNN registry (catalog keys); blocks per spec: AZ-(900+100·NNN) to +99
+├── securitytest/           # completion pass: authz, scope, XSS, SQLi, headers, CSRF, login abuse suites
 └── testkit/                # pg + sqlite harnesses, netns re-exec helper, test PKI, browser harness
 tools/                      # repository tooling (main module; never linked into the binary)
 ├── testrun/                # suite orchestration, go test -json aggregation, summary + JSON report
 ├── reqcov/                 # requirement catalog from specs/*/spec.md + test annotations
-├── check/                  # make check sub-checks (emails, docs, links, drift, golden, sleeps, parsers-fuzzed)
+├── check/                  # make check sub-checks (emails, docs, links, drift, golden, sleeps, parsers-fuzzed, licenses, translations, names)
+├── doctor/                 # make doctor: prerequisite checks with fixes
+├── goldenadd/              # make golden-add: run stages, write expected files, mark unreviewed
 ├── docgen/                 # config/metrics/error-code/API/glossary reference generators
 ├── docsite/                # static site builder (goldmark, nav from docs/map.yaml, Mermaid→SVG)
 ├── fuzzall/                # enumerate and run all Fuzz targets for FUZZTIME each

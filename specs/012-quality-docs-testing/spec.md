@@ -137,6 +137,14 @@ An operator wants to know how to add a heplify node on Windows, why a call shows
 
 - As defined in FR-009 to FR-014.
 
+## Delivery Passes
+
+This feature is built in two passes (see `specs/README.md`). The requirements below can only be tested once later features exist, so they belong to the **completion pass**. Until this specification's status is `Implemented`, requirement coverage reports them as `pending` instead of `uncovered`:
+
+- FR-001: the browser end-to-end suite (needs 005); the other suites belong to the foundation pass.
+- FR-006: security tests (need 004, 005 and 008); dependency vulnerability scanning belongs to the foundation pass.
+- FR-012: screenshots (need 005); text diagrams belong to the foundation pass.
+
 ## Assumptions
 
 - The reference hardware for benchmarks is documented (CPU model class, cores, memory, disk type) and used consistently across releases.

@@ -72,7 +72,7 @@ Storage is designed so that writing is sequential and searching never touches ra
 
 - All product code is Go, built as a single static binary without CGO, containing the agent, the collector, the standalone mode and the embedded web UI.
 - The web UI uses server-rendered HTML with minimal JavaScript and no build step. No frontend framework that requires a bundler.
-- The only non-Go code allowed is: SQL migrations, shell and PowerShell install scripts, Ansible content, and, only if approved under Principle XI, a small eBPF program in C.
+- The only non-Go code allowed is: SQL migrations, shell and PowerShell install scripts, Ansible content, the repository's git hooks in `.githooks/`, plain JavaScript and CSS for the web UI without a build step (see Technology Constraints), pinned third-party assets used only at build or test time that never ship in the binary or in the generated documentation site (for example a diagram renderer whose output is static SVG), and, only if approved under Principle XI, a small eBPF program in C.
 - Rust, Python and other runtimes are not part of the product.
 
 ### VIII. English First, Localized Always
@@ -200,4 +200,4 @@ These targets MUST be verified by benchmarks and load tests on the reference har
 - Amendments require a written rationale, an updated version number and a review of affected specifications. Versioning of this document: MAJOR for removed or redefined principles, MINOR for new principles or sections, PATCH for clarifications.
 - Every plan's Constitution Check is the compliance review. Unjustified complexity is rejected.
 
-**Version**: 1.0.1 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-21
+**Version**: 1.0.2 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-21
