@@ -18,6 +18,11 @@ Related specifications: 002 (produces rows, detail blocks, late additions and ag
 ### Session 2026-12-22
 
 - Q: Do enrolled nodes, enrollment tokens and the collector's audit records move into the database, or stay in the collector's state directory? → A: They stay in the state directory. Enrolling and revoking agents does not depend on the database, and nothing has to be migrated. Backups include that directory.
+- Q: When the disk is almost full, should Aztarn stop saving new calls, or delete the oldest stored days early to make room? → A: Stop saving and report it by default. A setting, off by default, allows dropping the oldest days early instead, always keeping a minimum number of days.
+- Q: If the database is down when the collector starts, should the collector start anyway and wait for it, or refuse to start? → A: Refuse to start until the database is available; the service manager keeps retrying. A database that becomes unreachable later does not stop a running collector.
+- Q: When the S3 archive is on, should old days be kept locally until their upload is confirmed, even if their retention has already ended? → A: Yes by default once the archive is enabled; it can be turned off.
+- Q: Should the running collector also hold the database credentials that can create and delete whole days, or should a separate scheduled command do that work? → A: The collector holds both by default and uses the maintenance one only for those jobs. Optionally the maintenance credential is left out and a separate scheduled command does the work.
+- Q: Should Aztarn encrypt backup files itself? → A: Not by default. Encryption is optional, and the command warns about the secrets inside an unencrypted backup.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -70,6 +75,7 @@ Traffic doubles and the database volume approaches its limit. The system stops w
 1. **Given** free space falls below the threshold, **When** a batch is due, **Then** it is not written, readiness reports the storage condition, and an event with the measured value and the threshold is recorded.
 2. **Given** writes are paused, **When** a retention is shortened and reloaded, **Then** the days that are now expired are dropped at once and writes resume without a restart.
 3. **Given** writes stay paused until the write queue is full, **When** more calls close, **Then** the oldest queued records are dropped and counted, as 002 defines.
+4. **Given** early dropping is enabled, **When** free space falls below the threshold, **Then** the oldest days are dropped until space is above it, never below the minimum number of days, and each drop is recorded.
 
 ---
 
@@ -120,6 +126,8 @@ An operator schedules a nightly backup of configuration and operational data. Af
 1. **Given** a running system, **When** a backup is taken, **Then** it is consistent and neither ingest nor writes stop.
 2. **Given** a backup from an older version, **When** it is restored with a newer version, **Then** the data is migrated and readable.
 3. **Given** a restore onto a system that already holds data, **When** it is requested, **Then** it is refused unless the operator explicitly confirms the replacement.
+4. **Given** no encryption key, **When** a backup is taken, **Then** it succeeds, only its owner can read it, and a warning names the secrets it contains.
+5. **Given** an encrypted backup and a wrong key, **When** it is restored, **Then** it is refused and the target system is unchanged.
 
 ### Edge Cases
 
@@ -134,6 +142,7 @@ An operator schedules a nightly backup of configuration and operational data. Af
 - Very large detail blocks (calls with thousands of messages): capped and summarized per spec 002, and always readable.
 - A detail block whose dictionary or schema version is unknown to the running version: reported as unreadable with its version, never shown partially or as empty.
 - Database credentials expire or are revoked while running: handled as an unreachable database, with the reason reported.
+- Host restart where the database takes longer to start than the collector: the collector stops with the reason and starts on a later attempt of the service manager, without operator action. Agents keep their bounded queues meanwhile; HEP sent in that time is lost.
 
 ## Requirements *(mandatory)*
 
@@ -160,6 +169,7 @@ Numbers FR-001 to FR-024 are stable, because other specifications refer to them;
 - **FR-010**: Each data table MUST be partitioned by UTC day of the call's start. The system MUST create partitions in advance (configurable number of days, 7 by default) and MUST freeze each completed day once, at a configurable low-traffic hour. A day is complete when no call that started in it can still close or receive additions (the maximum call duration plus the late window of 002).
 - **FR-011**: Indexes MUST be limited to what the search features require (time, numbers and reversed numbers, Call-ID, IPs, trunk, final status, tenant), defined per partition.
 - **FR-012**: The system MUST stop writing call data before the disk fills, at a configurable free-space threshold (10 % by default), record an event with the measured value and the threshold, and resume automatically when space is available. When the database runs on another host and its free space cannot be measured, a configurable maximum size of the stored data MUST serve as the limit.
+- **FR-035**: Stored days MUST NOT be dropped before their retention by default. An operator MAY enable early dropping: at the free-space threshold, the oldest day is dropped, detail blocks before summary rows, until space is above the threshold or only a configurable minimum of days remains (3 by default); writing then pauses as in FR-012. Each early drop MUST be recorded as an event with the data type, the day, the measured value and the threshold. Archive-before-drop (FR-015) also applies to early drops.
 - **FR-027**: Writing the same batch again MUST NOT duplicate any record, and each batch MUST be stored completely or not at all.
 
 **Reading**
@@ -171,7 +181,7 @@ Numbers FR-001 to FR-024 are stable, because other specifications refer to them;
 
 - **FR-013**: Retention MUST be configurable per data type. Defaults: summary rows 30 days, detail blocks 15 days, per-minute aggregates 13 months, non-INVITE aggregates 7 days, non-INVITE transactions stored in full 3 days, audit log 12 months, rehydrated archive days 7 days. On-demand captures and exports (010) use the same mechanism when they exist. A detail retention longer than the row retention MUST be refused.
 - **FR-014**: Retention MUST be applied by dropping whole partitions (or deleting whole SQLite files), never by row deletes. Each dropped day MUST be recorded in the log with its data type, day and size.
-- **FR-015**: If archiving is enabled with archive-before-drop, a partition MUST NOT be dropped until its archive upload is confirmed.
+- **FR-015**: Archive-before-drop MUST be on by default when the archive is enabled, and configurable. While it is on, a partition of a data type selected for the archive MUST NOT be dropped until its upload is confirmed, even after its retention. The status view MUST show the days kept for this reason. When it is off, a day dropped without a confirmed upload MUST be recorded as an event.
 
 **Standalone**
 
@@ -187,14 +197,16 @@ Numbers FR-001 to FR-024 are stable, because other specifications refer to them;
 **Interface and operations**
 
 - **FR-021**: All storage access MUST go through a storage interface that isolates the database engine, so an alternative backend can be added later without changing callers.
-- **FR-022**: Schema migrations MUST be numbered, forward-only, embedded in the binary, applied at startup with a lock, and safe on databases with existing partitions. An operator who does not want the running service to hold the maintenance role MUST be able to apply them with a separate command; the service then refuses to start while migrations are pending.
-- **FR-023**: `aztarn backup` MUST produce a consistent backup of configuration, the collector's state directory and operational data, and optionally call data, while the system runs; `aztarn restore` MUST restore it into an empty installation. Backup files MUST be readable only by their owner, and the documentation MUST state which secrets they contain.
+- **FR-022**: Schema migrations MUST be numbered, forward-only, embedded in the binary, applied at startup with a lock, and safe on databases with existing partitions. By default the running service has the maintenance credential and opens a connection with it only while it migrates, prepares, freezes or drops days, or rehydrates.
+- **FR-023**: `aztarn backup` MUST produce a consistent backup of configuration, the collector's state directory and operational data, and optionally call data, while the system runs; `aztarn restore` MUST restore it into an empty installation, or over existing data only after explicit confirmation. Backup files MUST be readable only by their owner. Encryption with a key or passphrase provided by the operator MUST be available and is off by default; without it, the command MUST warn that the file contains secrets and name their kinds (private key of the internal certification authority, credentials, call data when included). The key or passphrase MUST NOT be accepted as a command-line value, stored in the backup or logged. A damaged backup, or a wrong key, MUST be detected before anything is restored.
 - **FR-024**: Storage metrics MUST be exposed: write batch size and latency, queue length, rows per second, bytes per call (rolling), partition count and sizes, free disk space, archive job results, and the age of the oldest complete day not yet archived.
 - **FR-030**: Conditions that need attention (database unreachable, writes paused by the free-space threshold, storage for the coming days missing, retention or archive job failed) MUST be recorded as collector events with a stable code and shown in the status view; the first two MUST also make the collector not ready. Notifications belong to 009.
 - **FR-031**: Every setting of this feature MUST follow the collector's configuration rules: one file, environment overrides, validation before start, and reload without restart for retention, thresholds and schedules. Database and archive credentials MUST come from the environment or from files readable only by the service, and MUST NOT appear in logs, status or the diagnostic bundle.
 - **FR-032**: The connection to a database on another host MUST be encrypted and verify the server by default; an operator who disables this MUST do so explicitly.
 - **FR-033**: Rehydration, restore and reloads that change a retention MUST leave a record in the collector's audit files. If the record cannot be written, the action MUST NOT take place.
 - **FR-034**: Only one collector MUST write to a database at a time; a second one MUST refuse to start with an explanation.
+- **FR-037**: An operator MUST be able to leave the maintenance credential out of the running service. A separate command, meant to be scheduled, then does all maintenance work (migrations, preparing, freezing and dropping days, archive jobs that depend on them). In this setup the service MUST refuse to start while migrations are pending, and MUST record an event when the maintenance work is overdue: fewer than 2 days prepared, or an expired day still present after 48 hours that is not waiting for the archive (FR-015). Early dropping (FR-035) then happens only when the command runs.
+- **FR-036**: The collector MUST refuse to start when its storage cannot be reached or used, before it accepts agents or HEP, with a stable error code, the reason and an exit status that lets the service manager retry. The delivered service definitions MUST keep retrying without a limit of attempts. When the storage becomes unreachable while running, the collector MUST keep running (User Story 1, scenario 5).
 
 ### Key Entities
 
@@ -230,10 +242,10 @@ Numbers FR-001 to FR-024 are stable, because other specifications refer to them;
 - Golden captures: each call read back from storage equals its live version.
 - Migration tests from every previous schema version with populated partitions, including an interrupted migration.
 - Crash tests killing the collector mid-batch, and connection cuts between a write and its confirmation.
-- Role tests: each role attempts what it must not be able to do.
+- Role tests: each role attempts what it must not be able to do; retention and migrations also run with the maintenance credential kept out of the service.
 - Clock tests: midnight, calls that cross days, implausible times, several days stopped.
 - Archive tests against a local S3-compatible server, including write-only credentials, upload failures and altered files.
-- Backup and restore tests, including across versions.
+- Backup and restore tests, including across versions, encrypted and unencrypted, damaged files and wrong keys.
 - Benchmarks of bytes per call, write I/O per call and open-call latency.
 - Fuzz targets for detail blocks, archive manifests and backup files, which are read from outside the process.
 
