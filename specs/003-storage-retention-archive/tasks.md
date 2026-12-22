@@ -198,18 +198,18 @@ Still open: SC-002 with a day of 2.4 million calls, and SC-004 late in such a da
 
 ### Tests for User Story 6
 
-- [ ] T059 [P] [US6] Backup tests in `internal/storage/backup/backup_test.go` on both engines: contents of [contracts/backup-format.md](./contracts/backup-format.md), one moment for all tables and all SQLite files while a writer runs (every row has its detail, and neither the backup nor the writer waits for the other without end), mode 0600, an existing file kept, warning with the kinds of secrets, list of the files left out, `--with-secrets`, no passphrase in arguments or logs (US6 scenarios 1 and 4, FR-023)
-- [ ] T060 [P] [US6] Restore tests in `internal/storage/backup/restore_test.go`: equal contents, older schema migrated, newer refused (AZ-1243), target with data refused (AZ-1241) without `--replace`, running collector refused, damaged, cut or wrongly keyed file refused with the target unchanged (AZ-1242), audit record first and the chain continued (US6 scenarios 2, 3 and 5, FR-033, SC-010)
-- [ ] T061 [P] [US6] `FuzzReadBackup` in `internal/storage/backup/fuzz_test.go`: absolute paths, `..`, links, devices, unnamed entries and oversized output refused
-- [ ] T062 [P] [US6] Audit tests in `internal/collector/admin/audit_lock_test.go`: two processes append at once and the hash chain stays one chain (R-20)
+- [X] T059 [P] [US6] Backup tests in `internal/storage/backup/backup_test.go` on both engines: contents of [contracts/backup-format.md](./contracts/backup-format.md), one moment for all tables and all SQLite files while a writer runs (every row has its detail, and neither the backup nor the writer waits for the other without end), mode 0600, an existing file kept, warning with the kinds of secrets, list of the files left out, `--with-secrets`, no passphrase in arguments or logs (US6 scenarios 1 and 4, FR-023)
+- [X] T060 [P] [US6] Restore tests in `internal/storage/backup/restore_test.go`: equal contents, older schema migrated, newer refused (AZ-1243), target with data refused (AZ-1241) without `--replace`, running collector refused, damaged, cut or wrongly keyed file refused with the target unchanged (AZ-1242), audit record first and the chain continued (US6 scenarios 2, 3 and 5, FR-033, SC-010)
+- [X] T061 [P] [US6] `FuzzReadBackup` in `internal/storage/backup/fuzz_test.go`: absolute paths, `..`, links, devices, unnamed entries and oversized output refused
+- [X] T062 [P] [US6] Audit tests in `internal/collector/admin/audit_lock_test.go`: two processes append at once and the hash chain stays one chain (R-20)
 
 ### Implementation for User Story 6
 
-- [ ] T063 [US6] Add `filippo.io/age` to `go.mod` and its modules to `tools/check/licenses.yaml` (R-24)
-- [ ] T064 [US6] Add the file lock, the new read of the last line and the actions `storage_rehydrate` and `storage_restore` to `internal/collector/admin/audit.go` (R-20, FR-033)
-- [ ] T065 [US6] Implement the backup in `internal/storage/backup/backup.go` with `COPY … TO STDOUT` in one snapshot for PostgreSQL, and one snapshot over all files with the backup interface for SQLite (R-19) (depends on T063)
-- [ ] T066 [US6] Implement verification and restore in `internal/storage/backup/restore.go` (depends on T065, T064)
-- [ ] T067 [US6] Implement `aztarn backup` and `aztarn restore` with prompts, exit codes and en and es texts in `internal/cli/backup.go`, with tests in `internal/cli/backup_test.go` (depends on T066)
+- [X] T063 [US6] Add `filippo.io/age` to `go.mod` and its modules to `tools/check/licenses.yaml` (R-24)
+- [X] T064 [US6] Add the file lock, the new read of the last line and the actions `storage_rehydrate` and `storage_restore` to `internal/collector/admin/audit.go` (R-20, FR-033)
+- [X] T065 [US6] Implement the backup in `internal/storage/backup/backup.go` with `COPY … TO STDOUT` in one snapshot for PostgreSQL, and one snapshot over all files, page by page, for SQLite (R-19) (depends on T063)
+- [X] T066 [US6] Implement verification and restore in `internal/storage/backup/restore.go` (depends on T065, T064)
+- [X] T067 [US6] Implement `aztarn backup` and `aztarn restore` with prompts, exit codes and en and es texts in `internal/cli/backup.go`, with tests in `internal/cli/backup_test.go` (depends on T066)
 
 **Checkpoint**: a backup restores on a second, empty installation with equal contents.
 

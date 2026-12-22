@@ -45,7 +45,7 @@ func TestStorageCommandTree(t *testing.T) {
 	if code, _, errOut := run(t, "en", "storage", "nope"); code != ExitUsage || !strings.Contains(errOut, "AZ-") {
 		t.Errorf("unknown subcommand: %d %q", code, errOut)
 	}
-	if code, _, errOut := run(t, "en", "backup"); code != CollectorExitRuntime || errOut == "" {
+	if code, _, errOut := run(t, "en", "storage", "rehydrate"); code != CollectorExitRuntime || errOut == "" {
 		t.Errorf("pending command: %d %q", code, errOut)
 	}
 }

@@ -197,6 +197,13 @@ func TestMaintenanceHistory(t *testing.T) {
 	if j, err := s.LastJobs(t.Context()); err != nil || j.Failed != 0 {
 		t.Errorf("after the step succeeded: %+v %v", j, err)
 	}
+	// A nightly backup does not tell that maintenance runs.
+	if err := m.RecordJob(t.Context(), storage.Job{Kind: storage.JobBackup, StartedAt: now, EndedAt: now.Add(time.Hour), Result: storage.JobOK}); err != nil {
+		t.Fatal(err)
+	}
+	if j, err := s.LastJobs(t.Context()); err != nil || !j.At.Equal(now.Add(2*time.Second)) {
+		t.Errorf("after a backup: %+v %v", j, err)
+	}
 
 	if _, err := m.Drop(t.Context(), storage.TypeMinute, day, storage.DropRetention); err != nil {
 		t.Fatal(err)

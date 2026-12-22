@@ -595,6 +595,10 @@ func TestLastJobs(t *testing.T) {
 	add(storage.TypeCall, 2, now.Add(-2*time.Hour), storage.JobFailed)
 	add(storage.TypeCall, 2, now.Add(-time.Hour), storage.JobOK) // the next try succeeded
 	add("", 0, now, storage.JobFailed)
+	// A nightly backup does not tell that maintenance runs.
+	if err := m.RecordJob(t.Context(), storage.Job{Kind: storage.JobBackup, StartedAt: now, EndedAt: now.Add(time.Hour), Result: storage.JobOK}); err != nil {
+		t.Fatal(err)
+	}
 	if j, err := s.LastJobs(t.Context()); err != nil || j == nil || !j.At.Equal(now) || j.Failed != 1 {
 		t.Errorf("%+v %v", j, err)
 	}

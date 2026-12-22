@@ -32,12 +32,21 @@ import (
 	_ "modernc.org/sqlite" // the driver, in Go
 
 	"github.com/peker-cloud/aztarn/internal/clock"
+	"github.com/peker-cloud/aztarn/internal/filelock"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
 const (
 	opsName  = "ops.db"
 	lockName = "aztarn.lock"
+	// maintainName is the lock of a process that closes or drops days, or
+	// that needs them to stay, as a backup does.
+	maintainName = "maintenance.lock"
+	// A restore writes its files to stagingName. While it replaces the
+	// stored files the directory has the name replacingName: the storage does
+	// not open then.
+	stagingName   = ".restore"
+	replacingName = ".restoring"
 
 	// maxOpen is the number of files that are open at once, ops.db included.
 	maxOpen = 16
@@ -106,21 +115,19 @@ func checkDir(dir string, create bool) error {
 // lockDir takes the lock of the only writer; nil without an error when
 // another process has it.
 func lockDir(dir string) (*os.File, error) {
-	f, err := os.OpenFile(filepath.Join(dir, lockName), os.O_RDWR|os.O_CREATE, 0o600)
-	if err != nil {
-		return nil, err
+	f, err := filelock.Try(filepath.Join(dir, lockName))
+	if errors.Is(err, filelock.ErrHeld) {
+		return nil, nil
 	}
-	ok, err := lockFile(f)
-	if !ok || err != nil {
-		_ = f.Close()
-		return nil, err
-	}
-	return f, nil
+	return f, err
 }
 
 // openFiles opens ops.db. Without create it must exist.
 func openFiles(ctx context.Context, dir string, create bool, clk clock.Clock, m map[string][]migration) (*files, error) {
 	f := &files{dir: dir, clock: clk, migrations: m, open: map[storage.TypeDay]*file{}, removing: map[storage.TypeDay]bool{}}
+	if _, err := os.Lstat(filepath.Join(dir, replacingName)); err == nil {
+		return nil, fmt.Errorf("%s: a restore was interrupted; run aztarn restore again", dir)
+	}
 	p := filepath.Join(dir, opsName)
 	if err := touch(p, create); err != nil {
 		return nil, err

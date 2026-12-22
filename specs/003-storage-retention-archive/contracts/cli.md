@@ -12,13 +12,17 @@ Output for people goes through the en and es catalogs; JSON names are stable. Al
 | `aztarn storage maintain` | Maintenance credential | One maintenance run; with SQLite only while the service is stopped | 0; 1 a step failed; 10 already running, or the SQLite service is running |
 | `aztarn storage rehydrate DAY [--types T,…] [--ttl D]` | Root or service user | Loads an archived day, also while the service runs | 0; 1; 8 not archived; 9 audit; 11 no space |
 | `aztarn backup --out F [--with-calls] [--with-secrets] [--recipient KEY \| --passphrase-file F]` | Root or service user | Writes a backup; `--out -` for a pipe | 0; 1 |
-| `aztarn restore --in F [--identity-file F \| --passphrase-file F] [--replace] [--verify-only]` | Root | Restores with the collector stopped | 0; 1; 9 audit; 12 target not empty; 13 damaged file or wrong key |
+| `aztarn restore --in F [--identity-file F \| --passphrase-file F] [--replace [--yes]] [--verify-only]` | Root | Restores with the collector stopped | 0; 1; 9 audit; 12 target not empty; 13 damaged file or wrong key |
 
 - `storage check`, `days`, `call` and `maintain` take `--standalone`: the defaults of standalone mode and, without `--config`, `/etc/aztarn/standalone.yaml`. That file is also used when it is the only one on the host.
 - With SQLite, `storage check` shows the data directory and its schema version instead of the roles. No storage command creates the directory; only `maintain` changes files.
 - `backup` writes to a temporary name with mode 0600 and renames it when complete. An existing file is not replaced.
 - Without encryption, `backup` prints a warning that names the kinds of secrets in the file.
 - A passphrase is never taken from an argument or a variable on the command line; without `--passphrase-file` an encrypted restore asks for it on a terminal.
+- `backup` lists the files that the configuration names and that are not in the backup; `restore` lists those that the host does not have.
+- `restore` keeps the configuration file and the credential files of the host. It writes the ones of the backup where the host has none.
+- `backup` and `restore` also take `--standalone`.
+- `--recipient` takes a post-quantum `age` key (`age1pq…`, the default of `age-keygen`).
 - `restore --replace` asks to type the host name, or needs `--yes` when there is no terminal.
 
 ## Status

@@ -274,3 +274,33 @@ func TestStorageMaintainCommand(t *testing.T) {
 		t.Errorf("days with the database down: exit %d %s", code, errOut)
 	}
 }
+
+// The service has no maintenance credential; backup and restore receive it.
+//
+// Requirements: 003/FR-023, 003/FR-037
+func TestBackupRestorePostgres(t *testing.T) {
+	answer(t, "", "")
+	dir := t.TempDir()
+	host := func(db pg.Roles, name string) (conf, dsn string) {
+		conf, dsn = storageConfig(t, db, false), filepath.Join(dir, name)
+		b, err := os.ReadFile(conf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		put(t, conf, string(b)+"state: {dir: "+filepath.ToSlash(filepath.Dir(conf))+"/state}\n")
+		put(t, dsn, db.Maintenance)
+		return conf, dsn
+	}
+	from, to := pg.NewRoles(t), pg.NewRoles(t)
+	conf, dsn := host(from, "from")
+	openStore(t, from)
+	put(t, filepath.Join(filepath.Dir(conf), "state", "nodes.json"), "{}")
+	file := filepath.Join(dir, "a.tar.zst")
+	want(t, CollectorExitConfig, "storage.postgres.maintenance", "en", "backup", "--config", conf, "--out", file)
+	want(t, ExitOK, "Backup written", "en", "backup", "--config", conf, "--out", file, "--maintenance-dsn-file", dsn, "--with-calls")
+	conf, dsn = host(to, "to")
+	want(t, ExitOK, "Restored", "en", "restore", "--config", conf, "--in", file, "--maintenance-dsn-file", dsn)
+	want(t, RestoreExitNotEmpty, "AZ-1241", "en", "restore", "--config", conf, "--in", file, "--maintenance-dsn-file", dsn)
+	openStore(t, to)
+	want(t, CollectorExitRuntime, "AZ-1204", "en", "restore", "--config", conf, "--in", file, "--maintenance-dsn-file", dsn, "--replace", "--yes")
+}

@@ -8,9 +8,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/filelock"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
@@ -263,13 +265,17 @@ func (m *Maintenance) Days(ctx context.Context) ([]storage.Day, error) {
 	return out, classify(err)
 }
 
-// Lock implements storage.Maintainer. Other processes are excluded by the
-// lock of the data directory.
+// Lock implements storage.Maintainer. A backup, which is another process,
+// takes the same lock.
 func (m *Maintenance) Lock(context.Context) (func(), bool, error) {
-	if !m.s.maintaining.TryLock() {
+	f, err := filelock.Try(filepath.Join(m.s.files.dir, maintainName))
+	if errors.Is(err, filelock.ErrHeld) {
 		return nil, false, nil
 	}
-	return m.s.maintaining.Unlock, true, nil
+	if err != nil {
+		return nil, false, classify(err)
+	}
+	return func() { _ = f.Close() }, true, nil
 }
 
 // RecordJob implements storage.Maintainer.

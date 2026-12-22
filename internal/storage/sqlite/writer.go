@@ -82,8 +82,6 @@ type Store struct {
 	// pending: the journal may hold a batch that is not in every file yet.
 	pending bool
 
-	maintaining sync.Mutex // one maintenance run at a time
-
 	// fault is called in tests at each step of a batch: before each record
 	// and the commit of the journal, before the commit of each file, and
 	// before the journal is emptied. An error fails the batch there.

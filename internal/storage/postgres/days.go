@@ -250,13 +250,14 @@ func (m *Maintenance) TrimHistory(ctx context.Context, before time.Time) error {
 	return classify(err)
 }
 
-// LastJobs summarizes the newest maintenance; nil without any.
+// LastJobs summarizes the newest maintenance; nil without any. Backups and
+// restores are not maintenance.
 func (r *Reader) LastJobs(ctx context.Context) (out *storage.JobSummary, err error) {
 	err = r.read(ctx, "", func(ctx context.Context, tx pgx.Tx) error {
 		var at *time.Time
 		var failed int
-		err := tx.QueryRow(ctx, "WITH last AS (SELECT max(ended_at) AS at FROM ops.storage_job), j AS ("+
-			"SELECT DISTINCT ON (kind, type, day) result FROM ops.storage_job, last WHERE ended_at > last.at - interval '1 day' ORDER BY kind, type, day, id DESC)"+
+		err := tx.QueryRow(ctx, "WITH m AS (SELECT * FROM ops.storage_job WHERE kind NOT IN ('backup', 'restore')), last AS (SELECT max(ended_at) AS at FROM m), j AS ("+
+			"SELECT DISTINCT ON (kind, type, day) result FROM m, last WHERE ended_at > last.at - interval '1 day' ORDER BY kind, type, day, id DESC)"+
 			" SELECT (SELECT at FROM last), (SELECT count(*) FROM j WHERE result = 'failed')").Scan(&at, &failed)
 		if err == nil && at != nil {
 			out = &storage.JobSummary{At: *at, Failed: failed}

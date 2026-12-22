@@ -187,14 +187,15 @@ func (r *Reader) DaySizes(context.Context) (map[storage.TypeDay]int64, error) {
 	return sizes, classify(err)
 }
 
-// LastJobs summarizes the newest maintenance; nil without any.
+// LastJobs summarizes the newest maintenance; nil without any. Backups and
+// restores are not maintenance.
 func (r *Reader) LastJobs(ctx context.Context) (out *storage.JobSummary, err error) {
 	err = r.read(ctx, "", func(ctx context.Context) error {
 		var at *int64
 		var failed int
-		err := r.files.ops.read.QueryRowContext(ctx, "WITH last AS (SELECT max(ended_at) AS at FROM storage_job)"+
-			" SELECT at, (SELECT count(*) FROM storage_job WHERE result = 'failed' AND id IN"+
-			" (SELECT max(id) FROM storage_job WHERE ended_at > at - 86400000000 GROUP BY kind, type, day)) FROM last").Scan(&at, &failed)
+		err := r.files.ops.read.QueryRowContext(ctx, "WITH m AS (SELECT * FROM storage_job WHERE kind NOT IN ('backup', 'restore')), last AS (SELECT max(ended_at) AS at FROM m)"+
+			" SELECT at, (SELECT count(*) FROM m WHERE result = 'failed' AND id IN"+
+			" (SELECT max(id) FROM m WHERE ended_at > at - 86400000000 GROUP BY kind, type, day)) FROM last").Scan(&at, &failed)
 		if err == nil && at != nil {
 			out = &storage.JobSummary{At: fromMicros(*at), Failed: failed}
 		}
