@@ -130,13 +130,13 @@ func TestStateDirRequired(t *testing.T) {
 	}
 }
 
-// A backend that this version cannot write to is refused at start instead
-// of keeping its calls in memory.
+// A backend that this program does not know is refused at start instead of
+// keeping its calls in memory.
 //
 // Requirements: 003/FR-008
-func TestUnavailableBackendIsRefused(t *testing.T) {
+func TestUnknownBackendIsRefused(t *testing.T) {
 	cfg, path := testConfig(t, "")
-	cfg.Storage.Backend = config.BackendSQLite
+	cfg.Storage.Backend = "other"
 	if _, err := New(cfg, path, io.Discard, clock.Real()); !errcode.Is(err, errcode.StorageUnreachable) {
 		t.Errorf("started with %v", err)
 	}

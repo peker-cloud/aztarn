@@ -25,7 +25,7 @@ var ErrReload = errors.New("configuration not reloaded")
 // running value (AZ-1142, one log line per key); the new configuration
 // is returned when it applied.
 func (rt *Runtime) Reload() (*config.Config, error) {
-	next, err := config.Load(rt.path)
+	next, err := config.LoadMode(rt.path, rt.Config().Standalone)
 	if err == nil {
 		if errs := config.Check(next, config.HostEnv(), 0); len(errs) > 0 {
 			err = errs

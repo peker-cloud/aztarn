@@ -25,11 +25,12 @@ import (
 	"github.com/peker-cloud/aztarn/internal/ladder"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/postgres"
+	"github.com/peker-cloud/aztarn/internal/storage/sqlite"
 )
 
 func init() {
 	Register(Command{Name: "storage", Short: i18n.Key("cli.storage.short"), Run: runStorage})
-	postgres.SetBinaryVersion(version)
+	storage.SetBinaryVersion(version)
 }
 
 func isHelp(arg string) bool {
@@ -105,23 +106,22 @@ func printJSON(env *Env, v any) int {
 	return ExitOK
 }
 
-// otherBackend tells that a command has nothing to read in a backend.
-func otherBackend(env *Env, c *config.Config, name string) (int, bool) {
-	if c.Storage.Backend == config.BackendPostgres {
-		return 0, false
-	}
-	fmt.Fprintln(env.Stderr, env.Loc.T("cli.storage.backend", name, c.Storage.Backend))
-	return CollectorExitRuntime, true
-}
-
 // StorageCheck is the answer of `aztarn storage check --json`.
 type StorageCheck struct {
 	Backend string `json:"backend"`
 	OK      bool   `json:"ok"`
 	// Schema is the version that this program needs.
 	Schema int                   `json:"schema"`
-	Roles  []postgres.RoleReport `json:"roles"`
+	Roles  []postgres.RoleReport `json:"roles"` // empty with SQLite
+	Files  *StorageCheckFiles    `json:"files,omitempty"`
 	Disk   StorageCheckDisk      `json:"disk"`
+}
+
+// StorageCheckFiles is the data directory of SQLite.
+type StorageCheckFiles struct {
+	Dir    string `json:"dir"`
+	Schema int    `json:"schema"`
+	Error  string `json:"error,omitempty"`
 }
 
 // StorageCheckDisk holds the configured limits and what can be measured
@@ -136,7 +136,7 @@ type StorageCheckDisk struct {
 
 func runStorageCheck(ctx context.Context, env *Env, args []string) int {
 	fs := NewFlagSet(env, "storage check", "cli.storage.check.usage")
-	path := fs.String("config", config.DefaultPath, env.Loc.T("cli.collector.flag.config"))
+	file := configFlags(env, fs)
 	asJSON := fs.Bool("json", false, env.Loc.T("cli.collector.flag.json"))
 	maint := maintenanceFlag(env, fs)
 	if code, ok := ParseFlags(env, fs, args); !ok {
@@ -146,42 +146,28 @@ func runStorageCheck(ctx context.Context, env *Env, args []string) int {
 		fmt.Fprintln(env.Stderr, env.Loc.T("cli.storage.check.usage"))
 		return ExitUsage
 	}
-	c, ok := LoadCollectorConfig(env, *path)
+	c, ok := loadConfigFile(env, file())
 	if !ok {
 		return CollectorExitConfig
 	}
-	if code, other := otherBackend(env, c, "storage check"); other {
+	if code, none := noStoredData(env, c, "storage check"); none {
 		return code
 	}
 	maint(c)
-	o := postgresOptions(c)
-	rep := StorageCheck{Backend: c.Storage.Backend, OK: true, Schema: postgres.KnownSchema()}
-	roles := []postgres.Role{postgres.RoleWriter, postgres.RoleReader}
-	if maintenanceConfigured(c) {
-		roles = append(roles, postgres.RoleMaintenance)
-	}
-	for _, r := range roles {
-		rr := postgres.CheckRole(ctx, o, r)
-		rep.Roles = append(rep.Roles, rr)
-		rep.OK = rep.OK && rr.Connected && rr.Error == "" && len(rr.Rights) == 0 && rr.Schema == rep.Schema
-	}
 	d := &c.Storage.Disk
-	rep.Disk = StorageCheckDisk{Path: d.Path, MinFreePct: d.MinFreePct, MaxBytes: int64(d.MaxBytes)}
-	if d.Path != "" {
-		if _, err := os.Stat(d.Path); err != nil {
+	rep := StorageCheck{
+		Backend: c.Storage.Backend, OK: true, Roles: []postgres.RoleReport{},
+		Disk: StorageCheckDisk{Path: c.Storage.DiskPath(), MinFreePct: d.MinFreePct, MaxBytes: int64(d.MaxBytes)},
+	}
+	if p := rep.Disk.Path; p != "" {
+		if _, err := os.Stat(p); err != nil {
 			rep.Disk.Error, rep.OK = err.Error(), false
 		}
 	}
-	if i := slices.IndexFunc(rep.Roles, func(r postgres.RoleReport) bool { return r.Role == postgres.RoleReader }); rep.Roles[i].Connected {
-		r := postgres.NewReader(o)
-		defer r.Close()
-		if sizes, err := r.Measure(ctx); err == nil {
-			var n int64
-			for _, b := range sizes {
-				n += b
-			}
-			rep.Disk.Bytes = &n
-		}
+	if c.Storage.Backend == config.BackendSQLite {
+		checkFiles(ctx, c, &rep)
+	} else {
+		checkRoles(ctx, c, &rep)
 	}
 	if *asJSON {
 		printJSON(env, rep)
@@ -192,6 +178,54 @@ func runStorageCheck(ctx context.Context, env *Env, args []string) int {
 		return CollectorExitRuntime
 	}
 	return ExitOK
+}
+
+// checkFiles opens the data directory without migrating it.
+func checkFiles(ctx context.Context, c *config.Config, rep *StorageCheck) {
+	f := &StorageCheckFiles{Dir: c.Storage.SQLite.Dir}
+	rep.Files, rep.Schema = f, sqlite.KnownSchema()
+	r, err := sqlite.OpenReader(ctx, sqliteOptions(c))
+	if err == nil {
+		defer func() { _ = r.Close() }() // nothing was written
+		rep.Disk.Bytes = storedBytes(ctx, r)
+		f.Schema, err = r.Version(ctx)
+	}
+	if err != nil {
+		f.Error, rep.OK = err.Error(), false
+	}
+}
+
+// checkRoles connects with each role.
+func checkRoles(ctx context.Context, c *config.Config, rep *StorageCheck) {
+	o := postgresOptions(c)
+	rep.Schema = postgres.KnownSchema()
+	roles := []postgres.Role{postgres.RoleWriter, postgres.RoleReader}
+	if maintenanceConfigured(c) {
+		roles = append(roles, postgres.RoleMaintenance)
+	}
+	for _, r := range roles {
+		rr := postgres.CheckRole(ctx, o, r)
+		rep.Roles = append(rep.Roles, rr)
+		rep.OK = rep.OK && rr.Connected && rr.Error == "" && len(rr.Rights) == 0 && rr.Schema == rep.Schema
+		if r == postgres.RoleReader && rr.Connected {
+			reader := postgres.NewReader(o)
+			rep.Disk.Bytes = storedBytes(ctx, reader)
+			reader.Close()
+		}
+	}
+}
+
+// storedBytes is nil when the size could not be measured.
+func storedBytes(ctx context.Context, r storedData) *int64 {
+	sizes, err := r.Measure(ctx)
+	if err != nil {
+		return nil
+	}
+	var n int64
+	for _, b := range sizes {
+		n += b
+	}
+	return &n
 }
 
 func renderStorageCheck(loc i18n.Localizer, r *StorageCheck, maintenance bool) string {
@@ -217,7 +251,12 @@ func renderStorageCheck(loc i18n.Localizer, r *StorageCheck, maintenance bool) s
 			line("newer")
 		}
 	}
-	if !maintenance {
+	switch f := r.Files; {
+	case f != nil && f.Error != "":
+		line("files_error", f.Dir, f.Error)
+	case f != nil:
+		line("files", f.Dir, f.Schema, r.Schema)
+	case !maintenance:
 		line("no_maintenance")
 	}
 	if r.Disk.Bytes != nil {
@@ -283,7 +322,7 @@ func parseUUID(s string) (u writeq.UUID, err error) {
 
 func runStorageCall(ctx context.Context, env *Env, args []string) int {
 	fs := NewFlagSet(env, "storage call", "cli.storage.call.usage")
-	path := fs.String("config", config.DefaultPath, env.Loc.T("cli.collector.flag.config"))
+	file := configFlags(env, fs)
 	asJSON := fs.Bool("json", false, env.Loc.T("cli.collector.flag.json"))
 	pos, code, ok := ParseArgs(env, fs, args)
 	if !ok {
@@ -297,21 +336,21 @@ func runStorageCall(ctx context.Context, env *Env, args []string) int {
 	if err != nil {
 		return Fail(env, errcode.Wrap(errcode.CLIUsage, fmt.Errorf("%q: %w", pos[0], err), "storage call"), ExitUsage)
 	}
-	c, ok := LoadCollectorConfig(env, *path)
+	c, ok := loadConfigFile(env, file())
 	if !ok {
 		return CollectorExitConfig
 	}
-	if code, other := otherBackend(env, c, "storage call"); other {
+	if code, none := noStoredData(env, c, "storage call"); none {
 		return code
 	}
-	r := postgres.NewReader(postgresOptions(c))
-	defer r.Close()
+	r, done, err := openStored(ctx, c)
+	if err != nil {
+		return Fail(env, storageError(err), CollectorExitRuntime)
+	}
+	defer done()
 	sc, err := r.ReadCall(ctx, storage.CallRef{UUID: id})
 	if err != nil {
-		if errors.Is(err, storage.ErrUnavailable) {
-			err = errcode.New(errcode.StorageUnreachable, err.Error())
-		}
-		return Fail(env, err, CollectorExitRuntime)
+		return Fail(env, storageError(err), CollectorExitRuntime)
 	}
 	if sc.State == storage.StateNotFound {
 		if *asJSON {

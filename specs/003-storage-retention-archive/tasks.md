@@ -174,17 +174,17 @@ Still open: SC-002 with a day of 2.4 million calls, and SC-004 late in such a da
 
 ### Tests for User Story 4
 
-- [ ] T051 [P] [US4] Run the contract tests and the golden stage on SQLite in `internal/storage/sqlite/contract_test.go` and `internal/storage/goldenstage/stage_test.go` (SC-006)
-- [ ] T052 [P] [US4] Crash tests in `internal/storage/sqlite/crash_test.go`: a child process killed before the journal row, between day files and before the journal row is removed; the next start opens without repair and holds no partial batch (US4 scenario 3, FR-027)
-- [ ] T053 [P] [US4] File tests in `internal/storage/sqlite/files_test.go`: the file of the call's day, one file per family, WAL mode, at most 16 open, idle files closed, `storage maintain` refused while the service runs (exit 10), a drop deletes the file with its `-wal` and `-shm`, lock file (AZ-1204), migration of day files when opened (US4 scenarios 1 and 2, FR-014, FR-016)
-- [ ] T054 [P] [US4] Standalone tests in `internal/collector/standalone_test.go`: defaults of R-22, the same agent and HEP listeners, the P1 storage, retention and disk tests of this feature also run on SQLite (FR-016, SC-006)
+- [X] T051 [P] [US4] Run the contract tests and the golden stage on SQLite in `internal/storage/sqlite/contract_test.go` and `internal/storage/goldenstage/stage_test.go` (SC-006)
+- [X] T052 [P] [US4] Crash tests in `internal/storage/sqlite/crash_test.go`: a child process killed before the journal row, between day files and before the journal row is removed; the next start opens without repair and holds no partial batch (US4 scenario 3, FR-027)
+- [X] T053 [P] [US4] File tests in `internal/storage/sqlite/files_test.go`: the file of the call's day, one file per family, WAL mode, at most 16 open, idle files closed, `storage maintain` refused while the service runs (exit 10), a drop deletes the file with its `-wal` and `-shm`, lock file (AZ-1204), migration of day files when opened (US4 scenarios 1 and 2, FR-014, FR-016)
+- [X] T054 [P] [US4] Standalone tests in `internal/collector/standalone_test.go`: defaults of R-22, the same agent and HEP listeners, the P1 storage, retention and disk tests of this feature also run on SQLite (FR-016, SC-006)
 
 ### Implementation for User Story 4
 
-- [ ] T055 [US4] Write `internal/storage/sqlite/migrations/{ops,calls,details,aggregates,noninvite,noninvitetx}/0001_initial.sql` with the constraints cited in T023, and the migration by `user_version` in `internal/storage/sqlite/migrate.go` (R-08, R-13)
-- [ ] T056 [US4] Implement files, lock and the batch journal in `internal/storage/sqlite/files.go` and `writer.go` (R-06, R-13) (depends on T055)
-- [ ] T057 [US4] Implement the reader and the day operations in `internal/storage/sqlite/reader.go` and `days.go` (depends on T055)
-- [ ] T058 [US4] Implement `aztarn standalone run` and `--check-config` with the standalone defaults in `internal/cli/standalone.go` and `internal/collector/config/storage.go`; add `testdata/collector/standalone.yaml` (R-22) (depends on T056, T057)
+- [X] T055 [US4] Write `internal/storage/sqlite/migrations/{ops,calls,details,aggregates,noninvite,noninvitetx}/0001_initial.sql` with the constraints cited in T023, and the migration by `user_version` in `internal/storage/sqlite/migrate.go` (R-08, R-13)
+- [X] T056 [US4] Implement files, lock and the batch journal in `internal/storage/sqlite/files.go` and `writer.go` (R-06, R-13) (depends on T055)
+- [X] T057 [US4] Implement the reader and the day operations in `internal/storage/sqlite/reader.go` and `days.go` (depends on T055)
+- [X] T058 [US4] Implement `aztarn standalone run` and `--check-config` with the standalone defaults in `internal/cli/standalone.go` and `internal/collector/config/storage.go`; add `testdata/collector/standalone.yaml` (R-22) (depends on T056, T057)
 
 **Checkpoint**: one set of tests passes on both backends.
 

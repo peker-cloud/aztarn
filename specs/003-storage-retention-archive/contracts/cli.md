@@ -14,6 +14,8 @@ Output for people goes through the en and es catalogs; JSON names are stable. Al
 | `aztarn backup --out F [--with-calls] [--with-secrets] [--recipient KEY \| --passphrase-file F]` | Root or service user | Writes a backup; `--out -` for a pipe | 0; 1 |
 | `aztarn restore --in F [--identity-file F \| --passphrase-file F] [--replace] [--verify-only]` | Root | Restores with the collector stopped | 0; 1; 9 audit; 12 target not empty; 13 damaged file or wrong key |
 
+- `storage check`, `days`, `call` and `maintain` take `--standalone`: the defaults of standalone mode and, without `--config`, `/etc/aztarn/standalone.yaml`. That file is also used when it is the only one on the host.
+- With SQLite, `storage check` shows the data directory and its schema version instead of the roles. No storage command creates the directory; only `maintain` changes files.
 - `backup` writes to a temporary name with mode 0600 and renames it when complete. An existing file is not replaced.
 - Without encryption, `backup` prints a warning that names the kinds of secrets in the file.
 - A passphrase is never taken from an argument or a variable on the command line; without `--passphrase-file` an encrypted restore asks for it on a terminal.

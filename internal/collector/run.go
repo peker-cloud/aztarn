@@ -42,7 +42,6 @@ import (
 	"github.com/peker-cloud/aztarn/internal/ratelog"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/maintain"
-	"github.com/peker-cloud/aztarn/internal/storage/postgres"
 )
 
 func init() { cli.CollectorRun = Run }
@@ -85,7 +84,8 @@ type Runtime struct {
 	// storage.backend memory the bounded Sink (nil otherwise). Tests may
 	// replace it with Queue.SetSink.
 	Sink        *writeq.MemSink
-	store       *postgres.Store
+	store       database
+	schema      int                // applied version of the stored schema
 	maintenance *maintain.Service  // nil with storage.backend memory
 	disk        *storage.DiskGuard // likewise
 	// volume measures the volume of a path; tests replace it.
@@ -150,13 +150,13 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	rt.Corrector = clockcorr.New(ClockConfig(cfg), rt.Events.Add, rt.Metrics)
 	var sink writeq.CallSink = closedStore{}
 	switch cfg.Storage.Backend {
-	case config.BackendPostgres:
+	case config.BackendPostgres, config.BackendSQLite:
 	case config.BackendMemory:
 		rt.Sink = writeq.NewMemSink(MemSinkRecords)
 		sink = rt.Sink
 	default:
 		// Never accept calls for a backend and then keep them in memory.
-		return nil, errcode.New(errcode.StorageUnreachable, "storage.backend "+cfg.Storage.Backend+" is not available in this version; postgres and memory are")
+		return nil, errcode.New(errcode.StorageUnreachable, "storage.backend "+cfg.Storage.Backend+" is not known")
 	}
 	rt.Queue = writeq.New(sink, writeq.Options{MaxBytes: int64(cfg.WriteQ.MaxBytes), Batch: cfg.WriteQ.Batch, Clock: clk, Metrics: rt.Metrics, Events: rt.Events.Add})
 	if rt.Closer, err = closer.New(rt.Queue.Push, nil, rt.Metrics); err != nil {

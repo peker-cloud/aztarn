@@ -45,6 +45,16 @@ var (
 	CollectorPrint func(env *Env, cmd string, reply []byte) int
 )
 
+// mode is a way to run the collector: its name, its configuration file and
+// whether the defaults are those of standalone mode.
+type mode struct {
+	name, path      string
+	standalone      bool
+	usage, runUsage string // catalog keys
+}
+
+var collectorMode = mode{name: "collector", path: config.DefaultPath, usage: "cli.collector.usage", runUsage: "cli.collector.run.usage"}
+
 func init() {
 	Register(Command{Name: "collector", Short: i18n.Key("cli.collector.short"), Run: runCollector})
 }
@@ -59,7 +69,7 @@ func runCollector(ctx context.Context, env *Env, args []string) int {
 		fmt.Fprintln(env.Stdout, env.Loc.T("cli.collector.usage"))
 		return ExitOK
 	case "run":
-		return runCollectorRun(ctx, env, args[1:])
+		return runCollectorRun(ctx, env, args[1:], collectorMode)
 	case "status":
 		return runCollectorStatus(ctx, env, args[1:])
 	case "token":
@@ -81,15 +91,15 @@ func runCollector(ctx context.Context, env *Env, args []string) int {
 		return ExitUsage
 	}
 	if strings.HasPrefix(args[0], "-") {
-		return runCollectorCheckConfig(env, args)
+		return runCollectorCheckConfig(env, args, collectorMode)
 	}
 	return Fail(env, errcode.New(errcode.CLIUnknownCommand, "collector "+args[0]), ExitUsage)
 }
 
 // LoadCollectorConfig loads and validates the configuration, printing
 // every error with its key path. ok is false when it is invalid.
-func LoadCollectorConfig(env *Env, path string) (*config.Config, bool) {
-	c, err := config.Load(path)
+func LoadCollectorConfig(env *Env, path string, standalone bool) (*config.Config, bool) {
+	c, err := config.LoadMode(path, standalone)
 	if err != nil {
 		printCollectorConfigErrors(env, path, err)
 		return nil, false
@@ -116,31 +126,31 @@ func printCollectorConfigErrors(env *Env, path string, err error) {
 	}
 }
 
-func runCollectorCheckConfig(env *Env, args []string) int {
-	fs := NewFlagSet(env, "collector", "cli.collector.usage")
+func runCollectorCheckConfig(env *Env, args []string, m mode) int {
+	fs := NewFlagSet(env, m.name, m.usage)
 	check := fs.Bool("check-config", false, env.Loc.T("cli.collector.flag.check_config"))
-	path := fs.String("config", config.DefaultPath, env.Loc.T("cli.collector.flag.config"))
+	path := fs.String("config", m.path, env.Loc.T("cli.collector.flag.config"))
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
 	}
 	if !*check || fs.NArg() > 0 {
-		fmt.Fprintln(env.Stderr, env.Loc.T("cli.collector.usage"))
+		fmt.Fprintln(env.Stderr, env.Loc.T(m.usage))
 		return ExitUsage
 	}
-	if _, ok := LoadCollectorConfig(env, *path); !ok {
+	if _, ok := LoadCollectorConfig(env, *path, m.standalone); !ok {
 		return CollectorExitConfig
 	}
 	fmt.Fprintln(env.Stdout, env.Loc.T("cli.collector.config_valid", *path))
 	return ExitOK
 }
 
-func runCollectorRun(ctx context.Context, env *Env, args []string) int {
-	fs := NewFlagSet(env, "collector run", "cli.collector.run.usage")
-	path := fs.String("config", config.DefaultPath, env.Loc.T("cli.collector.flag.config"))
+func runCollectorRun(ctx context.Context, env *Env, args []string, m mode) int {
+	fs := NewFlagSet(env, m.name+" run", m.runUsage)
+	path := fs.String("config", m.path, env.Loc.T("cli.collector.flag.config"))
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
 	}
-	c, ok := LoadCollectorConfig(env, *path)
+	c, ok := LoadCollectorConfig(env, *path, m.standalone)
 	if !ok {
 		return CollectorExitConfig
 	}

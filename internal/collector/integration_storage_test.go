@@ -8,14 +8,12 @@ package collector
 import (
 	"bufio"
 	"context"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"os"
 	"os/exec"
@@ -33,14 +31,12 @@ import (
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
-	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
-	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/postgres"
 	"github.com/peker-cloud/aztarn/internal/testkit/pg"
@@ -149,44 +145,6 @@ func postgresConfig(t *testing.T, r pg.Roles) (*config.Config, string) {
 	return cfg, path
 }
 
-func serve(t *testing.T, cfg *config.Config, path string) (*Runtime, *syncBuf, func()) {
-	t.Helper()
-	logs := &syncBuf{}
-	rt, err := New(cfg, path, logs, clock.Real())
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- rt.Serve(ctx) }()
-	select {
-	case <-rt.StartedC():
-	case err := <-done:
-		cancel()
-		t.Fatalf("not started: %v\n%s", err, logs.String())
-	}
-	stop := sync.OnceFunc(func() {
-		cancel()
-		if err := <-done; err != nil {
-			t.Error(err)
-		}
-	})
-	t.Cleanup(stop)
-	return rt, logs, stop
-}
-
-// eventually waits longer than waitUntil: a retry can take several
-// seconds.
-func eventually(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	for end := time.Now().Add(45 * time.Second); !cond(); {
-		if time.Now().After(end) {
-			t.Fatalf("not reached: %s", what)
-		}
-		time.Sleep(50 * time.Millisecond) //aztarn:allow-sleep waits for a real database
-	}
-}
-
 func count(t *testing.T, dsn, sql string, args ...any) int {
 	t.Helper()
 	c, err := pgx.Connect(t.Context(), dsn)
@@ -238,27 +196,6 @@ func TestStorageAtStart(t *testing.T) {
 	if !strings.Contains(logs.String(), "storage opened") {
 		t.Errorf("log:\n%s", logs.String())
 	}
-}
-
-func routeSIP(t *testing.T, rt *Runtime, src, dst, raw string) {
-	t.Helper()
-	it, err := ingest.NewSIP(ingest.SourceAgent, "edge-a", time.Now().UnixNano(), netip.MustParseAddrPort(src), netip.MustParseAddrPort(dst), agentv1.Transport_TRANSPORT_UDP, []byte(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := rt.Router.Route(context.Background(), it); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// busyCall routes a call that ends at once with 486.
-func busyCall(t *testing.T, rt *Runtime, id string) {
-	t.Helper()
-	routeInvite(t, rt, id)
-	const a, b = "192.0.2.10:5060", "198.51.100.20:5060"
-	head := "Via: SIP/2.0/UDP 192.0.2.10;branch=z9hG4bK-" + id + "\r\nFrom: <sip:5550001@example.com>;tag=f\r\nTo: <sip:5550002@example.org>;tag=t\r\nCall-ID: " + id + "\r\n"
-	routeSIP(t, rt, b, a, "SIP/2.0 486 Busy Here\r\n"+head+"CSeq: 1 INVITE\r\nContent-Length: 0\r\n\r\n")
-	routeSIP(t, rt, a, b, "ACK sip:5550002@example.org SIP/2.0\r\n"+head+"CSeq: 1 ACK\r\nContent-Length: 0\r\n\r\n")
 }
 
 // While the database is away, the live view goes on, closed calls wait in
@@ -356,14 +293,6 @@ func TestStorageOutage(t *testing.T) {
 }
 
 const killBatch = 500
-
-func killedCall(batch, i int) *writeq.CallRecord {
-	now := time.Now()
-	r := &writeq.CallRecord{Day: storage.DateOf(now), CallID: strconv.Itoa(batch), CloseReason: "bye", FirstAt: now, LastAt: now, Nodes: []string{"edge-a"}, Detail: make([]byte, 4096)}
-	binary.BigEndian.PutUint32(r.UUID[0:], uint32(batch))
-	binary.BigEndian.PutUint32(r.UUID[4:], uint32(i))
-	return r
-}
 
 func writeBatch(ctx context.Context, w storage.Writer, n int) error {
 	batch := make([]writeq.Record, killBatch)

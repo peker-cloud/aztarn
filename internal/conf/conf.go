@@ -141,6 +141,9 @@ func (s Schema) walk(prefix string, v reflect.Value, out *[]Field) {
 	for i := range t.NumField() {
 		f := t.Field(i)
 		name, _, _ := strings.Cut(f.Tag.Get("yaml"), ",")
+		if name == "-" {
+			continue // not a key
+		}
 		key := name
 		if prefix != "" {
 			key = prefix + "." + name

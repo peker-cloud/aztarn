@@ -7,18 +7,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/storage"
+	"github.com/peker-cloud/aztarn/internal/storage/rows"
 )
 
 // Writer stores batches on one connection, which also holds the lock of
@@ -134,74 +133,9 @@ func (w *Writer) Write(ctx context.Context, batch []writeq.Record) error {
 	return classify(err)
 }
 
-// tableRows are the new rows of one table.
-type tableRows struct {
-	table   string
-	typ     storage.DayType
-	columns []string
-	rows    [][]any
-}
-
-// plan is a batch as rows, with what to count once it is committed.
-type plan struct {
-	tables     []*tableRows
-	starts     map[storage.Date][2]time.Time // smallest and largest start per day
-	redirected int
-	tooLarge   int
-}
-
-func (p *plan) add(table string, typ storage.DayType, columns []string, row []any) {
-	i := slices.IndexFunc(p.tables, func(t *tableRows) bool { return t.table == table })
-	if i < 0 {
-		i = len(p.tables)
-		p.tables = append(p.tables, &tableRows{table: table, typ: typ, columns: columns})
-	}
-	p.tables[i].rows = append(p.tables[i].rows, row)
-}
-
-func (p *plan) start(d storage.Date, t time.Time) {
-	r, ok := p.starts[d]
-	if !ok {
-		r = [2]time.Time{t, t}
-	}
-	if t.Before(r[0]) {
-		r[0] = t
-	}
-	if t.After(r[1]) {
-		r[1] = t
-	}
-	p.starts[d] = r
-}
-
-type typeDay struct {
-	typ storage.DayType
-	day storage.Date
-}
-
-// recordDays returns the days a record names.
-func recordDays(r writeq.Record) []storage.Date {
-	switch r := r.(type) {
-	case *writeq.CallRecord:
-		return []storage.Date{r.Day}
-	case *writeq.LateAddition:
-		return []storage.Date{r.Day}
-	case *writeq.NonInviteTx:
-		return []storage.Date{r.Day}
-	case *writeq.AggregateRows:
-		var out []storage.Date
-		for i := range r.Rows {
-			if d := storage.DateOf(r.Rows[i].Minute); !slices.Contains(out, d) {
-				out = append(out, d)
-			}
-		}
-		return out
-	}
-	return nil
-}
-
 // openDays returns which of the days can be written. The rows stay locked
 // until the commit, so maintenance cannot close a day under the batch.
-func openDays(ctx context.Context, tx pgx.Tx, days []storage.Date) (map[typeDay]bool, error) {
+func openDays(ctx context.Context, tx pgx.Tx, days []storage.Date) (map[storage.TypeDay]bool, error) {
 	list := make([]string, len(days))
 	for i, d := range days {
 		list[i] = d.String()
@@ -210,71 +144,18 @@ func openDays(ctx context.Context, tx pgx.Tx, days []storage.Date) (map[typeDay]
 	if err != nil {
 		return nil, err
 	}
-	out := map[typeDay]bool{}
+	out := map[storage.TypeDay]bool{}
 	var typ string
 	var day time.Time
 	var open bool
 	_, err = pgx.ForEachRow(rows, []any{&typ, &day, &open}, func() error {
-		out[typeDay{storage.DayType(typ), storage.DateOf(day)}] = open
+		out[storage.TypeDay{Type: storage.DayType(typ), Day: storage.DateOf(day)}] = open
 		return nil
 	})
 	return out, err
 }
 
-// plan turns a batch into rows. A record whose day is closed, or was never
-// prepared, goes to the current day (R-02).
-func (w *Writer) plan(batch []writeq.Record, today storage.Date, open map[typeDay]bool) (*plan, error) {
-	p := &plan{starts: map[storage.Date][2]time.Time{}}
-	var missing error
-	dayFor := func(d storage.Date, types ...storage.DayType) storage.Date {
-		isOpen := func(d storage.Date) bool {
-			return !slices.ContainsFunc(types, func(t storage.DayType) bool { return !open[typeDay{t, d}] })
-		}
-		if isOpen(d) {
-			return d
-		}
-		if !isOpen(today) {
-			missing = fmt.Errorf("%w: %s is not prepared", storage.ErrUnavailable, today)
-		}
-		p.redirected++
-		return today
-	}
-	large := func(b []byte) {
-		if len(b) > calldetail.MaxBlock {
-			p.tooLarge++
-		}
-	}
-	for _, r := range batch {
-		switch r := r.(type) {
-		case *writeq.CallRecord:
-			d := dayFor(r.Day, storage.TypeCall, storage.TypeDetail)
-			p.start(d, r.FirstAt)
-			p.add("call", storage.TypeCall, callColumns, callValues(r, d))
-			p.add("call_detail", storage.TypeDetail, detailColumns, detailValues(r, d))
-			large(r.Detail)
-		case *writeq.LateAddition:
-			p.add("call_addition", storage.TypeDetail, additionColumns, additionValues(r, dayFor(r.Day, storage.TypeDetail)))
-			large(r.Detail)
-		case *writeq.AggregateRows:
-			for i := range r.Rows {
-				a := &r.Rows[i]
-				table, typ := "minute_aggregate", storage.TypeMinute
-				if a.Kind == writeq.KindMethod {
-					table, typ = "non_invite_aggregate", storage.TypeNonInvite
-				}
-				p.add(table, typ, aggregateColumns, aggregateValues(a, dayFor(storage.DateOf(a.Minute), typ)))
-			}
-		case *writeq.NonInviteTx:
-			p.add("non_invite_tx", storage.TypeNonInviteTx, txColumns, txValues(r, dayFor(r.Day, storage.TypeNonInviteTx)))
-			large(r.Detail)
-		default:
-			return nil, fmt.Errorf("storage: unknown record %T", r)
-		}
-	}
-	return p, missing
-}
-
-type storeFunc func(ctx context.Context, tx pgx.Tx, t *tableRows, fault func() error) (int64, error)
+type storeFunc func(ctx context.Context, tx pgx.Tx, t *rows.Table, fault func() error) (int64, error)
 
 // store writes the batch in one transaction.
 func (w *Writer) store(ctx context.Context, batch []writeq.Record, put storeFunc) error {
@@ -293,19 +174,11 @@ func (w *Writer) store(ctx context.Context, batch []writeq.Record, put storeFunc
 	}()
 
 	today := storage.DateOf(w.o.Clock.Now())
-	days := []storage.Date{today}
-	for _, r := range batch {
-		for _, d := range recordDays(r) {
-			if !slices.Contains(days, d) {
-				days = append(days, d)
-			}
-		}
-	}
-	open, err := openDays(ctx, tx, days)
+	open, err := openDays(ctx, tx, rows.Days(batch, today))
 	if err != nil {
 		return err
 	}
-	p, err := w.plan(batch, today, open)
+	p, err := rows.NewPlan(batch, today, open, values)
 	if err != nil {
 		return err
 	}
@@ -318,16 +191,19 @@ func (w *Writer) store(ctx context.Context, batch []writeq.Record, put storeFunc
 		return w.fault(row - 1)
 	}
 	stored := map[storage.DayType]int64{}
-	for _, t := range p.tables {
+	for _, t := range p.Tables {
 		n, err := put(ctx, tx, t, fault)
 		if err != nil {
 			return err
 		}
-		stored[t.typ] += n
+		stored[t.Type] += n
 	}
-	for d, r := range p.starts {
+	for k, r := range p.Starts {
+		if k.Type != storage.TypeCall {
+			continue
+		}
 		if _, err := tx.Exec(ctx, "UPDATE ops.storage_day SET min_start = least(min_start, $2), max_start = greatest(max_start, $3)"+
-			" WHERE type = 'call' AND day = $1 AND (min_start IS NULL OR min_start > $2 OR max_start < $3)", pgDate(d), r[0], r[1]); err != nil {
+			" WHERE type = 'call' AND day = $1 AND (min_start IS NULL OR min_start > $2 OR max_start < $3)", pgDate(k.Day), r[0], r[1]); err != nil {
 			return err
 		}
 	}
@@ -342,30 +218,30 @@ func (w *Writer) store(ctx context.Context, batch []writeq.Record, put storeFunc
 	for t, n := range stored {
 		w.o.Metrics.Counter("collector_storage_rows_total", string(t)).Add(uint64(n))
 	}
-	if p.redirected > 0 {
-		w.o.Metrics.Counter("collector_storage_redirected_total", storage.RedirectClosed).Add(uint64(p.redirected))
+	if p.Redirected > 0 {
+		w.o.Metrics.Counter("collector_storage_redirected_total", storage.RedirectClosed).Add(uint64(p.Redirected))
 	}
-	if p.tooLarge > 0 {
-		w.o.Metrics.Counter("collector_drops_total", metrics.ReasonDetailTooLarge).Add(uint64(p.tooLarge))
+	if p.TooLarge > 0 {
+		w.o.Metrics.Counter("collector_drops_total", metrics.ReasonDetailTooLarge).Add(uint64(p.TooLarge))
 	}
 	return nil
 }
 
-func copyRows(ctx context.Context, tx pgx.Tx, t *tableRows, fault func() error) (int64, error) {
-	return tx.CopyFrom(ctx, pgx.Identifier{"calls", t.table}, t.columns, pgx.CopyFromSlice(len(t.rows), func(i int) ([]any, error) {
-		return t.rows[i], fault()
+func copyRows(ctx context.Context, tx pgx.Tx, t *rows.Table, fault func() error) (int64, error) {
+	return tx.CopyFrom(ctx, pgx.Identifier{"calls", t.Name}, t.Columns, pgx.CopyFromSlice(len(t.Rows), func(i int) ([]any, error) {
+		return t.Rows[i], fault()
 	}))
 }
 
 // insertRows names no conflict target: that would need the right to read.
-func insertRows(ctx context.Context, tx pgx.Tx, t *tableRows, fault func() error) (int64, error) {
-	args := make([]string, len(t.columns))
+func insertRows(ctx context.Context, tx pgx.Tx, t *rows.Table, fault func() error) (int64, error) {
+	args := make([]string, len(t.Columns))
 	for i := range args {
 		args[i] = fmt.Sprintf("$%d", i+1)
 	}
-	sql := fmt.Sprintf("INSERT INTO calls.%s (%s) VALUES (%s) ON CONFLICT DO NOTHING", t.table, strings.Join(t.columns, ", "), strings.Join(args, ", "))
+	sql := fmt.Sprintf("INSERT INTO calls.%s (%s) VALUES (%s) ON CONFLICT DO NOTHING", t.Name, strings.Join(t.Columns, ", "), strings.Join(args, ", "))
 	b := &pgx.Batch{}
-	for _, r := range t.rows {
+	for _, r := range t.Rows {
 		if err := fault(); err != nil {
 			return 0, err
 		}
@@ -373,7 +249,7 @@ func insertRows(ctx context.Context, tx pgx.Tx, t *tableRows, fault func() error
 	}
 	res := tx.SendBatch(ctx, b)
 	var n int64
-	for range t.rows {
+	for range t.Rows {
 		tag, err := res.Exec()
 		if err != nil {
 			return 0, errors.Join(err, res.Close())

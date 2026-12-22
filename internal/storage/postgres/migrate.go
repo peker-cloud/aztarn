@@ -141,7 +141,7 @@ func (m *Maintenance) Migrate(ctx context.Context) (int, error) {
 			if _, err := tx.Exec(ctx, next.sql); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, "INSERT INTO ops.schema_version (version, name, binary_version) VALUES ($1, $2, $3)", next.version, next.name, binaryVersion()); err != nil {
+			if _, err := tx.Exec(ctx, "INSERT INTO ops.schema_version (version, name, binary_version) VALUES ($1, $2, $3)", next.version, next.name, storage.BinaryVersion()); err != nil {
 				return err
 			}
 			if err := grant(ctx, tx, m.o.WriterRole, m.o.ReaderRole); err != nil {

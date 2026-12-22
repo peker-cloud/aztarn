@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package postgres
+package storage
 
 import "runtime/debug"
 
-// binaryVersion identifies the program in ops.schema_version. The release
-// version is set by the linker in internal/cli, which imports this
+// BinaryVersion identifies the program in the history of migrations. The
+// release version is set by the linker in internal/cli, which imports this
 // package, so SetBinaryVersion passes it here.
-func binaryVersion() string {
+func BinaryVersion() string {
 	if version != "" {
 		return version
 	}

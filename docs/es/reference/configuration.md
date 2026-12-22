@@ -4,7 +4,7 @@ title: Referencia de configuración
 section: 5
 status: complete
 generated: docgen:config
-source_sha256: 20716983256b00d7ebc64a04a950a8c902070460d1847889bc3b341a47f64b6c
+source_sha256: 87334e9164fe4e64b5cfae3f391cf0b3e2edf8f3d998059d6ab252709176ede6
 ---
 
 # Referencia de configuración
@@ -108,7 +108,7 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `hep.tls.key_file` | `AZTARN_COLLECTOR_HEP_TLS_KEY_FILE` | string | - | restart | Clave privada de hep.tls.cert_file. |
 | `hep.queue` | `AZTARN_COLLECTOR_HEP_QUEUE` | integer | `65536` | restart | Paquetes que contiene la cola HEP UDP. |
 | `hep.sources` | `AZTARN_COLLECTOR_HEP_SOURCES` | list of objects | - | `SIGHUP` | Emisores HEP permitidos: name, addresses (CIDR), node_ids y exactamente uno de key_env, key_file o no_key. |
-| `storage.backend` | `AZTARN_COLLECTOR_STORAGE_BACKEND` | string | `postgres` | restart | Dónde se guardan las llamadas cerradas: postgres, sqlite o memory (para pruebas y evaluación: las llamadas se pierden al detenerse). |
+| `storage.backend` | `AZTARN_COLLECTOR_STORAGE_BACKEND` | string | `postgres` | restart | Dónde se guardan las llamadas cerradas: postgres, sqlite o memory (para pruebas y evaluación: las llamadas se pierden al detenerse). En modo autónomo el valor predeterminado es sqlite. |
 | `storage.read_timeout` | `AZTARN_COLLECTOR_STORAGE_READ_TIMEOUT` | duration | `5s` | `SIGHUP` | Tiempo límite de una lectura del almacenamiento. |
 | `storage.postgres.writer.dsn_env` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_WRITER_DSN_ENV` | string | - | restart | Variable de entorno con la cadena de conexión del rol de escritura. PostgreSQL necesita esta clave o dsn_file. |
 | `storage.postgres.writer.dsn_file` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_WRITER_DSN_FILE` | string | - | restart | Archivo, con modo 0600, con la cadena de conexión del rol de escritura. |
@@ -127,9 +127,9 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `storage.disk.max_bytes` | `AZTARN_COLLECTOR_STORAGE_DISK_MAX_BYTES` | size | `0` | `SIGHUP` | Tamaño de los datos guardados en el que la escritura se pausa; 0 es sin máximo. PostgreSQL necesita esta clave o disk.path. |
 | `storage.disk.early_drop` | `AZTARN_COLLECTOR_STORAGE_DISK_EARLY_DROP` | bool | `false` | `SIGHUP` | Eliminar los días más antiguos antes de su retención al llegar a un límite de disco, en lugar de pausar. |
 | `storage.disk.early_drop_min_days` | `AZTARN_COLLECTOR_STORAGE_DISK_EARLY_DROP_MIN_DAYS` | integer | `3` | `SIGHUP` | Días que la eliminación anticipada siempre conserva. |
-| `storage.retention.calls` | `AZTARN_COLLECTOR_STORAGE_RETENTION_CALLS` | duration | `30d` | `SIGHUP` | Cuánto se conservan los resúmenes de llamadas, en días completos. |
-| `storage.retention.details` | `AZTARN_COLLECTOR_STORAGE_RETENTION_DETAILS` | duration | `15d` | `SIGHUP` | Cuánto se conservan los detalles de llamadas (mensajes y mediciones); no más que los resúmenes. |
-| `storage.retention.minute_aggregates` | `AZTARN_COLLECTOR_STORAGE_RETENTION_MINUTE_AGGREGATES` | duration | `396d` | `SIGHUP` | Cuánto se conservan los conteos por minuto. |
+| `storage.retention.calls` | `AZTARN_COLLECTOR_STORAGE_RETENTION_CALLS` | duration | `30d` | `SIGHUP` | Cuánto se conservan los resúmenes de llamadas, en días completos. En modo autónomo el valor predeterminado es 7d. |
+| `storage.retention.details` | `AZTARN_COLLECTOR_STORAGE_RETENTION_DETAILS` | duration | `15d` | `SIGHUP` | Cuánto se conservan los detalles de llamadas (mensajes y mediciones); no más que los resúmenes. En modo autónomo el valor predeterminado es 7d. |
+| `storage.retention.minute_aggregates` | `AZTARN_COLLECTOR_STORAGE_RETENTION_MINUTE_AGGREGATES` | duration | `396d` | `SIGHUP` | Cuánto se conservan los conteos por minuto. En modo autónomo el valor predeterminado es 90d. |
 | `storage.retention.non_invite_aggregates` | `AZTARN_COLLECTOR_STORAGE_RETENTION_NON_INVITE_AGGREGATES` | duration | `7d` | `SIGHUP` | Cuánto se conservan los conteos de mensajes fuera de llamadas. |
 | `storage.retention.non_invite_tx` | `AZTARN_COLLECTOR_STORAGE_RETENTION_NON_INVITE_TX` | duration | `3d` | `SIGHUP` | Cuánto se conservan las transacciones fuera de llamadas guardadas completas. |
 | `storage.retention.audit` | `AZTARN_COLLECTOR_STORAGE_RETENTION_AUDIT` | duration | `365d` | `SIGHUP` | Cuánto se conserva el registro de auditoría; al menos 30 días. |

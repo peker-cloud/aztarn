@@ -107,7 +107,7 @@ Every configuration key, generated from the configuration structs. Every key can
 | `hep.tls.key_file` | `AZTARN_COLLECTOR_HEP_TLS_KEY_FILE` | string | - | restart | Private key of hep.tls.cert_file. |
 | `hep.queue` | `AZTARN_COLLECTOR_HEP_QUEUE` | integer | `65536` | restart | Packets the HEP UDP queue holds. |
 | `hep.sources` | `AZTARN_COLLECTOR_HEP_SOURCES` | list of objects | - | `SIGHUP` | Allowed HEP senders: name, addresses (CIDRs), node_ids, and exactly one of key_env, key_file or no_key. |
-| `storage.backend` | `AZTARN_COLLECTOR_STORAGE_BACKEND` | string | `postgres` | restart | Where closed calls are stored: postgres, sqlite, or memory (for tests and evaluation: calls are lost at stop). |
+| `storage.backend` | `AZTARN_COLLECTOR_STORAGE_BACKEND` | string | `postgres` | restart | Where closed calls are stored: postgres, sqlite, or memory (for tests and evaluation: calls are lost at stop). In standalone mode the default is sqlite. |
 | `storage.read_timeout` | `AZTARN_COLLECTOR_STORAGE_READ_TIMEOUT` | duration | `5s` | `SIGHUP` | Time limit of a storage read. |
 | `storage.postgres.writer.dsn_env` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_WRITER_DSN_ENV` | string | - | restart | Environment variable with the connection string of the writer role. PostgreSQL needs this or dsn_file. |
 | `storage.postgres.writer.dsn_file` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_WRITER_DSN_FILE` | string | - | restart | File, with mode 0600, with the connection string of the writer role. |
@@ -126,9 +126,9 @@ Every configuration key, generated from the configuration structs. Every key can
 | `storage.disk.max_bytes` | `AZTARN_COLLECTOR_STORAGE_DISK_MAX_BYTES` | size | `0` | `SIGHUP` | Size of the stored data at which writes pause; 0 is no maximum. PostgreSQL needs this or disk.path. |
 | `storage.disk.early_drop` | `AZTARN_COLLECTOR_STORAGE_DISK_EARLY_DROP` | bool | `false` | `SIGHUP` | Drop the oldest days before their retention when a disk limit is reached, instead of pausing. |
 | `storage.disk.early_drop_min_days` | `AZTARN_COLLECTOR_STORAGE_DISK_EARLY_DROP_MIN_DAYS` | integer | `3` | `SIGHUP` | Days that early dropping always keeps. |
-| `storage.retention.calls` | `AZTARN_COLLECTOR_STORAGE_RETENTION_CALLS` | duration | `30d` | `SIGHUP` | How long call summaries are kept, in whole days. |
-| `storage.retention.details` | `AZTARN_COLLECTOR_STORAGE_RETENTION_DETAILS` | duration | `15d` | `SIGHUP` | How long call details (messages and measurements) are kept; not longer than the summaries. |
-| `storage.retention.minute_aggregates` | `AZTARN_COLLECTOR_STORAGE_RETENTION_MINUTE_AGGREGATES` | duration | `396d` | `SIGHUP` | How long the counts per minute are kept. |
+| `storage.retention.calls` | `AZTARN_COLLECTOR_STORAGE_RETENTION_CALLS` | duration | `30d` | `SIGHUP` | How long call summaries are kept, in whole days. In standalone mode the default is 7d. |
+| `storage.retention.details` | `AZTARN_COLLECTOR_STORAGE_RETENTION_DETAILS` | duration | `15d` | `SIGHUP` | How long call details (messages and measurements) are kept; not longer than the summaries. In standalone mode the default is 7d. |
+| `storage.retention.minute_aggregates` | `AZTARN_COLLECTOR_STORAGE_RETENTION_MINUTE_AGGREGATES` | duration | `396d` | `SIGHUP` | How long the counts per minute are kept. In standalone mode the default is 90d. |
 | `storage.retention.non_invite_aggregates` | `AZTARN_COLLECTOR_STORAGE_RETENTION_NON_INVITE_AGGREGATES` | duration | `7d` | `SIGHUP` | How long the counts of messages outside calls are kept. |
 | `storage.retention.non_invite_tx` | `AZTARN_COLLECTOR_STORAGE_RETENTION_NON_INVITE_TX` | duration | `3d` | `SIGHUP` | How long transactions outside calls, stored in full, are kept. |
 | `storage.retention.audit` | `AZTARN_COLLECTOR_STORAGE_RETENTION_AUDIT` | duration | `365d` | `SIGHUP` | How long the audit log is kept; at least 30 days. |

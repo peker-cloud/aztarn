@@ -136,8 +136,10 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 
 ## R-13. SQLite layout (FR-016, FR-027)
 
-- **Decision**: Under `storage.sqlite.dir`: `ops.db` plus one file per day and family: `calls-YYYY-MM-DD.db`, `details-…`, `aggregates-…`, `noninvite-…`, `noninvitetx-…`. Late additions are in the details file. WAL mode, `synchronous=NORMAL`, one writer.
-  - **Batch journal.** SQLite in WAL mode is atomic per file, but not across attached files if the host stops during the commit. The batch is therefore first stored as one row in `ops.db`, then applied to the day files with `INSERT OR IGNORE`, then the journal row is removed. At start, a row that is still there is applied again.
+- **Decision**: Under `storage.sqlite.dir`: `ops.db` plus one file per day and family: `calls-YYYY-MM-DD.db`, `details-…`, `aggregates-…`, `noninvite-…`, `noninvitetx-…`. Late additions are in the details file. WAL mode, `synchronous=FULL`, one writer.
+  - **Batch journal.** SQLite in WAL mode is atomic per file, but not across attached files if the host stops during the commit. The batch is therefore first stored in `ops.db`, in one transaction and as one row per 16 MiB, then applied to the day files with `ON CONFLICT DO NOTHING`, calls last, then the journal is emptied. At start, before the next batch and before a drop, what is still there is applied again.
+  - `synchronous=FULL` syncs every commit. With `NORMAL`, a power failure could keep the emptied journal and lose a part of a day file.
+  - A day file is created with its first record: a day without a file holds nothing.
   - Files are opened on demand, at most 16 at once, and closed after 5 minutes without use, so a drop can delete them.
 - **Rationale**: Retention per data type means separate files, and a batch touches several of them. The journal gives "completely or not at all" with the idempotent keys that exist anyway. It writes each batch twice, which is acceptable at the size standalone mode is for.
 - **Alternatives considered**: Rollback-journal mode, whose multi-file commit is atomic (FR-016 and the constitution require WAL, and readers would block the writer). One file per day for everything (detail could not expire before rows).
@@ -206,7 +208,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 
 ## R-22. Standalone mode (FR-016)
 
-- **Decision**: `aztarn standalone run` is the collector with other defaults: `storage.backend: sqlite`, configuration in `/etc/aztarn/standalone.yaml`, and shorter retentions (rows and detail 7 days, minute aggregates 90 days). It reads the same keys and the same `AZTARN_COLLECTOR_` variables. `aztarn collector status` and the other admin commands work with it.
+- **Decision**: `aztarn standalone run` is the collector with other defaults: `storage.backend: sqlite`, configuration in `/etc/aztarn/standalone.yaml`, and shorter retentions (rows and detail 7 days, minute aggregates 90 days). It reads the same keys and the same `AZTARN_COLLECTOR_` variables. `aztarn collector status` and the other admin commands work with it. The `aztarn storage` commands take `--standalone` for its defaults and file; without `--config` they use that file by themselves when it is the only one on the host. With SQLite the service always does its own maintenance.
 - **Alternatives considered**: A separate program or configuration format (two things to document for the same service).
 
 ## R-23. Tests, benchmarks and what this machine can prove (SC-001 to SC-010)

@@ -17,6 +17,10 @@ import (
 // DefaultPath is the configuration file of a packaged collector.
 const DefaultPath = "/etc/aztarn/collector.yaml"
 
+// StandalonePath is the configuration file of `aztarn standalone` (spec 003
+// R-22). It has the same keys, with other defaults.
+const StandalonePath = "/etc/aztarn/standalone.yaml"
+
 // EnvPrefix starts the environment variable of every key.
 const EnvPrefix = "AZTARN_COLLECTOR_"
 
@@ -123,6 +127,10 @@ type Config struct {
 	Log struct {
 		Level string `yaml:"level" default:"info" reload:"sighup" doc:"cfg.collector.log.level"`
 	} `yaml:"log"`
+
+	// Standalone tells that the defaults are those of standalone mode. It is
+	// not a key.
+	Standalone bool `yaml:"-" json:"-"`
 }
 
 // Defaults returns a configuration with every default applied.
@@ -130,6 +138,17 @@ type Config struct {
 func Defaults() *Config {
 	c := &Config{}
 	Schema.ApplyDefaults(c)
+	return c
+}
+
+// StandaloneDefaults returns the defaults of `aztarn standalone`: local
+// files, and shorter retentions for a small disk.
+func StandaloneDefaults() *Config {
+	c := Defaults()
+	c.Standalone = true
+	c.Storage.Backend = BackendSQLite
+	r := &c.Storage.Retention
+	r.Calls, r.Details, r.MinuteAggregates = Duration(7*day), Duration(7*day), Duration(90*day)
 	return c
 }
 
@@ -170,8 +189,14 @@ func HostEnv() Env {
 
 // Parse decodes YAML over the defaults, applies environment overrides and
 // fills the host-name default. Check validates it and resolves keys.
-func Parse(data []byte, env Env) (*Config, error) {
-	c := Defaults()
+func Parse(data []byte, env Env) (*Config, error) { return parse(Defaults(), data, env) }
+
+// ParseStandalone is Parse over the defaults of standalone mode.
+func ParseStandalone(data []byte, env Env) (*Config, error) {
+	return parse(StandaloneDefaults(), data, env)
+}
+
+func parse(c *Config, data []byte, env Env) (*Config, error) {
 	// The default shard count fits hosts with fewer CPUs; a configured
 	// value is checked as written.
 	c.Assembly.Shards = min(c.Assembly.Shards, env.cpus())
@@ -235,10 +260,17 @@ func Check(c *Config, env Env, cpus int) Errors {
 }
 
 // Load reads and parses a configuration file from the host.
-func Load(path string) (*Config, error) {
+func Load(path string) (*Config, error) { return LoadMode(path, false) }
+
+// LoadMode is Load, with the defaults of standalone mode when standalone is
+// true.
+func LoadMode(path string, standalone bool) (*Config, error) {
 	b, err := Schema.ReadFile(path)
 	if err != nil {
 		return nil, err
+	}
+	if standalone {
+		return ParseStandalone(b, HostEnv())
 	}
 	return Parse(b, HostEnv())
 }

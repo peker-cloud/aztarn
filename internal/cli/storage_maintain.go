@@ -20,24 +20,15 @@ import (
 	"github.com/peker-cloud/aztarn/internal/i18n"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/maintain"
-	"github.com/peker-cloud/aztarn/internal/storage/postgres"
 )
 
 // StorageExitRunning is the exit code of a maintenance run while another
 // one is in progress.
 const StorageExitRunning = 10
 
-// storageError gives an error of the database its code.
-func storageError(err error) error {
-	if _, coded := errors.AsType[*errcode.Error](err); !coded && errors.Is(err, storage.ErrUnavailable) {
-		return errcode.New(errcode.StorageUnreachable, err.Error())
-	}
-	return err
-}
-
 func runStorageMaintain(ctx context.Context, env *Env, args []string) int {
 	fs := NewFlagSet(env, "storage maintain", "cli.storage.maintain.usage")
-	path := fs.String("config", config.DefaultPath, env.Loc.T("cli.collector.flag.config"))
+	file := configFlags(env, fs)
 	maint := maintenanceFlag(env, fs)
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
@@ -46,24 +37,29 @@ func runStorageMaintain(ctx context.Context, env *Env, args []string) int {
 		fmt.Fprintln(env.Stderr, env.Loc.T("cli.storage.maintain.usage"))
 		return ExitUsage
 	}
-	c, err := config.Load(*path)
+	f := file()
+	c, err := config.LoadMode(f.path, f.standalone)
 	if err != nil {
-		printCollectorConfigErrors(env, *path, err)
+		printCollectorConfigErrors(env, f.path, err)
 		return CollectorExitConfig
 	}
-	if code, other := otherBackend(env, c, "storage maintain"); other {
+	if code, none := noStoredData(env, c, "storage maintain"); none {
 		return code
 	}
 	maint(c)
 	if errs := config.CheckMaintenance(c, config.HostEnv()); len(errs) > 0 {
-		printCollectorConfigErrors(env, *path, errs)
+		printCollectorConfigErrors(env, f.path, errs)
 		return CollectorExitConfig
 	}
-	m, err := postgres.OpenMaintenance(ctx, postgresOptions(c))
+	m, done, err := openMaintenance(ctx, c)
+	if errcode.Is(err, errcode.StorageOtherWriter) {
+		fmt.Fprintln(env.Stderr, env.Loc.T("cli.storage.maintain.in_use", c.Storage.SQLite.Dir))
+		return StorageExitRunning
+	}
 	if err != nil {
 		return Fail(env, storageError(err), CollectorExitRuntime)
 	}
-	defer m.Close()
+	defer done()
 	// Drops and failed steps go to the log, as in the service (FR-014).
 	log, reg := slog.New(slog.NewJSONHandler(env.Stderr, nil)), metrics.New()
 	r := maintain.Runner{
@@ -164,7 +160,7 @@ type StorageDayView struct {
 
 func runStorageDays(ctx context.Context, env *Env, args []string) int {
 	fs := NewFlagSet(env, "storage days", "cli.storage.days.usage")
-	path := fs.String("config", config.DefaultPath, env.Loc.T("cli.collector.flag.config"))
+	file := configFlags(env, fs)
 	asJSON := fs.Bool("json", false, env.Loc.T("cli.collector.flag.json"))
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
@@ -173,15 +169,18 @@ func runStorageDays(ctx context.Context, env *Env, args []string) int {
 		fmt.Fprintln(env.Stderr, env.Loc.T("cli.storage.days.usage"))
 		return ExitUsage
 	}
-	c, ok := LoadCollectorConfig(env, *path)
+	c, ok := loadConfigFile(env, file())
 	if !ok {
 		return CollectorExitConfig
 	}
-	if code, other := otherBackend(env, c, "storage days"); other {
+	if code, none := noStoredData(env, c, "storage days"); none {
 		return code
 	}
-	r := postgres.NewReader(postgresOptions(c))
-	defer r.Close()
+	r, done, err := openStored(ctx, c)
+	if err != nil {
+		return Fail(env, storageError(err), CollectorExitRuntime)
+	}
+	defer done()
 	days, err := r.Days(ctx)
 	var sizes map[storage.TypeDay]int64
 	if err == nil {

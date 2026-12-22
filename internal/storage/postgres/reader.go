@@ -4,11 +4,9 @@
 package postgres
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -16,8 +14,8 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
-	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
 	"github.com/peker-cloud/aztarn/internal/storage"
+	"github.com/peker-cloud/aztarn/internal/storage/rows"
 )
 
 // Reader reads through at most Options.ReaderConnections connections. Each
@@ -149,7 +147,7 @@ func (r *Reader) Measure(ctx context.Context) (out map[storage.DayType]int64, er
 	return out, err
 }
 
-var selectCall = "SELECT " + strings.Join(callColumns, ", ") + " FROM calls.call"
+var selectCall = "SELECT " + strings.Join(rows.CallColumns, ", ") + " FROM calls.call"
 
 // ReadCall implements storage.Reader. Without the day of the call, it
 // looks in the primary key of each stored day.
@@ -252,11 +250,11 @@ func readDetail(ctx context.Context, tx pgx.Tx, out *storage.StoredCall) error {
 			}
 		}
 	}
-	rows, err := res.Query()
+	late, err := res.Query()
 	if err != nil {
 		return err
 	}
-	_, err = pgx.ForEachRow(rows, []any{&dict, &data}, func() error {
+	_, err = pgx.ForEachRow(late, []any{&dict, &data}, func() error {
 		if data == nil {
 			return nil // over the limit: nothing of it was stored
 		}
@@ -270,17 +268,8 @@ func readDetail(ctx context.Context, tx pgx.Tx, out *storage.StoredCall) error {
 	if err != nil {
 		return err
 	}
-	slices.SortStableFunc(out.Additions, func(a, b *callv1.LateAddition) int { return cmp.Compare(firstNS(a), firstNS(b)) })
+	rows.SortAdditions(out.Additions)
 	return res.Close()
-}
-
-func firstNS(a *callv1.LateAddition) int64 {
-	for _, h := range a.GetHops() {
-		for _, o := range h.GetObservations() {
-			return o.GetCorrectedNs()
-		}
-	}
-	return 0
 }
 
 // ListCalls implements storage.Reader. A call can be stored under another

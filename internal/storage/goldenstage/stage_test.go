@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//go:build storage
-
 package goldenstage
 
 import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -24,11 +23,8 @@ import (
 	"github.com/peker-cloud/aztarn/internal/ladder"
 	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
 	"github.com/peker-cloud/aztarn/internal/storage"
-	"github.com/peker-cloud/aztarn/internal/storage/postgres"
-	"github.com/peker-cloud/aztarn/internal/testkit/pg"
+	"github.com/peker-cloud/aztarn/internal/storage/sqlite"
 )
-
-func TestMain(m *testing.M) { pg.Main(m) }
 
 // summary is the comparable form of a row, with the precision of storage.
 func summary(t *testing.T, r writeq.CallRecord) string {
@@ -47,21 +43,30 @@ func summary(t *testing.T, r writeq.CallRecord) string {
 	return string(b)
 }
 
-// Every call of the corpus is stored and read back, and equals its live
-// version at the close; the last message of a second copy arrives late.
-//
-// Requirements: 003/FR-001, 003/FR-002, 003/FR-025
-func TestGoldenCallsReadBack(t *testing.T) {
+type store interface {
+	storage.Writer
+	storage.Reader
+}
+
+// Requirements: 003/FR-001, 003/FR-002, 003/FR-016, 003/FR-025
+func TestGoldenCallsReadBackSQLite(t *testing.T) {
+	readBack(t, func(days []storage.Date) store {
+		s, err := sqlite.Open(t.Context(), sqlite.Options{Dir: filepath.Join(t.TempDir(), "data")}, sqlite.StartOptions{Days: days})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = s.Close() })
+		return s
+	})
+}
+
+// readBack stores every call of the corpus and reads it back: it equals its
+// live version at the close. The last message of a second copy arrives late.
+func readBack(t *testing.T, open func(days []storage.Date) store) {
+	t.Helper()
 	cases, errs := golden.LoadCorpus("../../../testdata/golden")
 	if len(errs) > 0 || len(cases) == 0 {
 		t.Fatal(len(cases), errs)
-	}
-	db := pg.NewRoles(t)
-	o := postgres.Options{
-		DSN: func(r postgres.Role) (string, error) {
-			return map[postgres.Role]string{postgres.RoleWriter: db.Writer, postgres.RoleReader: db.Reader, postgres.RoleMaintenance: db.Maintenance}[r], nil
-		},
-		WriterRole: db.WriterRole, ReaderRole: db.ReaderRole,
 	}
 	cl, err := closer.New(func(writeq.Record) {}, nil, metrics.New())
 	if err != nil {
@@ -98,11 +103,7 @@ func TestGoldenCallsReadBack(t *testing.T) {
 	for d := range days {
 		list = append(list, d)
 	}
-	s, err := postgres.Open(t.Context(), o, postgres.StartOptions{Maintain: true, Days: list})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
+	s := open(list)
 
 	batch := make([]writeq.Record, len(all))
 	for i := range all {
