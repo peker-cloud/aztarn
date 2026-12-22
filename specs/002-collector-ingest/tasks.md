@@ -144,18 +144,18 @@ description: "Task list for collector ingest and call assembly (002)"
 
 ### Tests for User Story 2 (write first, see them fail)
 
-- [ ] T054 [P] [US2] Packet check tests in `internal/collector/hepsrv/check_test.go`: each check of [contracts/hep-input.md](./contracts/hep-input.md#packet-checks-in-order) in order with its counter reason, constant-time key comparison, `no_key` sources with `data-model.md` `Node.auth` = `none` (FR-002, FR-003, FR-027)
-- [ ] T055 [P] [US2] Stream framing tests and `FuzzHEPStream` in `internal/collector/hepsrv/stream_test.go`: `HEP3` magic, length ≤ 64 KiB, malformed streams closed, idle close after 5 minutes, 256 connection cap
-- [ ] T056 [P] [US2] RTCP JSON decoder tests and `FuzzHEPRTCPJSON` in `internal/collector/hepsrv/rtcpjson_test.go`: known fields mapped to the RTCP report, unknown fields ignored, wrong types and sizes above 16 KiB refused (`hep_rtcp_malformed`); binary RTCP through `internal/rtcp`
-- [ ] T057 [P] [US2] Normalization tests in `internal/collector/hepsrv/normalize_test.go`: HEP SIP becomes the same `ingest.Item` as agent SIP for the same message, with SDP flows; RTCP joins by correlation ID or flow key
-- [ ] T058 [US2] Integration test `TestCollectorHEP` in `internal/collector/integration_hep_test.go` (build tag `integration`): UDP, TCP and TLS with key, wrong key, unknown source, keyed v2, `no_key` v2, no listener without sources (`ss -lntu`), and a HEP node whose offset is estimated against an agent node and shown as estimated with confidence (User Story 2 scenarios 1–5, SC-008)
+- [X] T054 [P] [US2] Packet check tests in `internal/collector/hepsrv/check_test.go`: each check of [contracts/hep-input.md](./contracts/hep-input.md#packet-checks-in-order) in order with its counter reason, constant-time key comparison, `no_key` sources with `data-model.md` `Node.auth` = `none` (FR-002, FR-003, FR-027)
+- [X] T055 [P] [US2] Stream framing tests and `FuzzHEPStream` in `internal/collector/hepsrv/stream_test.go`: `HEP3` magic, length ≤ 64 KiB, malformed streams closed, idle close after 5 minutes, 256 connection cap
+- [X] T056 [P] [US2] RTCP JSON decoder tests and `FuzzHEPRTCPJSON` in `internal/collector/hepsrv/rtcpjson_test.go`: known fields mapped to the RTCP report, unknown fields ignored, wrong types and sizes above 16 KiB refused (`hep_rtcp_malformed`); binary RTCP through `internal/rtcp`
+- [X] T057 [P] [US2] Normalization tests in `internal/collector/hepsrv/normalize_test.go`: HEP SIP becomes the same `ingest.Item` as agent SIP for the same message, with SDP flows; RTCP joins by correlation ID or flow key
+- [X] T058 [US2] Integration test `TestCollectorHEP` in `internal/collector/integration_hep_test.go` (build tag `integration`): UDP, TCP and TLS with key, wrong key, unknown source, keyed v2, `no_key` v2, no listener without sources (`ss -lntu`), and a HEP node whose offset is estimated against an agent node and shown as estimated with confidence (User Story 2 scenarios 1–5, SC-008)
 
 ### Implementation for User Story 2
 
-- [ ] T059 [US2] Implement source configuration loading (CIDRs, capture IDs, keys from `key_env` or `key_file`, resolved by `config.ResolveKeys`) with reload support in `internal/collector/hepsrv/sources.go`
-- [ ] T060 [US2] Implement the packet checks in `internal/collector/hepsrv/check.go` (R-07)
-- [ ] T061 [P] [US2] Implement the TCP/TLS stream framer in `internal/collector/hepsrv/stream.go` and the RTCP JSON decoder in `internal/collector/hepsrv/rtcpjson.go`
-- [ ] T062 [US2] Implement the UDP, TCP and TLS listeners (opened only when configured with sources), the bounded UDP queue (`data-model.md` Bounds "HEP UDP queue") and normalization into `ingest.Item` in `internal/collector/hepsrv/listen.go` and `normalize.go`, wired in `internal/collector/run.go`
+- [X] T059 [US2] Implement source configuration loading (CIDRs, capture IDs, keys from `key_env` or `key_file`, resolved by `config.ResolveKeys`) with reload support in `internal/collector/hepsrv/sources.go`
+- [X] T060 [US2] Implement the packet checks in `internal/collector/hepsrv/check.go` (R-07)
+- [X] T061 [P] [US2] Implement the TCP/TLS stream framer in `internal/collector/hepsrv/stream.go` and the RTCP JSON decoder in `internal/collector/hepsrv/rtcpjson.go`
+- [X] T062 [US2] Implement the UDP, TCP and TLS listeners (opened only when configured with sources), the bounded UDP queue (`data-model.md` Bounds "HEP UDP queue") and normalization into `ingest.Item` in `internal/collector/hepsrv/listen.go` and `normalize.go`, wired in `internal/collector/run.go`
 
 **Checkpoint**: Quickstart section 4 passes.
 

@@ -7,6 +7,7 @@ package collector
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"log/slog"
@@ -26,6 +27,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
+	"github.com/peker-cloud/aztarn/internal/collector/hepsrv"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
@@ -67,6 +69,9 @@ type Runtime struct {
 	Audit     *admin.FileSink
 	Agents    *agentsrv.Server
 	Admin     *admin.Server
+
+	// HEP receives HEP v2 and v3 from the configured sources.
+	HEP *hepsrv.Server
 
 	cfg     atomic.Pointer[config.Config]
 	level   *slog.LevelVar
@@ -132,6 +137,9 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 		Authority: rt.Authority, Tokens: rt.Tokens, Store: rt.NodeStore, Nodes: rt.Nodes, Corrector: rt.Corrector,
 		Router: rt.Router, Metrics: rt.Metrics, Log: rt.Log, Clock: clk, Events: rt.Events.Add,
 	}, cfg.Agents.MaxConnections)
+	if rt.HEP, err = hepsrv.New(hepsrv.Deps{Router: rt.Router, Nodes: rt.Nodes, Metrics: rt.Metrics, Log: rt.Log, Clock: clk}, cfg.HEP.Sources, cfg.HEP.Queue); err != nil {
+		return nil, err
+	}
 	rt.Admin = admin.New(admin.Deps{
 		Status: func() any { return rt.StatusView() }, Diag: func() any { return rt.DiagView() },
 		Tokens: rt.Tokens, Store: rt.NodeStore, Nodes: rt.Nodes, Disconnect: rt.Agents.Disconnect, Pin: rt.Authority.Pin,
@@ -208,6 +216,9 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	if err := rt.Agents.Listen(cfg.Agents.Listen); err != nil {
 		return err
 	}
+	if err := rt.listenHEP(cfg); err != nil {
+		return err
+	}
 	rt.Observe = observe.NewServer(rt.Metrics, rt.failing)
 	if err := rt.Observe.Listen(cfg.Observe.Listen); err != nil {
 		return err
@@ -230,6 +241,11 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 			rt.Log.Error("agent listener", "error", err)
 		}
 	}()
+	hepDone := make(chan struct{})
+	go func() {
+		defer close(hepDone)
+		rt.HEP.Serve(ctx)
+	}()
 	adminDone := make(chan struct{})
 	if ln, err := admin.Listen(cfg.Admin.Socket, cfg.Admin.Group); err != nil {
 		rt.Log.Error("admin socket not available", "code", errcode.CollectorAdminUnavailable.ID(), "socket", cfg.Admin.Socket, "error", err)
@@ -246,7 +262,9 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	defer signal.Stop(hup)
-	rt.Log.Info("collector started", "agents", rt.Agents.Addr().String(), "observe", rt.Observe.Addr().String(), "shards", rt.Router.Shards(), "state_dir", cfg.State.Dir)
+	hepUDP, hepTCP, hepTLS := rt.HEP.Addrs()
+	rt.Log.Info("collector started", "agents", rt.Agents.Addr().String(), "observe", rt.Observe.Addr().String(),
+		"hep_udp", addrString(hepUDP), "hep_tcp", addrString(hepTCP), "hep_tls", addrString(hepTLS), "shards", rt.Router.Shards(), "state_dir", cfg.State.Dir)
 	close(rt.started)
 
 	for {
@@ -265,6 +283,7 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 				rt.Log.Error("agent sessions not stopped in time", "error", err)
 			}
 			<-agentsDone
+			<-hepDone
 			<-adminDone
 			rt.Router.Close()
 			shards.Wait()
@@ -273,6 +292,32 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 			return nil
 		}
 	}
+}
+
+// addrString is a listener address, or "" for a closed listener.
+func addrString(a net.Addr) string {
+	if a == nil {
+		return ""
+	}
+	return a.String()
+}
+
+// listenHEP opens the HEP listeners that have an address; none opens
+// without a source. TLS uses hep.tls when set, else the internal CA's
+// server certificate; no client certificate is asked for.
+func (rt *Runtime) listenHEP(cfg *config.Config) error {
+	var tlsCfg *tls.Config
+	if cfg.HEP.Listen.TLS != "" {
+		cert := rt.Authority.ServerCertificate()
+		if cfg.HEP.TLS.CertFile != "" {
+			var err error
+			if cert, err = tls.LoadX509KeyPair(cfg.HEP.TLS.CertFile, cfg.HEP.TLS.KeyFile); err != nil {
+				return errcode.Wrap(errcode.CollectorConfigInvalid, err, "hep.tls")
+			}
+		}
+		tlsCfg = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
+	}
+	return rt.HEP.Listen(cfg.HEP.Listen.UDP, cfg.HEP.Listen.TCP, cfg.HEP.Listen.TLS, tlsCfg)
 }
 
 func (rt *Runtime) gauges(ctx context.Context) {
@@ -295,7 +340,25 @@ func (rt *Runtime) gauges(ctx context.Context) {
 				rt.Metrics.Gauge("collector_shard_inbox_items", strconv.Itoa(i)).Set(float64(rt.Router.InboxLen(i)))
 			}
 			rt.Nodes.Sweep(now)
+			rt.hepClocks()
 		}
+	}
+}
+
+// hepClocks copies the passive offset estimates of HEP nodes (R-10) into
+// node status: measured offsets reach agent nodes with each batch, but a
+// HEP node's estimate changes in the shards.
+func (rt *Runtime) hepClocks() {
+	for _, n := range rt.Nodes.List() {
+		if n.Kind != nodes.KindHEP {
+			continue
+		}
+		rec, ok := rt.Corrector.Get(n.ID)
+		if !ok {
+			continue
+		}
+		c := &nodes.Clock{OffsetNS: rec.OffsetNS, Source: string(rec.Source), Confidence: rec.Confidence, EstimatedAgainst: rec.EstimatedAgainst}
+		rt.Nodes.Update(n.ID, nodes.KindHEP, n.Auth, func(s *nodes.Status) { s.Clock = c })
 	}
 }
 
@@ -325,6 +388,9 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 	rt.Corrector.SetConfig(ClockConfig(next))
 	rt.Hub.SetLimits(next.Live.MaxSubscribers, next.Live.Ring)
 	rt.Agents.SetMaxConnections(next.Agents.MaxConnections)
+	if err := rt.HEP.SetSources(next.HEP.Sources); err != nil {
+		rt.Log.Error("HEP sources not reloaded", "error", err)
+	}
 	rt.Authority.SetValidity(next.Agents.CertValidity.D())
 	for _, sh := range rt.Shards {
 		sh.SetConfig(AssemblyConfig(next))
