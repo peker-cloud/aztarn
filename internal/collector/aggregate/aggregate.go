@@ -24,8 +24,8 @@ import (
 
 // Kinds of data-model.md `Per-minute aggregate.kind`.
 const (
-	KindMethod  = "method"  // non-INVITE messages
-	KindOutcome = "outcome" // calls
+	KindMethod  = writeq.KindMethod  // non-INVITE messages
+	KindOutcome = writeq.KindOutcome // calls
 )
 
 // ParseKind accepts only the values of data-model.md.

@@ -49,13 +49,7 @@ func Main(m *testing.M) {
 // test ends. It skips the test with SkipReason when no option is available.
 func New(t testing.TB) string {
 	t.Helper()
-	once.Do(start)
-	if srv.skipped {
-		t.Skip(SkipReason)
-	}
-	if srv.err != nil {
-		t.Fatalf("pg: starting PostgreSQL: %v", srv.err)
-	}
+	needServer(t)
 	var b [6]byte
 	_, _ = rand.Read(b[:])
 	name := "aztarn_test_" + hex.EncodeToString(b[:])
@@ -80,6 +74,18 @@ func New(t testing.TB) string {
 	return withDatabase(srv.admin, name)
 }
 
+// needServer starts the shared server once, or skips the test.
+func needServer(t testing.TB) {
+	t.Helper()
+	once.Do(start)
+	if srv.skipped {
+		t.Skip(SkipReason)
+	}
+	if srv.err != nil {
+		t.Fatalf("pg: starting PostgreSQL: %v", srv.err)
+	}
+}
+
 // withDatabase replaces the database of a URL or keyword/value DSN.
 func withDatabase(dsn, db string) string {
 	if u, err := url.Parse(dsn); err == nil && (u.Scheme == "postgres" || u.Scheme == "postgresql") {
@@ -96,21 +102,40 @@ func withDatabase(dsn, db string) string {
 }
 
 func start() {
-	c := Choose(OSEnv)
-	switch c.Option {
-	case None:
-		srv.skipped = true
-	case DSN:
-		srv.admin = c.Detail
-		srv.err = waitReady(srv.admin, 10*time.Second)
-	case Binaries:
-		srv.admin, srv.stop, srv.err = startCluster(c.Detail)
-	case Container:
-		srv.admin, srv.stop, srv.err = startContainer(c.Detail)
+	srv.admin, srv.stop, srv.err = Start(false)
+	if errors.Is(srv.err, ErrNone) {
+		srv.skipped, srv.err = true, nil
 	}
 }
 
-func startCluster(bin string) (string, func(), error) {
+// ErrNone is returned by Start without a server to use.
+var ErrNone = errors.New(SkipReason)
+
+// Start starts a server, or uses the one of AZTARN_TEST_PG_DSN, and returns
+// the DSN of its superuser; stop may be nil. A durable server writes to the
+// disk as a production one does, for benchmarks; tests do not need that.
+func Start(durable bool) (admin string, stop func(), err error) {
+	c := Choose(OSEnv)
+	switch c.Option {
+	case DSN:
+		return c.Detail, nil, waitReady(c.Detail, 10*time.Second)
+	case Binaries:
+		args := []string{"-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"}
+		if durable {
+			args = nil
+		}
+		return startCluster(c.Detail, args)
+	case Container:
+		args := []string{"-c", "fsync=off"}
+		if durable {
+			args = nil
+		}
+		return startContainer(c.Detail, args)
+	}
+	return "", nil, ErrNone
+}
+
+func startCluster(bin string, args []string) (string, func(), error) {
 	dir, err := os.MkdirTemp("", "azpg")
 	if err != nil {
 		return "", nil, err
@@ -120,8 +145,7 @@ func startCluster(bin string) (string, func(), error) {
 		os.RemoveAll(dir)
 		return "", nil, fmt.Errorf("initdb: %v: %s", err, out)
 	}
-	cmd := exec.Command(filepath.Join(bin, "postgres"), "-D", data, "-k", dir, "-c", "listen_addresses=",
-		"-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off")
+	cmd := exec.Command(filepath.Join(bin, "postgres"), append([]string{"-D", data, "-k", dir, "-c", "listen_addresses="}, args...)...)
 	if err := cmd.Start(); err != nil {
 		os.RemoveAll(dir)
 		return "", nil, err
@@ -139,9 +163,10 @@ func startCluster(bin string) (string, func(), error) {
 	return dsn, stop, nil
 }
 
-func startContainer(engine string) (string, func(), error) {
-	out, err := exec.Command(engine, "run", "-d", "--rm", "-e", "POSTGRES_HOST_AUTH_METHOD=trust",
-		"-p", "127.0.0.1::5432", Image, "-c", "fsync=off").Output()
+func startContainer(engine string, args []string) (string, func(), error) {
+	out, err := exec.Command(engine, append([]string{
+		"run", "-d", "--rm", "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "-p", "127.0.0.1::5432", Image,
+	}, args...)...).Output()
 	if err != nil {
 		return "", nil, fmt.Errorf("%s run: %w", engine, err)
 	}

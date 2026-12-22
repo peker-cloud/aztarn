@@ -66,7 +66,11 @@ type Event struct {
 	Value     float64   `json:"value"`
 	Threshold float64   `json:"threshold"`
 	Unit      string    `json:"unit,omitempty"` // ms, bytes, items
-	At        time.Time `json:"at"`
+	// Reason is a short fixed name of why, when the type has several.
+	Reason string    `json:"reason,omitempty"`
+	At     time.Time `json:"at"`
+	// Detail is the cause for the log only: it can name hosts.
+	Detail string `json:"-"`
 }
 
 // RingSize is the number of events kept (R-15).
@@ -126,10 +130,18 @@ func (l *EventLog) Add(e Event) {
 		l.reg.Counter("collector_events_total", string(e.Type)).Inc()
 	}
 	if doLog && l.log != nil {
-		l.log.LogAttrs(context.Background(), slog.LevelWarn, "collector event",
+		attrs := []slog.Attr{
 			slog.String("code", e.Type.Code().ID()), slog.String("type", string(e.Type)), slog.String("subject", e.Subject),
 			slog.Float64("value", e.Value), slog.Float64("threshold", e.Threshold), slog.String("unit", e.Unit),
-			slog.Int("not_logged_since_last", skipped))
+			slog.Int("not_logged_since_last", skipped),
+		}
+		if e.Reason != "" {
+			attrs = append(attrs, slog.String("reason", e.Reason))
+		}
+		if e.Detail != "" {
+			attrs = append(attrs, slog.String("detail", e.Detail))
+		}
+		l.log.LogAttrs(context.Background(), slog.LevelWarn, "collector event", attrs...)
 	}
 }
 

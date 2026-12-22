@@ -154,6 +154,12 @@ func (r *LateAddition) Keys() []string { return []string{"late:" + r.UUID.String
 func (r *LateAddition) Size() int      { return 64 + len(r.Detail) }
 func (*LateAddition) isRecord()        {}
 
+// Kinds of an aggregate row.
+const (
+	KindMethod  = "method"  // non-INVITE messages
+	KindOutcome = "outcome" // calls
+)
+
 // AggregateRow is one row of data-model.md "Per-minute aggregate".
 type AggregateRow struct {
 	RowID      string    `json:"row_id"`

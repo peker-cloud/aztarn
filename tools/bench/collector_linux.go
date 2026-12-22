@@ -53,12 +53,18 @@ import (
 //
 // AZTARN_BENCH_COLLECTOR_WINDOW_S shortens the measured window (default
 // rates.duration_s), AZTARN_BENCH_COLLECTOR_LOG keeps the collector's
-// log, BENCH_SINK=postgres is reserved for storage (003).
+// log. BENCH_SINK=postgres stores the calls in PostgreSQL (spec 003 SC-004)
+// instead: the server of the storage tests, or AZTARN_TEST_PG_DSN. A network
+// namespace of its own reaches it only through a Unix socket.
 func init() {
 	if path := os.Getenv(benchCollectorConfig); path != "" {
 		os.Exit(collectorChild(path, os.Getenv(benchCollectorResult)))
 	}
-	RegisterSystem(SystemBench{Name: "collector-sustain", Budgets: []string{"collector.sustain_drops", "live.latency"}, Run: runSustain})
+	sustain := []string{"collector.sustain_drops", "live.latency"}
+	if os.Getenv("BENCH_SINK") == "postgres" {
+		sustain = append(sustain, "storage.queue_fill", "storage.write_rate")
+	}
+	RegisterSystem(SystemBench{Name: "collector-sustain", Budgets: sustain, Run: runSustain})
 	RegisterSystem(SystemBench{Name: "collector-idle", Budgets: []string{"collector.idle_rss"}, Run: runIdle})
 }
 
@@ -100,7 +106,9 @@ func collectorChild(path, result string) int {
 	if err != nil {
 		return fail(err)
 	}
-	rt.Queue.SetSink(&writeq.SlowSink{Sink: writeq.NewMemSink(collector.MemSinkRecords), Latency: benchSinkWait})
+	if cfg.Storage.Backend == config.BackendMemory {
+		rt.Queue.SetSink(&writeq.SlowSink{Sink: writeq.NewMemSink(collector.MemSinkRecords), Latency: benchSinkWait})
+	}
 	sub, err := rt.Hub.Subscribe(live.Filter{}, nil)
 	if err != nil {
 		return fail(err)
@@ -177,7 +185,7 @@ func freePort() (string, error) {
 
 // startCollector writes a configuration, starts argv(config path) and
 // waits for /readyz.
-func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(cfg string) []string, vars ...string) (*benchCollector, error) {
+func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(cfg string) []string, storageYAML string, vars ...string) (*benchCollector, error) {
 	c := &benchCollector{dir: dir, sock: filepath.Join(dir, "admin.sock"), limits: env.Profile.CollectorLimits, exited: make(chan struct{})}
 	var err error
 	if c.agents, err = freePort(); err != nil {
@@ -191,8 +199,8 @@ func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(c
 		return nil, err
 	}
 	path := filepath.Join(dir, "collector.yaml")
-	y := fmt.Sprintf("storage: {backend: memory}\nagents: {listen: %q, server_names: [collector.example.com]}\nstate: {dir: %q}\nobserve: {listen: %q}\nadmin: {socket: %q}\n",
-		c.agents, state, c.observe, c.sock)
+	y := fmt.Sprintf("storage: %s\nagents: {listen: %q, server_names: [collector.example.com]}\nstate: {dir: %q}\nobserve: {listen: %q}\nadmin: {socket: %q}\n",
+		storageYAML, c.agents, state, c.observe, c.sock)
 	if err := os.WriteFile(path, []byte(y), 0o600); err != nil {
 		return nil, err
 	}
@@ -293,7 +301,7 @@ func runIdle(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 			return nil, fmt.Errorf("build: %v: %s", err, out)
 		}
 	}
-	c, err := startCollector(ctx, env, dir, func(cfg string) []string { return []string{bin, "collector", "run", "--config", cfg} })
+	c, err := startCollector(ctx, env, dir, func(cfg string) []string { return []string{bin, "collector", "run", "--config", cfg} }, "{backend: memory}")
 	if err != nil {
 		return nil, err
 	}
@@ -509,10 +517,15 @@ func (a *benchAgent) run(ctx context.Context, cfg transport.Config, start time.T
 }
 
 func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
+	var db *benchDB
 	switch s := os.Getenv("BENCH_SINK"); s {
 	case "", "mem":
 	case "postgres":
-		return nil, fmt.Errorf("BENCH_SINK=postgres needs the storage feature (specification 003)")
+		var err error
+		if db, err = startBenchDB(); err != nil {
+			return nil, err
+		}
+		defer db.stop()
 	default:
 		return nil, fmt.Errorf("BENCH_SINK=%q is not mem or postgres", s)
 	}
@@ -540,8 +553,16 @@ func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 		return nil, err
 	}
 	result := filepath.Join(dir, "live.json")
-	c, err := startCollector(ctx, env, dir, func(string) []string { return []string{self} },
-		benchCollectorConfig+"="+filepath.Join(dir, "collector.yaml"), benchCollectorResult+"="+result)
+	vars := []string{benchCollectorConfig + "=" + filepath.Join(dir, "collector.yaml"), benchCollectorResult + "=" + result}
+	storageYAML, preloaded := "{backend: memory}", 0
+	if db != nil {
+		if preloaded, err = db.preload(ctx); err != nil {
+			return nil, err
+		}
+		yaml, dsns := db.config()
+		storageYAML, vars = yaml, append(vars, dsns...)
+	}
+	c, err := startCollector(ctx, env, dir, func(string) []string { return []string{self} }, storageYAML, vars...)
 	if err != nil {
 		return nil, err
 	}
@@ -633,6 +654,14 @@ func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
 	lowest := math.Inf(1)
+	var fullest float64 // write queue, percent
+	var written int64
+	if db != nil {
+		if written, err = db.written(ctx); err != nil {
+			return nil, err
+		}
+	}
+	measured := time.Now()
 	var runErr error
 	u, err := MeasureWindow(ctx, proc, window, time.Second, func(ctx context.Context) bool {
 		select {
@@ -647,6 +676,7 @@ func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 		}
 		if m, err := c.metrics(); err == nil {
 			lowest = min(lowest, m.sum("collector_active_calls"))
+			fullest = max(fullest, 100*m.sum("collector_write_queue_bytes")/float64(config.Defaults().WriteQ.MaxBytes))
 		}
 		return true
 	})
@@ -654,6 +684,14 @@ func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 		return nil, err
 	}
 	c.cmd.Process.Signal(syscall.SIGUSR2)
+	var rate float64
+	if db != nil {
+		end, err := db.written(ctx)
+		if err != nil {
+			return nil, err
+		}
+		rate = float64(end-written) / time.Since(measured).Seconds()
+	}
 	stopAgents()
 	wg.Wait()
 	if err := c.wait(ctx, 2*time.Second); err != nil {
@@ -698,8 +736,14 @@ func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 	case lr.Events == 0:
 		return nil, fmt.Errorf("the subscriber saw no live event")
 	}
-	return []Measurement{
+	out := []Measurement{
 		{BudgetID: "collector.sustain_drops", Values: []float64{m.sustainDrops()}},
 		{BudgetID: "live.latency", Values: []float64{lr.P99}},
-	}, nil
+	}
+	if db != nil {
+		fmt.Fprintf(os.Stderr, "bench: storage: write queue at most %.2f %% full, %.2f MB/s written, %.0f calls stored of %.0f bytes on average before indexes, %d calls in the day before the run\n",
+			fullest, rate/1e6, m.sum("collector_storage_rows_total", `type="call"`), m.sum("collector_storage_bytes_per_call"), preloaded)
+		out = append(out, Measurement{BudgetID: "storage.queue_fill", Values: []float64{fullest}}, Measurement{BudgetID: "storage.write_rate", Values: []float64{rate}})
+	}
+	return out, nil
 }

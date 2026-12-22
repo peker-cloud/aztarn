@@ -13,6 +13,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/i18n"
+	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
 func init() {
@@ -92,6 +93,15 @@ func RenderStatus(loc i18n.Localizer, s *Status) string {
 	line("status.agents", s.Agents.Connected, s.Agents.Enrolled, s.Agents.Revoked)
 	line("status.calls", s.Calls.Active, s.Calls.Cap)
 	line("status.write_queue", s.WriteQ.Bytes>>10, s.WriteQ.MaxBytes>>10, yesNo(loc, s.WriteQ.SinkReady))
+	if st := s.Storage; st != nil {
+		line("status.storage", st.Backend, loc.T(view+"storage."+st.State))
+		if st.Bytes != nil {
+			line("status.storage_size", *st.Bytes>>20, st.Days[storage.TypeCall], st.Days[storage.TypeDetail])
+		}
+		if st.PreparedUntil != "" {
+			line("status.storage_prepared", st.PreparedUntil)
+		}
+	}
 	if len(s.HEP) > 0 {
 		line("status.hep")
 		for _, h := range s.HEP {

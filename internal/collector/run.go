@@ -40,6 +40,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ratelog"
 	"github.com/peker-cloud/aztarn/internal/storage"
+	"github.com/peker-cloud/aztarn/internal/storage/postgres"
 )
 
 func init() { cli.CollectorRun = Run }
@@ -78,9 +79,11 @@ type Runtime struct {
 
 	// Storage: closed calls and late additions go through the closer,
 	// per-minute aggregates through the aggregator, both into the write
-	// queue in front of the sink. Until storage (003) the sink is a
-	// bounded in-memory sink; tests may replace it with Queue.SetSink.
+	// queue in front of the sink: the database, which Serve opens, or with
+	// storage.backend memory the bounded Sink (nil otherwise). Tests may
+	// replace it with Queue.SetSink.
 	Sink       *writeq.MemSink
+	store      *postgres.Store
 	Queue      *writeq.Queue
 	Closer     *closer.Closer
 	Aggregates *aggregate.Aggregator
@@ -138,12 +141,17 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	rt.loadNodes()
 	rt.Router = ingest.NewRouter(ingest.LocalOwner{N: cfg.Assembly.Shards}, cfg.Assembly.Shards, cfg.Assembly.Inbox, FlowCap(cfg))
 	rt.Corrector = clockcorr.New(ClockConfig(cfg), rt.Events.Add, rt.Metrics)
-	if cfg.Storage.Backend != config.BackendMemory {
+	var sink writeq.CallSink = closedStore{}
+	switch cfg.Storage.Backend {
+	case config.BackendPostgres:
+	case config.BackendMemory:
+		rt.Sink = writeq.NewMemSink(MemSinkRecords)
+		sink = rt.Sink
+	default:
 		// Never accept calls for a backend and then keep them in memory.
-		return nil, errcode.New(errcode.StorageUnreachable, "storage.backend "+cfg.Storage.Backend+" is not available in this version; memory is")
+		return nil, errcode.New(errcode.StorageUnreachable, "storage.backend "+cfg.Storage.Backend+" is not available in this version; postgres and memory are")
 	}
-	rt.Sink = writeq.NewMemSink(MemSinkRecords)
-	rt.Queue = writeq.New(rt.Sink, writeq.Options{MaxBytes: int64(cfg.WriteQ.MaxBytes), Batch: cfg.WriteQ.Batch, Clock: clk, Metrics: rt.Metrics, Events: rt.Events.Add})
+	rt.Queue = writeq.New(sink, writeq.Options{MaxBytes: int64(cfg.WriteQ.MaxBytes), Batch: cfg.WriteQ.Batch, Clock: clk, Metrics: rt.Metrics, Events: rt.Events.Add})
 	if rt.Closer, err = closer.New(rt.Queue.Push, nil, rt.Metrics); err != nil {
 		return nil, err
 	}
@@ -175,7 +183,7 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	return rt, nil
 }
 
-// MemSinkRecords bounds the in-memory sink used until storage (003).
+// MemSinkRecords bounds the in-memory sink of storage.backend memory.
 const MemSinkRecords = 10000
 
 // closed queues a closed call's record and counts its outcome.
@@ -258,6 +266,13 @@ func Run(ctx context.Context, env *cli.Env, cfg *config.Config, path string) int
 func (rt *Runtime) Serve(ctx context.Context) error {
 	cfg := rt.Config()
 	rt.Started = rt.Clock.Now()
+	// The storage opens before any port: a collector that cannot store
+	// accepts nothing. It closes last.
+	closeStorage, err := rt.openStorage(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeStorage()
 	if err := rt.Agents.Listen(cfg.Agents.Listen); err != nil {
 		return err
 	}
@@ -278,12 +293,12 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	// the shards closed their calls (graceful stop, FR-030).
 	writeCtx, stopWriter := context.WithCancel(context.Background())
 	defer stopWriter()
-	var storage sync.WaitGroup
+	var flush sync.WaitGroup
 	writerDone := make(chan struct{})
 	go func() { defer close(writerDone); rt.Queue.Run(writeCtx) }()
 	aggCtx, stopAggregates := context.WithCancel(context.Background())
 	defer stopAggregates()
-	storage.Go(func() { rt.Aggregates.Run(aggCtx) })
+	flush.Go(func() { rt.Aggregates.Run(aggCtx) })
 
 	var shards sync.WaitGroup
 	for i := range rt.Router.Shards() {
@@ -348,7 +363,7 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 			rt.Router.Close()
 			shards.Wait()
 			stopAggregates()
-			storage.Wait()
+			flush.Wait()
 			stopWriter()
 			<-writerDone
 			if n := rt.Queue.Drain(shutdown); n > 0 {

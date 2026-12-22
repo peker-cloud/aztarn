@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Size of a stored call (spec 003 SC-001): bytes on disk per call, with
+# every index, for a typical call and for the calls of the golden corpus.
+schema: 1
+name: storage-size
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+systems: [storage-size]

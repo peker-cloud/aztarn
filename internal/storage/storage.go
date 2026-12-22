@@ -16,14 +16,20 @@ import (
 var (
 	// ErrPaused: the free-space or size limit is reached; nothing was
 	// stored and the batch can be written later.
-	ErrPaused = errors.New("storage: writes are paused")
+	ErrPaused error = &reasonError{"storage: writes are paused", "paused"}
 	// ErrUnavailable: the storage does not answer; try again.
-	ErrUnavailable = errors.New("storage: not available")
+	ErrUnavailable error = &reasonError{"storage: not available", "unavailable"}
 	// ErrTimeout: a read exceeded storage.read_timeout.
 	ErrTimeout = errors.New("storage: read time limit exceeded")
 	// ErrInvalid: the request is not valid, such as a limit out of range.
 	ErrInvalid = errors.New("storage: request not valid")
 )
+
+// reasonError also names itself for counters (writeq reads Reason).
+type reasonError struct{ msg, reason string }
+
+func (e *reasonError) Error() string  { return e.msg }
+func (e *reasonError) Reason() string { return e.reason }
 
 // MaxList is the largest page of a list.
 const MaxList = 1000

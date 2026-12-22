@@ -4,6 +4,8 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -40,5 +42,29 @@ func TestStorageCommandTree(t *testing.T) {
 	}
 	if code, _, errOut := run(t, "en", "backup"); code != CollectorExitRuntime || errOut == "" {
 		t.Errorf("pending command: %d %q", code, errOut)
+	}
+}
+
+// Requirements: 003/FR-025
+func TestStorageArguments(t *testing.T) {
+	memory := filepath.Join(t.TempDir(), "collector.yaml")
+	if err := os.WriteFile(memory, []byte("storage: {backend: memory}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		args string
+		exit int
+	}{
+		{"storage call", ExitUsage},
+		{"storage call nope", ExitUsage},
+		{"storage call 00000000-0000-0000-00000000-00000000", ExitUsage},
+		{"storage call a b", ExitUsage},
+		{"storage check extra", ExitUsage},
+		{"storage check --config " + memory, CollectorExitRuntime},
+		{"storage call 00000000000000000000000000000000 --config " + memory, CollectorExitRuntime},
+	} {
+		if code, _, errOut := run(t, "en", strings.Fields(c.args)...); code != c.exit || errOut == "" {
+			t.Errorf("%s: %d %q", c.args, code, errOut)
+		}
 	}
 }
