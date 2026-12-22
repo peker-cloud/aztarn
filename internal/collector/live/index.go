@@ -17,13 +17,18 @@ const MaxRows = 1000
 type Part struct {
 	mu   sync.RWMutex
 	rows map[string]IndexRow
+	peak int // most rows since the map was last rebuilt
 }
+
+// compactMin is the peak below which a map is never rebuilt.
+const compactMin = 1024
 
 // Put stores or replaces a call's row.
 func (p *Part) Put(r IndexRow) {
 	r.NodeIDs = slices.Clone(r.NodeIDs)
 	p.mu.Lock()
 	p.rows[r.CallUUID] = r
+	p.peak = max(p.peak, len(p.rows))
 	p.mu.Unlock()
 }
 
@@ -31,6 +36,15 @@ func (p *Part) Put(r IndexRow) {
 func (p *Part) Delete(uuid string) {
 	p.mu.Lock()
 	delete(p.rows, uuid)
+	// A map keeps its peak size: rebuild it once it holds less than a
+	// quarter of that, so memory returns after a burst of calls.
+	if p.peak >= compactMin && len(p.rows) < p.peak/4 {
+		rows := make(map[string]IndexRow, len(p.rows))
+		for k, v := range p.rows {
+			rows[k] = v
+		}
+		p.rows, p.peak = rows, len(rows)
+	}
 	p.mu.Unlock()
 }
 

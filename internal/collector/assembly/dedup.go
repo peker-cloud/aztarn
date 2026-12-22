@@ -28,6 +28,9 @@ func keyOf(s *ingest.SIP) HopKey {
 	return k
 }
 
+// KeyOf is the hop key of a message, as stored in the detail block.
+func KeyOf(s *ingest.SIP) HopKey { return keyOf(s) }
+
 // placement says where an observation goes.
 type placement int
 

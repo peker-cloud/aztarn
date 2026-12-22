@@ -71,7 +71,7 @@ Expected:
 
 - Each closed call is written once (the recording sink sees each UUID once), including across sink failures with retries and a graceful stop.
 - With the sink down, `/readyz` returns 503, the write queue fills, the oldest records are dropped with `write_queue_full`, and the live view keeps working.
-- After 10,000 calls, RSS is back within 10 % of the baseline within one minute of the last close.
+- After 10,000 calls, the live heap is back within 10 % of its pre-burst level within one minute of the last close (research R-18, memory after a burst).
 
 ## 6. Floods (User Story 4, SC-006)
 

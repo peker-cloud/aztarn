@@ -1,0 +1,306 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package writeq
+
+import (
+	"context"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/peker-cloud/aztarn/internal/clock"
+	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/observe"
+)
+
+// Writer timing (contracts/call-sink.md).
+const (
+	Linger         = time.Second      // a partial batch waits at most this long
+	BackoffMin     = time.Second      // first retry delay
+	BackoffMax     = 30 * time.Second // longest retry delay
+	AttemptTimeout = 30 * time.Second // deadline of one Write
+	eventEvery     = time.Minute      // at most one write_queue_full event per period
+)
+
+// Drop reasons of the queue (collector_drops_total).
+const (
+	ReasonQueueFull       = "write_queue_full"
+	ReasonShutdownTimeout = "shutdown_timeout"
+)
+
+// Options configure a queue.
+type Options struct {
+	MaxBytes int64 // writeq.max_bytes
+	Batch    int   // writeq.batch, at most 500
+	Clock    clock.Clock
+	Metrics  *metrics.Registry
+	// Events receives write_queue_full and sink_failing; may be nil.
+	Events func(observe.Event)
+}
+
+type entry struct {
+	seq  uint64
+	r    Record
+	size int64
+	at   time.Time
+}
+
+// Queue holds records until one writer goroutine stores them, in order,
+// in batches. It is bounded by encoded bytes: when full, the oldest
+// records are dropped (R-13).
+type Queue struct {
+	sink atomic.Pointer[sinkBox]
+	clk  clock.Clock
+	reg  *metrics.Registry
+	evs  func(observe.Event)
+
+	mu        sync.Mutex
+	items     []entry
+	bytes     int64
+	max       int64
+	batch     int
+	seq       uint64
+	lastEvent time.Time
+
+	wake    chan struct{}
+	failing atomic.Bool
+	gauge   *metrics.Gauge
+}
+
+// New returns a queue in front of sink.
+func New(sink CallSink, o Options) *Queue {
+	if o.Clock == nil {
+		o.Clock = clock.Real()
+	}
+	if o.Metrics == nil {
+		o.Metrics = metrics.New()
+	}
+	q := &Queue{clk: o.Clock, reg: o.Metrics, evs: o.Events, wake: make(chan struct{}, 1)}
+	q.SetSink(sink)
+	q.gauge = q.reg.Gauge("collector_write_queue_bytes")
+	q.SetLimits(o.MaxBytes, o.Batch)
+	return q
+}
+
+type sinkBox struct{ CallSink }
+
+// SetSink replaces the sink; the next write uses it.
+func (q *Queue) SetSink(s CallSink) { q.sink.Store(&sinkBox{s}) }
+
+// SetLimits changes writeq.max_bytes and writeq.batch (SIGHUP).
+func (q *Queue) SetLimits(maxBytes int64, batch int) {
+	if batch <= 0 || batch > 500 {
+		batch = 500
+	}
+	q.mu.Lock()
+	q.max, q.batch = maxBytes, batch
+	q.mu.Unlock()
+}
+
+// Push queues r, dropping the oldest records while it does not fit.
+func (q *Queue) Push(r Record) {
+	size := int64(r.Size())
+	now := q.clk.Now()
+	q.mu.Lock()
+	dropped := 0
+	for len(q.items) > 0 && q.bytes+size > q.max {
+		q.bytes -= q.items[0].size
+		q.items[0] = entry{}
+		q.items = q.items[1:]
+		dropped++
+	}
+	q.seq++
+	q.items = append(q.items, entry{seq: q.seq, r: r, size: size, at: now})
+	q.bytes += size
+	bytes, maxB := q.bytes, q.max
+	event := dropped > 0 && now.Sub(q.lastEvent) >= eventEvery
+	if event {
+		q.lastEvent = now
+	}
+	q.mu.Unlock()
+	q.gauge.Set(float64(bytes))
+	if dropped > 0 {
+		q.reg.Counter("collector_drops_total", ReasonQueueFull).Add(uint64(dropped))
+		if event && q.evs != nil {
+			q.evs(observe.Event{Type: observe.EventWriteQueueFull, Subject: "writeq", Value: float64(bytes), Threshold: float64(maxB), Unit: "bytes", At: now})
+		}
+	}
+	select {
+	case q.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Len returns the number of queued records.
+func (q *Queue) Len() int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return len(q.items)
+}
+
+// Fill returns the queued bytes as a fraction of writeq.max_bytes.
+func (q *Queue) Fill() float64 {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.max <= 0 {
+		return 0
+	}
+	return float64(q.bytes) / float64(q.max)
+}
+
+// Failing reports whether the last write attempt failed.
+func (q *Queue) Failing() bool { return q.failing.Load() }
+
+// Ready reports whether the sink can take writes: the last attempt did
+// not fail and the sink says it is ready.
+func (q *Queue) Ready(ctx context.Context) error {
+	if q.failing.Load() {
+		return errSinkFailing
+	}
+	return q.sink.Load().Ready(ctx)
+}
+
+type sinkError string
+
+func (e sinkError) Error() string { return string(e) }
+
+const errSinkFailing = sinkError("writeq: the last write failed")
+
+// peek returns the head batch and whether it is due: full, older than
+// Linger, or force.
+func (q *Queue) peek(force bool) ([]entry, time.Duration) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if len(q.items) == 0 {
+		return nil, -1
+	}
+	n := min(len(q.items), q.batch)
+	if !force && n < q.batch {
+		if wait := Linger - q.clk.Now().Sub(q.items[0].at); wait > 0 {
+			return nil, wait
+		}
+	}
+	return append([]entry(nil), q.items[:n]...), 0
+}
+
+// done removes the written entries still at the head (some may have been
+// dropped while the batch was written).
+func (q *Queue) done(last uint64) {
+	q.mu.Lock()
+	i := 0
+	for i < len(q.items) && q.items[i].seq <= last {
+		q.bytes -= q.items[i].size
+		q.items[i] = entry{}
+		i++
+	}
+	q.items = q.items[i:]
+	if len(q.items) == 0 {
+		q.items = nil // let the backing array go
+	}
+	bytes := q.bytes
+	q.mu.Unlock()
+	q.gauge.Set(float64(bytes))
+}
+
+// Run writes batches until ctx ends. A failed batch is retried with
+// backoff from 1 s to 30 s; records keep queuing meanwhile.
+func (q *Queue) Run(ctx context.Context) {
+	backoff := BackoffMin
+	for {
+		batch, wait := q.peek(false)
+		if batch == nil {
+			if !q.sleep(ctx, wait, true) {
+				return
+			}
+			continue
+		}
+		if q.write(ctx, batch) {
+			backoff = BackoffMin
+			continue
+		}
+		if !q.sleep(ctx, backoff, false) {
+			return
+		}
+		backoff = min(2*backoff, BackoffMax)
+	}
+}
+
+// sleep waits d, or until a record is queued when wakeable (d < 0 waits
+// only for that); a retry backoff is not cut short by new records. It
+// reports false when ctx ended.
+func (q *Queue) sleep(ctx context.Context, d time.Duration, wakeable bool) bool {
+	var tc <-chan time.Time
+	if d >= 0 {
+		t := q.clk.NewTimer(d)
+		defer t.Stop()
+		tc = t.C()
+	}
+	var wake <-chan struct{}
+	if wakeable {
+		wake = q.wake
+	}
+	select {
+	case <-ctx.Done():
+		return false
+	case <-wake:
+		return true
+	case <-tc:
+		return true
+	}
+}
+
+func (q *Queue) write(ctx context.Context, batch []entry) bool {
+	recs := make([]Record, len(batch))
+	for i := range batch {
+		recs[i] = batch[i].r
+	}
+	actx, cancel := context.WithTimeout(ctx, AttemptTimeout)
+	start := q.clk.Now()
+	err := q.sink.Load().Write(actx, recs)
+	cancel()
+	elapsed := q.clk.Now().Sub(start).Seconds()
+	if err != nil {
+		q.reg.Histogram("collector_write_seconds", "error").Observe(elapsed)
+		if !q.failing.Swap(true) && q.evs != nil {
+			q.evs(observe.Event{Type: observe.EventSinkFailing, Subject: "sink", Value: 1, At: q.clk.Now()})
+		}
+		return false
+	}
+	q.reg.Histogram("collector_write_seconds", "ok").Observe(elapsed)
+	q.reg.Histogram("collector_write_batch_records").Observe(float64(len(batch)))
+	q.failing.Store(false)
+	q.done(batch[len(batch)-1].seq)
+	return true
+}
+
+// Drain writes what is queued until it is empty or ctx ends, without
+// waiting for full batches; records left are dropped and counted
+// (shutdown_timeout). It returns the number dropped. Run must have
+// returned.
+func (q *Queue) Drain(ctx context.Context) int {
+	backoff := BackoffMin
+	for {
+		batch, _ := q.peek(true)
+		if batch == nil {
+			return 0
+		}
+		if q.write(ctx, batch) {
+			backoff = BackoffMin
+			continue
+		}
+		if !q.sleep(ctx, backoff, false) {
+			break
+		}
+		backoff = min(2*backoff, BackoffMax)
+	}
+	q.mu.Lock()
+	n := len(q.items)
+	q.items, q.bytes = nil, 0
+	q.mu.Unlock()
+	q.gauge.Set(0)
+	if n > 0 {
+		q.reg.Counter("collector_drops_total", ReasonShutdownTimeout).Add(uint64(n))
+	}
+	return n
+}

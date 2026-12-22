@@ -18,6 +18,45 @@ import (
 // (`sink`, `write_queue`, `agent_listener`); none means ready.
 type ReadyCheck func() []string
 
+// Readiness conditions of /readyz (contracts/metrics.md).
+const (
+	ReadySink          = "sink"
+	ReadyWriteQueue    = "write_queue"
+	ReadyAgentListener = "agent_listener"
+)
+
+// ReadySinkTimeout bounds the sink check of /readyz.
+const ReadySinkTimeout = 2 * time.Second
+
+// Readiness computes the failing readiness conditions. A nil function is
+// a condition that holds.
+type Readiness struct {
+	Sink      func(context.Context) error // the sink can take writes
+	QueueFill func() float64              // write queue fill, 0–1
+	QueuePct  func() int                  // observe.ready_queue_pct
+	Agents    func() bool                 // the agent listener is up
+}
+
+// Failing returns the conditions that do not hold, in contract order.
+func (r Readiness) Failing() []string {
+	var out []string
+	if r.Sink != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), ReadySinkTimeout)
+		err := r.Sink(ctx)
+		cancel()
+		if err != nil {
+			out = append(out, ReadySink)
+		}
+	}
+	if r.QueueFill != nil && r.QueuePct != nil && r.QueueFill()*100 >= float64(r.QueuePct()) {
+		out = append(out, ReadyWriteQueue)
+	}
+	if r.Agents != nil && !r.Agents() {
+		out = append(out, ReadyAgentListener)
+	}
+	return out
+}
+
 // Server serves /healthz, /readyz and /metrics (contracts/metrics.md).
 type Server struct {
 	reg   *metrics.Registry

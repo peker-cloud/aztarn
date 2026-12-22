@@ -15,7 +15,7 @@ Served on `observe.listen` (default `127.0.0.1:9062`). Prometheus text format 0.
 | Name | Type | Labels | Meaning |
 |---|---|---|---|
 | `collector_ingest_items_total` | counter | `kind` (`sip`, `flow`, `rtcp`, `dialog_close`, `fingerprint`, `non_invite`), `source` (`agent`, `hep`) | Items routed to shards |
-| `collector_drops_total` | counter | `reason` | Every drop by reason: `active_calls_cap`, `hops_cap`, `flows_cap`, `rtcp_cap`, `dialogs_cap`, `observations_cap`, `call_id_too_long`, `write_queue_full`, `late_dropped`, `aggregate_keys_cap`, `missing_timestamp` (agent items only), `order_conflicts`, `unmatched_flow` (an RTCP report or fingerprint without a Call-ID whose flow no active call announced). HEP refusals are counted only in `collector_hep_refused_total` |
+| `collector_drops_total` | counter | `reason` | Every drop by reason: `active_calls_cap`, `hops_cap`, `flows_cap`, `rtcp_cap`, `dialogs_cap`, `observations_cap`, `call_id_too_long`, `write_queue_full`, `shutdown_timeout` (records not written before `shutdown.timeout` at stop), `late_dropped`, `aggregate_keys_cap`, `missing_timestamp` (agent items only), `order_conflicts`, `unmatched_flow` (an RTCP report or fingerprint without a Call-ID whose flow no active call announced). HEP refusals are counted only in `collector_hep_refused_total` |
 | `collector_agent_drops_total` | counter | `reason` | Drops reported by agents (001 drop reasons) |
 | `collector_hep_refused_total` | counter | `reason` | HEP refusals: the packet checks of contracts/hep-input.md, plus `hep_stream_malformed`, `hep_connection_limit`, `hep_rtcp_malformed` and `call_id_too_long` |
 | `collector_active_calls` | gauge | | |

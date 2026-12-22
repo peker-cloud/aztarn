@@ -24,8 +24,10 @@ import (
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/agentsrv"
+	"github.com/peker-cloud/aztarn/internal/collector/aggregate"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
+	"github.com/peker-cloud/aztarn/internal/collector/closer"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/hepsrv"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
@@ -35,6 +37,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/pki"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
+	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ratelog"
 )
@@ -72,6 +75,16 @@ type Runtime struct {
 
 	// HEP receives HEP v2 and v3 from the configured sources.
 	HEP *hepsrv.Server
+
+	// Storage: closed calls and late additions go through the closer,
+	// per-minute aggregates through the aggregator, both into the write
+	// queue in front of the sink. Until storage (003) the sink is a
+	// bounded in-memory sink; tests may replace it with Queue.SetSink.
+	Sink       *writeq.MemSink
+	Queue      *writeq.Queue
+	Closer     *closer.Closer
+	Aggregates *aggregate.Aggregator
+	lateLimits *closer.LateLimits
 
 	cfg     atomic.Pointer[config.Config]
 	level   *slog.LevelVar
@@ -125,17 +138,25 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	rt.loadNodes()
 	rt.Router = ingest.NewRouter(ingest.LocalOwner{N: cfg.Assembly.Shards}, cfg.Assembly.Shards, cfg.Assembly.Inbox, 4*cfg.Limits.ActiveCalls)
 	rt.Corrector = clockcorr.New(ClockConfig(cfg), rt.Events.Add, rt.Metrics)
+	rt.Sink = writeq.NewMemSink(MemSinkRecords)
+	rt.Queue = writeq.New(rt.Sink, writeq.Options{MaxBytes: int64(cfg.WriteQ.MaxBytes), Batch: cfg.WriteQ.Batch, Clock: clk, Metrics: rt.Metrics, Events: rt.Events.Add})
+	if rt.Closer, err = closer.New(rt.Queue.Push, nil); err != nil {
+		return nil, err
+	}
+	rt.Aggregates = aggregate.New(rt.Queue.Push, cfg.Limits.AggregateKeys, clk, rt.Metrics)
+	rt.lateLimits = closer.NewLateLimits(cfg.Assembly.LateWindow.D(), cfg.Limits.LateIndex, cfg.Assembly.Shards)
 	rt.Index = live.NewIndex(cfg.Assembly.Shards)
 	rt.Hub = live.NewHub(cfg.Live.MaxSubscribers, cfg.Live.Ring, rt.Index, rt.Metrics, clk.Now)
 	for i := range cfg.Assembly.Shards {
 		rt.Shards = append(rt.Shards, assembly.NewShard(i, AssemblyConfig(cfg), assembly.Deps{
 			Clock: clk, Corrector: rt.Corrector, Flows: rt.Router.Flows(), Index: rt.Index, Hub: rt.Hub, Metrics: rt.Metrics,
+			Late: rt.Closer.NewLate(rt.lateLimits, rt.Metrics), Closed: rt.closed, NonInvite: rt.Aggregates.Item,
 		}))
 	}
 	rt.Shard = assemblyShard
 	rt.Agents = agentsrv.New(agentsrv.Deps{
 		Authority: rt.Authority, Tokens: rt.Tokens, Store: rt.NodeStore, Nodes: rt.Nodes, Corrector: rt.Corrector,
-		Router: rt.Router, Metrics: rt.Metrics, Log: rt.Log, Clock: clk, Events: rt.Events.Add,
+		Router: rt.Router, Metrics: rt.Metrics, Log: rt.Log, Clock: clk, Events: rt.Events.Add, NonInvite: rt.Aggregates.Item,
 	}, cfg.Agents.MaxConnections)
 	if rt.HEP, err = hepsrv.New(hepsrv.Deps{Router: rt.Router, Nodes: rt.Nodes, Metrics: rt.Metrics, Log: rt.Log, Clock: clk}, cfg.HEP.Sources, cfg.HEP.Queue); err != nil {
 		return nil, err
@@ -146,6 +167,15 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 		TokenDefaults: rt.tokenDefaults, Audit: rt.Audit, Clock: clk, Log: rt.Log,
 	})
 	return rt, nil
+}
+
+// MemSinkRecords bounds the in-memory sink used until storage (003).
+const MemSinkRecords = 10000
+
+// closed queues a closed call's record and counts its outcome.
+func (rt *Runtime) closed(c *assembly.Call) {
+	rt.Closer.Closed(c)
+	rt.Aggregates.Call(c)
 }
 
 // loadNodes fills the registry with the enrolled agents of the store.
@@ -184,9 +214,13 @@ func ClockConfig(cfg *config.Config) clockcorr.Config {
 // AssemblyConfig is the shard part of the configuration.
 func AssemblyConfig(cfg *config.Config) assembly.Config {
 	l := cfg.Limits
+	t := cfg.Timeouts
 	return assembly.Config{DedupWindow: cfg.Assembly.DedupWindow.D(), Limits: assembly.Limits{
 		ActiveCalls: max(1, l.ActiveCalls/cfg.Assembly.Shards), HopsPerCall: l.HopsPerCall, RawBytesPerCall: int64(l.RawBytesPerCall),
 		FlowsPerCall: l.FlowsPerCall, RTCPPerCall: l.RTCPPerCall, DialogsPerCall: l.DialogsPerCall,
+	}, Timeouts: assembly.Timeouts{
+		CloseGrace: t.CloseGrace.D(), NoMedia: t.NoMedia.D(), SessionTimerExtra: t.SessionTimerExtra.D(),
+		MaxDuration: t.MaxDuration.D(), Unanswered: t.Unanswered.D(),
 	}}
 }
 
@@ -228,6 +262,17 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 			rt.Log.Error("observability server", "error", err)
 		}
 	}()
+
+	// The writer and the aggregate flush outlive ctx: they stop after
+	// the shards closed their calls (graceful stop, FR-030).
+	writeCtx, stopWriter := context.WithCancel(context.Background())
+	defer stopWriter()
+	var storage sync.WaitGroup
+	writerDone := make(chan struct{})
+	go func() { defer close(writerDone); rt.Queue.Run(writeCtx) }()
+	aggCtx, stopAggregates := context.WithCancel(context.Background())
+	defer stopAggregates()
+	storage.Go(func() { rt.Aggregates.Run(aggCtx) })
 
 	var shards sync.WaitGroup
 	for i := range rt.Router.Shards() {
@@ -285,8 +330,19 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 			<-agentsDone
 			<-hepDone
 			<-adminDone
+			// Shards close their calls with collector_shutdown when their
+			// inbox closes; the aggregates flush every open minute; the
+			// queue is written until shutdown.timeout, and what is left is
+			// counted as dropped.
 			rt.Router.Close()
 			shards.Wait()
+			stopAggregates()
+			storage.Wait()
+			stopWriter()
+			<-writerDone
+			if n := rt.Queue.Drain(shutdown); n > 0 {
+				rt.Log.Error("records not written before shutdown.timeout", "dropped", n)
+			}
 			_ = rt.Observe.Shutdown(shutdown)
 			rt.Log.Info("collector stopped")
 			return nil
@@ -395,6 +451,9 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 	for _, sh := range rt.Shards {
 		sh.SetConfig(AssemblyConfig(next))
 	}
+	rt.lateLimits.Set(next.Assembly.LateWindow.D(), next.Limits.LateIndex, old.Assembly.Shards)
+	rt.Queue.SetLimits(int64(next.WriteQ.MaxBytes), next.WriteQ.Batch)
+	rt.Aggregates.SetKeyCap(next.Limits.AggregateKeys)
 	rt.cfg.Store(next)
 	rt.auditReload(errcode.Code{})
 	rt.Log.Info("configuration reloaded")

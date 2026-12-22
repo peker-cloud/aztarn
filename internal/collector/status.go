@@ -54,13 +54,17 @@ type CallCounts struct {
 // StatusEvents is the number of recent events in the status view.
 const StatusEvents = 20
 
-// failing lists what keeps the collector from being ready (/readyz).
+// failing lists what keeps the collector from being ready (/readyz): the
+// sink, the write queue above observe.ready_queue_pct, the agent listener.
 func (rt *Runtime) failing() []string {
-	var out []string
-	if rt.Agents == nil || !rt.Agents.Ready() {
-		out = append(out, "agent_listener")
+	r := observe.Readiness{
+		QueuePct: func() int { return rt.Config().Observe.ReadyQueuePct },
+		Agents:   func() bool { return rt.Agents != nil && rt.Agents.Ready() },
 	}
-	return out
+	if rt.Queue != nil {
+		r.Sink, r.QueueFill = rt.Queue.Ready, rt.Queue.Fill
+	}
+	return r.Failing()
 }
 
 // StatusView builds the status view.

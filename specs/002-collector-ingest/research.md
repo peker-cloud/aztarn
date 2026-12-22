@@ -90,7 +90,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
   - **Structure.** A call is keyed by Call-ID. Dialogs inside it are keyed by From tag plus To tag; an early dialog without a To tag is attached to its INVITE transaction until a tagged response creates it.
   - **What is tracked:** forks (several To tags), CANCEL, 3xx, 401/407 followed by a new INVITE with a higher CSeq in the same call, re-INVITE, UPDATE, PRACK, BYE, and session timers (`Session-Expires`, refresher).
   - **States:** `trying → early → confirmed → terminating → closed`, plus `failed` for final non-2xx responses.
-  - **Timers** live on a per-shard timer wheel with 1 s resolution. Defaults:
+  - **Timers** live in a per-shard deadline heap with 1 s resolution: one entry per active call, moved when its deadline changes and removed when it closes. Defaults:
 
     | Close condition | Default |
     |---|---|
@@ -183,7 +183,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 
 - **Decision**:
   - **Late index.** Closed calls stay in a per-shard late index (Call-ID → call UUID and close time) for `assembly.late_window` (5 min), bounded at 200,000 entries in total; beyond that the oldest is evicted.
-  - **Late additions.** A message for an indexed call becomes a `LateAddition{call_uuid, observations[]}` record, batched and written through the same queue. Messages after the window, or for evicted entries, are counted as `late_dropped`.
+  - **Late additions.** A message for an indexed call becomes a `LateAddition{call_uuid, observations[]}` record, batched and written through the same queue. Messages after the window, or for evicted entries, are counted as `late_dropped`: an entry stays indexed for twice the window so a message after it is still recognized and counted, and each eviction beyond the bound is counted once.
   - **Aggregates** are keyed by (minute, node, source address, method or call outcome) and kept in memory. Minute m is flushed at m + 1 min + 10 s. A contribution to an already flushed minute (late close, late batch) is written as a correction row with the same key and the delta (insert-only, summed by readers). At most 100,000 keys per minute; beyond that, contributions go to an `other` key and are counted.
   - **Non-INVITE inputs:** agent `NonInviteRow`s and HEP non-INVITE messages feed these aggregates. For HEP, "non-INVITE" means requests outside an INVITE dialog (no To tag of a known INVITE dialog, method other than INVITE, ACK, CANCEL, BYE, PRACK, UPDATE, INFO, REFER) and their responses; in-dialog messages join their call. Full non-INVITE messages are stored only when `non_invite.store_full: true` (default false).
 - **Rationale**: Principle V forbids rewriting; addition and correction rows keep every write an insert.
@@ -245,7 +245,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
     - micro: router, assembly per message, order of 1,000 hops, detail encode;
     - system profiles `collector-sustain` (synthetic agents with `internal/synth`, 5,000 concurrent, 50 cps, duration configurable; one hour on reference hardware) and `collector-idle` (RSS after 60 s idle).
     - The bench harness adds `collector_drops_total`, `live_latency_p99` and `collector_idle_rss` to its measurements; their budgets are already defined in `bench/budgets.yaml`.
-  - **Memory after a burst:** a test runs 10,000 calls, waits for close, forces GC, and checks RSS within 10 % of baseline within 60 s (SC-003).
+  - **Memory after a burst:** a test runs 10,000 calls over a collector carrying 2,000 open calls, waits for close, forces GC and checks that the live heap is within 10 % of its pre-burst level within 60 s (SC-003); RSS is logged. RSS is not the measure: after a burst the Go runtime keeps the span metadata and partly used spans of the peak (about 10 MB after 10,000 calls, measured), which is not memory the collector holds and is not returned to the system.
 - **Rationale**: Exercises each success criterion directly with tools 012 already provides.
 - **Alternatives considered**: An external load generator (another runtime; Principle VII).
 

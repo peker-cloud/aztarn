@@ -32,6 +32,18 @@ const (
 type Config struct {
 	DedupWindow time.Duration
 	Limits      Limits
+	Timeouts    Timeouts // close rules; zero values take the defaults
+}
+
+// Late takes messages for calls that already closed (research R-14):
+// one late index per shard, used only by the shard goroutine.
+type Late interface {
+	// Closed indexes a call that just closed.
+	Closed(c *Call, now time.Time)
+	// Message reports whether a SIP item belongs to an indexed closed
+	// call; it is then a late addition or counted late_dropped, never a
+	// new call. correctedNS and corr are the item's clock correction.
+	Message(it *ingest.Item, correctedNS int64, corr clockcorr.Record, now time.Time) bool
 }
 
 // Deps are the shared parts a shard works with.
@@ -48,6 +60,8 @@ type Deps struct {
 	NonInvite func(ingest.Item)
 	// Closed receives each call the shard closed. May be nil.
 	Closed func(*Call)
+	// Late indexes closed calls and takes their late messages. May be nil.
+	Late Late
 }
 
 // Shard owns the calls of one shard. Only its goroutine touches them.
@@ -57,11 +71,14 @@ type Shard struct {
 	d      Deps
 	part   *live.Part
 	calls  map[string]*Call
+	peak   int // most active calls since s.calls was last rebuilt
+	dpeak  int // most dirty calls since s.dirty was last rebuilt
 	media  map[netip.AddrPort]*Call
 	dirty  map[*Call]struct{}
 	cfgCh  chan Config
 	drops  map[string]*metrics.Counter
 	active *metrics.Gauge
+	timers *timers
 }
 
 // NewShard returns shard id.
@@ -76,8 +93,9 @@ func NewShard(id int, cfg Config, d Deps) *Shard {
 		id: id, cfg: cfg, d: d, part: d.Index.Part(id),
 		calls: map[string]*Call{}, media: map[netip.AddrPort]*Call{}, dirty: map[*Call]struct{}{},
 		cfgCh: make(chan Config, 1), drops: map[string]*metrics.Counter{},
-		active: d.Metrics.Gauge("collector_active_calls"),
+		active: d.Metrics.Gauge("collector_active_calls"), timers: newTimers(),
 	}
+	s.cfg.Timeouts = s.cfg.Timeouts.withDefaults()
 	return s
 }
 
@@ -125,6 +143,8 @@ func (s *Shard) Run(ctx context.Context, inbox <-chan ingest.Item) {
 		select {
 		case it, ok := <-inbox:
 			if !ok {
+				// The router closed: the collector stops (FR-030).
+				s.CloseAll(CloseShutdown, s.d.Clock.Now())
 				return
 			}
 			s.Handle(it)
@@ -134,6 +154,7 @@ func (s *Shard) Run(ctx context.Context, inbox <-chan ingest.Item) {
 		case now := <-t.C():
 			s.Tick(now)
 		case c := <-s.cfgCh:
+			c.Timeouts = c.Timeouts.withDefaults()
 			s.cfg = c
 		case <-done:
 			// Keep draining until the router closes the inbox on stop.
@@ -176,6 +197,10 @@ func (s *Shard) sip(it *ingest.Item) {
 	if it.Source == ingest.SourceAgent && corr.Source == clockcorr.Measured {
 		s.d.Corrector.LearnAddrs(it.Node, m.Src.Addr(), m.Dst.Addr())
 	}
+	now := s.d.Clock.Now()
+	if c == nil && s.d.Late != nil && s.d.Late.Message(it, corrected, corr, now) {
+		return
+	}
 	if c == nil {
 		initial := m.IsRequest && m.Method == "INVITE" && len(m.ToTag) == 0
 		inDialog := len(m.ToTag) > 0 || !m.IsRequest
@@ -194,6 +219,7 @@ func (s *Shard) sip(it *ingest.Item) {
 			return
 		}
 		c = newCall(callID)
+		c.createdAt = now.UnixNano()
 		c.Partial = !initial
 		if c.Partial && m.IsRequest && m.Method != "BYE" && m.Method != "CANCEL" {
 			// An in-dialog request: the dialog was established before.
@@ -203,9 +229,12 @@ func (s *Shard) sip(it *ingest.Item) {
 		c.FromURI, c.ToURI = string(m.FromURI), string(m.ToURI)
 		c.Src, c.Dst = m.Src, m.Dst
 		s.calls[callID] = c
+		s.peak = max(s.peak, len(s.calls))
 		s.active.Add(1)
 		c.addNode(it.Node)
 		s.addObservation(c, it, corrected, corr)
+		c.noteSIP(m, now.UnixNano())
+		s.schedule(c)
 		s.order(c)
 		row := c.Row()
 		s.part.Put(row)
@@ -220,6 +249,7 @@ func (s *Shard) sip(it *ingest.Item) {
 	}
 	c.addNode(it.Node)
 	s.addObservation(c, it, corrected, corr)
+	c.noteSIP(m, now.UnixNano())
 	s.markDirty(c)
 }
 
@@ -411,6 +441,7 @@ func (s *Shard) flow(it *ingest.Item) {
 }
 
 func (s *Shard) attachFlow(c *Call, node string, k ingest.FlowKey, snap *agentv1.FlowSnapshot) {
+	c.mediaAt = s.d.Clock.Now().UnixNano()
 	if last := snap.GetStats().GetLastAtNs(); last > 0 {
 		// The newest media of the snapshot dates the counters event
 		// (collector_live_event_delay_seconds); call times stay SIP times.
@@ -450,6 +481,7 @@ func (s *Shard) rtcp(it *ingest.Item) {
 	}
 	corrected, _ := s.d.Corrector.Correct(it.Node, it.CaptureNS)
 	c.RTCP = append(c.RTCP, RTCP{Node: it.Node, RTCP: it.RTCP, CaptureNS: it.CaptureNS})
+	c.mediaAt = s.d.Clock.Now().UnixNano()
 	c.touch(corrected)
 	c.countersNew = true
 	s.markDirty(c)
@@ -485,6 +517,37 @@ func (s *Shard) fingerprint(it *ingest.Item) {
 func (s *Shard) markDirty(c *Call) {
 	c.dirty = true
 	s.dirty[c] = struct{}{}
+	s.dpeak = max(s.dpeak, len(s.dirty))
+	s.schedule(c)
+}
+
+// schedule sets the call's timer to its current deadline.
+func (s *Shard) schedule(c *Call) {
+	at, _ := c.deadline(s.cfg.Timeouts)
+	s.timers.schedule(c, at)
+}
+
+// expire closes the calls whose deadline passed (R-08).
+func (s *Shard) expire(now time.Time) {
+	nowNS := now.UnixNano()
+	s.timers.due(nowNS, func(c *Call) {
+		if s.calls[c.CallID] != c {
+			return
+		}
+		at, why := c.deadline(s.cfg.Timeouts)
+		if at > nowNS {
+			s.timers.schedule(c, at)
+			return
+		}
+		s.CloseCall(c, why, now)
+	})
+}
+
+// CloseAll closes every active call with a reason (collector_shutdown).
+func (s *Shard) CloseAll(reason string, now time.Time) {
+	for _, c := range s.Calls() {
+		s.CloseCall(c, reason, now)
+	}
 }
 
 // order recomputes corrected times (a later measured value refines the
@@ -527,6 +590,7 @@ func (s *Shard) order(c *Call) {
 
 // Tick emits coalesced events: at most one per dirty call per EmitEvery.
 func (s *Shard) Tick(now time.Time) {
+	s.expire(now)
 	nowNS := now.UnixNano()
 	for c := range s.dirty {
 		if nowNS-c.lastEmitNS < int64(EmitEvery) {
@@ -535,6 +599,30 @@ func (s *Shard) Tick(now time.Time) {
 		delete(s.dirty, c)
 		s.emit(c, now)
 	}
+	s.compact()
+}
+
+// compact rebuilds the call and dirty maps once they hold less than a
+// quarter of their peak: a map keeps its peak size, and memory returns
+// after a burst.
+func (s *Shard) compact() {
+	if s.peak >= compactMin && len(s.calls) < s.peak/4 {
+		s.calls, s.peak = rebuild(s.calls), len(s.calls)
+	}
+	if s.dpeak >= compactMin && len(s.dirty) < s.dpeak/4 {
+		s.dirty, s.dpeak = rebuild(s.dirty), len(s.dirty)
+	}
+}
+
+// compactMin is the peak below which a map is never rebuilt.
+const compactMin = 1024
+
+func rebuild[K comparable, V any](m map[K]V) map[K]V {
+	out := make(map[K]V, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
 }
 
 // Flush emits every pending change now (tests and close).
@@ -597,6 +685,7 @@ func (s *Shard) CloseCall(c *Call, reason string, now time.Time) {
 		s.active.Add(-1)
 	}
 	delete(s.dirty, c)
+	s.timers.remove(c)
 	for _, ep := range c.Media {
 		s.unannounce(c, ep)
 	}
@@ -607,6 +696,9 @@ func (s *Shard) CloseCall(c *Call, reason string, now time.Time) {
 	s.publish(live.Event{Type: live.CallClosed, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, Reason: reason, At: now})
 	s.d.Correlator.Summary(c.summary(PhaseClose))
 	s.d.Metrics.Counter("collector_calls_closed_total", reason).Inc()
+	if s.d.Late != nil {
+		s.d.Late.Closed(c, now)
+	}
 	if s.d.Closed != nil {
 		s.d.Closed(c)
 	}

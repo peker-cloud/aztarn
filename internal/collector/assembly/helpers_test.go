@@ -39,6 +39,7 @@ type msg struct {
 	toTag      string
 	sdp        string // "addr:port" of an audio stream, or ""
 	callID     string
+	extra      string // further header lines, each ending in CRLF
 }
 
 func (m msg) raw() []byte {
@@ -58,6 +59,7 @@ func (m msg) raw() []byte {
 	}
 	fmt.Fprintf(&b, "Via: SIP/2.0/UDP 192.0.2.10:5060;branch=z9hG4bK%s\r\n", m.branch)
 	b.WriteString("Max-Forwards: 70\r\n")
+	b.WriteString(m.extra)
 	fmt.Fprintf(&b, "From: <sip:5550001@example.com>;tag=%s\r\n", m.fromTag)
 	if m.toTag != "" {
 		fmt.Fprintf(&b, "To: <sip:5550002@example.org>;tag=%s\r\n", m.toTag)

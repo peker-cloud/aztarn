@@ -187,6 +187,58 @@ type Call struct {
 	countersNew bool // flows changed since the last live emission
 	lastEmitNS  int64
 	newestNS    int64 // corrected capture time of the newest data
+
+	// Close rule inputs, on the collector's clock when the shard applied
+	// the data (R-08).
+	createdAt      int64
+	activityAt     int64 // last SIP message
+	mediaAt        int64 // last flow snapshot or RTCP report; 0 when none
+	answeredAt     int64
+	sessionAt      int64 // last 2xx that negotiated a session timer
+	sessionExpires uint32
+	cancelled      bool
+	timerSec       int64 // deadline in Unix seconds
+	timerIdx       int   // position in the shard's timers plus one; 0 when not scheduled
+
+	// FinalStatus is the final response to the initial INVITE (0 when
+	// none); Reason the Reason header of the BYE, CANCEL or final
+	// response that ended the call.
+	FinalStatus int
+	Reason      string
+}
+
+// noteSIP records what the close rules and the summary need from a
+// message applied at nowNS.
+func (c *Call) noteSIP(m *ingest.SIP, nowNS int64) {
+	c.activityAt = nowNS
+	if c.AnsweredNS != 0 && c.answeredAt == 0 {
+		c.answeredAt = nowNS
+	}
+	switch {
+	case m.IsRequest && m.Method == "CANCEL":
+		c.cancelled = true
+		c.setReason(m)
+	case m.IsRequest && m.Method == "BYE":
+		c.setReason(m)
+	case !m.IsRequest && m.Status >= 200 && (m.CSeqMethod == "INVITE" || m.CSeqMethod == "UPDATE"):
+		if m.SessionExpires > 0 {
+			c.sessionAt, c.sessionExpires = nowNS, m.SessionExpires
+		}
+		// The latest final response to the current initial INVITE: a
+		// challenge followed by a new INVITE is replaced by its answer.
+		if m.CSeqMethod == "INVITE" && (m.CSeq == c.initialCSeq || c.initialCSeq == 0) {
+			c.FinalStatus = m.Status
+			if m.Status >= 300 {
+				c.setReason(m)
+			}
+		}
+	}
+}
+
+func (c *Call) setReason(m *ingest.SIP) {
+	if len(m.Reason) > 0 && c.Reason == "" {
+		c.Reason = string(m.Reason)
+	}
 }
 
 func newCall(callID string) *Call {
@@ -283,3 +335,32 @@ func cutRequestLine(raw []byte) (a, b, c string) {
 	parts[n] = first[start:]
 	return parts[0], parts[1], parts[2]
 }
+
+// Aggregate outcomes of a closed call (data-model.md "Per-minute
+// aggregate.name" for kind outcome).
+const (
+	OutcomeAnswered  = "answered"
+	OutcomeFailed    = "failed"
+	OutcomeCancelled = "cancelled"
+	OutcomeEvicted   = "evicted"
+	OutcomeDropped   = "dropped"
+)
+
+// Result is the aggregate outcome of a closed call.
+func (c *Call) Result() string {
+	switch {
+	case c.CloseReason == CloseEvicted:
+		return OutcomeEvicted
+	case c.AnsweredNS != 0:
+		return OutcomeAnswered
+	case c.cancelled:
+		return OutcomeCancelled
+	}
+	return OutcomeFailed
+}
+
+// Cancelled reports whether a CANCEL was seen.
+func (c *Call) Cancelled() bool { return c.cancelled }
+
+// UserPart is the user part of a SIP or tel URI.
+func UserPart(uri string) string { return userPart(uri) }
