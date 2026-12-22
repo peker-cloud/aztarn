@@ -66,15 +66,26 @@ type Maintainer interface {
 	// Prepare makes days ready to be written for every data type. A day
 	// that exists is left as it is.
 	Prepare(ctx context.Context, days ...Date) error
-	// Freeze gives a complete day its final form and measures it.
-	Freeze(ctx context.Context, t DayType, d Date) error
+	// Freeze gives a complete day its final form and measures it. A day
+	// that is already frozen is only reported.
+	Freeze(ctx context.Context, t DayType, d Date) (DaySize, error)
 	// MarkArchived records a confirmed upload.
 	MarkArchived(ctx context.Context, t DayType, d Date, checksum [32]byte) error
-	// Drop removes exactly one type of one day.
-	Drop(ctx context.Context, t DayType, d Date, reason DropReason) error
+	// Drop removes exactly one type of one day and returns the size it had.
+	// It never deletes rows, and a drop that was interrupted is finished by
+	// the next one.
+	Drop(ctx context.Context, t DayType, d Date, reason DropReason) (DaySize, error)
 	// Measure returns the stored bytes, with indexes, per data type.
 	Measure(ctx context.Context) (map[DayType]int64, error)
 	Days(ctx context.Context) ([]Day, error)
+	// Lock excludes other maintenance runs until release is called; ok is
+	// false while another one is in progress.
+	Lock(ctx context.Context) (release func(), ok bool, err error)
+	// RecordJob adds a finished step to the history, which keeps the newest
+	// MaxJobs.
+	RecordJob(ctx context.Context, j Job) error
+	// TrimHistory forgets the days that were dropped before t.
+	TrimHistory(ctx context.Context, before time.Time) error
 }
 
 // CallRef names a call. Day may be zero when it is not known.
@@ -235,4 +246,58 @@ type Day struct {
 	ExpiresAt  *time.Time // rehydrated days only
 	Checksum   []byte     // of the archive manifest
 	DropReason DropReason // empty unless dropped
+}
+
+// DaySize is the measured size of one type of one day. Rows is nil when
+// they were not counted.
+type DaySize struct {
+	Rows  *int64
+	Bytes int64 // with indexes
+}
+
+// JobKind is a maintenance step (data-model.md Storage job).
+type JobKind string
+
+// Job kinds.
+const (
+	JobMigrate   JobKind = "migrate"
+	JobPrepare   JobKind = "prepare"
+	JobDrop      JobKind = "drop"
+	JobFreeze    JobKind = "freeze"
+	JobArchive   JobKind = "archive"
+	JobRehydrate JobKind = "rehydrate"
+	JobBackup    JobKind = "backup"
+	JobRestore   JobKind = "restore"
+)
+
+// Job results.
+const (
+	JobOK     = "ok"
+	JobFailed = "failed"
+)
+
+// History limits (data-model.md).
+const (
+	MaxJobs        = 10_000
+	DroppedHistory = 396 * 24 * time.Hour // 13 months
+)
+
+// Job is a finished maintenance step. Type and Day are empty when the step
+// is not about one.
+type Job struct {
+	Kind      JobKind
+	Type      DayType
+	Day       Date
+	StartedAt time.Time
+	EndedAt   time.Time
+	Result    string
+	Code      string // AZ code of a failed step
+	Rows      *int64
+	Bytes     *int64
+}
+
+// JobSummary tells about the last maintenance.
+type JobSummary struct {
+	At     time.Time // end of the newest step
+	Failed int       // steps of the last day whose newest try failed
 }

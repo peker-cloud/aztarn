@@ -210,9 +210,11 @@ func (r *reference) Days(context.Context) ([]storage.Day, error) {
 	return out, nil
 }
 
-func (r *reference) Version(context.Context) (int, int, error)                   { return 1, 1, nil }
-func (r *reference) Migrate(context.Context) (int, error)                        { return 0, nil }
-func (r *reference) Freeze(context.Context, storage.DayType, storage.Date) error { return nil }
+func (r *reference) Version(context.Context) (int, int, error) { return 1, 1, nil }
+func (r *reference) Migrate(context.Context) (int, error)      { return 0, nil }
+func (r *reference) Freeze(context.Context, storage.DayType, storage.Date) (storage.DaySize, error) {
+	return storage.DaySize{}, nil
+}
 
 func (r *reference) MarkArchived(context.Context, storage.DayType, storage.Date, [32]byte) error {
 	return nil
@@ -233,11 +235,15 @@ func (r *reference) Prepare(_ context.Context, days ...storage.Date) error {
 	return nil
 }
 
-func (r *reference) Drop(_ context.Context, t storage.DayType, d storage.Date, reason storage.DropReason) error {
+func (r *reference) Drop(_ context.Context, t storage.DayType, d storage.Date, reason storage.DropReason) (storage.DaySize, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := time.Now()
 	day := r.days[t][d]
 	day.State, day.DropReason, day.DroppedAt = storage.DayDropped, reason, &now
-	return nil
+	return storage.DaySize{}, nil
 }
+
+func (r *reference) Lock(context.Context) (func(), bool, error)   { return func() {}, true, nil }
+func (r *reference) RecordJob(context.Context, storage.Job) error { return nil }
+func (r *reference) TrimHistory(context.Context, time.Time) error { return nil }

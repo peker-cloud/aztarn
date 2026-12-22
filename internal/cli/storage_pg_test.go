@@ -203,3 +203,74 @@ func TestStorageCallCommand(t *testing.T) {
 		t.Errorf("database down: %d %s", code, errOut)
 	}
 }
+
+// Requirements: 003/FR-014, 003/FR-015, 003/FR-037
+func TestStorageMaintainCommand(t *testing.T) {
+	db := pg.NewRoles(t)
+	cfg := storageConfig(t, db, true)
+	code, out, errOut := run(t, "en", "storage", "maintain", "--config", cfg)
+	today := storage.DateOf(time.Now())
+	if code != ExitOK || !strings.Contains(out, "Migrations applied.") || !strings.Contains(out, "Prepared: "+today.Add(7).String()) {
+		t.Fatalf("first run: exit %d\n%s%s", code, out, errOut)
+	}
+	if code, out, _ := run(t, "en", "storage", "maintain", "--config", cfg); code != ExitOK || out != "Nothing was due.\n" {
+		t.Errorf("second run: exit %d\n%s", code, out)
+	}
+	// Another run is in progress.
+	m, err := postgres.OpenMaintenance(t.Context(), postgres.Options{DSN: func(postgres.Role) (string, error) { return db.Maintenance, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	release, ok, err := m.Lock(t.Context())
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if code, _, errOut := run(t, "en", "storage", "maintain", "--config", cfg); code != StorageExitRunning || !strings.Contains(errOut, "in progress") {
+		t.Errorf("two runs: exit %d %s", code, errOut)
+	}
+	release()
+
+	old, gone := today.Add(-20), today.Add(-50)
+	if err := m.Prepare(t.Context(), old, gone); err != nil {
+		t.Fatal(err)
+	}
+	// A step that fails is named, and the others are done.
+	admin1(t, db, "CREATE VIEW public.uses_a_day AS SELECT day FROM calls.call_"+strings.ReplaceAll(gone.String(), "-", ""))
+	code, out, errOut = run(t, "en", "storage", "maintain", "--config", cfg)
+	if code != CollectorExitRuntime || !strings.Contains(out, "AZ-1212: the maintenance step drop call failed for day "+gone.String()) || !strings.Contains(errOut, "AZ-1212") ||
+		!strings.Contains(out, "Dropped: detail of "+old.String()) || !strings.Contains(out, "Frozen: call of "+old.String()+", 0 rows") || !strings.Contains(errOut, `"msg":"storage day dropped","type":"detail"`) {
+		t.Errorf("exit %d\n%s%s", code, out, errOut)
+	}
+
+	code, out, errOut = run(t, "en", "storage", "days", "--config", cfg)
+	if code != ExitOK || !strings.Contains(out, old.String()+"  call           frozen") || !strings.Contains(out, today.String()+"  detail         open") || !strings.Contains(out, "by type: 6") {
+		t.Errorf("days: exit %d\n%s%s", code, out, errOut)
+	}
+	_, out, _ = run(t, "en", "storage", "days", "--json", "--config", cfg)
+	var days []StorageDayView
+	if err := json.Unmarshal([]byte(out), &days); err != nil || len(days) != 50 || days[0].Day != gone.String() {
+		t.Fatalf("%v: %d days\n%s", err, len(days), out)
+	}
+	for _, d := range days {
+		if d.Bytes == nil || d.Day != gone.String() && (d.State == storage.DayFrozen) != (d.Rows != nil) || (d.State == storage.DayDropped) != (d.DroppedAt != nil) {
+			t.Errorf("%+v", d)
+		}
+	}
+
+	cfg = storageConfig(t, db, false)
+	if code, _, errOut := run(t, "en", "storage", "maintain", "--config", cfg); code != CollectorExitConfig || !strings.Contains(errOut, "storage.postgres.maintenance") {
+		t.Errorf("without a credential: exit %d %s", code, errOut)
+	}
+	file := filepath.Join(t.TempDir(), "dsn")
+	if err := os.WriteFile(file, []byte("postgres://nobody:do-not-print-me@127.0.0.1:1/x?sslmode=disable"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := run(t, "en", "storage", "maintain", "--maintenance-dsn-file", file, "--config", cfg); code != CollectorExitRuntime || !strings.Contains(errOut, "AZ-1201") || strings.Contains(errOut, "do-not-print-me") {
+		t.Errorf("database down: exit %d %s", code, errOut)
+	}
+	t.Setenv("AZTARN_TEST_READER", "postgres://nobody@127.0.0.1:1/x?sslmode=disable")
+	if code, _, errOut := run(t, "en", "storage", "days", "--config", cfg); code != CollectorExitRuntime || !strings.Contains(errOut, "AZ-1201") {
+		t.Errorf("days with the database down: exit %d %s", code, errOut)
+	}
+}

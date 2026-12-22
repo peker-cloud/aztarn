@@ -101,6 +101,12 @@ func RenderStatus(loc i18n.Localizer, s *Status) string {
 		if st.PreparedUntil != "" {
 			line("status.storage_prepared", st.PreparedUntil)
 		}
+		if st.WaitingArchive > 0 {
+			line("status.storage_waiting", st.WaitingArchive)
+		}
+		if m := st.LastMaintenance; m != nil {
+			line("status.storage_maintenance_"+m.Result, m.At.UTC().Format(time.RFC3339))
+		}
 	}
 	if len(s.HEP) > 0 {
 		line("status.hep")

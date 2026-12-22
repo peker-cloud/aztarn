@@ -26,10 +26,19 @@ const (
 	EventCapReached     EventType = "cap_reached"      // AZ-1162
 	EventNodeReplaced   EventType = "node_replaced"    // AZ-1180
 	EventSinkFailing    EventType = "sink_failing"     // AZ-1160
+
+	// Storage maintenance (spec 003).
+	EventDaysNotPrepared    EventType = "storage_days_not_prepared"   // AZ-1211
+	EventStorageStepFailed  EventType = "storage_step_failed"         // AZ-1212
+	EventDropUnarchived     EventType = "storage_dropped_unarchived"  // AZ-1215
+	EventMaintenanceOverdue EventType = "storage_maintenance_overdue" // AZ-1216
 )
 
 // EventTypes lists every type.
-var EventTypes = []EventType{EventClockOffset, EventClockStep, EventWriteQueueFull, EventCapReached, EventNodeReplaced, EventSinkFailing}
+var EventTypes = []EventType{
+	EventClockOffset, EventClockStep, EventWriteQueueFull, EventCapReached, EventNodeReplaced, EventSinkFailing,
+	EventDaysNotPrepared, EventStorageStepFailed, EventDropUnarchived, EventMaintenanceOverdue,
+}
 
 // Code returns the error code of the type.
 func (t EventType) Code() errcode.Code {
@@ -44,6 +53,14 @@ func (t EventType) Code() errcode.Code {
 		return errcode.CollectorLimitReached
 	case EventNodeReplaced:
 		return errcode.CollectorNodeReplaced
+	case EventDaysNotPrepared:
+		return errcode.StorageDaysNotPrepared
+	case EventStorageStepFailed:
+		return errcode.StorageStepFailed
+	case EventDropUnarchived:
+		return errcode.StorageDropUnarchived
+	case EventMaintenanceOverdue:
+		return errcode.StorageMaintenanceOverdue
 	}
 	return errcode.CollectorSinkFailing
 }
@@ -65,7 +82,7 @@ type Event struct {
 	Subject   string    `json:"subject"`
 	Value     float64   `json:"value"`
 	Threshold float64   `json:"threshold"`
-	Unit      string    `json:"unit,omitempty"` // ms, bytes, items
+	Unit      string    `json:"unit,omitempty"` // ms, bytes, items, days, hours
 	// Reason is a short fixed name of why, when the type has several.
 	Reason string    `json:"reason,omitempty"`
 	At     time.Time `json:"at"`

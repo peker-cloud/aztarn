@@ -52,7 +52,10 @@ type Record struct {
 	Target string      `json:"target"`
 	Result string      `json:"result"`
 	Code   string      `json:"code,omitempty"` // with ResultRefused
-	Prev   string      `json:"prev_sha256"`    // hex SHA-256 of the previous line; zeros first
+	// Changes are the settings that a reload changed and that decide which
+	// data is kept, as "key: old -> new".
+	Changes []string `json:"changes,omitempty"`
+	Prev    string   `json:"prev_sha256"` // hex SHA-256 of the previous line; zeros first
 }
 
 // AuditSink receives every token and revocation action. 008 takes over

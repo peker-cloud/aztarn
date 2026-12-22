@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -18,6 +19,8 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,6 +35,8 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
+	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
@@ -454,5 +459,99 @@ func TestStorageProcessKilled(t *testing.T) {
 		eventually(t, "the lock is free", func() bool {
 			return count(t, db.Admin, "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND database = (SELECT oid FROM pg_database WHERE datname = current_database())") == 0
 		})
+	}
+}
+
+// The running service prepares and drops days, and does so with or without
+// the maintenance credential: without it a separate command does the work.
+//
+// Requirements: 003/FR-013, 003/FR-030, 003/FR-033, 003/FR-037
+func TestStorageMaintenance(t *testing.T) {
+	r := pg.NewRoles(t)
+	cfg, path := postgresConfig(t, r)
+	today := storage.DateOf(time.Now())
+	old := today.Add(-20)
+	m, err := postgres.OpenMaintenance(t.Context(), postgres.FromConfig(func() *config.Config { return cfg }, config.HostEnv(), clock.Real(), metrics.New()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	if _, err := m.Migrate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Prepare(t.Context(), old); err != nil {
+		t.Fatal(err)
+	}
+	state := func(typ storage.DayType, d storage.Date) (s string) {
+		days, err := m.Days(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range days {
+			if x.Type == typ && x.Day == d {
+				s = string(x.State)
+			}
+		}
+		return s
+	}
+	rt, logs, stop := serve(t, cfg, path)
+	// 20 days: the detail has expired, the calls have not.
+	if a, b := state(storage.TypeDetail, old), state(storage.TypeCall, old); a != "dropped" || b != "prepared" {
+		t.Errorf("after the start: detail %s, calls %s", a, b)
+	}
+	if n := count(t, r.Admin, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND application_name = 'aztarn maintenance'"); n != 1 { // the test's own
+		t.Errorf("%d maintenance connections while nothing is due", n-1)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	y := strings.Replace(string(b), "{backend: memory}", "{backend: memory, retention: {calls: 10d, details: 10d}}", 1)
+	if err := os.WriteFile(path, []byte(y), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "calls dropped after the reload", func() bool { return state(storage.TypeCall, old) == "dropped" })
+	if !strings.Contains(logs.String(), `"type":"call","day":"`+old.String()+`"`) {
+		t.Errorf("the drop is not in the log:\n%s", logs.String())
+	}
+	eventually(t, "last maintenance in the status", func() bool {
+		l := rt.StatusView().Storage.LastMaintenance
+		return l != nil && l.Result == storage.JobOK
+	})
+	stop()
+
+	// The service has no maintenance credential: it only watches.
+	if err := m.Prepare(t.Context(), today.Add(-60)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, path = postgresConfig(t, r)
+	cfg.Storage.Postgres.Maintenance.DSNEnv = ""
+	t.Setenv("AZTARN_TEST_MAINTENANCE", "")
+	rt, _, stop = serve(t, cfg, path)
+	defer stop()
+	eventually(t, "overdue maintenance recorded", func() bool {
+		return slices.ContainsFunc(rt.Events.Recent(0), func(e observe.Event) bool {
+			return e.Type == observe.EventMaintenanceOverdue && e.Reason == "expired_days"
+		})
+	})
+	if s := state(storage.TypeCall, today.Add(-60)); s != "prepared" {
+		t.Errorf("the service changed the day: %s", s)
+	}
+
+	// The command gets the credential on its own and works meanwhile. Its
+	// user reads no other credential.
+	dir := t.TempDir()
+	file, conf := filepath.Join(dir, "dsn"), filepath.Join(dir, "collector.yaml")
+	y = fmt.Sprintf("storage:\n  postgres:\n    writer: {dsn_env: AZTARN_TEST_UNSET}\n    reader: {dsn_env: AZTARN_TEST_UNSET}\n    roles: {writer: %s, reader: %s}\n  disk: {max_bytes: 1GiB}\n", r.WriterRole, r.ReaderRole)
+	if err := errors.Join(os.WriteFile(file, []byte(r.Maintenance), 0o600), os.WriteFile(conf, []byte(y), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	var out, stderr syncBuf
+	exit := cli.Main(t.Context(), &cli.Env{Stdout: &out, Stderr: &stderr, Loc: i18n.For("en")}, []string{"storage", "maintain", "--maintenance-dsn-file", file, "--config", conf})
+	if exit != cli.ExitOK || !strings.Contains(out.String(), "Dropped: call of "+today.Add(-60).String()) || state(storage.TypeCall, today.Add(-60)) != "dropped" {
+		t.Errorf("exit %d\n%s%s", exit, out.String(), stderr.String())
 	}
 }

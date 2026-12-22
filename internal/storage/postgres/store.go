@@ -29,6 +29,8 @@ type StartOptions struct {
 	// migrations are applied and Days are prepared.
 	Maintain bool
 	Days     []storage.Date
+	// Run, when it is set, does this work instead.
+	Run func(ctx context.Context, m *Maintenance) error
 }
 
 // Open opens the storage before the collector listens (R-21): it connects,
@@ -51,7 +53,7 @@ func Open(ctx context.Context, o Options, s StartOptions) (*Store, error) {
 
 func (s *Store) start(ctx context.Context, o StartOptions) error {
 	if o.Maintain {
-		if err := s.maintain(ctx, o.Days); err != nil {
+		if err := s.maintain(ctx, o); err != nil {
 			return err
 		}
 	}
@@ -79,16 +81,19 @@ func (s *Store) start(ctx context.Context, o StartOptions) error {
 	return s.Reader.checkRights(ctx)
 }
 
-func (s *Store) maintain(ctx context.Context, days []storage.Date) error {
+func (s *Store) maintain(ctx context.Context, o StartOptions) error {
 	m, err := OpenMaintenance(ctx, s.Writer.o)
 	if err != nil {
 		return err
 	}
 	defer m.Close()
+	if o.Run != nil {
+		return o.Run(ctx, m)
+	}
 	if _, err := m.Migrate(ctx); err != nil {
 		return err
 	}
-	return m.Prepare(ctx, days...)
+	return m.Prepare(ctx, o.Days...)
 }
 
 // RoleReport is what storage check tells about one role.

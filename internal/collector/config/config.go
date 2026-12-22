@@ -231,7 +231,7 @@ func ResolveKeys(c *Config, env Env) Errors {
 func Check(c *Config, env Env, cpus int) Errors {
 	errs := Validate(c, cpus)
 	errs = append(errs, ResolveKeys(c, env)...)
-	return append(errs, checkSecrets(c, env)...)
+	return append(errs, checkSecrets(c, env, false)...)
 }
 
 // Load reads and parses a configuration file from the host.

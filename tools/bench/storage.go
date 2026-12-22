@@ -4,10 +4,12 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	mrand "math/rand/v2"
 	"os"
@@ -18,13 +20,17 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly/goldenstage"
 	"github.com/peker-cloud/aztarn/internal/collector/closer"
+	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/golden"
 	"github.com/peker-cloud/aztarn/internal/pcapio"
 	"github.com/peker-cloud/aztarn/internal/storage"
+	"github.com/peker-cloud/aztarn/internal/storage/maintain"
 	"github.com/peker-cloud/aztarn/internal/storage/postgres"
 	"github.com/peker-cloud/aztarn/internal/synth"
 	"github.com/peker-cloud/aztarn/internal/testkit/pg"
@@ -37,12 +43,16 @@ import (
 // storage-size stores typical calls and those of the golden corpus, and
 // reports the bytes on disk per call with every index.
 //
+// storage-retention applies the retention to a day of
+// dataset.calls_target_day calls.
+//
 // storage-open fills dataset.days days and opens calls chosen at random.
 //
 // AZTARN_BENCH_STORAGE_CALLS sets the calls of the fullest day, for
 // machines without the space for the data set of the profile.
 func init() {
 	RegisterSystem(SystemBench{Name: "storage-size", Named: true, Budgets: []string{"storage.call_size", "storage.bytes_per_call"}, Run: runStorageSize})
+	RegisterSystem(SystemBench{Name: "storage-retention", Named: true, Budgets: []string{"storage.drop_day", "storage.deleted_rows"}, Run: runStorageRetention})
 	RegisterSystem(SystemBench{Name: "storage-open", Named: true, Budgets: []string{"call.open_p95"}, Run: runStorageOpen})
 }
 
@@ -416,4 +426,79 @@ func runStorageOpen(ctx context.Context, env *SystemEnv) ([]Measurement, error) 
 	fmt.Fprintf(os.Stderr, "bench: storage-open: %d calls in %d days, %d in the fullest, %d MiB, written in %s; p95 %.1f ms when the day is known, %.1f ms when it is not\n",
 		total, len(days), full, bytes>>20, filled.Round(time.Second), with, without)
 	return []Measurement{{BudgetID: "call.open_p95", Values: []float64{with, without}}}, nil
+}
+
+// runStorageRetention drops one full day, detail and rows, and counts the
+// rows that were deleted one by one, which must be none (SC-003).
+func runStorageRetention(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
+	calls, err := callsPerDay(env.Profile.Dataset.CallsTargetDay)
+	if err != nil || calls < 1 {
+		return nil, cmp.Or(err, errors.New("the profile has no dataset"))
+	}
+	templates, err := typicalCalls()
+	if err != nil {
+		return nil, err
+	}
+	db, err := startBenchDB()
+	if err != nil {
+		return nil, err
+	}
+	defer db.stop()
+	day := storage.DateOf(time.Now()).Add(-40)
+	s, err := db.open(ctx, day)
+	if err != nil {
+		return nil, err
+	}
+	defer s.Close()
+	if _, err := fill(ctx, s, templates, day, calls, calls); err != nil {
+		return nil, err
+	}
+	m, err := postgres.OpenMaintenance(ctx, db.options())
+	if err != nil {
+		return nil, err
+	}
+	defer m.Close()
+	policy := maintain.PolicyOf(config.Defaults())
+	policy.PrepareDays = 0
+	r := maintain.Runner{
+		Policy: func() storage.Policy { return policy }, Clock: clock.Real(), Metrics: metrics.New(), Log: slog.New(slog.DiscardHandler),
+		Events: func(e observe.Event) { fmt.Fprintf(os.Stderr, "bench: event %+v\n", e) },
+	}
+	before, err := db.written(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := r.Run(ctx, m)
+	if err != nil {
+		return nil, err
+	}
+	after, err := db.written(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var took time.Duration
+	var bytes int64
+	dropped := 0
+	for _, j := range res.Jobs {
+		if j.Kind == storage.JobDrop && j.Result == storage.JobOK {
+			dropped++
+			took += j.EndedAt.Sub(j.StartedAt)
+			bytes += *j.Bytes
+		}
+	}
+	if res.Failed > 0 || dropped != 4 { // everything but the counts per minute
+		return nil, fmt.Errorf("%d types dropped, %d steps failed", dropped, res.Failed)
+	}
+	// Sessions report what they did when they end.
+	s.Close()
+	m.Close()
+	var deleted int64
+	if err := db.admin(ctx, func(c *pgx.Conn) error {
+		return c.QueryRow(ctx, "SELECT coalesce(sum(n_tup_del), 0)::bigint FROM pg_stat_user_tables WHERE schemaname = 'calls'").Scan(&deleted)
+	}); err != nil {
+		return nil, err
+	}
+	fmt.Fprintf(os.Stderr, "bench: storage-retention: a day of %d calls, %d MiB, dropped in %d ms with %d KiB written; %d rows deleted one by one\n",
+		calls, bytes>>20, took.Milliseconds(), (after-before)>>10, deleted)
+	return []Measurement{{BudgetID: "storage.drop_day", Values: []float64{float64(took.Microseconds()) / 1000}}, {BudgetID: "storage.deleted_rows", Values: []float64{float64(deleted)}}}, nil
 }

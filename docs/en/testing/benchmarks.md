@@ -52,15 +52,17 @@ unshare -rn make bench-system BENCH_PROFILE=collector-idle
 
 With `BENCH_SINK=postgres` the run also reports how full the write queue was and how much the database server wrote. Run it as root without `unshare`, because a network namespace of its own reaches the database only through a Unix socket. `AZTARN_BENCH_STORAGE_CALLS` stores that many calls in the current day first, because writes grow with the size of the indexes.
 
-Two profiles measure storage, on every platform:
+Three profiles measure storage, on every platform:
 
 ```bash
 make bench-system BENCH_PROFILE=storage-size
 make bench-system BENCH_PROFILE=storage-open
+make bench-system BENCH_PROFILE=storage-retention
 ```
 
 - `storage-size` stores typical calls and the calls of the golden corpus, and reports the bytes on disk per call with every index.
 - `storage-open` fills 30 days and opens calls chosen at random, with and without their day. The full data set needs about 20 GB; `AZTARN_BENCH_STORAGE_CALLS` sets a smaller fullest day, and the run states the size it used.
+- `storage-retention` applies the retention to a day of 2.4 million calls and reports the time and the rows deleted one by one, which must be none. The full day needs about 7 GB; `AZTARN_BENCH_STORAGE_CALLS` sets a smaller one.
 
 They use the database server of the storage tests (see [prerequisites](prerequisites.md)), started so that it writes to the disk as a production one does.
 

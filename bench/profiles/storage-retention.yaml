@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Time to drop an expired day of 2.4 million calls (spec 003 SC-003). It
+# needs about 7 GB of disk; AZTARN_BENCH_STORAGE_CALLS sets a smaller day,
+# and the run states the size it used.
+schema: 1
+name: storage-retention
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+dataset: {days: 1, calls_target_day: 2400000}
+systems: [storage-retention]

@@ -32,12 +32,18 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 		}
 	}
 	if err != nil {
-		rt.auditReload(errcode.CollectorConfigInvalid)
+		_ = rt.auditReload(errcode.CollectorConfigInvalid)
 		return nil, errors.Join(ErrReload, err)
 	}
 	old := rt.Config()
 	for _, key := range config.KeepRestartKeys(old, next) {
 		rt.Log.Warn("key needs a restart; running value kept", "code", errcode.CollectorConfigRestart.ID(), "key", key)
+	}
+	// The record comes first: a shorter retention drops days at once, which
+	// must not happen without it (003 FR-033).
+	changes := config.RetentionChanges(old, next)
+	if err := rt.auditReload(errcode.Code{}, changes...); err != nil && len(changes) > 0 {
+		return nil, errors.Join(ErrReload, errcode.New(errcode.CollectorAuditUnwritable, err.Error()))
 	}
 	rt.level.Set(LogLevel(next.Log.Level))
 	rt.Corrector.SetConfig(ClockConfig(next))
@@ -56,7 +62,9 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 	rt.Queue.SetLimits(int64(next.WriteQ.MaxBytes), next.WriteQ.Batch)
 	rt.Aggregates.SetKeyCap(next.Limits.AggregateKeys)
 	rt.cfg.Store(next)
-	rt.auditReload(errcode.Code{})
+	if rt.maintenance != nil {
+		rt.maintenance.Kick()
+	}
 	rt.Log.Info("configuration reloaded")
 	return next, nil
 }
@@ -64,14 +72,16 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 // auditReload records a reload in the audit file; the zero code is a
 // reload that applied. The signal's sender is not known: the actor is the
 // collector process.
-func (rt *Runtime) auditReload(code errcode.Code) {
-	rec := admin.Record{At: rt.Clock.Now(), Actor: processActor(), Action: admin.ActionConfigReload, Target: rt.path, Result: admin.ResultOK}
+func (rt *Runtime) auditReload(code errcode.Code, changes ...string) error {
+	rec := admin.Record{At: rt.Clock.Now(), Actor: processActor(), Action: admin.ActionConfigReload, Target: rt.path, Result: admin.ResultOK, Changes: changes}
 	if code.Number != 0 {
 		rec.Result, rec.Code = admin.ResultRefused, code.ID()
 	}
-	if err := rt.Audit.Write(rec); err != nil {
+	err := rt.Audit.Write(rec)
+	if err != nil {
 		rt.Log.Error("audit record not written", "code", errcode.CollectorAuditUnwritable.ID(), "action", admin.ActionConfigReload, "error", err)
 	}
+	return err
 }
 
 func processActor() state.Actor {

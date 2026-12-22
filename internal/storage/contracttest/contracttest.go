@@ -97,6 +97,12 @@ func (s *suite) ok(err error) {
 	}
 }
 
+func (s *suite) drop(typ storage.DayType, d storage.Date, reason storage.DropReason) {
+	s.t.Helper()
+	_, err := s.Maintainer.Drop(s.t.Context(), typ, d, reason)
+	s.ok(err)
+}
+
 func (s *suite) write(recs ...writeq.Record) {
 	s.t.Helper()
 	s.ok(s.Writer.Write(s.t.Context(), recs))
@@ -461,7 +467,7 @@ func expired(t *testing.T, s *suite) {
 	r := s.full(1, day1, day1.Time())
 	a, _ := s.addition(1, day1, r.UUID)
 	s.write(r, a)
-	s.ok(s.Maintainer.Drop(t.Context(), storage.TypeDetail, day1, storage.DropRetention))
+	s.drop(storage.TypeDetail, day1, storage.DropRetention)
 	for _, ref := range []storage.CallRef{{UUID: r.UUID, Day: day1}, {UUID: r.UUID}} {
 		c := s.read(ref)
 		if c.State != storage.StateDetailExpired || c.Detail != nil || len(c.Additions) != 0 {
@@ -494,13 +500,13 @@ func drop(t *testing.T, s *suite) {
 		}
 	}
 	check(2, 1, storage.StateFound)
-	s.ok(s.Maintainer.Drop(t.Context(), storage.TypeMinute, day1, storage.DropRetention))
+	s.drop(storage.TypeMinute, day1, storage.DropRetention)
 	check(1, 1, storage.StateFound)
-	s.ok(s.Maintainer.Drop(t.Context(), storage.TypeNonInvite, day1, storage.DropRetention))
+	s.drop(storage.TypeNonInvite, day1, storage.DropRetention)
 	check(1, 0, storage.StateFound)
-	s.ok(s.Maintainer.Drop(t.Context(), storage.TypeDetail, day1, storage.DropRetention))
+	s.drop(storage.TypeDetail, day1, storage.DropRetention)
 	check(1, 0, storage.StateDetailExpired)
-	s.ok(s.Maintainer.Drop(t.Context(), storage.TypeCall, day1, storage.DropEarly))
+	s.drop(storage.TypeCall, day1, storage.DropEarly)
 	check(1, 0, storage.StateNotFound)
 	days, err := s.Reader.Days(t.Context())
 	s.ok(err)

@@ -40,6 +40,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ratelog"
 	"github.com/peker-cloud/aztarn/internal/storage"
+	"github.com/peker-cloud/aztarn/internal/storage/maintain"
 	"github.com/peker-cloud/aztarn/internal/storage/postgres"
 )
 
@@ -82,12 +83,13 @@ type Runtime struct {
 	// queue in front of the sink: the database, which Serve opens, or with
 	// storage.backend memory the bounded Sink (nil otherwise). Tests may
 	// replace it with Queue.SetSink.
-	Sink       *writeq.MemSink
-	store      *postgres.Store
-	Queue      *writeq.Queue
-	Closer     *closer.Closer
-	Aggregates *aggregate.Aggregator
-	lateLimits *closer.LateLimits
+	Sink        *writeq.MemSink
+	store       *postgres.Store
+	maintenance *maintain.Service // nil with storage.backend memory
+	Queue       *writeq.Queue
+	Closer      *closer.Closer
+	Aggregates  *aggregate.Aggregator
+	lateLimits  *closer.LateLimits
 
 	cfg     atomic.Pointer[config.Config]
 	level   *slog.LevelVar
@@ -226,9 +228,7 @@ func ClockConfig(cfg *config.Config) clockcorr.Config {
 }
 
 // DayRule returns when a storage day is complete.
-func DayRule(cfg *config.Config) storage.DayRule {
-	return storage.DayRule{MaxDuration: cfg.Timeouts.MaxDuration.D(), CloseGrace: cfg.Timeouts.CloseGrace.D(), LateWindow: cfg.Assembly.LateWindow.D()}
-}
+func DayRule(cfg *config.Config) storage.DayRule { return maintain.DayRule(cfg) }
 
 // AssemblyConfig is the shard part of the configuration.
 func AssemblyConfig(cfg *config.Config) assembly.Config {
@@ -305,6 +305,12 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 		shards.Go(func() { rt.Shard(ctx, rt, i) })
 	}
 	go rt.gauges(ctx)
+	// Maintenance stops with ctx; closing the storage waits for it.
+	var maintenance sync.WaitGroup
+	defer maintenance.Wait()
+	if rt.maintenance != nil {
+		maintenance.Go(func() { rt.maintenance.Loop(ctx) })
+	}
 	agentsDone := make(chan struct{})
 	go func() {
 		defer close(agentsDone)

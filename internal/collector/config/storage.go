@@ -337,8 +337,9 @@ func checkEndpoint(s string) string {
 
 // checkSecrets reads every credential that the storage section names and
 // reports the ones that are missing or not accepted. The values are not
-// kept.
-func checkSecrets(c *Config, env Env) Errors {
+// kept. With maintenanceOnly those of the writer and the reader are left out,
+// and the maintenance credential is required.
+func checkSecrets(c *Config, env Env, maintenanceOnly bool) Errors {
 	var errs Errors
 	bad := func(key, msg string) { errs = append(errs, Error{Key: key, Code: codeInvalid, Msg: msg}) }
 	// read reports the value of a secret, or false. Both keys empty is an
@@ -370,8 +371,11 @@ func checkSecrets(c *Config, env Env) Errors {
 		}{
 			{"writer", p.Writer.DSNEnv, p.Writer.DSNFile, true},
 			{"reader", p.Reader.DSNEnv, p.Reader.DSNFile, true},
-			{"maintenance", p.Maintenance.DSNEnv, p.Maintenance.DSNFile, false},
+			{"maintenance", p.Maintenance.DSNEnv, p.Maintenance.DSNFile, maintenanceOnly},
 		} {
+			if maintenanceOnly && d.role != "maintenance" {
+				continue
+			}
 			key := "storage.postgres." + d.role
 			if dsn, ok := read(key, "dsn", d.env, d.file, d.required); ok {
 				if err := CheckDSN(dsn, p.AllowInsecureTLS); err != nil {
@@ -390,4 +394,33 @@ func checkSecrets(c *Config, env Env) Errors {
 		read(k, "read_secret_key", a.ReadSecretKeyEnv, a.ReadSecretKeyFile, some)
 	}
 	return errs
+}
+
+// CheckMaintenance is Check for a command that does only maintenance: it can
+// run as a user that reads none of the service's other credentials.
+func CheckMaintenance(c *Config, env Env) Errors {
+	return append(Validate(c, 0), checkSecrets(c, env, true)...)
+}
+
+// RetentionChanges names the retentions that differ, as "key: old -> new".
+func RetentionChanges(old, next *Config) []string {
+	a, b := &old.Storage.Retention, &next.Storage.Retention
+	var out []string
+	for _, r := range []struct {
+		key  string
+		a, b Duration
+	}{
+		{"calls", a.Calls, b.Calls},
+		{"details", a.Details, b.Details},
+		{"minute_aggregates", a.MinuteAggregates, b.MinuteAggregates},
+		{"non_invite_aggregates", a.NonInviteAggregates, b.NonInviteAggregates},
+		{"non_invite_tx", a.NonInviteTx, b.NonInviteTx},
+		{"audit", a.Audit, b.Audit},
+		{"rehydrated", a.Rehydrated, b.Rehydrated},
+	} {
+		if r.a != r.b {
+			out = append(out, fmt.Sprintf("storage.retention.%s: %dd -> %dd", r.key, r.a.D()/day, r.b.D()/day))
+		}
+	}
+	return out
 }

@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: 3836ed0ac638655c1ef7cdce44c41675f3d0483a3ff8a104fb8e81f462b67df5
+source_sha256: dfa5200f8dd664557c2ea6550f6f71ab2ef1afa197cc99349613b84a060b1dfc
 ---
 
 # Benchmarks y hardware de referencia
@@ -53,15 +53,17 @@ unshare -rn make bench-system BENCH_PROFILE=collector-idle
 
 Con `BENCH_SINK=postgres` la ejecución también informa cuánto se llenó la cola de escritura y cuánto escribió el servidor de base de datos. Hay que ejecutarla como root sin `unshare`, porque un espacio de red propio solo llega a la base de datos por un socket Unix. `AZTARN_BENCH_STORAGE_CALLS` guarda antes esa cantidad de llamadas en el día actual, porque las escrituras crecen con el tamaño de los índices.
 
-Dos perfiles miden el almacenamiento, en cualquier plataforma:
+Tres perfiles miden el almacenamiento, en cualquier plataforma:
 
 ```bash
 make bench-system BENCH_PROFILE=storage-size
 make bench-system BENCH_PROFILE=storage-open
+make bench-system BENCH_PROFILE=storage-retention
 ```
 
 - `storage-size` guarda llamadas típicas y las llamadas del corpus golden, e informa los bytes en disco por llamada con todos los índices.
 - `storage-open` llena 30 días y abre llamadas elegidas al azar, con y sin su día. El conjunto completo necesita unos 20 GB; `AZTARN_BENCH_STORAGE_CALLS` define un día más lleno de menor tamaño, y la ejecución indica el tamaño que usó.
+- `storage-retention` aplica la retención a un día de 2,4 millones de llamadas e informa el tiempo y las filas eliminadas una por una, que deben ser cero. El día completo necesita unos 7 GB; `AZTARN_BENCH_STORAGE_CALLS` define uno más pequeño.
 
 Usan el servidor de base de datos de las pruebas de almacenamiento (ver [requisitos](prerequisites.md)), iniciado de modo que escriba en disco como uno de producción.
 

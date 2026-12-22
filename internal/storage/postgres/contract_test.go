@@ -180,7 +180,7 @@ func TestClosedDay(t *testing.T) {
 	old, never := today.Add(-5), today.Add(-40)
 	s := d.open(t, old)
 	m := d.maintenance(t)
-	if err := m.Freeze(t.Context(), storage.TypeDetail, old); err != nil {
+	if _, err := m.Freeze(t.Context(), storage.TypeDetail, old); err != nil {
 		t.Fatal(err)
 	}
 	a, b := callAt(1, old.Time().Add(time.Hour)), callAt(2, never.Time())

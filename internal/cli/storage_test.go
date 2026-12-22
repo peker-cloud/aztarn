@@ -60,6 +60,11 @@ func TestStorageArguments(t *testing.T) {
 		{"storage call 00000000-0000-0000-00000000-00000000", ExitUsage},
 		{"storage call a b", ExitUsage},
 		{"storage check extra", ExitUsage},
+		{"storage days extra", ExitUsage},
+		{"storage maintain extra", ExitUsage},
+		{"storage days --config " + memory, CollectorExitRuntime},
+		{"storage maintain --config " + memory, CollectorExitRuntime},
+		{"storage maintain --config nowhere.yaml", CollectorExitConfig},
 		{"storage check --config " + memory, CollectorExitRuntime},
 		{"storage call 00000000000000000000000000000000 --config " + memory, CollectorExitRuntime},
 	} {

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"slices"
@@ -59,11 +60,11 @@ func runStorage(ctx context.Context, env *Env, args []string) int {
 	case "check":
 		return runStorageCheck(ctx, env, args[1:])
 	case "days":
-		return pending(env, "storage days", "cli.storage.days.usage", args[1:])
+		return runStorageDays(ctx, env, args[1:])
 	case "call":
 		return runStorageCall(ctx, env, args[1:])
 	case "maintain":
-		return pending(env, "storage maintain", "cli.storage.maintain.usage", args[1:])
+		return runStorageMaintain(ctx, env, args[1:])
 	case "rehydrate":
 		return pending(env, "storage rehydrate", "cli.storage.rehydrate.usage", args[1:])
 	}
@@ -80,6 +81,19 @@ func postgresOptions(c *config.Config) postgres.Options {
 func maintenanceConfigured(c *config.Config) bool {
 	m := &c.Storage.Postgres.Maintenance
 	return m.DSNEnv != "" || m.DSNFile != ""
+}
+
+// maintenanceFlag adds --maintenance-dsn-file, for every command that needs
+// the maintenance credential. The returned function applies it: the file
+// replaces what the configuration names (FR-037).
+func maintenanceFlag(env *Env, fs *flag.FlagSet) func(*config.Config) {
+	file := fs.String("maintenance-dsn-file", "", env.Loc.T("cli.storage.flag.maintenance"))
+	return func(c *config.Config) {
+		if *file != "" {
+			m := &c.Storage.Postgres.Maintenance
+			m.DSNEnv, m.DSNFile = "", *file
+		}
+	}
 }
 
 func printJSON(env *Env, v any) int {
@@ -124,7 +138,7 @@ func runStorageCheck(ctx context.Context, env *Env, args []string) int {
 	fs := NewFlagSet(env, "storage check", "cli.storage.check.usage")
 	path := fs.String("config", config.DefaultPath, env.Loc.T("cli.collector.flag.config"))
 	asJSON := fs.Bool("json", false, env.Loc.T("cli.collector.flag.json"))
-	maint := fs.String("maintenance-dsn-file", "", env.Loc.T("cli.storage.flag.maintenance"))
+	maint := maintenanceFlag(env, fs)
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
 	}
@@ -139,10 +153,7 @@ func runStorageCheck(ctx context.Context, env *Env, args []string) int {
 	if code, other := otherBackend(env, c, "storage check"); other {
 		return code
 	}
-	p := &c.Storage.Postgres
-	if *maint != "" {
-		p.Maintenance.DSNEnv, p.Maintenance.DSNFile = "", *maint
-	}
+	maint(c)
 	o := postgresOptions(c)
 	rep := StorageCheck{Backend: c.Storage.Backend, OK: true, Schema: postgres.KnownSchema()}
 	roles := []postgres.Role{postgres.RoleWriter, postgres.RoleReader}

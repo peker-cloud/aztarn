@@ -1,0 +1,268 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Package maintain runs the maintenance steps of storage in order: migrate,
+// prepare, drop, freeze and archive days (spec 003 R-09). The collector
+// runs them on a schedule (Service), `aztarn storage maintain` once
+// (Runner).
+package maintain
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/peker-cloud/aztarn/internal/clock"
+	"github.com/peker-cloud/aztarn/internal/collector/config"
+	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/observe"
+	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/storage"
+)
+
+// ErrRunning tells that another maintenance run is in progress.
+var ErrRunning = errors.New("another maintenance run is in progress")
+
+// DayRule returns when a storage day is complete.
+func DayRule(cfg *config.Config) storage.DayRule {
+	return storage.DayRule{MaxDuration: cfg.Timeouts.MaxDuration.D(), CloseGrace: cfg.Timeouts.CloseGrace.D(), LateWindow: cfg.Assembly.LateWindow.D()}
+}
+
+// archiveTypes are the day types of storage.archive.types.
+var archiveTypes = map[string]storage.DayType{
+	"calls": storage.TypeCall, "details": storage.TypeDetail, "minute_aggregates": storage.TypeMinute,
+	"non_invite_aggregates": storage.TypeNonInvite, "non_invite_tx": storage.TypeNonInviteTx,
+}
+
+// PolicyOf returns the policy of a configuration.
+func PolicyOf(cfg *config.Config) storage.Policy {
+	r := &cfg.Storage.Retention
+	p := storage.Policy{
+		Rule: DayRule(cfg),
+		Retention: map[storage.DayType]time.Duration{
+			storage.TypeCall: r.Calls.D(), storage.TypeDetail: r.Details.D(), storage.TypeMinute: r.MinuteAggregates.D(),
+			storage.TypeNonInvite: r.NonInviteAggregates.D(), storage.TypeNonInviteTx: r.NonInviteTx.D(),
+		},
+		PrepareDays: cfg.Storage.Maintenance.PrepareDays,
+	}
+	if a := &cfg.Storage.Archive; a.Enabled {
+		p.Archive, p.BeforeDrop = map[storage.DayType]bool{}, a.BeforeDrop
+		for _, t := range a.Types {
+			p.Archive[archiveTypes[t]] = true
+		}
+	}
+	return p
+}
+
+// Runner does maintenance with a connection that has the rights for it.
+type Runner struct {
+	Policy  func() storage.Policy
+	Clock   clock.Clock
+	Log     *slog.Logger
+	Events  func(observe.Event)
+	Metrics *metrics.Registry
+}
+
+// Result is what one run did.
+type Result struct {
+	Jobs    []storage.Job
+	Failed  int
+	Waiting int // expired days that wait for the archive
+}
+
+// Run does one complete run (R-09): migrate, prepare the coming days, drop
+// what has expired, freeze complete days. A failed step does not stop the
+// others, except a migration or a lost connection. It returns an error
+// when no step could be tried.
+func (r *Runner) Run(ctx context.Context, m storage.Maintainer) (Result, error) {
+	return r.run(ctx, m, true)
+}
+
+func (r *Runner) run(ctx context.Context, m storage.Maintainer, daily bool) (Result, error) {
+	var res Result
+	release, ok, err := m.Lock(ctx)
+	if err != nil {
+		return res, err
+	}
+	if !ok {
+		return res, ErrRunning
+	}
+	defer release()
+	if err := r.migrate(ctx, m, &res); err != nil {
+		return res, err
+	}
+	days, err := m.Days(ctx)
+	if err != nil {
+		return res, err
+	}
+	plan := storage.MakePlan(days, r.Policy(), r.Clock.Now())
+	res.Waiting = len(plan.Waiting)
+	for _, d := range plan.Prepare {
+		if errors.Is(r.prepare(ctx, m, &res, d), storage.ErrUnavailable) {
+			return res, nil
+		}
+	}
+	for _, d := range plan.Drop {
+		if errors.Is(r.drop(ctx, m, &res, d), storage.ErrUnavailable) {
+			return res, nil
+		}
+	}
+	if !daily {
+		return res, nil
+	}
+	for _, d := range plan.Freeze {
+		err := r.step(ctx, m, &res, storage.JobFreeze, d, func() (storage.DaySize, error) { return m.Freeze(ctx, d.Type, d.Day) })
+		if errors.Is(err, storage.ErrUnavailable) {
+			return res, nil
+		}
+	}
+	if err := m.TrimHistory(ctx, r.Clock.Now().Add(-storage.DroppedHistory)); err != nil {
+		r.Log.Warn("history of dropped days not trimmed", "error", err)
+	}
+	return res, nil
+}
+
+// Start does what must happen before the collector listens: it migrates and
+// prepares days, and fails when it cannot. Then it drops what expired while
+// the service was stopped, up to the first drop that fails: the schedule
+// tries again, and a long read must not delay the start.
+func (r *Runner) Start(ctx context.Context, m storage.Maintainer) error {
+	var res Result
+	if err := r.migrate(ctx, m, &res); err != nil {
+		return err
+	}
+	days, err := m.Days(ctx)
+	if err != nil {
+		return err
+	}
+	plan := storage.MakePlan(days, r.Policy(), r.Clock.Now())
+	for _, d := range plan.Prepare {
+		if err := r.prepare(ctx, m, &res, d); err != nil {
+			return err
+		}
+	}
+	release, ok, err := m.Lock(ctx)
+	if err != nil || !ok {
+		return err
+	}
+	defer release()
+	for _, d := range plan.Drop {
+		if r.drop(ctx, m, &res, d) != nil {
+			break
+		}
+	}
+	return ctx.Err()
+}
+
+func (r *Runner) migrate(ctx context.Context, m storage.Maintainer, res *Result) error {
+	start := r.Clock.Now()
+	n, err := m.Migrate(ctx)
+	if n == 0 && err == nil {
+		return nil
+	}
+	if e, ok := errors.AsType[*errcode.Error](err); err != nil && (!ok || e.Code != errcode.StorageMigrationFailed) {
+		return err // nothing was tried: no connection, or a newer schema
+	}
+	r.finish(ctx, m, res, storage.Job{Kind: storage.JobMigrate, StartedAt: start}, err)
+	if err == nil {
+		r.Log.Info("storage migrated", "migrations", n)
+	}
+	return err
+}
+
+func (r *Runner) prepare(ctx context.Context, m storage.Maintainer, res *Result, d storage.Date) error {
+	return r.step(ctx, m, res, storage.JobPrepare, storage.TypeDay{Day: d}, func() (storage.DaySize, error) {
+		return storage.DaySize{Bytes: -1}, m.Prepare(ctx, d)
+	})
+}
+
+func (r *Runner) drop(ctx context.Context, m storage.Maintainer, res *Result, d storage.DropStep) error {
+	return r.step(ctx, m, res, storage.JobDrop, d.TypeDay, func() (storage.DaySize, error) {
+		s, err := m.Drop(ctx, d.Type, d.Day, d.Reason)
+		if err != nil {
+			return s, err
+		}
+		r.Log.Info("storage day dropped", "type", d.Type, "day", d.Day.String(), "bytes", s.Bytes, "reason", d.Reason)
+		if d.Unarchived {
+			r.Events(observe.Event{Type: observe.EventDropUnarchived, Subject: subject("", d.TypeDay), Value: 1})
+		}
+		return s, nil
+	})
+}
+
+// step runs one step and records it. The error was already reported.
+func (r *Runner) step(ctx context.Context, m storage.Maintainer, res *Result, kind storage.JobKind, d storage.TypeDay, fn func() (storage.DaySize, error)) error {
+	j := storage.Job{Kind: kind, Type: d.Type, Day: d.Day, StartedAt: r.Clock.Now()}
+	s, err := fn()
+	if err == nil {
+		j.Rows = s.Rows
+		if s.Bytes >= 0 {
+			j.Bytes = &s.Bytes
+		}
+	}
+	return r.finish(ctx, m, res, j, err)
+}
+
+func (r *Runner) finish(ctx context.Context, m storage.Maintainer, res *Result, j storage.Job, err error) error {
+	if ctx.Err() != nil {
+		return errors.Join(storage.ErrUnavailable, ctx.Err()) // stopped, not failed: the next run continues
+	}
+	j.EndedAt, j.Result = r.Clock.Now(), storage.JobOK
+	if err != nil {
+		j.Result, j.Code = storage.JobFailed, errcode.StorageStepFailed.ID()
+		if e, ok := errors.AsType[*errcode.Error](err); ok {
+			j.Code = e.Code.ID()
+		}
+		res.Failed++
+		r.Events(StepFailed(string(j.Kind), storage.TypeDay{Type: j.Type, Day: j.Day}, err))
+	} else {
+		r.Metrics.Gauge("collector_storage_last_success_timestamp_seconds", string(j.Kind)).Set(float64(j.EndedAt.Unix()))
+	}
+	r.Metrics.Histogram("collector_storage_job_seconds", string(j.Kind), j.Result).Observe(j.EndedAt.Sub(j.StartedAt).Seconds())
+	res.Jobs = append(res.Jobs, j)
+	if !errors.Is(err, storage.ErrUnavailable) {
+		if rerr := m.RecordJob(ctx, j); rerr != nil && err == nil {
+			r.Log.Warn("maintenance step not recorded", "kind", j.Kind, "error", rerr)
+		}
+	}
+	return err
+}
+
+// StepFailed is the event AZ-1212.
+func StepFailed(kind string, d storage.TypeDay, err error) observe.Event {
+	return observe.Event{Type: observe.EventStorageStepFailed, Subject: subject(kind, d), Value: 1, Reason: kind, Detail: err.Error()}
+}
+
+// subject names a step or a day in an event.
+func subject(kind string, d storage.TypeDay) string {
+	s := kind
+	add := func(v string) {
+		if s != "" && v != "" {
+			s += " "
+		}
+		s += v
+	}
+	add(string(d.Type))
+	if d.Day != 0 {
+		add(d.Day.String())
+	}
+	return s
+}
+
+// NextAt returns the first time after now, on the clock of now's location,
+// that is at (such as 03:30).
+func NextAt(at string, now time.Time) (time.Time, error) {
+	t, err := time.Parse("15:04", at)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%q is not a time of the day", at)
+	}
+	next := func(days int) time.Time {
+		return time.Date(now.Year(), now.Month(), now.Day()+days, t.Hour(), t.Minute(), 0, 0, now.Location())
+	}
+	if n := next(0); n.After(now) {
+		return n, nil
+	}
+	return next(1), nil
+}

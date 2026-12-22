@@ -144,18 +144,18 @@ func closeConn(c *pgx.Conn) {
 
 // Advisory locks: the first key is common to Aztarn ("aztr").
 const (
-	lockClass   = 0x617a7472
-	lockWriter  = 1 // held by the session of the writer
-	lockMigrate = 2 // held by each transaction that changes the schema or prepares days
+	lockClass    = 0x617a7472
+	lockWriter   = 1 // held by the session of the writer
+	lockMigrate  = 2 // held by each transaction that changes the schema or prepares days
+	lockMaintain = 3 // held by the session of a maintenance run
 )
 
 // PostgreSQL error codes this package reacts to.
 const (
 	codeUniqueViolation = "23505"
-	codeCheckViolation  = "23514" // also: no partition for the row
 	codeQueryCanceled   = "57014"
 	codeNoPrivilege     = "42501"
-	codeUndefinedTable  = "42P01"
+	codeLockTimeout     = "55P03"
 )
 
 // sqlState returns the PostgreSQL error code of err, or "".

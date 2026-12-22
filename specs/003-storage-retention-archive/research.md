@@ -91,7 +91,8 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
   - Dropping: `DETACH PARTITION … CONCURRENTLY`, then `DROP TABLE`, with a lock timeout of 2 s and retries, so a long read never blocks writes. An interrupted detach is finalized by the next run.
   - A day is dropped by retention only when it has expired **and** is complete (R-02). With a retention of 1 day, a day expires at its end plus 24 h and is complete about an hour later, because a call may last 24 h. Early dropping never touches a day that is not complete either.
   - With SQLite the service always does this work itself; `aztarn storage maintain` runs only while the service is stopped, and otherwise ends with exit code 10.
-  - Every step can be repeated: the state of a day in `storage_day` changes only after the step succeeded.
+  - Every step can be repeated: the state of a day in `storage_day` changes only after the step succeeded. One exception: a drop first marks a `prepared` day as `frozen`, so that the writer sends waiting records to the current day while the tables disappear, also when a long read makes the drop take several runs.
+  - Two runs exclude each other with a session lock; the start of the service migrates and prepares without it and leaves the drops to the other run.
 - **Alternatives considered**: `pg_cron`, `pg_partman` (extensions). Dropping without detach (needs a lock that stops writes).
 
 ## R-10. Free space (FR-012, FR-020, FR-035, SC-009)
