@@ -207,9 +207,7 @@ func TestCloseRules(t *testing.T) {
 // Requirements: 002/FR-011
 func TestCloseConfigAndWheel(t *testing.T) {
 	e := newEnv(t)
-	e.sh.SetConfig(Config{DedupWindow: 2 * time.Second, Limits: limits(), Timeouts: Timeouts{Unanswered: 10 * time.Second}})
-	e.sh.cfg = <-e.sh.cfgCh
-	e.sh.cfg.Timeouts = e.sh.cfg.Timeouts.withDefaults()
+	e.sh.apply(Config{DedupWindow: 2 * time.Second, Limits: limits(), Timeouts: Timeouts{Unanswered: 10 * time.Second}})
 	e.invite("")
 	for range 5 {
 		e.advance(5 * time.Second)

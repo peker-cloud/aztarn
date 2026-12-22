@@ -169,13 +169,15 @@ Written to `state.dir/audit/`, append-only (research R-16).
 
 | Bound | Default | Key | When reached |
 |---|---|---|---|
-| Active calls | 20,000 | `limits.active_calls` | Evict per R-08; count `active_calls_cap` |
+| Active calls | 20,000 | `limits.active_calls` | Evict per R-08 (`collector_evicted_total`); with only established calls, drop and count `active_calls_cap` |
 | Hops per call | 1,000 | `limits.hops_per_call` | Count in call `overflow` |
 | Raw SIP per call | 1 MiB | `limits.raw_bytes_per_call` | Count in call `overflow` |
 | Flows per call | 32 | `limits.flows_per_call` | Count `flows_cap` |
 | RTCP reports per call | 2,000 | `limits.rtcp_per_call` | Count `rtcp_cap` |
 | Dialogs per call | 16 | `limits.dialogs_per_call` | Count `dialogs_cap` |
 | Observations per hop | 8 | fixed | Count `observations_cap` |
+| Dialog close records per call | 64 | fixed | Count `closes_cap` |
+| Fingerprints per call | 64 | fixed | Count `fingerprints_cap` |
 | Call-ID length | 1,024 bytes | fixed | Refuse and count `call_id_too_long` |
 | Shard inbox | 16,384 items | `assembly.inbox` | Agents wait (R-02); HEP UDP drops |
 | HEP UDP queue | 65,536 packets | `hep.queue` | Drop `hep_queue_full` |

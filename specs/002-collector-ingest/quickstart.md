@@ -83,7 +83,7 @@ Expected:
 
 - With an INVITE flood 10× above `limits.active_calls`, memory stays under the limit and established calls are kept.
 - Evicted early dialogs appear only in the per-minute aggregates with outcome `evicted`.
-- `collector_drops_total{reason="active_calls_cap"}` grows, an AZ-1162 event is recorded, and live events keep arriving within 2 s.
+- `collector_evicted_total{stored="false"}` grows (`collector_drops_total{reason="active_calls_cap"}` only when every active call is established), an AZ-1162 event is recorded, and live events keep arriving within 2 s.
 
 ## 7. Agents enroll and stay trusted (User Story 5)
 

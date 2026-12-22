@@ -151,6 +151,7 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 		rt.Shards = append(rt.Shards, assembly.NewShard(i, AssemblyConfig(cfg), assembly.Deps{
 			Clock: clk, Corrector: rt.Corrector, Flows: rt.Router.Flows(), Index: rt.Index, Hub: rt.Hub, Metrics: rt.Metrics,
 			Late: rt.Closer.NewLate(rt.lateLimits, rt.Metrics), Closed: rt.closed, NonInvite: rt.Aggregates.Item,
+			Evicted: rt.Aggregates.Call, Dropped: rt.Aggregates.Dropped, Events: rt.Events.Add,
 		}))
 	}
 	rt.Shard = assemblyShard

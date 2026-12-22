@@ -37,8 +37,8 @@ type closeEnv struct {
 }
 
 // startClose serves a collector taking keyed HEP over TCP from 127.0.0.1,
-// with a 1 s close grace.
-func startClose(t *testing.T, sink writeq.CallSink) *closeEnv {
+// with a 1 s close grace and further configuration lines.
+func startClose(t *testing.T, sink writeq.CallSink, extra ...string) *closeEnv {
 	t.Helper()
 	t.Setenv("AZTARN_IT_CLOSE_KEY", closeKey)
 	cfg, path := testConfig(t, `hep:
@@ -47,7 +47,7 @@ func startClose(t *testing.T, sink writeq.CallSink) *closeEnv {
     - {name: edge-proxy, addresses: [127.0.0.1/32], node_ids: [2001], key_env: AZTARN_IT_CLOSE_KEY}
 timeouts: {close_grace: 1s}
 shutdown: {timeout: 5s}
-`)
+`+strings.Join(extra, "\n"))
 	cfg.HEP.Listen.TCP = "127.0.0.1:0"
 	e := &closeEnv{logs: &syncBuf{}}
 	rt, err := New(cfg, path, e.logs, clock.Real())

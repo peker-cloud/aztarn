@@ -131,6 +131,12 @@ func (a *Aggregator) Call(c *assembly.Call) {
 	a.Add(time.Unix(0, c.FirstNS), node, c.Src.Addr(), KindOutcome, c.Result(), 1)
 }
 
+// Dropped counts an initial INVITE dropped at the active-call cap, by its
+// capture minute. A retransmission of it is dropped, and counted, again.
+func (a *Aggregator) Dropped(it *ingest.Item) {
+	a.Add(time.Unix(0, it.CaptureNS), it.Node, it.SIP.Src.Addr(), KindOutcome, assembly.OutcomeDropped, 1)
+}
+
 // Item counts a non-INVITE input: an agent NonInviteRow, or a SIP message
 // outside an INVITE dialog (HEP), by method or response class (FR-013).
 func (a *Aggregator) Item(it ingest.Item) {

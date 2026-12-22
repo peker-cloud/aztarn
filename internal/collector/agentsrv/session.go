@@ -48,6 +48,8 @@ type session struct {
 	boot string
 	last uint64 // last applied batch of this boot
 
+	skip, routed int // items of the current batch: already applied, handled
+
 	mu    sync.Mutex // held while one frame is handled
 	once  sync.Once
 	ended bool
@@ -285,12 +287,21 @@ func (ss *session) batch(ctx context.Context, env *agentv1.BatchEnvelope) *closi
 		_ = ss.c.send(ack) // applied before: acknowledged again only
 		return nil
 	}
-	ss.apply(b)
+	// A batch sent again after an overload continues after the items the
+	// shards already took, so none is applied twice.
+	done, resumed := s.takeProgress(ss.node, ss.boot, b.GetSeq())
+	if !resumed {
+		ss.apply(b)
+	}
 	rctx, cancel := context.WithTimeout(ctx, s.RouteTimeout)
 	defer cancel()
+	ss.skip, ss.routed = done, 0
 	if err := ss.route(rctx, b); err != nil {
 		// The shards did not take the items in time: the batch is not
-		// acknowledged and the agent sends it again.
+		// acknowledged, and the agent keeps it and sends it again.
+		s.keepProgress(ss.node, progress{boot: ss.boot, seq: b.GetSeq(), items: ss.routed})
+		s.d.Log.Warn("shard inboxes full; agent session closed", "code", errcode.AgentCollectorOverloaded.ID(), "node", ss.node,
+			"seq", b.GetSeq(), "waited", s.RouteTimeout.String())
 		return &closing{errcode.AgentCollectorOverloaded, "collector overloaded"}
 	}
 	ss.last = b.GetSeq()
@@ -347,6 +358,35 @@ func (ss *session) apply(b *agentv1.Batch) {
 	}
 }
 
+// progress is how far a batch got before its session closed with AZ-1020:
+// the first items items were routed, and its clock, metrics and drop
+// records were applied. The agent keeps the encoded batch, so the batch
+// sent again has the same items in the same order.
+type progress struct {
+	boot  string
+	seq   uint64
+	items int
+}
+
+func (s *Server) keepProgress(node string, p progress) {
+	s.mu.Lock()
+	s.partial[node] = p
+	s.mu.Unlock()
+}
+
+// takeProgress returns the progress of a batch and forgets the node's: any
+// other batch means that the agent moved on.
+func (s *Server) takeProgress(node, boot string, seq uint64) (items int, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, found := s.partial[node]
+	delete(s.partial, node)
+	if !found || p.boot != boot || p.seq != seq {
+		return 0, false
+	}
+	return p.items, true
+}
+
 // route converts and routes every item of a batch; it fails only when
 // ctx ends while an inbox is full.
 func (ss *session) route(ctx context.Context, b *agentv1.Batch) error {
@@ -392,7 +432,16 @@ func (ss *session) route(ctx context.Context, b *agentv1.Batch) error {
 
 // send routes one converted item. Refused and unmatched items are
 // counted drops; only a full inbox until ctx ends is an error.
-func (ss *session) send(ctx context.Context, it ingest.Item, convErr error) error {
+func (ss *session) send(ctx context.Context, it ingest.Item, convErr error) (err error) {
+	if ss.routed < ss.skip {
+		ss.routed++ // applied before the overload
+		return nil
+	}
+	defer func() {
+		if err == nil {
+			ss.routed++
+		}
+	}()
 	m := ss.s.d.Metrics
 	if convErr != nil {
 		if r, ok := errors.AsType[*ingest.Refused](convErr); ok {
@@ -400,7 +449,7 @@ func (ss *session) send(ctx context.Context, it ingest.Item, convErr error) erro
 		}
 		return nil
 	}
-	err := ss.s.d.Router.Route(ctx, it)
+	err = ss.s.d.Router.Route(ctx, it)
 	switch {
 	case err == nil:
 		return nil // counted by the shard

@@ -15,7 +15,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 ## R-02. Backpressure and acknowledgment (FR-004, FR-024, SC-005)
 
 - **Decision**:
-  - **Agent sessions.** A session decodes a batch, routes its items to the shard inboxes, and sends `Ack{up_to_seq}` once every item of the batch is in an inbox ("applied in memory", spec Assumptions). If an inbox is full, the session waits, which pushes back over TCP so the agent's bounded queue absorbs the burst (001 FR-019); nothing is dropped at the collector for agent data. A session waits at most 5 s per batch; after that it closes with AZ-1020 (overloaded) and the agent reconnects with backoff, keeping its queue.
+  - **Agent sessions.** A session decodes a batch, routes its items to the shard inboxes, and sends `Ack{up_to_seq}` once every item of the batch is in an inbox ("applied in memory", spec Assumptions). If an inbox is full, the session waits, which pushes back over TCP so the agent's bounded queue absorbs the burst (001 FR-019); nothing is dropped at the collector for agent data. A session waits at most 5 s per batch; after that it closes with AZ-1020 (overloaded) and the agent reconnects with backoff, keeping its queue. The collector remembers how many items of that batch the shards took, so the batch sent again continues from there and no item is applied twice.
   - **HEP over UDP** cannot push back. Packets go into a bounded queue (65,536) and are dropped and counted with reason `hep_queue_full` when it is full.
   - **HEP over TCP or TLS** pushes back like an agent session.
 - **Rationale**: Agent data has a bounded, acknowledged queue on the far end, so blocking is the lossless choice under short overloads. UDP has no such buffer.
@@ -103,11 +103,12 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
     An agent `DialogClose` record does not close the collector call by itself (other nodes may still see it). It ends that node's flows and is kept as evidence of the close reason.
   - **Partial calls.** An in-dialog request (To tag present) or a response for an unknown Call-ID creates a call with `partial: true`.
   - **Eviction** at the active-call cap (clarified), in this order:
-    1. Calls in `trying` with no provisional response, oldest first. They are only counted in the per-minute aggregates with outcome `evicted`.
-    2. Then `early` or later calls, oldest first. They are closed with reason `evicted` and stored.
+    1. Calls in `trying` (no response beyond 100), oldest first. They are only counted in the per-minute aggregates with outcome `evicted`.
+    2. Then calls that progressed without being established (`early`, `failed`, `terminating`, challenged and partial calls), oldest first. They are closed with reason `evicted` and stored.
+    3. Established calls (`confirmed`, not partial) are never evicted for a new call. Only lowering `limits.active_calls` evicts them, after every other call; they are stored too.
 
-    A new INVITE that finds no evictable call is dropped and counted (`active_calls_cap`).
-  - **Per-call caps:** at 1,000 hops or 1 MiB of raw SIP per call, further messages are counted per method in the call's `overflow` summary and not kept.
+    A new call that finds only established calls is dropped and counted (`active_calls_cap`; an initial INVITE also in the aggregates with outcome `dropped`). Each shard applies its share of the cap.
+  - **Per-call caps:** at 1,000 hops or 1 MiB of raw SIP per call, further messages are counted per method in the call's `overflow` summary and not kept. They still move the call's state, so a BYE beyond the cap ends the call. The raw SIP of every kept copy counts, also the copies of other nodes.
 - **Rationale**: Defaults match the agent's (001 clarification) so both sides close the same calls. Eviction protects calls that already progressed, which are the ones an operator investigates during a flood.
 - **Alternatives considered**: Closing on the agent's `DialogClose` (wrong when another node still sees the call). LRU eviction regardless of state (a flood would evict established calls).
 

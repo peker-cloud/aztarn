@@ -16,6 +16,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/order"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/sdp"
@@ -60,6 +61,14 @@ type Deps struct {
 	NonInvite func(ingest.Item)
 	// Closed receives each call the shard closed. May be nil.
 	Closed func(*Call)
+	// Evicted receives each trying call evicted at the active-call cap:
+	// counted in the aggregates, never stored. May be nil.
+	Evicted func(*Call)
+	// Dropped receives each initial INVITE dropped at the active-call cap
+	// because no call could be evicted. May be nil.
+	Dropped func(*ingest.Item)
+	// Events receives collector events (cap_reached). May be nil.
+	Events func(observe.Event)
 	// Late indexes closed calls and takes their late messages. May be nil.
 	Late Late
 }
@@ -79,6 +88,9 @@ type Shard struct {
 	drops  map[string]*metrics.Counter
 	active *metrics.Gauge
 	timers *timers
+	evict  evictor
+
+	capEvent time.Time // last cap_reached event
 }
 
 // NewShard returns shard id.
@@ -154,11 +166,24 @@ func (s *Shard) Run(ctx context.Context, inbox <-chan ingest.Item) {
 		case now := <-t.C():
 			s.Tick(now)
 		case c := <-s.cfgCh:
-			c.Timeouts = c.Timeouts.withDefaults()
-			s.cfg = c
+			s.apply(c)
 		case <-done:
 			// Keep draining until the router closes the inbox on stop.
 			done = nil
+		}
+	}
+}
+
+// apply puts a new configuration in effect: a lowered active-call cap
+// evicts, and open calls get the deadlines of the new timeouts.
+func (s *Shard) apply(c Config) {
+	c.Timeouts = c.Timeouts.withDefaults()
+	changed := c.Timeouts != s.cfg.Timeouts
+	s.cfg = c
+	s.shrink(s.d.Clock.Now())
+	if changed {
+		for _, call := range s.calls {
+			s.schedule(call)
 		}
 	}
 }
@@ -214,8 +239,7 @@ func (s *Shard) sip(it *ingest.Item) {
 			}
 			return
 		}
-		if len(s.calls) >= s.cfg.Limits.ActiveCalls {
-			s.drop(ReasonActiveCallsCap)
+		if !s.admit(it, initial, now) {
 			return
 		}
 		c = newCall(callID)
@@ -234,6 +258,7 @@ func (s *Shard) sip(it *ingest.Item) {
 		c.addNode(it.Node)
 		s.addObservation(c, it, corrected, corr)
 		c.noteSIP(m, now.UnixNano())
+		s.evict.update(c)
 		s.schedule(c)
 		s.order(c)
 		row := c.Row()
@@ -250,6 +275,7 @@ func (s *Shard) sip(it *ingest.Item) {
 	c.addNode(it.Node)
 	s.addObservation(c, it, corrected, corr)
 	c.noteSIP(m, now.UnixNano())
+	s.evict.update(c)
 	s.markDirty(c)
 }
 
@@ -280,18 +306,23 @@ func (s *Shard) addObservation(c *Call, it *ingest.Item, corrected int64, corr c
 			return
 		}
 		s.sampleClock(h, &obs)
+		if c.RawBytes+int64(len(m.Raw)) > s.cfg.Limits.RawBytesPerCall {
+			s.overflow(c, m, corrected)
+			return
+		}
+		c.RawBytes += int64(len(m.Raw))
 		h.Observations = append(h.Observations, obs)
 		h.Uncorrected = h.Uncorrected && corr.Source == clockcorr.None
 		c.touch(corrected)
 		return
 	}
 	if len(c.Hops) >= s.cfg.Limits.HopsPerCall || c.RawBytes+int64(len(m.Raw)) > s.cfg.Limits.RawBytesPerCall {
-		name := m.Method
-		if !m.IsRequest {
-			name = m.CSeqMethod
+		// Not kept, but the call still follows its dialogs: a BYE beyond
+		// the cap ends it.
+		s.overflow(c, m, corrected)
+		if where == newHop && !c.advance(m, corrected, s.cfg.Limits.DialogsPerCall) {
+			s.drop(ReasonDialogsCap)
 		}
-		c.Overflow[name]++
-		s.drop(ReasonHopsCap)
 		return
 	}
 	h = &Hop{
@@ -309,6 +340,20 @@ func (s *Shard) addObservation(c *Call, it *ingest.Item, corrected int64, corr c
 		}
 		s.sdp(c, m)
 	}
+}
+
+// overflow counts a message beyond the per-call caps by method.
+func (s *Shard) overflow(c *Call, m *ingest.SIP, corrected int64) {
+	name := m.Method
+	if !m.IsRequest {
+		name = m.CSeqMethod
+	}
+	if _, ok := c.Overflow[name]; !ok && len(c.Overflow) >= maxOverflowNames {
+		name = "other"
+	}
+	c.Overflow[name]++
+	c.touch(corrected)
+	s.drop(ReasonHopsCap)
 }
 
 func (c *Call) touch(ns int64) {
@@ -496,7 +541,11 @@ func (s *Shard) dialogClose(it *ingest.Item) {
 		s.drop(ingest.ReasonUnmatchedFlow)
 		return
 	}
-	c.Closes = append(c.Closes, it.Close)
+	if len(c.Closes) < MaxCloses {
+		c.Closes = append(c.Closes, it.Close)
+	} else {
+		s.drop(ReasonClosesCap)
+	}
 	for _, f := range it.Close.GetFlows() {
 		s.attachFlow(c, it.Node, ingest.FlowKeyOf(f.GetKey()), f)
 	}
@@ -507,6 +556,10 @@ func (s *Shard) fingerprint(it *ingest.Item) {
 	c := s.callOfFlow(it.Flow)
 	if c == nil {
 		s.drop(ingest.ReasonUnmatchedFlow)
+		return
+	}
+	if len(c.Fingerprints) >= MaxFingerprints {
+		s.drop(ReasonFingerprintsCap)
 		return
 	}
 	c.Fingerprints = append(c.Fingerprints, it.Fingerprint)
@@ -680,21 +733,7 @@ func (s *Shard) publish(e live.Event) {
 // CloseCall closes an active call with a reason: final order, call_closed
 // event, close summary for correlation, then hand-off to Closed.
 func (s *Shard) CloseCall(c *Call, reason string, now time.Time) {
-	if s.calls[c.CallID] == c {
-		delete(s.calls, c.CallID)
-		s.active.Add(-1)
-	}
-	delete(s.dirty, c)
-	s.timers.remove(c)
-	for _, ep := range c.Media {
-		s.unannounce(c, ep)
-	}
-	s.order(c)
-	c.Outcome, c.State, c.CloseReason = c.State, Closed, reason
-	row := c.Row()
-	s.part.Delete(row.CallUUID)
-	s.publish(live.Event{Type: live.CallClosed, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, Reason: reason, At: now})
-	s.d.Correlator.Summary(c.summary(PhaseClose))
+	s.release(c, reason, now)
 	s.d.Metrics.Counter("collector_calls_closed_total", reason).Inc()
 	if s.d.Late != nil {
 		s.d.Late.Closed(c, now)

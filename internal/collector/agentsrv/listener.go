@@ -87,6 +87,7 @@ type Server struct {
 	ln       net.Listener
 	conns    int
 	sessions map[string]*session
+	partial  map[string]progress // by node: a batch routed in part
 	stopping bool
 	wg       sync.WaitGroup
 	ready    atomic.Bool
@@ -95,7 +96,7 @@ type Server struct {
 // New returns a server; maxConn is agents.max_connections.
 func New(d Deps, maxConn int) *Server {
 	s := &Server{
-		d: d, sessions: map[string]*session{},
+		d: d, sessions: map[string]*session{}, partial: map[string]progress{},
 		HandshakeTimeout: HandshakeTimeout, HelloTimeout: HelloTimeout, IdleTimeout: IdleTimeout, RouteTimeout: RouteTimeout,
 	}
 	s.maxConn.Store(int64(maxConn))

@@ -197,13 +197,6 @@ func TestCallCaps(t *testing.T) {
 	if len(c.Hops) != 3 || c.Overflow["INVITE"] != 1 || c.Overflow["INFO"] != 1 || e.drops(ReasonHopsCap) != 2 {
 		t.Errorf("%d hops, overflow %v", len(c.Hops), c.Overflow)
 	}
-	e2 := newEnv(t)
-	e2.sh.cfg.Limits.ActiveCalls = 1
-	e2.send("node-a", 0, alice, bob, invite)
-	e2.send("node-a", 0, alice, bob, msg{req: "INVITE", cseq: 1, branch: "x", fromTag: "f", callID: "other@example.com"})
-	if e2.sh.Len() != 1 || e2.drops(ReasonActiveCallsCap) != 1 {
-		t.Errorf("active calls cap")
-	}
 }
 
 // Requirements: 002/FR-018

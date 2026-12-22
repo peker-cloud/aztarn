@@ -197,15 +197,15 @@ description: "Task list for collector ingest and call assembly (002)"
 
 ### Tests for User Story 4 (write first, see them fail)
 
-- [ ] T075 [P] [US4] Eviction tests in `internal/collector/assembly/evict_test.go`: `trying` calls evicted first and only counted in aggregates with outcome `evicted`; then `early` or later calls closed with reason `evicted` and stored; a new INVITE with nothing evictable dropped as `active_calls_cap`; AZ-1162 event; lowering `limits.active_calls` on reload evicts in the same order (FR-014, R-08)
-- [ ] T076 [P] [US4] Per-call cap tests in `internal/collector/assembly/caps_test.go`: `data-model.md` `Active call.hops`, `Active call.raw_bytes`, `Active call.flows`, `Active call.rtcp` and `Active call.dialogs` caps count into `Active call.overflow` or their drop reason (FR-014)
-- [ ] T077 [P] [US4] Backpressure tests in `internal/collector/agentsrv/backpressure_test.go`: a full shard inbox makes the session wait; after 5 s the session closes with AZ-1020 and the agent keeps its queue; HEP UDP drops with `hep_queue_full` (R-02)
-- [ ] T078 [US4] Integration test `TestCollectorFlood` in `internal/collector/integration_flood_test.go` (build tag `integration`): flood 10× the cap from a replayed source while two calls are established; memory under the limit, established calls kept, live events within 2 s (SC-006; search latency is verified with 004)
+- [X] T075 [P] [US4] Eviction tests in `internal/collector/assembly/evict_test.go`: `trying` calls evicted first and only counted in aggregates with outcome `evicted`; then `early` or later calls closed with reason `evicted` and stored; a new INVITE with nothing evictable dropped as `active_calls_cap`; AZ-1162 event; lowering `limits.active_calls` on reload evicts in the same order (FR-014, R-08)
+- [X] T076 [P] [US4] Per-call cap tests in `internal/collector/assembly/caps_test.go`: `data-model.md` `Active call.hops`, `Active call.raw_bytes`, `Active call.flows`, `Active call.rtcp` and `Active call.dialogs` caps count into `Active call.overflow` or their drop reason (FR-014)
+- [X] T077 [P] [US4] Backpressure tests in `internal/collector/agentsrv/backpressure_test.go`: a full shard inbox makes the session wait; after 5 s the session closes with AZ-1020 and the agent keeps its queue; HEP UDP drops with `hep_queue_full` (R-02)
+- [X] T078 [US4] Integration test `TestCollectorFlood` in `internal/collector/integration_flood_test.go` (build tag `integration`): flood 10× the cap from a replayed source while two calls are established; memory under the limit, established calls kept, live events within 2 s (SC-006; search latency is verified with 004)
 
 ### Implementation for User Story 4
 
-- [ ] T079 [US4] Implement the eviction policy and the per-call caps in `internal/collector/assembly/evict.go` and `call.go`
-- [ ] T080 [US4] Implement session backpressure with the 5 s limit and AZ-1020 in `internal/collector/agentsrv/session.go`
+- [X] T079 [US4] Implement the eviction policy and the per-call caps in `internal/collector/assembly/evict.go` and `call.go`
+- [X] T080 [US4] Implement session backpressure with the 5 s limit and AZ-1020 in `internal/collector/agentsrv/session.go`
 
 **Checkpoint**: Quickstart section 6 passes.
 

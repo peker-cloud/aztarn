@@ -43,6 +43,15 @@ func ParseState(s string) (State, error) {
 // MaxObservations bounds data-model.md `Hop.observations`.
 const MaxObservations = 8
 
+// Fixed per-call bounds of evidence that is not SIP or media (data-model.md
+// "Bounds").
+const (
+	MaxCloses       = 64 // agent dialog close records
+	MaxFingerprints = 64 // stream fingerprints
+
+	maxOverflowNames = 32 // methods counted apart in Active call.overflow
+)
+
 // Drop reasons of the assembly (collector_drops_total).
 const (
 	ReasonActiveCallsCap  = "active_calls_cap"
@@ -51,6 +60,8 @@ const (
 	ReasonRTCPCap         = "rtcp_cap"
 	ReasonDialogsCap      = "dialogs_cap"
 	ReasonObservationsCap = "observations_cap"
+	ReasonClosesCap       = "closes_cap"
+	ReasonFingerprintsCap = "fingerprints_cap"
 	ReasonOrderConflicts  = "order_conflicts"
 )
 
@@ -197,8 +208,11 @@ type Call struct {
 	sessionAt      int64 // last 2xx that negotiated a session timer
 	sessionExpires uint32
 	cancelled      bool
-	timerSec       int64 // deadline in Unix seconds
-	timerIdx       int   // position in the shard's timers plus one; 0 when not scheduled
+	timerSec       int64  // deadline in Unix seconds
+	seq            uint64 // creation order in the shard
+	evictIdx       int    // position in its eviction heap plus one; 0 when in none
+	evictClass     evictClass
+	timerIdx       int // position in the shard's timers plus one; 0 when not scheduled
 
 	// FinalStatus is the final response to the initial INVITE (0 when
 	// none); Reason the Reason header of the BYE, CANCEL or final
