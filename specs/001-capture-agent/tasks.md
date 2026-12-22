@@ -161,16 +161,16 @@ description: "Task list for the capture agent (001)"
 
 ### Tests for User Story 3 (write first, see them fail)
 
-- [ ] T072 [P] [US3] Queue tests: the 8 MiB default, drop-oldest with per-kind counts, `queue_full` drop records in the next batch, shrinking on reload, resend from `resume_from_seq` in order, in `internal/agent/transport/queue_test.go`
-- [ ] T073 [P] [US3] Failover and backoff tests with the fake clock: ordered list, a single active connection, exponential backoff (1 s base, factor 2, 60 s cap, ±20 % jitter) after the whole list fails, probing the first address every 5 minutes and moving back at a batch boundary, in `internal/agent/transport/failover_test.go`
-- [ ] T074 [P] [US3] Protocol version tests: `Hello` offers the current and the previous version; the agent uses the version chosen in `HelloAck`; `Reject{AZ-1021}` leaves the agent idle with backoff and shows the offered versions in status (FR-020), in `internal/agent/transport/version_test.go`
-- [ ] T075 [US3] Integration outage tests: a 20 s outage with full ordered delivery; a 10 min outage with drop-oldest, an accurate drop count after reconnection and RSS under the cap; `/proc/<pid>/io` `write_bytes` unchanged (SC-004), in `internal/agent/integration_outage_test.go` (build tag `integration`)
+- [X] T072 [P] [US3] Queue tests: the 8 MiB default, drop-oldest with per-kind counts, `queue_full` drop records in the next batch, shrinking on reload, resend from `resume_from_seq` in order, in `internal/agent/transport/queue_test.go`
+- [X] T073 [P] [US3] Failover and backoff tests with the fake clock: ordered list, a single active connection, exponential backoff (1 s base, factor 2, 60 s cap, ±20 % jitter) after the whole list fails, probing the first address every 5 minutes and moving back at a batch boundary, in `internal/agent/transport/failover_test.go`
+- [X] T074 [P] [US3] Protocol version tests: `Hello` offers the current and the previous version; the agent uses the version chosen in `HelloAck`; `Reject{AZ-1021}` leaves the agent idle with backoff and shows the offered versions in status (FR-020), in `internal/agent/transport/version_test.go`
+- [X] T075 [US3] Integration outage tests: a 20 s outage with full ordered delivery; a 10 min outage with drop-oldest, an accurate drop count after reconnection and RSS under the cap; `/proc/<pid>/io` `write_bytes` unchanged (SC-004), in `internal/agent/integration_outage_test.go` (build tag `integration`)
 
 ### Implementation for User Story 3
 
-- [ ] T076 [US3] Implement the failover list, backoff with jitter, probing back to the first address and status of the active address (`collector.addresses`), in `internal/agent/transport/failover.go`
-- [ ] T077 [US3] Implement resend from `resume_from_seq` after `HelloAck`, drop accounting into drop records (data-model.md Queue entry.counts, Drop record.reason), and queue resizing on `SIGHUP`, in `internal/agent/transport/queue.go` and `internal/agent/transport/session.go`
-- [ ] T078 [US3] Implement version negotiation: the offered list from the versions compiled in, the selection from `HelloAck`, and the AZ-1021 idle state with backoff, in `internal/agent/transport/version.go` and `internal/agent/transport/session.go`
+- [X] T076 [US3] Implement the failover list, backoff with jitter, probing back to the first address and status of the active address (`collector.addresses`), in `internal/agent/transport/failover.go`
+- [X] T077 [US3] Implement resend from `resume_from_seq` after `HelloAck`, drop accounting into drop records (data-model.md Queue entry.counts, Drop record.reason), and queue resizing on `SIGHUP`, in `internal/agent/transport/queue.go` and `internal/agent/transport/session.go`
+- [X] T078 [US3] Implement version negotiation: the offered list from the versions compiled in, the selection from `HelloAck`, and the AZ-1021 idle state with backoff, in `internal/agent/transport/version.go` and `internal/agent/transport/session.go`
 
 **Checkpoint**: Outages are survived within bounds. User Stories 1–3 (all P1) are complete.
 

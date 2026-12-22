@@ -31,6 +31,9 @@ type Encoded struct {
 	Envelope     []byte // a marshaled BatchEnvelope, zstd inside
 	Uncompressed int
 	Counts       Counts
+	// Drops are the batch's drop records, kept so that they are carried to
+	// a later batch if this one is dropped from the queue.
+	Drops []*agentv1.DropRecord
 }
 
 type dropKey struct{ reason, kind string }
@@ -193,6 +196,7 @@ func (b *Builder) Flush(now int64) (*Encoded, error) {
 	}
 	counts := b.counts
 	counts.Drops = len(cur.Drops)
+	drops := cur.Drops
 	raw, err := proto.MarshalOptions{}.MarshalAppend(b.buf[:0], cur)
 	if err != nil {
 		return nil, err
@@ -216,7 +220,7 @@ func (b *Builder) Flush(now int64) (*Encoded, error) {
 	}
 	b.arena = b.arena[:0]
 	b.windowStart = now
-	return &Encoded{Seq: env.Seq, Envelope: out, Uncompressed: len(raw), Counts: counts}, nil
+	return &Encoded{Seq: env.Seq, Envelope: out, Uncompressed: len(raw), Counts: counts, Drops: drops}, nil
 }
 
 // Decode reverses Flush, for tests and the collector stub.

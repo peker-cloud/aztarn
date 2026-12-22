@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math/rand/v2"
 	"net/netip"
 	"sync"
 	"sync/atomic"
@@ -39,8 +38,6 @@ const (
 	ShutdownFlush   = 2 * time.Second
 	blockQueue      = 8
 	instrQueue      = 16
-	backoffBase     = time.Second
-	backoffCap      = 60 * time.Second
 )
 
 // Source is a capture source whose kernel filter can be replaced.
@@ -177,15 +174,15 @@ type Runtime struct {
 	steps     clocksync.StepDetector
 	lastMetr  int64
 	connected atomic.Bool
-	active    atomic.Pointer[string]
 
-	session atomic.Pointer[transport.Session]
-	media   *transport.MediaQueue
-	instrCh chan *agentv1.Instruction
-	lost    chan struct{}
-	reload  chan *config.Config
-	policy  atomic.Pointer[instr.Config]
-	state   atomic.Pointer[string]
+	session  atomic.Pointer[transport.Session]
+	failover *transport.Failover
+	media    *transport.MediaQueue
+	instrCh  chan *agentv1.Instruction
+	lost     chan struct{}
+	reload   chan *config.Config
+	policy   atomic.Pointer[instr.Config]
+	state    atomic.Pointer[string]
 }
 
 // NewRuntime builds the pipeline and queue.
@@ -211,6 +208,7 @@ func NewRuntime(cfg *config.Config, d Deps, agentID, bootID string) (*Runtime, e
 		lost:    make(chan struct{}, 1),
 		reload:  make(chan *config.Config, 1),
 	}
+	r.failover = transport.NewFailover(cfg.Collector.Addresses)
 	pol := instr.FromConfig(cfg)
 	r.policy.Store(&pol)
 	r.setState(StateEnrolled)
@@ -349,6 +347,9 @@ loop:
 			pol := instr.FromConfig(c)
 			r.policy.Store(&pol)
 			r.pipe.Instructions().SetConfig(pol)
+			r.pipe.ResizeQueue(int(c.Queue.MaxBytes))
+			r.deps.Registry.Gauge("queue_max_bytes").Set(float64(c.Queue.MaxBytes))
+			r.failover.SetAddresses(c.Collector.Addresses)
 		case <-tick.C:
 		}
 		now := r.deps.Now()
@@ -428,83 +429,77 @@ func (r *Runtime) attachFilter() {
 	full.Attached(r.deps.Now())
 }
 
-// sender keeps one session open, walking collector.addresses in order with
-// exponential backoff (base 1 s, factor 2, cap 60 s, ±20 %) once the whole
-// list has failed.
+// sender keeps one session open through the failover list (R-10).
 func (r *Runtime) sender(ctx context.Context) {
 	reg := r.deps.Registry
-	backoff := time.Duration(0)
-	for ctx.Err() == nil {
-		for _, addr := range r.cfg.Collector.Addresses {
-			cfg := r.deps.TLS
-			cfg.Address, cfg.Queue = addr, r.queue
-			cfg.OffsetInterval = r.cfg.Clock.OffsetInterval.D()
-			pol := r.policy.Load()
-			cfg.Capture, cfg.Live = pol.Capture.Enabled, pol.Live.Enabled
-			cfg.OnInstruction, cfg.Media = r.onInstruction, r.media
-			cfg.OnClock = func(o clocksync.Offset) {
-				r.mu.Lock()
-				r.offset = o
-				r.mu.Unlock()
-				reg.Gauge("clock_offset_seconds").Set(float64(o.OffsetNs) / 1e9)
-				reg.Gauge("clock_round_trip_seconds").Set(float64(o.RoundTripNs) / 1e9)
-			}
-			s := transport.NewSession(cfg)
-			r.session.Store(s)
-			r.active.Store(&addr)
-			done := make(chan error, 1)
-			go func() { done <- s.Run(ctx) }()
-			// Connected once Hello completes; the session runs until it fails.
-			var err error
-		wait:
-			for {
-				select {
-				case err = <-done:
-					break wait
-				case <-time.After(50 * time.Millisecond):
-					if s.Connected() && !r.connected.Swap(true) {
-						backoff = 0
-						r.setState(StateEnrolled)
-						reg.Gauge("connection_state", "connected").Set(1)
-						r.deps.Log.Info("connected", "collector", addr)
-					}
-				}
-			}
-			r.session.Store(nil)
-			r.media.Clear()
-			if r.connected.Swap(false) {
-				reg.Gauge("connection_state", "connected").Set(0)
-				reg.Counter("reconnects_total").Inc()
-				select {
-				case r.lost <- struct{}{}:
-				default:
-				}
-			}
-			reg.Counter("batches_sent_total").Add(s.SentBatches.Load())
-			if ctx.Err() != nil {
-				return
-			}
-			if errcode.Is(err, errcode.AgentCertRevoked) {
-				// Rejected: idle with backoff, one log line per step; the
-				// other addresses share the CA.
-				r.setState(StateRejected)
-				r.deps.Log.Error(errcode.New(errcode.AgentCertRevoked).Error(), "code", errcode.AgentCertRevoked.ID(), "address", addr)
-				break
-			}
-			r.deps.Log.Warn("collector", "address", addr, "error", err)
-			if errcode.Is(err, errcode.AgentNoCommonVersion) {
-				break // idle with backoff
+	r.failover.Session = func(ctx context.Context, a transport.Attempt) error {
+		cfg := r.sessionConfig()
+		cfg.Address, cfg.MoveBack = a.Address, a.MoveBack
+		cfg.OnConnected = func(v uint32) {
+			r.connected.Store(true)
+			r.setState(StateEnrolled)
+			reg.Gauge("connection_state", "connected").Set(1)
+			r.deps.Log.Info("connected", "collector", a.Address, "protocol_version", v)
+			a.Connected(v)
+		}
+		s := transport.NewSession(cfg)
+		r.session.Store(s)
+		err := s.Run(ctx)
+		r.session.Store(nil)
+		r.media.Clear()
+		if r.connected.Swap(false) {
+			reg.Gauge("connection_state", "connected").Set(0)
+			reg.Counter("reconnects_total").Inc()
+			select {
+			case r.lost <- struct{}{}:
+			default:
 			}
 		}
-		backoff = min(max(2*backoff, backoffBase), backoffCap)
-		jitter := time.Duration((rand.Float64()*0.4 - 0.2) * float64(backoff))
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(backoff + jitter):
+		reg.Counter("batches_sent_total").Add(s.SentBatches.Load())
+		switch {
+		case ctx.Err() != nil:
+		case errcode.Is(err, errcode.AgentCertRevoked):
+			// Rejected: idle with backoff, one log line per step; the other
+			// addresses share the CA.
+			r.setState(StateRejected)
+			r.deps.Log.Error(errcode.New(errcode.AgentCertRevoked).Error(), "code", errcode.AgentCertRevoked.ID(), "address", a.Address)
+		case errcode.Is(err, errcode.AgentNoCommonVersion):
+			r.deps.Log.Error(err.Error(), "code", errcode.AgentNoCommonVersion.ID(), "address", a.Address, "offered", transport.Offered())
+		case errors.Is(err, transport.ErrMoveBack):
+			r.deps.Log.Info("moving back to the first collector address", "from", a.Address)
+		default:
+			r.deps.Log.Warn("collector", "address", a.Address, "error", err)
 		}
+		return err
 	}
+	r.failover.Probe = func(ctx context.Context, addr string) error {
+		return transport.Probe(ctx, r.sessionConfig(), addr)
+	}
+	r.failover.Run(ctx)
 }
+
+// sessionConfig returns the session settings from the current policy.
+func (r *Runtime) sessionConfig() transport.Config {
+	reg := r.deps.Registry
+	cfg := r.deps.TLS
+	cfg.Queue = r.queue
+	cfg.OffsetInterval = r.cfg.Clock.OffsetInterval.D()
+	pol := r.policy.Load()
+	cfg.Capture, cfg.Live = pol.Capture.Enabled, pol.Live.Enabled
+	cfg.OnInstruction, cfg.Media = r.onInstruction, r.media
+	cfg.OnClock = func(o clocksync.Offset) {
+		r.mu.Lock()
+		r.offset = o
+		r.mu.Unlock()
+		reg.Gauge("clock_offset_seconds").Set(float64(o.OffsetNs) / 1e9)
+		reg.Gauge("clock_round_trip_seconds").Set(float64(o.RoundTripNs) / 1e9)
+	}
+	return cfg
+}
+
+// Connection returns the connection state: phase, active address and
+// protocol version (status socket).
+func (r *Runtime) Connection() transport.State { return r.failover.State() }
 
 // clock reads the kernel clock status every 60 s and checks for steps
 // every second.

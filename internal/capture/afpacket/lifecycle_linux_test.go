@@ -32,7 +32,9 @@ func TestRingCaptureAndInterfaceLifecycle(t *testing.T) {
 	ip(t, "link", "del", "az0")
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		src.Wait(t.Context())
+		if b, _ := src.Wait(t.Context()); b != nil {
+			b.Release()
+		}
 		if down, err := src.Down(); down {
 			if !errcode.Is(err, errcode.AgentInterfaceDown) {
 				t.Fatalf("down without AZ-1002: %v", err)
@@ -52,7 +54,9 @@ func TestRingCaptureAndInterfaceLifecycle(t *testing.T) {
 	}
 	deadline = time.Now().Add(10 * time.Second)
 	for {
-		src.Wait(t.Context())
+		if b, _ := src.Wait(t.Context()); b != nil {
+			b.Release()
+		}
 		if down, _ := src.Down(); !down {
 			break
 		}

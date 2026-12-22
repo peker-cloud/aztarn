@@ -104,6 +104,12 @@ type Config struct {
 	Renew Renewer
 	// OnRenew reports the outcome of a renewal.
 	OnRenew func(error)
+	// OnConnected is called once Hello completes, with the version the
+	// collector chose.
+	OnConnected func(version uint32)
+	// MoveBack, when closed, ends the session at a batch boundary with
+	// ErrMoveBack (failover back to the first address).
+	MoveBack <-chan struct{}
 }
 
 // Renewer is the certificate renewal of the agent identity.
@@ -230,6 +236,9 @@ func (s *Session) Run(ctx context.Context) error {
 		}
 	}()
 	s.connected.Store(true)
+	if s.cfg.OnConnected != nil {
+		s.cfg.OnConnected(s.version.Load())
+	}
 	s.startRound()
 
 	frames := make(chan *agentv1.Frame, 16)
@@ -249,11 +258,22 @@ func (s *Session) Run(ctx context.Context) error {
 	tick := time.NewTicker(ProbeTick)
 	defer tick.Stop()
 	lastWrite := time.Now()
+	moveBack := s.cfg.MoveBack
+	var drainUntil time.Time
 	for {
-		if err := s.drainQueue(&lastWrite); err != nil {
-			return err
+		if drainUntil.IsZero() {
+			if err := s.drainQueue(&lastWrite); err != nil {
+				return err
+			}
+		} else if s.cfg.Queue.InFlight() == 0 || time.Now().After(drainUntil) {
+			// Batch boundary: everything sent is acknowledged (or the wait
+			// is over; unacknowledged batches are resent on the next
+			// connection).
+			return ErrMoveBack
 		}
 		select {
+		case <-moveBack:
+			moveBack, drainUntil = nil, time.Now().Add(MoveBackWait)
 		case <-ctx.Done():
 			return ctx.Err()
 		case err := <-readErr:
@@ -282,6 +302,18 @@ func (s *Session) Run(ctx context.Context) error {
 // ProbeTick is the resolution of the session's timers.
 const ProbeTick = clocksync.ProbeSpacing
 
+// Probe checks that a collector answers: a TCP connection and a TLS
+// handshake with ALPN aztarn-agent/1, then nothing is sent.
+func Probe(ctx context.Context, cfg Config, addr string) error {
+	cfg.Address = addr
+	s := NewSession(cfg)
+	conn, err := s.connect(ctx)
+	if err != nil {
+		return err
+	}
+	return conn.Close()
+}
+
 func (s *Session) connect(ctx context.Context) (*tls.Conn, error) {
 	hctx, cancel := context.WithTimeout(ctx, HandshakeTimeout)
 	defer cancel()
@@ -304,7 +336,7 @@ func (s *Session) connect(ctx context.Context) (*tls.Conn, error) {
 func (s *Session) hello(r *Reader) error {
 	h := &agentv1.Hello{
 		NodeId: s.cfg.NodeID, BootId: s.cfg.BootID, AgentVersion: s.cfg.AgentVersion,
-		ProtocolVersions: []uint32{ProtocolVersion},
+		ProtocolVersions: Offered(),
 		Capabilities:     &agentv1.Capabilities{Capture: s.cfg.Capture, Live: s.cfg.Live},
 	}
 	if seq, ok := s.cfg.Queue.LastAcked(); ok {
@@ -321,7 +353,7 @@ func (s *Session) hello(r *Reader) error {
 	}
 	switch m := f.Msg.(type) {
 	case *agentv1.Frame_HelloAck:
-		if m.HelloAck.GetProtocolVersion() != ProtocolVersion {
+		if !Supported(m.HelloAck.GetProtocolVersion()) {
 			return errcode.New(errcode.AgentNoCommonVersion, m.HelloAck.GetProtocolVersion())
 		}
 		s.version.Store(m.HelloAck.GetProtocolVersion())

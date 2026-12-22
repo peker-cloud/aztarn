@@ -16,6 +16,9 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
+	"github.com/peker-cloud/aztarn/internal/agent/batch"
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
 	"github.com/peker-cloud/aztarn/internal/errcode"
@@ -39,7 +42,9 @@ type Server struct {
 	NotBefore func() time.Time
 
 	ln       net.Listener
+	tlsCfg   *tls.Config
 	mu       sync.Mutex
+	held     map[string]uint64 // boot ID → highest batch seq received
 	tokens   map[string]*token
 	revoked  map[string]bool
 	nodes    int
@@ -50,12 +55,16 @@ type Server struct {
 	Chunks   []*agentv1.MediaChunk
 	Batches  int
 	Hellos   []*agentv1.Hello
+	// Received keeps every decoded batch in arrival order (resent batches
+	// appear again: delivery is at least once).
+	Received []*agentv1.Batch
 }
 
 type conn struct {
 	mu   sync.Mutex
 	c    net.Conn
 	node string
+	boot string
 }
 
 func (c *conn) send(f *agentv1.Frame) {
@@ -72,7 +81,7 @@ func (c *conn) send(f *agentv1.Frame) {
 func New(t testing.TB) *Server {
 	t.Helper()
 	ca := pki.New(t)
-	s := &Server{CA: ca, Lifetime: 24 * time.Hour, tokens: map[string]*token{}, revoked: map[string]bool{}, conns: map[*conn]struct{}{}}
+	s := &Server{CA: ca, Lifetime: 24 * time.Hour, tokens: map[string]*token{}, revoked: map[string]bool{}, conns: map[*conn]struct{}{}, held: map[string]uint64{}}
 	s.NotBefore = func() time.Time { return time.Now().Add(-time.Minute) }
 	// The chain carries the CA: the agent checks it against the token pin.
 	leaf := ca.Server(t, "collector.example.com", "127.0.0.1")
@@ -84,12 +93,22 @@ func New(t testing.TB) *Server {
 		ClientAuth:   tls.VerifyClientCertIfGiven,
 		NextProtos:   []string{transport.ALPN, enroll.ALPN},
 	}
-	ln, err := tls.Listen("tcp", "127.0.0.1:0", cfg)
-	if err != nil {
+	s.tlsCfg = cfg
+	if err := s.listen("127.0.0.1:0"); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { s.Down() })
+	return s
+}
+
+func (s *Server) listen(addr string) error {
+	ln, err := tls.Listen("tcp", addr, s.tlsCfg)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
 	s.ln, s.Addr = ln, ln.Addr().String()
-	t.Cleanup(func() { ln.Close() })
+	s.mu.Unlock()
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -99,8 +118,26 @@ func New(t testing.TB) *Server {
 			go s.serve(c.(*tls.Conn))
 		}
 	}()
-	return s
+	return nil
 }
+
+// Down stops listening and closes every session: the collector is
+// unreachable until Up.
+func (s *Server) Down() {
+	s.mu.Lock()
+	ln := s.ln
+	s.ln = nil
+	for c := range s.conns {
+		c.c.Close()
+	}
+	s.mu.Unlock()
+	if ln != nil {
+		ln.Close()
+	}
+}
+
+// Up listens again on the same address.
+func (s *Server) Up() error { return s.listen(s.Addr) }
 
 // Token creates a single-use token valid until expires.
 func (s *Server) Token(expires time.Time) *enroll.Token {
@@ -206,13 +243,30 @@ func (s *Server) handle(c *conn, f *agentv1.Frame) bool {
 			c.send(reject(errcode.AgentCertRevoked))
 			return false
 		}
-		c.send(&agentv1.Frame{Msg: &agentv1.Frame_HelloAck{HelloAck: &agentv1.HelloAck{ProtocolVersion: 1}}})
+		// Resume after the highest batch held for this boot (a simple
+		// collector without gaps to fill).
+		ack := &agentv1.HelloAck{ProtocolVersion: 1}
+		s.mu.Lock()
+		if seq, ok := s.held[m.Hello.GetBootId()]; ok {
+			ack.ResumeFromSeq = seq + 1
+		}
+		c.boot = m.Hello.GetBootId()
+		s.mu.Unlock()
+		c.send(&agentv1.Frame{Msg: &agentv1.Frame_HelloAck{HelloAck: ack}})
 	case *agentv1.Frame_ClockProbe:
 		now := time.Now().UnixNano()
 		c.send(&agentv1.Frame{Msg: &agentv1.Frame_ClockReply{ClockReply: &agentv1.ClockReply{Id: m.ClockProbe.Id, T1Ns: m.ClockProbe.T1Ns, T2Ns: now, T3Ns: now}}})
 	case *agentv1.Frame_Batch:
+		raw, _ := proto.Marshal(m.Batch)
+		b, err := batch.Decode(raw)
 		s.mu.Lock()
 		s.Batches++
+		if err == nil {
+			s.Received = append(s.Received, b)
+		}
+		if m.Batch.Seq > s.held[c.boot] {
+			s.held[c.boot] = m.Batch.Seq
+		}
 		s.mu.Unlock()
 		c.send(&agentv1.Frame{Msg: &agentv1.Frame_Ack{Ack: &agentv1.Ack{UpToSeq: m.Batch.Seq}}})
 	case *agentv1.Frame_RenewRequest:

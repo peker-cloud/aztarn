@@ -13,6 +13,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/agent/config"
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
+	"github.com/peker-cloud/aztarn/internal/agent/transport"
 	"github.com/peker-cloud/aztarn/internal/cli"
 )
 
@@ -75,8 +76,8 @@ func EnrollUntilDone(ctx context.Context, cfg *config.Config, log *slog.Logger, 
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		backoff = min(max(2*backoff, backoffBase), backoffCap)
-		wait := enroll.RetryAfter(err, backoff+time.Duration((rand.Float64()*0.4-0.2)*float64(backoff)))
+		backoff = transport.NextBackoff(backoff)
+		wait := enroll.RetryAfter(err, transport.Jitter(backoff, rand.Float64()))
 		log.Error("enrollment", "error", err, "retry_in", wait.String())
 		select {
 		case <-ctx.Done():

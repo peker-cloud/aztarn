@@ -180,21 +180,35 @@ func (r *Ring) Wait(ctx context.Context) (capture.Block, error) {
 		case <-r.timer.C:
 		}
 		r.timer.Stop()
-		return r.ready(), nil
+		if b := r.ready(); b != nil {
+			return b, nil
+		}
+		// Still nothing: check the socket without waiting, so a removed
+		// interface is noticed even while the pipeline holds blocks.
+		return nil, r.poll(0)
 	}
+	if err := r.poll(PollTimeout); err != nil {
+		return nil, err
+	}
+	return r.ready(), nil
+}
+
+// poll waits up to timeout for the socket and reports a socket error
+// (the interface went away) as AZ-1002.
+func (r *Ring) poll(timeout time.Duration) error {
 	fds := []unix.PollFd{{Fd: int32(r.fd), Events: unix.POLLIN | unix.POLLERR}}
-	n, err := unix.Poll(fds, int(PollTimeout/time.Millisecond))
+	n, err := unix.Poll(fds, int(timeout/time.Millisecond))
 	if err != nil && !errors.Is(err, unix.EINTR) {
-		return nil, errcode.Wrap(errcode.AgentInterfaceDown, err, r.opts.Iface)
+		return errcode.Wrap(errcode.AgentInterfaceDown, err, r.opts.Iface)
 	}
 	if n > 0 && fds[0].Revents&(unix.POLLERR|unix.POLLHUP|unix.POLLNVAL) != 0 {
 		_, serr := unix.GetsockoptInt(r.fd, unix.SOL_SOCKET, unix.SO_ERROR)
 		if serr == nil {
 			serr = fmt.Errorf("poll events %#x", fds[0].Revents)
 		}
-		return nil, errcode.Wrap(errcode.AgentInterfaceDown, serr, r.opts.Iface)
+		return errcode.Wrap(errcode.AgentInterfaceDown, serr, r.opts.Iface)
 	}
-	return r.ready(), nil
+	return nil
 }
 
 func (r *Ring) ready() capture.Block {

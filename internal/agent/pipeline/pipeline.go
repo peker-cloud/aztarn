@@ -297,7 +297,7 @@ func (p *Pipeline) Flush(now int64) {
 	}
 	// The batch is encoded: the RTCP messages of the window can be reused.
 	p.rtcpPool.reset()
-	dropped, n := p.queue.Push(&transport.Entry{Seq: e.Seq, Encoded: e.Envelope, Counts: e.Counts})
+	dropped, n := p.queue.Push(&transport.Entry{Seq: e.Seq, Encoded: e.Envelope, Counts: e.Counts, Drops: e.Drops})
 	if n > 0 {
 		p.queueDrops(dropped)
 	}
@@ -313,7 +313,22 @@ func (p *Pipeline) Shutdown(now int64) {
 	p.Flush(now)
 }
 
+// ResizeQueue applies queue.max_bytes after a reload. Shrinking drops the
+// oldest batches at once; their contents go to drops{reason="queue_full"}
+// in the next batch.
+func (p *Pipeline) ResizeQueue(maxBytes int) {
+	if dropped, n := p.queue.SetMax(maxBytes); n > 0 {
+		p.queueDrops(dropped)
+	}
+	p.m.queueBytes(p.queue)
+}
+
 func (p *Pipeline) queueDrops(c batch.Counts) {
+	// Drop records that were inside the dropped batches travel again (they
+	// were already counted in the metrics).
+	for _, d := range p.queue.TakeLostDrops() {
+		p.builder.Drop(d.GetReason(), d.GetKind(), d.GetCount())
+	}
 	add := func(kind string, n int) {
 		if n > 0 {
 			p.drop("queue_full", kind, uint64(n))
