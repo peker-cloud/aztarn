@@ -46,6 +46,7 @@ func longOutage() time.Duration {
 type agentProc struct {
 	cmd  *exec.Cmd
 	logs *strings.Builder
+	sock string // status socket
 }
 
 // startAgent enrolls and runs an agent capturing on iface, with extra
@@ -75,7 +76,7 @@ run:
 	}
 	cmd := exec.Command(os.Args[0], "-test.run=^$")
 	cmd.Env = append(os.Environ(), agentChildEnv+"="+cfgPath)
-	p := &agentProc{cmd: cmd, logs: &strings.Builder{}}
+	p := &agentProc{cmd: cmd, logs: &strings.Builder{}, sock: filepath.Join(dir, "agent.sock")}
 	cmd.Stderr = p.logs
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)

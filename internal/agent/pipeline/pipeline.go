@@ -297,7 +297,7 @@ func (p *Pipeline) Flush(now int64) {
 	}
 	// The batch is encoded: the RTCP messages of the window can be reused.
 	p.rtcpPool.reset()
-	dropped, n := p.queue.Push(&transport.Entry{Seq: e.Seq, Encoded: e.Envelope, Counts: e.Counts, Drops: e.Drops})
+	dropped, n := p.queue.Push(&transport.Entry{Seq: e.Seq, Encoded: e.Envelope, Counts: e.Counts, Drops: e.Drops, At: now})
 	if n > 0 {
 		p.queueDrops(dropped)
 	}
@@ -311,6 +311,24 @@ func (p *Pipeline) Shutdown(now int64) {
 	}
 	p.dialogs.CloseAll(now, dialog.ReasonShutdown, p.onClose)
 	p.Flush(now)
+}
+
+// Usage is the use of the bounded tables and the active instructions.
+type Usage struct {
+	Dialogs, Flows, Candidates, FullLength, TCPStreams int
+	CaptureActive, LiveActive                          int
+}
+
+// Usage returns the current use. It runs on the pipeline goroutine.
+func (p *Pipeline) Usage() Usage {
+	u := Usage{
+		Dialogs: p.dialogs.Len(), Flows: p.flows.Len(), Candidates: p.flows.Candidates(),
+		FullLength: p.full.Len(), TCPStreams: p.tcp.Len(),
+	}
+	if p.instr != nil {
+		u.CaptureActive, u.LiveActive = p.instr.Active(instr.Capture), p.instr.Active(instr.Live)
+	}
+	return u
 }
 
 // ResizeQueue applies queue.max_bytes after a reload. Shrinking drops the

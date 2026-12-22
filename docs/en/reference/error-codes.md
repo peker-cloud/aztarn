@@ -36,6 +36,7 @@ Every error code, generated from the error registry. Logs and API responses show
 | `AZ-1042` | … changed but applies only after a restart | The key is marked restart; the reload kept the previous value. | Restart the agent to apply the new value. |
 | `AZ-1050` | the status socket … is not available | The agent is not running, or it uses a different socket path. | Check `systemctl status aztarn-agent` and status.socket in the configuration. |
 | `AZ-1051` | permission denied on the status socket … | Only root and members of the service group may read the agent's status. | Run the command as root, or add your user to the group in status.group. |
+| `AZ-1052` | malformed status request | The status socket accepts one line of JSON: {"v":1,"cmd":"status"} or {"v":1,"cmd":"diag"}, at most 4 KiB. | Use aztarn agent status, or send one of the two requests followed by a newline. |
 | `AZ-1060` | the host clock is not synchronized | The kernel reports the clock as unsynchronized, so packet timestamps may drift from other nodes. The collector corrects with the measured offset. | Check the time service on the host, for example `chronyc tracking` or `timedatectl`. |
 | `AZ-1061` | the host clock stepped by … | The wall clock jumped. Timestamps before and after the step are not comparable. | Check the time service configuration; slewing avoids steps. |
 | `AZ-2100` | invalid arguments for … | A flag or argument is missing or malformed. Run the command with -h to see its flags. | Run the command with -h and compare the flags and arguments you passed. |

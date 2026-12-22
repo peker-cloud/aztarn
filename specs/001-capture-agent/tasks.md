@@ -184,18 +184,18 @@ description: "Task list for the capture agent (001)"
 
 ### Tests for User Story 4 (write first, see them fail)
 
-- [ ] T079 [P] [US4] Status server tests: request parsing, one request per connection, 1 s timeout, 4 concurrent connections, the JSON schema of [contracts/cli.md](./contracts/cli.md) with `null` for unknown values and no secrets, in `internal/agent/status/server_test.go`
-- [ ] T080 [P] [US4] `FuzzStatusRequest` in `internal/agent/status/fuzz_test.go`
-- [ ] T081 [P] [US4] Diag bundle tests: `{"cmd":"diag"}` returns status, effective configuration, version, kernel and capability information and the last 100 log lines; no secret (enrollment token, HEP passwords, key material) appears in the output, in `internal/agent/status/diag_test.go`
-- [ ] T082 [P] [US4] Human view tests in English and Spanish (catalog keys, values with their caps, no judgment words) in `internal/agent/status/view_test.go`
-- [ ] T083 [US4] Integration test with three users: root, a group member, and another user who gets exit code 6 and AZ-1051, in `internal/agent/integration_status_test.go` (build tag `integration`)
+- [X] T079 [P] [US4] Status server tests: request parsing, one request per connection, 1 s timeout, 4 concurrent connections, the JSON schema of [contracts/cli.md](./contracts/cli.md) with `null` for unknown values and no secrets, in `internal/agent/status/server_test.go`
+- [X] T080 [P] [US4] `FuzzStatusRequest` in `internal/agent/status/fuzz_test.go`
+- [X] T081 [P] [US4] Diag bundle tests: `{"cmd":"diag"}` returns status, effective configuration, version, kernel and capability information and the last 100 log lines; no secret (enrollment token, HEP passwords, key material) appears in the output, in `internal/agent/status/diag_test.go`
+- [X] T082 [P] [US4] Human view tests in English and Spanish (catalog keys, values with their caps, no judgment words) in `internal/agent/status/view_test.go`
+- [X] T083 [US4] Integration test with three users: root, a group member, and another user who gets exit code 6 and AZ-1051, in `internal/agent/integration_status_test.go` (build tag `integration`)
 
 ### Implementation for User Story 4
 
-- [ ] T084 [US4] Implement the status snapshot taken from the pipeline, transport, clock, instructions, HEP outputs and metrics, in `internal/agent/status/snapshot.go`
-- [ ] T085 [US4] Implement the Unix socket server with mode 0660, group `status.group` and the `SO_PEERCRED` check, in `internal/agent/status/server_linux.go`
-- [ ] T086 [US4] Implement the client, the human view through the catalogs, `--json`, and exit codes 5 and 6, in `internal/agent/status/client.go`, `internal/agent/status/view.go` and `internal/cli/agent.go`
-- [ ] T087 [US4] Implement the `diag` request and `aztarn agent status --diag`: configuration with secrets removed, version, kernel and capability information, and the last 100 log lines from a bounded in-memory buffer fed by the rate-limited log handler, in `internal/agent/status/diag.go`, `internal/agent/ratelog/ring.go` and `internal/cli/agent.go`
+- [X] T084 [US4] Implement the status snapshot taken from the pipeline, transport, clock, instructions, HEP outputs and metrics, in `internal/agent/status/snapshot.go`
+- [X] T085 [US4] Implement the Unix socket server with mode 0660, group `status.group` and the `SO_PEERCRED` check, in `internal/agent/status/server_linux.go`
+- [X] T086 [US4] Implement the client, the human view through the catalogs, `--json`, and exit codes 5 and 6, in `internal/agent/status/client.go`, `internal/agent/status/view.go` and `internal/cli/agent.go`
+- [X] T087 [US4] Implement the `diag` request and `aztarn agent status --diag`: configuration with secrets removed, version, kernel and capability information, and the last 100 log lines from a bounded in-memory buffer fed by the rate-limited log handler, in `internal/agent/status/diag.go`, `internal/agent/ratelog/ring.go` and `internal/cli/agent.go`
 
 **Checkpoint**: Local status works for the right users and is refused for everyone else.
 

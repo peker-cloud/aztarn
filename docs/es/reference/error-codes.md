@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: 83f1cd6e0f3cc87bd44a60e3fc1fe25a36fb1f84aa61e0aee5dea42941fc0826
+source_sha256: 25f12e08daab670a4cf465ff29016ed13bda88b424eb4d3e029fe31ff7540812
 ---
 
 # Códigos de error
@@ -37,6 +37,7 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1042` | … cambió pero solo se aplica después de reiniciar | La clave está marcada como restart; la recarga mantuvo el valor anterior. | Reinicie el agente para aplicar el valor nuevo. |
 | `AZ-1050` | el socket de estado … no está disponible | El agente no se está ejecutando, o usa otra ruta de socket. | Revise `systemctl status aztarn-agent` y status.socket en la configuración. |
 | `AZ-1051` | permiso denegado en el socket de estado … | Solo root y los miembros del grupo del servicio pueden leer el estado del agente. | Ejecute el comando como root, o agregue su usuario al grupo de status.group. |
+| `AZ-1052` | solicitud de estado mal formada | El socket de estado acepta una línea de JSON: {"v":1,"cmd":"status"} o {"v":1,"cmd":"diag"}, de 4 KiB como máximo. | Use aztarn agent status, o envíe una de las dos solicitudes seguida de un salto de línea. |
 | `AZ-1060` | el reloj del equipo no está sincronizado | El kernel informa que el reloj no está sincronizado, por lo que las marcas de tiempo pueden desviarse respecto de otros nodos. El colector corrige con el desfase medido. | Revise el servicio de hora del equipo, por ejemplo `chronyc tracking` o `timedatectl`. |
 | `AZ-1061` | el reloj del equipo saltó … | El reloj de pared saltó. Las marcas de tiempo antes y después del salto no son comparables. | Revise la configuración del servicio de hora; el ajuste gradual evita los saltos. |
 | `AZ-2100` | argumentos no válidos para … | Falta una opción o un argumento, o tiene un formato incorrecto. Ejecute el comando con -h para ver sus opciones. | Ejecute el comando con -h y compare las opciones y argumentos que pasó. |

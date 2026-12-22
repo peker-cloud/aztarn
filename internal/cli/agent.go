@@ -4,16 +4,13 @@
 package cli
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"net"
 	"os"
 	"strings"
-	"syscall"
-	"time"
+
+	"github.com/peker-cloud/aztarn/internal/agent/status"
 
 	"github.com/peker-cloud/aztarn/internal/agent/config"
 	"github.com/peker-cloud/aztarn/internal/errcode"
@@ -177,9 +174,9 @@ func runAgentStatus(ctx context.Context, env *Env, args []string) int {
 	if *diag {
 		cmd = "diag"
 	}
-	line, err := queryStatus(ctx, *socket, cmd)
+	line, err := status.Query(ctx, *socket, cmd)
 	switch {
-	case errors.Is(err, syscall.EACCES) || errors.Is(err, os.ErrPermission):
+	case errors.Is(err, status.ErrDenied):
 		return Fail(env, errcode.Wrap(errcode.AgentStatusDenied, err, *socket), AgentExitDenied)
 	case err != nil:
 		return Fail(env, errcode.Wrap(errcode.AgentStatusUnavailable, err, *socket), AgentExitNotRunning)
@@ -189,27 +186,4 @@ func runAgentStatus(ctx context.Context, env *Env, args []string) int {
 		return ExitOK
 	}
 	return printStatus(env, line)
-}
-
-// queryStatus sends one request to the status socket and returns the
-// response line (contracts/cli.md, status socket).
-func queryStatus(ctx context.Context, path, cmd string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
-	var d net.Dialer
-	conn, err := d.DialContext(ctx, "unix", path)
-	if err != nil {
-		return nil, err
-	}
-	defer conn.Close()
-	deadline, _ := ctx.Deadline()
-	conn.SetDeadline(deadline)
-	if _, err := fmt.Fprintf(conn, "{\"v\":1,\"cmd\":%q}\n", cmd); err != nil {
-		return nil, err
-	}
-	line, err := bufio.NewReaderSize(conn, 1<<20).ReadBytes('\n')
-	if err != nil && !(errors.Is(err, io.EOF) && len(line) > 0) {
-		return nil, err
-	}
-	return []byte(strings.TrimSpace(string(line))), nil
 }

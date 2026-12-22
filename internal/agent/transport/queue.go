@@ -20,6 +20,7 @@ type Entry struct {
 	Encoded []byte // a marshaled BatchEnvelope
 	Counts  batch.Counts
 	Drops   []*agentv1.DropRecord // the batch's own drop records
+	At      int64                 // when the batch was closed, ns since the Unix epoch
 	Sent    bool
 }
 
@@ -142,6 +143,16 @@ func (q *Queue) Resume(from uint64) {
 	for _, e := range q.entries {
 		e.Sent = false
 	}
+}
+
+// Oldest returns when the oldest batch in the queue was closed.
+func (q *Queue) Oldest() (int64, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if len(q.entries) == 0 {
+		return 0, false
+	}
+	return q.entries[0].At, true
 }
 
 // InFlight returns the number of batches sent and not yet acknowledged.

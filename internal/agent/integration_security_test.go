@@ -43,6 +43,14 @@ func TestMain(m *testing.M) {
 		}()
 		os.Exit(cli.Main(ctx, &cli.Env{Stdout: os.Stdout, Stderr: os.Stderr, Loc: i18n.For("en")}, []string{"agent", "run", "--config", path}))
 	}
+	if sock := os.Getenv(statusClientEnv); sock != "" {
+		// A status client run as another user (integration_status_test.go).
+		args := []string{"agent", "status", "--socket", sock}
+		if os.Getenv(statusClientJSON) != "" {
+			args = append(args, "--json")
+		}
+		os.Exit(cli.Main(context.Background(), &cli.Env{Stdout: os.Stdout, Stderr: os.Stderr, Loc: i18n.For("en")}, args))
+	}
 	// A fresh network namespace starts with lo down.
 	exec.Command("ip", "link", "set", "lo", "up").Run()
 	os.Exit(m.Run())

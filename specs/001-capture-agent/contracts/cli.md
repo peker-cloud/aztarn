@@ -47,6 +47,12 @@ Response (one line of JSON):
 
 Table entries are `[used, cap]`. Fields that are unknown are `null`, never 0. Secrets never appear.
 
+- `connection.offered_versions` (a list of numbers) appears only while the agent is idle after AZ-1021, with the versions it offered (FR-020).
+- `hep[].state` is `configured` until the HEP outputs of User Story 5 report their connection state.
+- A bad request (not JSON, not `v` 1, unknown `cmd`, over 4 KiB) gets `{"v":1,"error":"AZ-1052"}`. A peer that is neither UID 0 nor in `status.group` gets `{"v":1,"error":"AZ-1051"}`; the client exits with code 6. The request is read (bounded, with the 1 s timeout) before the peer is checked, so a refused client receives the answer rather than a reset. A fifth concurrent connection is closed without an answer.
+
+`diag` response (one line of JSON): `{"v":1, "version", "status": <the status object>, "config": <the effective configuration with the file's keys; enrollment.token and HEP passwords replaced by "(redacted)">, "kernel": "<uname release>", "capabilities": {"uid", "gid", "cap_inh", "cap_prm", "cap_eff", "cap_bnd", "cap_amb", "no_new_privs"} (from /proc/self/status), "logs": [<the last 100 JSON log lines actually written, after rate limiting, oldest first>]}`. Key files are never read for it.
+
 ## Error codes (agent block AZ-1001 – AZ-1099)
 
 | Code | Meaning |
@@ -71,6 +77,7 @@ Table entries are `[used, cap]`. Fields that are unknown are `null`, never 0. Se
 | AZ-1042 | Changed key needs a restart; ignored on reload |
 | AZ-1050 | Status socket not available |
 | AZ-1051 | Status socket permission denied |
+| AZ-1052 | Malformed status request |
 | AZ-1060 | Host clock not synchronized |
 | AZ-1061 | Host clock step detected |
 

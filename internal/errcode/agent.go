@@ -41,6 +41,7 @@ var (
 	// Status socket
 	AgentStatusUnavailable = Register(1, 1050)
 	AgentStatusDenied      = Register(1, 1051)
+	AgentStatusBadRequest  = Register(1, 1052)
 
 	// Clock
 	AgentClockUnsync = Register(1, 1060)

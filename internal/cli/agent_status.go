@@ -3,12 +3,21 @@
 
 package cli
 
-import "fmt"
+import (
+	"encoding/json"
+	"fmt"
 
-// printStatus renders the status response for people. The full view
-// comes with the status socket of user story 1; until then the response
-// is printed as received.
+	"github.com/peker-cloud/aztarn/internal/agent/status"
+	"github.com/peker-cloud/aztarn/internal/errcode"
+)
+
+// printStatus prints the human view of a status response in the user's
+// language.
 func printStatus(env *Env, line []byte) int {
-	fmt.Fprintln(env.Stdout, string(line))
+	var s status.Snapshot
+	if err := json.Unmarshal(line, &s); err != nil {
+		return Fail(env, errcode.Wrap(errcode.AgentStatusUnavailable, err, "status"), AgentExitNotRunning)
+	}
+	fmt.Fprint(env.Stdout, status.Render(env.Loc, &s))
 	return ExitOK
 }

@@ -183,6 +183,7 @@ type Runtime struct {
 	reload   chan *config.Config
 	policy   atomic.Pointer[instr.Config]
 	state    atomic.Pointer[string]
+	status   statusState
 }
 
 // NewRuntime builds the pipeline and queue.
@@ -209,6 +210,7 @@ func NewRuntime(cfg *config.Config, d Deps, agentID, bootID string) (*Runtime, e
 		reload:  make(chan *config.Config, 1),
 	}
 	r.failover = transport.NewFailover(cfg.Collector.Addresses)
+	r.status.started = d.Now()
 	pol := instr.FromConfig(cfg)
 	r.policy.Store(&pol)
 	r.setState(StateEnrolled)
@@ -354,6 +356,7 @@ loop:
 		}
 		now := r.deps.Now()
 		r.pipe.Tick(now.UnixNano())
+		r.publishUsage(now)
 		if r.pipe.FullLength().Due(now) {
 			r.attachFilter()
 		}
@@ -387,7 +390,19 @@ loop:
 }
 
 func (r *Runtime) reader(ctx context.Context, src Source, out chan<- taggedBlock) {
+	// Kernel ring drops are read here: the ring's statistics belong to
+	// this goroutine.
+	drops := r.deps.Registry.Counter("kernel_drops_total", src.Name())
+	var seen uint64
+	var statsAt time.Time
 	for ctx.Err() == nil {
+		if now := time.Now(); now.Sub(statsAt) >= time.Second {
+			statsAt = now
+			if k := src.Stats().KernelDrops; k > seen {
+				drops.Add(k - seen)
+				seen = k
+			}
+		}
 		b, err := src.Wait(ctx)
 		if err != nil {
 			if ctx.Err() == nil {
@@ -533,11 +548,15 @@ func (r *Runtime) clock(ctx context.Context) {
 		}
 		wall, mono := time.Now(), r.mono()
 		r.mu.Lock()
-		_, step := r.steps.Observe(wall.UnixNano(), mono)
+		st, step := r.steps.Observe(wall.UnixNano(), mono)
 		r.mu.Unlock()
 		if step {
 			r.deps.Registry.Counter("clock_steps_total").Inc()
+			r.status.mu.Lock()
+			r.status.lastStep = &st
+			r.status.mu.Unlock()
 		}
+		r.sampleSelf(wall)
 		if wall.Sub(last) >= StatusInterval {
 			last = wall
 			read()
