@@ -1,6 +1,6 @@
 # Contract: Storage, Backup and Standalone Commands
 
-Output for people goes through the en and es catalogs; JSON names are stable. All commands accept `--config F`.
+Output for people goes through the en and es catalogs; JSON names are stable. All commands accept `--config F`. `storage check`, `storage maintain`, `storage rehydrate`, `backup` and `restore` also accept `--maintenance-dsn-file F` (mode 0600), which replaces `storage.postgres.maintenance.*`; the connection string itself is never an argument.
 
 | Command | Who | Does | Exit |
 |---|---|---|---|
@@ -9,8 +9,8 @@ Output for people goes through the en and es catalogs; JSON names are stable. Al
 | `aztarn storage check [--json]` | Root or service user | Connects with each role; versions, rights, disk limits | 0; 1; 2 |
 | `aztarn storage days [--json]` | Root or service user | Days per type: state, rows, size, archive | 0; 1 |
 | `aztarn storage call UUID [--json]` | Root or service user | One stored call, as summary and ladder text | 0; 8 not found; 1 |
-| `aztarn storage maintain` | Maintenance credential | One maintenance run | 0; 1 a step failed; 10 already running |
-| `aztarn storage rehydrate DAY [--types T,…] [--ttl D]` | Root or service user | Loads an archived day | 0; 1; 8 not archived; 9 audit; 11 no space |
+| `aztarn storage maintain` | Maintenance credential | One maintenance run; with SQLite only while the service is stopped | 0; 1 a step failed; 10 already running, or the SQLite service is running |
+| `aztarn storage rehydrate DAY [--types T,…] [--ttl D]` | Root or service user | Loads an archived day, also while the service runs | 0; 1; 8 not archived; 9 audit; 11 no space |
 | `aztarn backup --out F [--with-calls] [--with-secrets] [--recipient KEY \| --passphrase-file F]` | Root or service user | Writes a backup; `--out -` for a pipe | 0; 1 |
 | `aztarn restore --in F [--identity-file F \| --passphrase-file F] [--replace] [--verify-only]` | Root | Restores with the collector stopped | 0; 1; 9 audit; 12 target not empty; 13 damaged file or wrong key |
 

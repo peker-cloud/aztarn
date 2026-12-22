@@ -65,6 +65,9 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
   | reader | SELECT | reads (004, 005) |
   | maintenance | owns the schemas | migrations, days, archive reads, rehydration, restore |
 
+  - On `ops.storage_day` the writer may read, insert and update only the columns `min_start` and `max_start`. It cannot change the state of a day: a writer that could mark a day as archived could make maintenance drop it.
+  - Checked against PostgreSQL 17: INSERT alone is enough for COPY and for `ON CONFLICT DO NOTHING` without a conflict target; naming the target would need SELECT, so R-04 never names it. The stored size can be read without rights on the tables.
+  - The maintenance credential comes from the configuration, or from `--maintenance-dsn-file` of the commands that need it (`storage check`, `maintain`, `rehydrate`, `backup`, `restore`). When it is kept out of the service, the option is the only place that names it, and the service cannot read that file.
   - Migrations grant rights to the configured role names. Creating the roles is a documented SQL script, run by the installer in 011.
   - Tables are created by class (`call data`, `operational`, `append-only`), and the class decides the grants. The role test reads every table from the catalog and tries what its class forbids, so a table added by a later feature is covered without a new test.
   - A TCP host that is not a loopback address needs `sslmode=verify-full`, unless `storage.postgres.allow_insecure_tls` is true.
@@ -84,8 +87,10 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 
 - **Decision**: One function, `maintain.Run`, does in order: migrate, prepare the coming days (7), drop expired days, drop expired rehydrated days, freeze complete days, archive complete days.
   - In the service: at start (before listeners open: migrate, prepare, drop), every 10 minutes for prepare and drop when there is something due, and at `storage.maintenance.at` (03:30, local time) for freeze and archive. A reload that shortens a retention triggers drops at once.
-  - Without the maintenance credential: `aztarn storage maintain`, one run, for a timer. The service then only watches `storage_day` and records AZ-1216 when the work is overdue.
+  - Without the maintenance credential in the service: `aztarn storage maintain --maintenance-dsn-file F`, one run, for a timer that runs as another user. The service then only watches `storage_day` and records AZ-1216 when the work is overdue.
   - Dropping: `DETACH PARTITION … CONCURRENTLY`, then `DROP TABLE`, with a lock timeout of 2 s and retries, so a long read never blocks writes. An interrupted detach is finalized by the next run.
+  - A day is dropped by retention only when it has expired **and** is complete (R-02). With a retention of 1 day, a day expires at its end plus 24 h and is complete about an hour later, because a call may last 24 h. Early dropping never touches a day that is not complete either.
+  - With SQLite the service always does this work itself; `aztarn storage maintain` runs only while the service is stopped, and otherwise ends with exit code 10.
   - Every step can be repeated: the state of a day in `storage_day` changes only after the step succeeded.
 - **Alternatives considered**: `pg_cron`, `pg_partman` (extensions). Dropping without detach (needs a lock that stops writes).
 
@@ -110,7 +115,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
   - `tools/dicttrain` builds one with `github.com/klauspost/compress/dict`, only from `internal/synth` traffic, 64 KiB, from a fixed seed. A test checks that no golden or captured text is in it.
   - Decoding is limited: 64 MiB output, and an unknown dictionary or schema gives "unreadable" with the version (AZ-1220).
 - **Rationale**: Most calls are short, and a short text compresses poorly without a dictionary. The library is already a dependency.
-- **To measure**: the size of a typical call with and without the dictionary, before the format is fixed. If it saves less than 15 %, the dictionary stays out of the first release of the format; the version number keeps the door open.
+- **To measure**: the size of a typical call with and without the dictionary, before the format is fixed. The result is documented; the dictionary is used whatever it saves, because FR-003 and the constitution require it. The measurement serves to choose its size and training set.
 - **Alternatives considered**: Training on each installation (blocks would be unreadable elsewhere, and the dictionary would contain customer data).
 
 ## R-12. Summary fields (FR-002)
@@ -141,7 +146,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 ## R-15. Reads (FR-028, FR-029)
 
 - **Decision**: `ReadCall(ref)` takes the call UUID and, when known, its day. Without the day it looks in the primary key of each stored day, at most one probe per day. Lists are ordered by `(start, uuid)` with that pair as the cursor and at most 1,000 rows. Every read has a server-side timeout (`storage.read_timeout`, 5 s). PostgreSQL reads use a pool of 4 connections.
-- The result state is `found`, `detail_expired`, `detail_unreadable` or `not_found`, plus `rehydrated` and `archived`.
+- The result state is `found`, `detail_expired`, `detail_unreadable`, `detail_too_large` or `not_found`, plus `rehydrated` and `archived`. A block over 16 MiB is not stored: its detail row is written with an absent block, so a reader can tell this case from an expired day.
 - 003 adds no search language and no HTTP endpoint (004). For verification and support it adds `aztarn storage call UUID [--json]`, limited to root and the service user.
 
 ## R-16. Archive files (FR-017, FR-018)
@@ -168,6 +173,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 
 - **Decision**: `aztarn storage rehydrate DAY [--types …] [--ttl D]` runs in its own process, so its memory and time are not the collector's. It reads the manifest with the read credentials, checks free space for the size it states, downloads and verifies every file, loads the rows into standalone tables, and attaches them only after all checks passed.
   - A rehydrated day replaces an expired one. If rows of that day are still stored, only the missing types are loaded.
+  - With SQLite it works beside the running service: it writes new day files under a temporary name, renames them after every check, and registers the day in `ops.db` in one short transaction. It does not need the lock of the writer, because it never touches a file that the service writes.
   - `storage_day` marks it as `rehydrated` with its expiry; maintenance drops it like any other day and never archives it again.
 - **Alternatives considered**: Inside the collector (a day of 2.4 million calls would compete with ingest on 2 CPUs).
 
@@ -175,7 +181,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 
 - **Decision**: Built into the binary, as proposed in the plan draft.
   - One file: a tar stream compressed with zstd, with `manifest.json` last (versions, schema, parts with rows and SHA-256). Contents: the configuration file, the state directory, the operational tables, and with `--with-calls` the call data.
-  - **PostgreSQL**: `COPY … TO STDOUT` in text format inside one read-only `REPEATABLE READ` transaction, so everything is from the same moment. **SQLite**: `VACUUM INTO`, one file at a time.
+  - **PostgreSQL**: `COPY … TO STDOUT` in text format inside one read-only `REPEATABLE READ` transaction, so everything is from the same moment. **SQLite**: also one moment for all files. The backup takes the write lock of `ops.db`, where every batch begins and ends. If the batch journal is not empty, it releases the lock and tries again, because the writer needs the lock to finish its batch. With an empty journal it opens a read transaction on every file that can still change, and releases the lock (milliseconds). It then copies each file with SQLite's backup interface inside that transaction. Complete days do not change and are copied one after another. The backup holds the maintenance lock, so no day is dropped meanwhile. (`VACUUM INTO` does not work inside a transaction; the backup interface was checked to keep the snapshot while rows are added.)
   - **Encryption**: optional, with `filippo.io/age` (BSD-3-Clause; adds 0.3 MiB and `golang.org/x/crypto`). A passphrase from a file or a prompt, or a public key, so the host that makes the backup cannot read it.
   - **Restore** reads the whole file once and verifies it before it changes anything, needs a stopped collector (the writer lock), creates the schema at the backup's version, loads, and then migrates.
   - Files a backup refers to but does not contain, such as `hep.*.key_file`, credential files and TLS keys outside the state directory, are listed in the output. `--with-secrets` includes them.
@@ -203,6 +209,8 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
   - The `storage` suite runs one set of contract tests over both backends. PostgreSQL comes from the harness of 012 (a DSN, local binaries or a container).
   - Crash tests kill a child process at named points. Clock tests use the fake clock. Fuzz targets: detail block, archive manifest, Parquet input to rehydration, backup header.
   - Benchmark profiles: `storage-size` (bytes per call), `storage-open` (p95), `storage-retention` (drop time), `storage-outage` (5 minutes without the database), and `collector-sustain` with `BENCH_SINK=postgres`.
+- **Budgets**: SC-001, SC-003, SC-004 and SC-008 get entries in `bench/budgets.yaml`, measured by their profiles, so a regression fails the benchmark.
+- **Estimate for SC-004** (50 calls per second, 8 KB per call): 0.4 MB/s of data and 0.4 MB/s of write-ahead log. Index pages come on top: numbers and addresses arrive in random order, and PostgreSQL writes each touched page whole after a checkpoint, once in the log and once in the table. Late in a full day that is about 12,000 pages per index and eight indexes, or about 770 MB twice per checkpoint. The estimate is therefore at most 6 MB/s with the default `checkpoint_timeout` of 5 minutes and 2 MB/s with 30 minutes, which the tuning page recommends. The budget is 6 MB/s; T032 replaces the estimate by the measured numbers in the documentation.
 - **Data set size**: 30 days at 2.4 million calls per day is 72 million calls, about 500 GB at 8 KB. The development machine measures 30 days of 100,000 calls each and one full day of 2.4 million; opening a call reads by primary key in one day, so its cost depends on the size of a day and on the cache, not on the number of days. The full data set is left for the reference hardware and stays reported as not done until then.
 - **State of this machine**: the storage suite uses the pinned PostgreSQL image through Docker, from Windows and from WSL. Without Docker it needs local binaries; [quickstart.md](./quickstart.md#prerequisites) has the commands.
 

@@ -8,7 +8,7 @@ New keys of the collector configuration (002 rules: one file, `AZTARN_COLLECTOR_
 | `storage.read_timeout` | `5s` | sighup | 100 ms to 60 s |
 | `storage.postgres.writer.dsn_env` / `.dsn_file` | – | restart | Secret, required for `postgres` |
 | `storage.postgres.reader.dsn_env` / `.dsn_file` | – | restart | Secret, required for `postgres` |
-| `storage.postgres.maintenance.dsn_env` / `.dsn_file` | – | restart | Secret; without it, schedule `aztarn storage maintain` |
+| `storage.postgres.maintenance.dsn_env` / `.dsn_file` | – | restart | Secret; leave both keys out to keep it away from the service, and schedule `aztarn storage maintain --maintenance-dsn-file F`. A named variable or file that is missing is refused |
 | `storage.postgres.roles.writer`, `.reader` | `aztarn_writer`, `aztarn_reader` | restart | Role names that migrations grant rights to |
 | `storage.postgres.reader_connections` | 4 | restart | 1 to 32 |
 | `storage.postgres.async_commit` | true | sighup | False: every batch waits for the disk |
@@ -27,7 +27,7 @@ New keys of the collector configuration (002 rules: one file, `AZTARN_COLLECTOR_
 | `storage.retention.audit` | `365d` | sighup | Used by the audit log of 008 |
 | `storage.retention.rehydrated` | `7d` | sighup | Default of `rehydrate --ttl` |
 | `storage.non_invite_tx.max_per_day` | 1000000 | sighup | |
-| `storage.maintenance.at` | `03:30` | sighup | Local time; freeze and archive |
+| `storage.maintenance.at` | `03:30` | sighup | Local time; freeze and archive. This is also the schedule of the archive (FR-017) |
 | `storage.maintenance.prepare_days` | 7 | sighup | 2 to 30 |
 | `storage.archive.enabled` | false | sighup | |
 | `storage.archive.endpoint`, `.region`, `.bucket`, `.prefix` | empty | sighup | HTTPS unless the endpoint is a loopback address |

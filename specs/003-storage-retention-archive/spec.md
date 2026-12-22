@@ -175,12 +175,12 @@ Numbers FR-001 to FR-024 are stable, because other specifications refer to them;
 **Reading**
 
 - **FR-028**: The storage layer MUST let callers read a call by its internal ID with its detail and late additions, list summary rows within a time range with a limit and a cursor, and read aggregates within a time range. Every read MUST have a time limit and a maximum result size. The search language and the API belong to 004.
-- **FR-029**: Reading a call MUST distinguish: found, summary only (detail expired), summary only (detail unreadable, with its version), and not found. Rehydrated calls MUST be marked as such.
+- **FR-029**: Reading a call MUST distinguish: found, summary only (detail expired), summary only (detail unreadable, with its version), summary only (detail not stored because it was over the size limit), and not found. Rehydrated calls MUST be marked as such.
 
 **Retention**
 
 - **FR-013**: Retention MUST be configurable per data type. Defaults: summary rows 30 days, detail blocks 15 days, per-minute aggregates 13 months, non-INVITE aggregates 7 days, non-INVITE transactions stored in full 3 days, audit log 12 months, rehydrated archive days 7 days. On-demand captures and exports (010) use the same mechanism when they exist. A detail retention longer than the row retention MUST be refused.
-- **FR-014**: Retention MUST be applied by dropping whole partitions (or deleting whole SQLite files), never by row deletes. Each dropped day MUST be recorded in the log with its data type, day and size.
+- **FR-014**: Retention MUST be applied by dropping whole partitions (or deleting whole SQLite files), never by row deletes. Each dropped day MUST be recorded in the log with its data type, day and size. A day MUST NOT be dropped by retention before it is complete (FR-010), even when its retention has ended.
 - **FR-015**: Archive-before-drop MUST be on by default when the archive is enabled, and configurable. While it is on, a partition of a data type selected for the archive MUST NOT be dropped until its upload is confirmed, even after its retention. The status view MUST show the days kept for this reason. When it is off, a day dropped without a confirmed upload MUST be recorded as an event.
 
 **Standalone**
@@ -205,7 +205,7 @@ Numbers FR-001 to FR-024 are stable, because other specifications refer to them;
 - **FR-032**: The connection to a database on another host MUST be encrypted and verify the server by default; an operator who disables this MUST do so explicitly.
 - **FR-033**: Rehydration, restore and reloads that change a retention MUST leave a record in the collector's audit files. If the record cannot be written, the action MUST NOT take place.
 - **FR-034**: Only one collector MUST write to a database at a time; a second one MUST refuse to start with an explanation.
-- **FR-037**: An operator MUST be able to leave the maintenance credential out of the running service. A separate command, meant to be scheduled, then does all maintenance work (migrations, preparing, freezing and dropping days, archive jobs that depend on them). In this setup the service MUST refuse to start while migrations are pending, and MUST record an event when the maintenance work is overdue: fewer than 2 days prepared, or an expired day still present after 48 hours that is not waiting for the archive (FR-015). Early dropping (FR-035) then happens only when the command runs.
+- **FR-037**: An operator MUST be able to leave the maintenance credential out of the running service. A separate command, meant to be scheduled, then does all maintenance work (migrations, preparing, freezing and dropping days, archive jobs that depend on them). That command MUST receive the credential on its own, without the service's configuration naming it. In this setup the service MUST refuse to start while migrations are pending, and MUST record an event when the maintenance work is overdue: fewer than 2 days prepared, or an expired day still present after 48 hours that is not waiting for the archive (FR-015). Early dropping (FR-035) then happens only when the command runs.
 - **FR-036**: The collector MUST refuse to start when its storage cannot be reached or used, before it accepts agents or HEP, with a stable error code, the reason and an exit status that lets the service manager retry. The delivered service definitions MUST keep retrying without a limit of attempts. When the storage becomes unreachable while running, the collector MUST keep running (User Story 1, scenario 5).
 
 ### Key Entities

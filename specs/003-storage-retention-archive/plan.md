@@ -28,7 +28,7 @@ Decisions are in [research.md](./research.md) (R-01 to R-24).
 - New: `github.com/parquet-go/parquet-go` (archive files) and `filippo.io/age` (optional backup encryption). Licenses in R-24.
 - No S3 library: six operations on the standard library (R-17).
 
-**Storage**: PostgreSQL 14 or newer without extensions; SQLite in WAL mode, one file per day and data family; optional S3-compatible bucket. Enrolled nodes, tokens, the internal CA and the collector's audit files stay in the state directory (spec Clarifications).
+**Storage**: PostgreSQL 14 or newer without extensions; SQLite in WAL mode, one file per day and data type (constitution 1.0.3); optional S3-compatible bucket. Enrolled nodes, tokens, the internal CA and the collector's audit files stay in the state directory (spec Clarifications).
 
 **Testing**: The `storage` suite of 012 runs one set of contract tests over both backends, with crash, role, migration, clock and archive tests; golden calls read back from storage; fuzz targets for every format read from outside; benchmark profiles (R-23).
 
@@ -78,6 +78,8 @@ No item is left as NEEDS CLARIFICATION. The two open points of the plan draft ar
 
 **Gate result (pre-research)**: PASS. No exception needed.
 
+**Gate result (after `/speckit-analyze`)**: PASS. The wording "one database file per day" of the Technology Constraints contradicted retention per data type; constitution PATCH 1.0.3 (2026-12-22) settles it. The dictionary of R-11 is always used, as the same table requires.
+
 **Gate result (post-design)**: PASS. Two costs are recorded under Complexity Tracking; neither breaks a principle.
 
 ## Project Structure
@@ -117,6 +119,7 @@ internal/
 │   ├── archive/                 # Parquet rows, manifest, archive and rehydrate jobs
 │   ├── s3/                      # client: SigV4, multipart
 │   └── backup/                  # backup and restore
+├── ladder/                      # text ladder of a call, shared by `storage call` and the golden runner
 ├── testkit/s3/                  # in-process S3 server: signatures, write-only credentials, failures
 ├── cli/storage.go, backup.go, standalone.go
 └── collector/
@@ -137,6 +140,8 @@ docs/{en,es}/
 ├── administration/archive.md            # new: bucket, rights, layout, external engines, rehydration
 ├── operations/backup-and-restore.md, database-tuning.md, capacity.md (sizing with measured numbers)
 ├── operations/storage-troubleshooting.md  # new
+├── operations/upgrade.md                # database migrations (the rest belongs to 011)
+├── security/threat-model.md, audit-log.md # database roles; new audit actions
 └── testing/prerequisites.md             # S3 variables
 ```
 

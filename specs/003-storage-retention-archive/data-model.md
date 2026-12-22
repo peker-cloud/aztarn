@@ -54,7 +54,7 @@ A text over its limit is cut at a character boundary; the detail block keeps the
 
 ## Call detail block
 
-Table `calls.call_detail`: `day`, `call_uuid`, `schema` (int), `dict_id` (int, 0 = none), `block` (bytes ≤ 16 MiB, zstd of `call.v1.CallDetail`). Primary key `(day, call_uuid)`. Written in the same transaction as its row.
+Table `calls.call_detail`: `day`, `call_uuid`, `schema` (int), `dict_id` (int, 0 = none), `block` (bytes ≤ 16 MiB, zstd of `call.v1.CallDetail`; absent when it was over that limit). Primary key `(day, call_uuid)`. Written in the same transaction as its row.
 
 ## Late addition
 
@@ -70,7 +70,7 @@ Table `calls.non_invite_tx`: `day`, `tx_uuid`, `start_at`, `end_at` (null withou
 
 ## Storage day
 
-Table `ops.storage_day`, one row per data type and day. Written by maintenance, except the start range, which the writer extends.
+Table `ops.storage_day`, one row per data type and day. Written by maintenance, except `min_start` and `max_start`, the only columns the writer may update.
 
 | Field | Type | Rule |
 |---|---|---|
@@ -90,7 +90,7 @@ prepared ──(first day reached)──> open ──(complete)──> complete 
    any stored state ──(retention, early drop)──> dropped ──(rehydrate)──> rehydrated ──(expiry)──> dropped
 ```
 
-- `open` and `complete` are computed from the clock and not stored.
+- `open` and `complete` are computed from the clock and not stored. A live day that is not complete is never dropped.
 - With the archive on and archive-before-drop, only `archived` may go to `dropped` for the selected types.
 - `dropped` rows stay as history for 13 months, so a reader can tell "expired" from "never stored" and whether the archive has the day.
 
@@ -127,7 +127,7 @@ A tar file, optionally encrypted. Entries in [contracts/backup-format.md](./cont
 | Stored data | 10 % free, or a maximum size | `storage.disk.*` | Writes pause (AZ-1210) or the oldest day is dropped |
 | Days per type | retention | `storage.retention.*` | Drop |
 | Days prepared ahead | 7 | `storage.maintenance.prepare_days` | – |
-| Detail block, compressed / decoded | 16 MiB / 64 MiB | fixed | Stored without detail and counted / unreadable (AZ-1220) |
+| Detail block, compressed / decoded | 16 MiB / 64 MiB | fixed | Stored with an absent block, read as `detail_too_large`, and counted / unreadable (AZ-1220) |
 | Rows per list | 1,000 | fixed | Cursor |
 | Read time | 5 s | `storage.read_timeout` | Error |
 | Reader connections | 4 | `storage.postgres.reader_connections` | Wait until the read timeout |

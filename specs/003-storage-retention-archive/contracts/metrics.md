@@ -20,4 +20,4 @@ Prometheus text, on the endpoint of 002. `type` is one of the storage day types.
 | `collector_archive_pending_age_seconds` | gauge | – | Age of the oldest complete day that is not archived; absent with the archive off |
 | `collector_archive_bytes_total` | counter | – | Uploaded |
 
-New reasons of `collector_drops_total`: `detail_too_large`, `non_invite_tx_day_cap`, `non_invite_tx_cap`.
+New reasons of `collector_drops_total`: `detail_too_large` (the call's row is stored), `non_invite_tx_day_cap`, `non_invite_tx_cap`.

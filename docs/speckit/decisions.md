@@ -88,3 +88,11 @@ Short records of the main decisions behind the constitution and specifications. 
 - **Specifications reviewed**: 012 (vendored Mermaid renderer, hooks), 005 (web UI JavaScript, unchanged), 011 (hooks and release tooling, unchanged).
 - **Revisit if**: A pure Go Mermaid renderer becomes available; the vendored asset can then be removed.
 
+## D17. SQLite files per day and data type (constitution 1.0.3)
+
+- **Decision**: Standalone mode uses one SQLite file per day and data type, instead of one file per day for everything.
+- **Why**: Retention differs per data type (detail 15 days, rows 30 days by default) and is applied by deleting whole files, never rows (Principle V). With a single file per day, detail could not expire before its row. The earlier wording contradicted both rules.
+- **Trade-off**: SQLite does not commit several files atomically in WAL mode, so each batch goes through a journal (spec 003 R-13) and is written twice.
+- **Specifications reviewed**: 003 (already one file per day per data family; plan updated), 011 and 012 (unchanged).
+- **Revisit if**: SQLite commits several WAL files atomically.
+

@@ -30,7 +30,7 @@ Expected: the same test names pass for `postgres` and `sqlite`; every golden cal
 make test SUITES=storage RUN='Roles|Migrat'
 ```
 
-Expected: the writer cannot read, change or drop call data; the reader cannot write; migrations work with populated days and after an interruption.
+Expected: the writer cannot read, change or drop call data, nor change the state of a day; the reader cannot write; migrations work with populated days and after an interruption.
 
 ## 3. Idempotency and outages (SC-008)
 

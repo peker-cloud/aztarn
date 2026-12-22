@@ -26,7 +26,7 @@ type CallRange struct { From, To time.Time; After *Cursor; Limit int } // Limit 
 type Cursor struct { Start time.Time; UUID writeq.UUID }
 
 type StoredCall struct {
-	State      State // found, detail_expired, detail_unreadable, not_found
+	State      State // found, detail_expired, detail_unreadable, detail_too_large, not_found
 	Row        CallRow
 	Detail     *callv1.CallDetail // nil unless found
 	Additions  []*callv1.LateAddition
@@ -47,7 +47,8 @@ type StoredCall struct {
 5. A row whose detail day was dropped reads as `detail_expired`, never as `not_found`.
 6. Dropping a day removes exactly that type and day.
 7. A read that exceeds its time limit ends with an error and leaves the connection usable.
-8. `ErrPaused` is returned while the limit is reached, and nothing is stored.
+8. A call whose block is over the limit is stored with its row, and reads as `detail_too_large`.
+9. `ErrPaused` is returned while the limit is reached, and nothing is stored.
 
 ## Errors
 
