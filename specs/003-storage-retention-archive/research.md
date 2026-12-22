@@ -204,7 +204,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
   - Crash tests kill a child process at named points. Clock tests use the fake clock. Fuzz targets: detail block, archive manifest, Parquet input to rehydration, backup header.
   - Benchmark profiles: `storage-size` (bytes per call), `storage-open` (p95), `storage-retention` (drop time), `storage-outage` (5 minutes without the database), and `collector-sustain` with `BENCH_SINK=postgres`.
 - **Data set size**: 30 days at 2.4 million calls per day is 72 million calls, about 500 GB at 8 KB. The development machine measures 30 days of 100,000 calls each and one full day of 2.4 million; opening a call reads by primary key in one day, so its cost depends on the size of a day and on the cache, not on the number of days. The full data set is left for the reference hardware and stays reported as not done until then.
-- **State of this machine**: WSL has no PostgreSQL and Docker Desktop is stopped. The storage suite needs one of them; [quickstart.md](./quickstart.md#prerequisites) has the commands.
+- **State of this machine**: the storage suite uses the pinned PostgreSQL image through Docker, from Windows and from WSL. Without Docker it needs local binaries; [quickstart.md](./quickstart.md#prerequisites) has the commands.
 
 ## R-24. Dependencies and licenses (Principle XII)
 
