@@ -19,6 +19,10 @@ type Policy struct {
 	// is off. With BeforeDrop their days stay until that is confirmed.
 	Archive    map[DayType]bool
 	BeforeDrop bool
+	// EarlyMinDays allows dropping days before their retention while the
+	// disk limit is reached, and is how many of the newest stay; 0 never
+	// does it (FR-035).
+	EarlyMinDays int
 }
 
 // TypeDay names one data type of one day.
@@ -159,4 +163,38 @@ func DropDelay(days []Day, p Policy, now time.Time) time.Duration {
 		}
 	}
 	return most
+}
+
+// earlyTypes are the data that fills a disk. Counts per minute are small
+// and kept for long: dropping them would free nothing.
+var earlyTypes = []DayType{TypeDetail, TypeCall, TypeNonInviteTx}
+
+// EarlyDrop returns the day to drop next while the disk limit is reached:
+// the oldest one, detail before rows, but none of the newest EarlyMinDays
+// that are stored, none that can still receive records and none that waits
+// for the archive.
+func EarlyDrop(days []Day, p Policy, now time.Time) (DropStep, bool) {
+	if p.EarlyMinDays <= 0 {
+		return DropStep{}, false
+	}
+	var stored []Date
+	var can []DropStep
+	for _, d := range days {
+		if d.State == DayDropped || d.Origin == OriginRehydrated || d.Day > DateOf(now) || !slices.Contains(earlyTypes, d.Type) {
+			continue
+		}
+		if !slices.Contains(stored, d.Day) {
+			stored = append(stored, d.Day)
+		}
+		missing := p.Archive[d.Type] && d.State != DayArchived
+		if p.Rule.Complete(d.Day, now) && !(missing && p.BeforeDrop) {
+			can = append(can, DropStep{TypeDay: TypeDay{d.Type, d.Day}, Reason: DropEarly, Unarchived: missing})
+		}
+	}
+	if len(stored) <= p.EarlyMinDays || len(can) == 0 {
+		return DropStep{}, false
+	}
+	slices.Sort(stored)
+	first := slices.MinFunc(can, func(a, b DropStep) int { return dropOrder(a.TypeDay, b.TypeDay) })
+	return first, first.Day < stored[len(stored)-p.EarlyMinDays]
 }

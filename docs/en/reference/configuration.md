@@ -156,7 +156,7 @@ Every configuration key, generated from the configuration structs. Every key can
 | `storage.archive.object_tags` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_OBJECT_TAGS` | map | - | `SIGHUP` | Tags set on every object, at most 10, for the lifecycle rules of the bucket. |
 | `storage.archive.spool_dir` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_SPOOL_DIR` | string | - | `SIGHUP` | Directory for upload parts; without it they are kept in memory. |
 | `storage.archive.spool_max_bytes` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_SPOOL_MAX_BYTES` | size | `1GiB` | `SIGHUP` | Most space used in spool_dir. |
-| `non_invite.store_full` | `AZTARN_COLLECTOR_NON_INVITE_STORE_FULL` | bool | `false` | `SIGHUP` | Store non-INVITE transactions in full instead of counting them. Accepted, but without effect until the storage feature is available. |
+| `non_invite.store_full` | `AZTARN_COLLECTOR_NON_INVITE_STORE_FULL` | bool | `false` | `SIGHUP` | Store non-INVITE transactions in full, besides counting them. Only for HEP sources: agents send counts. |
 | `writeq.max_bytes` | `AZTARN_COLLECTOR_WRITEQ_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Memory for closed calls waiting to be written. |
 | `writeq.batch` | `AZTARN_COLLECTOR_WRITEQ_BATCH` | integer | `500` | `SIGHUP` | Records per write to the storage sink. |
 | `live.max_subscribers` | `AZTARN_COLLECTOR_LIVE_MAX_SUBSCRIBERS` | integer | `256` | `SIGHUP` | Maximum live event subscribers. |

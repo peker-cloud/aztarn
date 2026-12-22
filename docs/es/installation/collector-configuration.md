@@ -2,7 +2,7 @@
 title: Configuración del colector
 section: 4
 status: complete
-source_sha256: b17076267f896124cf2543efeafb9729da2be1333581e5bb3730e38356e5c5ff
+source_sha256: 5176c1679426f97f967a810c99fbfdb65a127323492d0d5c3d045df9a86f15b3
 ---
 
 # Configuración del colector
@@ -96,7 +96,7 @@ WantedBy=multi-user.target
 - **Timeouts**: `timeouts.*` cierran llamadas; vea [Cómo funciona el colector](../overview/collector.md#ensamblado).
 - **Límites**: `limits.*` y los tamaños de cola se describen en [Límites del colector](../operations/collector-limits.md).
 - **Relojes**: `clock.offset_threshold` y `clock.step_threshold` definen cuándo se registra un evento. No cambian cómo se corrigen los tiempos.
-- **SIP fuera de llamadas**: `non_invite.store_full` se acepta, pero no tiene efecto hasta que exista el almacenamiento. Estos mensajes se cuentan por minuto.
+- **SIP fuera de llamadas**: estos mensajes se cuentan por minuto. Con `non_invite.store_full`, las solicitudes de fuentes HEP también se guardan completas con sus respuestas, hasta `storage.non_invite_tx.max_per_day`. Los agentes envían estas solicitudes solo como cantidades.
 
 ## Recargar
 

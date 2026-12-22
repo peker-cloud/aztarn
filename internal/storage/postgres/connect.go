@@ -43,8 +43,11 @@ type Options struct {
 	ReaderConnections      int
 	ReadTimeout            func() time.Duration
 	AsyncCommit            func() bool
-	Clock                  clock.Clock
-	Metrics                *metrics.Registry
+	// Paused reports that the disk limit is reached: Write then stores
+	// nothing and returns storage.ErrPaused.
+	Paused  func() bool
+	Clock   clock.Clock
+	Metrics *metrics.Registry
 
 	// dial replaces the network connection in tests.
 	dial func(ctx context.Context, network, addr string) (net.Conn, error)
@@ -84,6 +87,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.AsyncCommit == nil {
 		o.AsyncCommit = func() bool { return true }
+	}
+	if o.Paused == nil {
+		o.Paused = func() bool { return false }
 	}
 	if o.Clock == nil {
 		o.Clock = clock.Real()

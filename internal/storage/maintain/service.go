@@ -102,7 +102,11 @@ func (s *Service) Check(ctx context.Context, daily bool) {
 		return
 	}
 	plan := storage.MakePlan(days, s.Policy(), s.Clock.Now())
-	if s.Open != nil && (daily || len(plan.Prepare)+len(plan.Drop) > 0) {
+	early := false
+	if s.Disk != nil && s.Disk.Paused() {
+		_, early = storage.EarlyDrop(days, s.Policy(), s.Clock.Now())
+	}
+	if s.Open != nil && (daily || early || len(plan.Prepare)+len(plan.Drop) > 0) {
 		if err := s.work(ctx, daily); err != nil {
 			s.Events(StepFailed("maintain", storage.TypeDay{}, err))
 		}

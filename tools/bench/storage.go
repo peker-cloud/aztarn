@@ -46,11 +46,15 @@ import (
 // storage-retention applies the retention to a day of
 // dataset.calls_target_day calls.
 //
+// storage-outage takes the database away while calls close, and counts
+// the calls that are missing or repeated afterwards.
+//
 // storage-open fills dataset.days days and opens calls chosen at random.
 //
 // AZTARN_BENCH_STORAGE_CALLS sets the calls of the fullest day, for
 // machines without the space for the data set of the profile.
 func init() {
+	RegisterSystem(SystemBench{Name: "storage-outage", Named: true, Budgets: []string{"storage.missing_calls", "storage.repeated_calls"}, Run: runStorageOutage})
 	RegisterSystem(SystemBench{Name: "storage-size", Named: true, Budgets: []string{"storage.call_size", "storage.bytes_per_call"}, Run: runStorageSize})
 	RegisterSystem(SystemBench{Name: "storage-retention", Named: true, Budgets: []string{"storage.drop_day", "storage.deleted_rows"}, Run: runStorageRetention})
 	RegisterSystem(SystemBench{Name: "storage-open", Named: true, Budgets: []string{"call.open_p95"}, Run: runStorageOpen})

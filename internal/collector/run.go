@@ -33,6 +33,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
+	"github.com/peker-cloud/aztarn/internal/collector/noninvite"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/pki"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
@@ -85,11 +86,15 @@ type Runtime struct {
 	// replace it with Queue.SetSink.
 	Sink        *writeq.MemSink
 	store       *postgres.Store
-	maintenance *maintain.Service // nil with storage.backend memory
-	Queue       *writeq.Queue
-	Closer      *closer.Closer
-	Aggregates  *aggregate.Aggregator
-	lateLimits  *closer.LateLimits
+	maintenance *maintain.Service  // nil with storage.backend memory
+	disk        *storage.DiskGuard // likewise
+	// volume measures the volume of a path; tests replace it.
+	volume       func(path string) (storage.Volume, error)
+	transactions []*noninvite.Tracker // one per shard
+	Queue        *writeq.Queue
+	Closer       *closer.Closer
+	Aggregates   *aggregate.Aggregator
+	lateLimits   *closer.LateLimits
 
 	cfg     atomic.Pointer[config.Config]
 	level   *slog.LevelVar
@@ -119,7 +124,7 @@ func LogLevel(s string) slog.Level {
 // New builds the runtime without starting anything: logs, metrics, events,
 // node registry and state store (AZ-1101 when the directory is not usable).
 func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*Runtime, error) {
-	rt := &Runtime{Clock: clk, Metrics: metrics.New(), Nodes: nodes.New(), path: path, level: new(slog.LevelVar), started: make(chan struct{})}
+	rt := &Runtime{Clock: clk, Metrics: metrics.New(), Nodes: nodes.New(), path: path, level: new(slog.LevelVar), started: make(chan struct{}), volume: storage.FreeSpace}
 	rt.level.Set(LogLevel(cfg.Log.Level))
 	rt.LogRing = ratelog.NewRing(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: rt.level}))
 	rt.Log = slog.New(ratelog.New(rt.LogRing, clk))
@@ -162,11 +167,15 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	rt.lateLimits = closer.NewLateLimits(cfg.Assembly.LateWindow.D(), cfg.Limits.LateIndex, cfg.Assembly.Shards)
 	rt.Index = live.NewIndex(cfg.Assembly.Shards)
 	rt.Hub = live.NewHub(cfg.Live.MaxSubscribers, cfg.Live.Ring, rt.Index, rt.Metrics, clk.Now)
+	quota := noninvite.NewQuota(func() int { return rt.Config().Storage.NonInviteTx.MaxPerDay }, clk)
 	for i := range cfg.Assembly.Shards {
+		tx := noninvite.New(func() bool { return rt.Config().NonInvite.StoreFull }, quota, rt.transaction, clk, rt.Metrics)
+		rt.transactions = append(rt.transactions, tx)
 		rt.Shards = append(rt.Shards, assembly.NewShard(i, AssemblyConfig(cfg), assembly.Deps{
 			Clock: clk, Corrector: rt.Corrector, Flows: rt.Router.Flows(), Index: rt.Index, Hub: rt.Hub, Metrics: rt.Metrics,
-			Late: rt.Closer.NewLate(rt.lateLimits, rt.Metrics), Closed: rt.closed, NonInvite: rt.Aggregates.Item,
-			Evicted: rt.Aggregates.Call, Dropped: rt.Aggregates.Dropped, Events: rt.Events.Add,
+			Late: rt.Closer.NewLate(rt.lateLimits, rt.Metrics), Closed: rt.closed,
+			NonInvite: func(it ingest.Item) { rt.Aggregates.Item(it); tx.Item(it) },
+			Evicted:   rt.Aggregates.Call, Dropped: rt.Aggregates.Dropped, Events: rt.Events.Add,
 		}))
 	}
 	rt.Shard = assemblyShard
@@ -192,6 +201,11 @@ const MemSinkRecords = 10000
 func (rt *Runtime) closed(c *assembly.Call) {
 	rt.Closer.Closed(c)
 	rt.Aggregates.Call(c)
+}
+
+// transaction queues the record of an ended non-INVITE transaction.
+func (rt *Runtime) transaction(t *noninvite.Transaction) {
+	rt.Closer.Transaction(t, rt.Clock.Now(), rt.Corrector.Correct)
 }
 
 // loadNodes fills the registry with the enrolled agents of the store.
@@ -310,6 +324,7 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	defer maintenance.Wait()
 	if rt.maintenance != nil {
 		maintenance.Go(func() { rt.maintenance.Loop(ctx) })
+		maintenance.Go(func() { rt.disk.Loop(ctx) })
 	}
 	agentsDone := make(chan struct{})
 	go func() {
@@ -368,6 +383,9 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 			// counted as dropped.
 			rt.Router.Close()
 			shards.Wait()
+			for _, tx := range rt.transactions {
+				tx.Flush()
+			}
 			stopAggregates()
 			flush.Wait()
 			stopWriter()
@@ -426,6 +444,9 @@ func (rt *Runtime) gauges(ctx context.Context) {
 		case now := <-t.C():
 			for i := range rt.Router.Shards() {
 				rt.Metrics.Gauge("collector_shard_inbox_items", strconv.Itoa(i)).Set(float64(rt.Router.InboxLen(i)))
+			}
+			for _, tx := range rt.transactions {
+				tx.Expire(now)
 			}
 			rt.Nodes.Sweep(now)
 			rt.hepClocks()

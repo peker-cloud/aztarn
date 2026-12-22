@@ -98,6 +98,12 @@ func RenderStatus(loc i18n.Localizer, s *Status) string {
 		if st.Bytes != nil {
 			line("status.storage_size", *st.Bytes>>20, st.Days[storage.TypeCall], st.Days[storage.TypeDetail])
 		}
+		if st.FreePct != nil {
+			line("status.storage_free", *st.FreePct, st.MinFreePct)
+		}
+		if st.MaxBytes > 0 {
+			line("status.storage_max", st.MaxBytes>>20)
+		}
 		if st.PreparedUntil != "" {
 			line("status.storage_prepared", st.PreparedUntil)
 		}

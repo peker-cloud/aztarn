@@ -4,7 +4,7 @@ title: Referencia de configuración
 section: 5
 status: complete
 generated: docgen:config
-source_sha256: 57f6f3544187ad33db369ac4746c14eb57f11f9a2063508c340e727d8e25a584
+source_sha256: 20716983256b00d7ebc64a04a950a8c902070460d1847889bc3b341a47f64b6c
 ---
 
 # Referencia de configuración
@@ -157,7 +157,7 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `storage.archive.object_tags` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_OBJECT_TAGS` | map | - | `SIGHUP` | Etiquetas que se ponen en cada objeto, como máximo 10, para las reglas de ciclo de vida del bucket. |
 | `storage.archive.spool_dir` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_SPOOL_DIR` | string | - | `SIGHUP` | Directorio para las partes de la subida; sin él se guardan en memoria. |
 | `storage.archive.spool_max_bytes` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_SPOOL_MAX_BYTES` | size | `1GiB` | `SIGHUP` | Espacio máximo usado en spool_dir. |
-| `non_invite.store_full` | `AZTARN_COLLECTOR_NON_INVITE_STORE_FULL` | bool | `false` | `SIGHUP` | Guardar completas las transacciones que no son INVITE en lugar de contarlas. Se acepta, pero no tiene efecto hasta que exista el almacenamiento. |
+| `non_invite.store_full` | `AZTARN_COLLECTOR_NON_INVITE_STORE_FULL` | bool | `false` | `SIGHUP` | Guardar completas las transacciones que no son INVITE, además de contarlas. Solo para fuentes HEP: los agentes envían cantidades. |
 | `writeq.max_bytes` | `AZTARN_COLLECTOR_WRITEQ_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Memoria para llamadas cerradas en espera de escritura. |
 | `writeq.batch` | `AZTARN_COLLECTOR_WRITEQ_BATCH` | integer | `500` | `SIGHUP` | Registros por escritura en el destino de almacenamiento. |
 | `live.max_subscribers` | `AZTARN_COLLECTOR_LIVE_MAX_SUBSCRIBERS` | integer | `256` | `SIGHUP` | Máximo de suscriptores de eventos en vivo. |

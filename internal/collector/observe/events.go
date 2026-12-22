@@ -31,13 +31,15 @@ const (
 	EventDaysNotPrepared    EventType = "storage_days_not_prepared"   // AZ-1211
 	EventStorageStepFailed  EventType = "storage_step_failed"         // AZ-1212
 	EventDropUnarchived     EventType = "storage_dropped_unarchived"  // AZ-1215
+	EventStoragePaused      EventType = "storage_paused"              // AZ-1210
+	EventEarlyDrop          EventType = "storage_early_drop"          // AZ-1214
 	EventMaintenanceOverdue EventType = "storage_maintenance_overdue" // AZ-1216
 )
 
 // EventTypes lists every type.
 var EventTypes = []EventType{
 	EventClockOffset, EventClockStep, EventWriteQueueFull, EventCapReached, EventNodeReplaced, EventSinkFailing,
-	EventDaysNotPrepared, EventStorageStepFailed, EventDropUnarchived, EventMaintenanceOverdue,
+	EventDaysNotPrepared, EventStorageStepFailed, EventDropUnarchived, EventMaintenanceOverdue, EventStoragePaused, EventEarlyDrop,
 }
 
 // Code returns the error code of the type.
@@ -59,6 +61,10 @@ func (t EventType) Code() errcode.Code {
 		return errcode.StorageStepFailed
 	case EventDropUnarchived:
 		return errcode.StorageDropUnarchived
+	case EventStoragePaused:
+		return errcode.StoragePaused
+	case EventEarlyDrop:
+		return errcode.StorageEarlyDrop
 	case EventMaintenanceOverdue:
 		return errcode.StorageMaintenanceOverdue
 	}
@@ -82,7 +88,7 @@ type Event struct {
 	Subject   string    `json:"subject"`
 	Value     float64   `json:"value"`
 	Threshold float64   `json:"threshold"`
-	Unit      string    `json:"unit,omitempty"` // ms, bytes, items, days, hours
+	Unit      string    `json:"unit,omitempty"` // ms, bytes, items, days, hours, percent
 	// Reason is a short fixed name of why, when the type has several.
 	Reason string    `json:"reason,omitempty"`
 	At     time.Time `json:"at"`

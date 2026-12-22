@@ -445,3 +445,76 @@ func TestNextAt(t *testing.T) {
 		t.Error("25:00 accepted")
 	}
 }
+
+// With early dropping, the oldest days go one at a time until the limit is
+// no longer reached; each one is an event.
+//
+// Requirements: 003/FR-035, 003/FR-012
+func TestEarlyDropping(t *testing.T) {
+	x := newFixture(true)
+	x.policy.Retention = nil // nothing expires
+	for ago := range 8 {
+		x.add(ago, storage.DayTypes...)
+	}
+	oldest := storage.DateOf(start).Add(-7)
+	paused := []bool{}
+	size := func() (n int64) {
+		x.fake.mu.Lock()
+		defer x.fake.mu.Unlock()
+		for _, d := range x.days {
+			if d.State != storage.DayDropped && d.Type == storage.TypeDetail && d.Day <= storage.DateOf(start) {
+				n += 100
+			}
+		}
+		return n
+	}
+	x.Disk = &storage.DiskGuard{
+		Limits: func() storage.DiskLimits { return storage.DiskLimits{MaxBytes: 700} },
+		Stored: func(context.Context) (int64, error) { return size(), nil },
+		Clock:  x.clk, Log: x.Log, Metrics: x.Metrics, Events: x.Events, Changed: func(p bool) { paused = append(paused, p) },
+	}
+	x.Disk.Check(t.Context())
+	x.codes()
+	x.Check(t.Context(), false)
+	if l := x.take(); index(l, "drop") >= 0 || !x.Disk.Paused() {
+		t.Errorf("early dropping is off: %v", l)
+	}
+	x.policy.EarlyMinDays = 3
+	x.Check(t.Context(), false)
+	// 800 bytes, limit 700: at 600 after two details writes resume. The
+	// rows of the oldest day go before the next detail.
+	var drops []string
+	for _, s := range x.take() {
+		if strings.HasPrefix(s, "drop") {
+			drops = append(drops, s)
+		}
+	}
+	want := []string{"drop detail " + oldest.String(), "drop call " + oldest.String(), "drop non_invite_tx " + oldest.String(), "drop detail " + oldest.Add(1).String()}
+	if !slices.Equal(drops, want) || x.Disk.Paused() || !slices.Equal(paused, []bool{true, false}) {
+		t.Errorf("dropped %v, paused %v", drops, paused)
+	}
+	if len(x.events) != 4 || x.events[0].Type.Code().ID() != "AZ-1214" || x.events[0].Subject != "detail "+oldest.String() || x.events[0].Value != 800 || x.events[0].Threshold != 700 || x.events[3].Value != 700 {
+		t.Errorf("events %+v", x.events)
+	}
+	x.codes()
+	// Never below the minimum, and a drop that fails ends the run.
+	x.Disk.Limits = func() storage.DiskLimits { return storage.DiskLimits{MaxBytes: 1} }
+	x.fail["drop call "+oldest.Add(1).String()] = errors.New("lock timeout")
+	x.Disk.Check(t.Context())
+	x.codes()
+	x.Check(t.Context(), false)
+	if c := x.codes(); !slices.Equal(c, []string{"AZ-1212"}) {
+		t.Errorf("after a failed drop: events %v", c)
+	}
+	clear(x.fail)
+	x.Check(t.Context(), false)
+	if n := size(); n != 300 || !x.Disk.Paused() {
+		t.Errorf("%d bytes stay, paused %v", n, x.Disk.Paused())
+	}
+	x.take()
+	n := x.opened
+	x.Check(t.Context(), false)
+	if x.opened != n {
+		t.Error("connected without a day to drop")
+	}
+}

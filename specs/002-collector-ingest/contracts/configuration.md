@@ -34,7 +34,7 @@ File: `/etc/aztarn/collector.yaml` (`--config` to change). Every key can be over
 | `hep.tls.cert_file`, `hep.tls.key_file` | empty | restart | |
 | `hep.queue` | 65536 | restart | |
 | `hep.sources` | empty | sighup | Each key from `key_env` (read at start; a new value needs a restart) or `key_file` (mode 0600, read again on `SIGHUP`) |
-| `non_invite.store_full` | false | sighup | Accepted, without effect until storage (003): the call sink has no record for a non-INVITE message yet |
+| `non_invite.store_full` | false | sighup | Since 003, stores the transactions of HEP sources in full (003 FR-026) |
 | `writeq.max_bytes` | `256MiB` | sighup | |
 | `writeq.batch` | 500 | sighup | |
 | `live.max_subscribers` | 256 | sighup | |

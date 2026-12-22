@@ -104,6 +104,9 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
   SQLite uses its data directory by default. Free space is measured every 10 s and stored size every 60 s. Below the limit, `Write` returns `ErrPaused`; writing resumes at the threshold plus one percentage point, or 1 % below the maximum size.
   - The write queue treats `ErrPaused` as a pause, not as a sink failure: it reports AZ-1210 and not AZ-1160.
   - With early dropping on, the maintainer first drops the oldest day, detail before rows, down to `storage.disk.early_drop_min_days` (3).
+  - Early dropping takes detail, rows and full non-INVITE transactions, not the counts per minute: they are small, and dropping months of them would free nothing. The minimum counts the newest days that are stored. It continues until writes can resume, one day and type at a time, with a measurement after each.
+  - A measurement that fails keeps the last value for 5 minutes. When no configured limit can be measured, writes pause with the reason `not_measured`, because nothing would protect the disk. A database that does not answer is not such a case: it takes no writes either.
+  - A paused queue tries again every 5 s, and the stored size is read every 10 s while writes are paused, so writes resume within a minute (SC-009). A stop does not wait for a pause to end.
 - **Rationale**: The database cannot report the free space of its volume without a superuser or an extension. Asking the operator for one value is honest; guessing would leave the disk without protection. The installer (011) fills it in.
 - **Numbers**: at 50 calls/s and 8 KB, data grows by 0.4 MB/s, so 10 s is far below the 1 % that SC-009 allows on any real volume.
 - **Alternatives considered**: A default maximum size (either stops too early on large disks or too late on small ones).
@@ -143,6 +146,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 
 - **Decision**: With `non_invite.store_full: true`, a tracker in each shard groups a request and its responses by top Via branch, CSeq and node, and emits a `NonInviteTx` record at the final response or after 32 s. At most 10,000 open transactions per shard. After `storage.non_invite_tx.max_per_day` (1,000,000), transactions are only counted. The aggregates count every message as before, stored or not.
   - An agent sends non-INVITE requests as counts and not as messages (001). Full transactions therefore exist only for HEP sources; the documentation and the catalog text of the key say so.
+  - The Call-ID is part of the key too: old clients send no Via branch. At most 32 messages and 64 KiB are kept of one transaction and 32 MiB per shard; the other messages are only counted in it. The daily count starts again when the collector restarts.
 - **Alternatives considered**: One row per message (the reader would have to pair them).
 
 ## R-15. Reads (FR-028, FR-029)

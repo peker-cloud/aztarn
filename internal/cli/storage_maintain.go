@@ -71,6 +71,9 @@ func runStorageMaintain(ctx context.Context, env *Env, args []string) int {
 		// Every event is logged: the service's log keeps one per minute.
 		Events: func(e observe.Event) { observe.NewEventLog(log, clock.Real(), reg).Add(e) },
 	}
+	if c.Storage.Disk.EarlyDrop {
+		r.Disk = diskGuard(c, m, log, reg)
+	}
 	res, err := r.Run(ctx, m)
 	fmt.Fprint(env.Stdout, renderMaintenance(env.Loc, &res, err == nil))
 	switch {
@@ -83,6 +86,25 @@ func runStorageMaintain(ctx context.Context, env *Env, args []string) int {
 		return CollectorExitRuntime
 	}
 	return ExitOK
+}
+
+// diskGuard measures the limits for early dropping, which happens in the run
+// that has the credential (FR-037). It records no pause: the service does.
+func diskGuard(c *config.Config, m storage.Maintainer, log *slog.Logger, reg *metrics.Registry) *storage.DiskGuard {
+	g := &storage.DiskGuard{
+		Limits: func() storage.DiskLimits { return maintain.DiskLimits(c) }, Clock: clock.Real(), Log: log, Metrics: reg,
+		Stored: func(ctx context.Context) (n int64, err error) {
+			sizes, err := m.Measure(ctx)
+			for _, b := range sizes {
+				n += b
+			}
+			return n, err
+		},
+	}
+	if p := c.Storage.DiskPath(); p != "" {
+		g.Free = func() (storage.Volume, error) { return storage.FreeSpace(p) }
+	}
+	return g
 }
 
 func renderMaintenance(loc i18n.Localizer, res *maintain.Result, done bool) string {

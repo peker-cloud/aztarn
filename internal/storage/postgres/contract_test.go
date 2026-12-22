@@ -29,13 +29,14 @@ func TestContract(t *testing.T) {
 		d := newDatabase(t)
 		// The short limit is for the reads that are made slow: a busy test
 		// machine can need longer for the others.
-		var slow atomic.Bool
+		var slow, paused atomic.Bool
 		d.ReadTimeout = func() time.Duration {
 			if slow.Load() {
 				return contracttest.ReadTimeout
 			}
 			return 30 * time.Second
 		}
+		d.Paused = paused.Load
 		s := d.open(t)
 		admin := d.as(t, d.Admin)
 		return &contracttest.Backend{
@@ -59,7 +60,7 @@ func TestContract(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			Pause: func(bool) { t.Skip("the free-space limit is not implemented yet (T043)") },
+			Pause: paused.Store,
 		}
 	})
 }

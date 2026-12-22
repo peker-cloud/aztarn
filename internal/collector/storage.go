@@ -5,6 +5,7 @@ package collector
 
 import (
 	"context"
+	"math"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -29,7 +30,16 @@ func (rt *Runtime) openStorage(ctx context.Context) (func(), error) {
 		return func() {}, nil
 	}
 	o := postgres.FromConfig(rt.Config, config.HostEnv(), rt.Clock, rt.Metrics)
-	runner := maintain.Runner{Policy: func() storage.Policy { return maintain.PolicyOf(rt.Config()) }, Clock: rt.Clock, Log: rt.Log, Events: rt.Events.Add, Metrics: rt.Metrics}
+	rt.disk = &storage.DiskGuard{
+		Limits: func() storage.DiskLimits { return maintain.DiskLimits(rt.Config()) },
+		Clock:  rt.Clock, Log: rt.Log, Metrics: rt.Metrics, Events: rt.Events.Add,
+		Changed: func(bool) { rt.maintenance.Kick() },
+	}
+	if path := cfg.Storage.DiskPath(); path != "" {
+		rt.disk.Free = func() (storage.Volume, error) { return rt.volume(path) }
+	}
+	o.Paused = rt.disk.Paused
+	runner := maintain.Runner{Policy: func() storage.Policy { return maintain.PolicyOf(rt.Config()) }, Clock: rt.Clock, Log: rt.Log, Events: rt.Events.Add, Metrics: rt.Metrics, Disk: rt.disk}
 	var start postgres.StartOptions
 	var open func(context.Context) (storage.Maintainer, func(), error)
 	if m := &cfg.Storage.Postgres.Maintenance; m.DSNEnv != "" || m.DSNFile != "" {
@@ -51,6 +61,8 @@ func (rt *Runtime) openStorage(ctx context.Context) (func(), error) {
 		Runner: runner, Open: open, Days: s.Days, Measure: s.Measure,
 		At: func() string { return rt.Config().Storage.Maintenance.At },
 	})
+	rt.disk.Stored = func(ctx context.Context) (int64, error) { return total(s.Measure(ctx)) }
+	rt.disk.Check(ctx)
 	rt.Queue.SetSink(s)
 	if cfg.Storage.Archive.Enabled {
 		rt.Log.Warn("this version does not upload to the archive yet; with storage.archive.before_drop, expired days of the archived types stay stored")
@@ -59,13 +71,25 @@ func (rt *Runtime) openStorage(ctx context.Context) (func(), error) {
 	return s.Close, nil
 }
 
+func total(sizes map[storage.DayType]int64, err error) (n int64, _ error) {
+	for _, b := range sizes {
+		n += b
+	}
+	return n, err
+}
+
 // StorageStatus is the storage part of the status view (003
 // contracts/cli.md). What was not measured is absent.
 type StorageStatus struct {
 	Backend string `json:"backend"`
-	State   string `json:"state"` // ready or unavailable
+	State   string `json:"state"` // ready, paused or unavailable
 	Schema  int    `json:"schema,omitempty"`
-	Bytes   *int64 `json:"bytes,omitempty"`
+	// FreePct is the free space of storage.disk.path, next to its limit.
+	FreePct    *float64 `json:"free_pct,omitempty"`
+	MinFreePct int      `json:"min_free_pct,omitempty"`
+	Bytes      *int64   `json:"bytes,omitempty"`
+	// MaxBytes is storage.disk.max_bytes, the limit of Bytes.
+	MaxBytes int64 `json:"max_bytes,omitempty"`
 	// Days is the number of days with stored data that can be read, by
 	// type.
 	Days          map[storage.DayType]int `json:"days,omitempty"`
@@ -86,6 +110,7 @@ type MaintenanceDone struct {
 // States of the storage in the status view.
 const (
 	StorageReady       = "ready"
+	StoragePaused      = "paused"
 	StorageUnavailable = "unavailable"
 )
 
@@ -102,6 +127,15 @@ func (rt *Runtime) storageStatus(sinkReady bool) *StorageStatus {
 	}
 	s.Schema = rt.store.Schema
 	s.WaitingArchive = rt.maintenance.Waiting()
+	disk := rt.disk.State()
+	if disk.FreePct != nil {
+		s.FreePct = new(math.Round(*disk.FreePct*10) / 10)
+		s.MinFreePct = rt.Config().Storage.Disk.MinFreePct
+	}
+	s.MaxBytes = int64(rt.Config().Storage.Disk.MaxBytes)
+	if sinkReady && disk.Paused {
+		s.State = StoragePaused
+	}
 	if !sinkReady {
 		return s
 	}
@@ -132,11 +166,7 @@ func (rt *Runtime) storageStatus(sinkReady bool) *StorageStatus {
 			s.LastMaintenance.Result = storage.JobFailed
 		}
 	}
-	if sizes, err := rt.store.Measure(ctx); err == nil {
-		var n int64
-		for _, b := range sizes {
-			n += b
-		}
+	if n, err := total(rt.store.Measure(ctx)); err == nil {
 		s.Bytes = &n
 	}
 	return s

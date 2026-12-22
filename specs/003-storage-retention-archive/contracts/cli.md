@@ -25,12 +25,12 @@ Output for people goes through the en and es catalogs; JSON names are stable. Al
 
 ```json
 "storage": {"backend": "postgres", "state": "ready", "schema": 1,
-  "free_pct": 41, "min_free_pct": 10, "bytes": 81604378624,
+  "free_pct": 41.3, "min_free_pct": 10, "bytes": 81604378624,
   "days": {"call": 30, "detail": 15}, "prepared_until": "2026-12-29",
   "waiting_archive": 0, "last_maintenance": {"at": "2026-12-22T03:30:12Z", "result": "ok"}}
 ```
 
-`state` is `ready`, `paused` or `unavailable`. Readiness condition names: `sink` (unavailable) and the new `storage_paused`.
+`state` is `ready`, `paused` or `unavailable`. `free_pct` and `min_free_pct` are absent when no path is measured; `max_bytes` is present when that limit is set. Readiness condition names: `sink` (unavailable) and the new `storage_paused`.
 
 ## Error codes (block AZ-1200 – AZ-1299)
 

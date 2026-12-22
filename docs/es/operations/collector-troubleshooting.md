@@ -2,7 +2,7 @@
 title: Diagnóstico del colector
 section: 8
 status: complete
-source_sha256: ce512c9edb759eeb62c27d3300fef8d3ee7f672716860aa01e23e5b85c9b8010
+source_sha256: 764d828dfecea1f77d69c70a7076698c2fc8498a0306703e3efdbe3c0fe86831
 ---
 
 # Diagnóstico del colector
@@ -84,6 +84,7 @@ Si un host se captura dos veces, con un agente y con HEP, cuenta como dos nodos 
 - `sink`: el almacenamiento no acepta escrituras (AZ-1160). Las llamadas se siguen ensamblando y los eventos en vivo siguen llegando; las llamadas cerradas esperan en la cola de escritura.
 - `write_queue`: la cola supera `observe.ready_queue_pct`. Cuando se llena, se descartan los registros más antiguos (AZ-1161).
 - `agent_listener`: el puerto de agentes no está abierto.
+- `storage_paused`: el espacio libre de `storage.disk.path` está por debajo de `storage.disk.min_free_pct`, o los datos guardados llegaron a `storage.disk.max_bytes` (AZ-1210). Las llamadas cerradas esperan en la cola de escritura y los eventos en vivo siguen llegando. Libere espacio, o acorte una retención y recargue: la escritura se reanuda en menos de un minuto. Con `storage.disk.early_drop` se eliminan en cambio los días más antiguos, hasta `storage.disk.early_drop_min_days`, cada uno con un evento (AZ-1214). El motivo `not_measured` significa que no se puede medir ningún límite: revise que el colector vea la ruta.
 
 ## Obtener un paquete de diagnóstico
 

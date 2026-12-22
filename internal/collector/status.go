@@ -63,7 +63,8 @@ type WriteQueue struct {
 const StatusEvents = 20
 
 // failing lists what keeps the collector from being ready (/readyz): the
-// sink, the write queue above observe.ready_queue_pct, the agent listener.
+// sink, the write queue above observe.ready_queue_pct, the agent listener,
+// the disk limit.
 func (rt *Runtime) failing() []string {
 	r := observe.Readiness{
 		QueuePct: func() int { return rt.Config().Observe.ReadyQueuePct },
@@ -71,6 +72,9 @@ func (rt *Runtime) failing() []string {
 	}
 	if rt.Queue != nil {
 		r.Sink, r.QueueFill = rt.Queue.Ready, rt.Queue.Fill
+	}
+	if rt.disk != nil {
+		r.Paused = rt.disk.Paused
 	}
 	return r.Failing()
 }

@@ -95,7 +95,7 @@ WantedBy=multi-user.target
 - **Timeouts**: `timeouts.*` close calls; see [How the collector works](../overview/collector.md#assembly).
 - **Limits**: `limits.*` and the queue sizes are described in [Collector limits](../operations/collector-limits.md).
 - **Clocks**: `clock.offset_threshold` and `clock.step_threshold` set when an event is recorded. They do not change how times are corrected.
-- **SIP outside calls**: `non_invite.store_full` is accepted, but has no effect until the storage feature is available. These messages are counted per minute.
+- **SIP outside calls**: these messages are counted per minute. With `non_invite.store_full`, requests of HEP sources are also stored in full with their responses, up to `storage.non_invite_tx.max_per_day`. Agents send these requests as counts only.
 
 ## Reloading
 

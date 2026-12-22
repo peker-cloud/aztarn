@@ -47,6 +47,9 @@ func PolicyOf(cfg *config.Config) storage.Policy {
 		},
 		PrepareDays: cfg.Storage.Maintenance.PrepareDays,
 	}
+	if d := &cfg.Storage.Disk; d.EarlyDrop {
+		p.EarlyMinDays = d.EarlyDropMinDays
+	}
 	if a := &cfg.Storage.Archive; a.Enabled {
 		p.Archive, p.BeforeDrop = map[storage.DayType]bool{}, a.BeforeDrop
 		for _, t := range a.Types {
@@ -56,6 +59,12 @@ func PolicyOf(cfg *config.Config) storage.Policy {
 	return p
 }
 
+// DiskLimits returns the limits of a configuration.
+func DiskLimits(cfg *config.Config) storage.DiskLimits {
+	d := &cfg.Storage.Disk
+	return storage.DiskLimits{MinFreePct: d.MinFreePct, MaxBytes: int64(d.MaxBytes)}
+}
+
 // Runner does maintenance with a connection that has the rights for it.
 type Runner struct {
 	Policy  func() storage.Policy
@@ -63,6 +72,9 @@ type Runner struct {
 	Log     *slog.Logger
 	Events  func(observe.Event)
 	Metrics *metrics.Registry
+	// Disk measures the storage limits; nil without them. Each run measures
+	// after its drops, so that writes resume at once.
+	Disk *storage.DiskGuard
 }
 
 // Result is what one run did.
@@ -73,7 +85,8 @@ type Result struct {
 }
 
 // Run does one complete run (R-09): migrate, prepare the coming days, drop
-// what has expired, freeze complete days. A failed step does not stop the
+// what has expired, drop early when the disk limit is reached and that is
+// allowed, freeze complete days. A failed step does not stop the
 // others, except a migration or a lost connection. It returns an error
 // when no step could be tried.
 func (r *Runner) Run(ctx context.Context, m storage.Maintainer) (Result, error) {
@@ -109,6 +122,9 @@ func (r *Runner) run(ctx context.Context, m storage.Maintainer, daily bool) (Res
 			return res, nil
 		}
 	}
+	if r.early(ctx, m, &res) {
+		return res, nil
+	}
 	if !daily {
 		return res, nil
 	}
@@ -122,6 +138,34 @@ func (r *Runner) run(ctx context.Context, m storage.Maintainer, daily bool) (Res
 		r.Log.Warn("history of dropped days not trimmed", "error", err)
 	}
 	return res, nil
+}
+
+// early drops the oldest days, one at a time, while the disk limit is
+// reached and the policy allows it (FR-035). It reports whether the
+// connection was lost.
+func (r *Runner) early(ctx context.Context, m storage.Maintainer, res *Result) bool {
+	if r.Disk == nil {
+		return false
+	}
+	for {
+		s := r.Disk.Check(ctx)
+		p := r.Policy()
+		if !s.Paused || s.Reason == storage.PauseNotMeasured || p.EarlyMinDays == 0 || ctx.Err() != nil {
+			return false
+		}
+		days, err := m.Days(ctx)
+		if err != nil {
+			return errors.Is(err, storage.ErrUnavailable)
+		}
+		d, ok := storage.EarlyDrop(days, p, r.Clock.Now())
+		if !ok {
+			return false
+		}
+		if err := r.drop(ctx, m, res, d); err != nil { // reported; the next run tries again
+			return errors.Is(err, storage.ErrUnavailable)
+		}
+		r.Events(observe.Event{Type: observe.EventEarlyDrop, Subject: subject("", d.TypeDay), Value: s.Value, Threshold: s.Threshold, Unit: s.Unit, Reason: s.Reason})
+	}
 }
 
 // Start does what must happen before the collector listens: it migrates and

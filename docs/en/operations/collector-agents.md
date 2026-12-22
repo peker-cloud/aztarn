@@ -71,6 +71,7 @@ The view shows whether the collector is ready and which condition is not met, th
 | `sink` | Storage does not accept writes |
 | `write_queue` | The write queue is above `observe.ready_queue_pct` |
 | `agent_listener` | The agent port is not open |
+| `storage_paused` | The free space or the size of the stored data reached its limit, and writes are paused |
 
 The same conditions are served by `/readyz` on `observe.listen`, with 503 while one of them is not met.
 

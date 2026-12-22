@@ -148,17 +148,19 @@ Still open: SC-002 with a day of 2.4 million calls, and SC-004 late in such a da
 
 ### Tests for User Story 3
 
-- [ ] T043 [P] [US3] Decision tests in `internal/storage/disk_test.go`: threshold and resume margin of R-10, maximum size, measurement that fails, early drop order (detail before rows), minimum days, days that wait for the archive (FR-012, FR-015, FR-035)
-- [ ] T044 [P] [US3] Collector tests in `internal/collector/integration_disk_test.go`: `ErrPaused` stores nothing, readiness `storage_paused`, AZ-1210 with value and threshold and no AZ-1160, live events continue, oldest queued records dropped and counted when the queue is full, resume after a shorter retention is reloaded and within one minute (US3 scenarios 1 to 4, SC-009)
-- [ ] T045 [P] [US3] Non-INVITE transaction tests in `internal/collector/noninvite/noninvite_test.go`: request and responses joined, stored at the final response or after 32 s, 10,000 open per shard, daily limit, agents contribute counts only, aggregates unchanged when stored or not (FR-026, R-14)
+- [X] T043 [P] [US3] Decision tests in `internal/storage/disk_test.go`: threshold and resume margin of R-10, maximum size, measurement that fails, early drop order (detail before rows), minimum days, days that wait for the archive (FR-012, FR-015, FR-035)
+- [X] T044 [P] [US3] Collector tests in `internal/collector/integration_disk_test.go`: `ErrPaused` stores nothing, readiness `storage_paused`, AZ-1210 with value and threshold and no AZ-1160, live events continue, oldest queued records dropped and counted when the queue is full, resume after a shorter retention is reloaded and within one minute (US3 scenarios 1 to 4, SC-009)
+- [X] T045 [P] [US3] Non-INVITE transaction tests in `internal/collector/noninvite/noninvite_test.go`: request and responses joined, stored at the final response or after 32 s, 10,000 open per shard, daily limit, agents contribute counts only, aggregates unchanged when stored or not (FR-026, R-14)
 
 ### Implementation for User Story 3
 
-- [ ] T046 [US3] Implement measuring in `internal/storage/diskfree_{linux,windows,other}.go` and the decision in `internal/storage/disk.go` (every 10 s for free space, every 60 s for stored size) (R-10)
-- [ ] T047 [US3] Return `ErrPaused` from the writer, handle it in `internal/collector/writeq/queue.go` as a pause, and add the readiness condition, the event AZ-1210 and the status values in `internal/collector/run.go` and `status.go` (depends on T046)
-- [ ] T048 [US3] Add early dropping to `internal/storage/maintain/maintain.go`, one event AZ-1214 per dropped day with type, day, value and threshold (FR-035) (depends on T046)
-- [ ] T049 [US3] Implement the tracker in `internal/collector/noninvite/noninvite.go`, wire it to the shards and to `non_invite.store_full`, and write `data-model.md` `Non-INVITE transaction.end_at`, `Non-INVITE transaction.method`, `Non-INVITE transaction.final_status` and the messages as a block; update the en and es catalog texts of the key, which now say "HEP sources only" (R-14, FR-026)
-- [ ] T050 [US3] Add the profile `storage-outage` (5 minutes at 50 calls per second without the database) in `tools/bench/storage.go`, with the budgets of no missing and no repeated call in `bench/budgets.yaml`; run it and record the result (SC-008)
+- [X] T046 [US3] Implement measuring in `internal/storage/diskfree_{linux,windows,other}.go` and the decision in `internal/storage/disk.go` (every 10 s for free space, every 60 s for stored size) (R-10)
+- [X] T047 [US3] Return `ErrPaused` from the writer, handle it in `internal/collector/writeq/queue.go` as a pause, and add the readiness condition, the event AZ-1210 and the status values in `internal/collector/run.go` and `status.go` (depends on T046)
+- [X] T048 [US3] Add early dropping to `internal/storage/maintain/maintain.go`, one event AZ-1214 per dropped day with type, day, value and threshold (FR-035) (depends on T046)
+- [X] T049 [US3] Implement the tracker in `internal/collector/noninvite/noninvite.go`, wire it to the shards and to `non_invite.store_full`, and write `data-model.md` `Non-INVITE transaction.end_at`, `Non-INVITE transaction.method`, `Non-INVITE transaction.final_status` and the messages as a block; update the en and es catalog texts of the key, which now say "HEP sources only" (R-14, FR-026)
+- [X] T050 [US3] Add the profile `storage-outage` (5 minutes at 50 calls per second without the database) in `tools/bench/storage.go`, with the budgets of no missing and no repeated call in `bench/budgets.yaml`; run it and record the result (SC-008)
+
+**Measured on the development machine** (2026-12-22): 5 minutes without the database at 50 calls per second, 16,000 calls in all: none missing, none repeated, the write queue at most 12 % full and empty 30 s after the database was back (SC-008).
 
 **Checkpoint**: a small volume never fills. The P1 stories are complete on PostgreSQL.
 

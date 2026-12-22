@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
+	"sync/atomic"
 	"testing"
 
 	"github.com/peker-cloud/aztarn/internal/clock"
@@ -47,6 +49,12 @@ func TestFailureReason(t *testing.T) {
 				t.Fatal("written")
 			}
 		}
+		if c.reason == "paused" { // a pause is not a failure
+			if len(evs) != 0 || q.Failing() {
+				t.Errorf("paused: failing %v, events %+v", q.Failing(), evs)
+			}
+			evs = []observe.Event{{Reason: c.reason, Detail: c.err.Error()}}
+		}
 		if len(evs) != 1 || evs[0].Reason != c.reason || evs[0].Detail != c.err.Error() {
 			t.Errorf("%v: events %+v", c.err, evs)
 		}
@@ -78,5 +86,64 @@ func TestBytesPerCall(t *testing.T) {
 	}
 	if got := reg.Gauge("collector_storage_bytes_per_call").Value(); got != float64(call(1).Size()) {
 		t.Errorf("gauge %v, want %d", got, call(1).Size())
+	}
+}
+
+// pausedSink refuses writes while it is paused.
+type pausedSink struct {
+	paused atomic.Bool
+	tries  chan struct{}
+	stored chan int
+}
+
+func (s *pausedSink) Write(_ context.Context, r []Record) error {
+	if s.paused.Load() {
+		s.tries <- struct{}{}
+		return namedError("paused")
+	}
+	s.stored <- len(r)
+	return nil
+}
+func (s *pausedSink) Ready(context.Context) error { return nil }
+
+// A paused queue tries again every PauseRetry, without a growing delay, so
+// that writes resume within a minute; at a stop it does not wait.
+//
+// Requirements: 003/FR-012
+func TestPause(t *testing.T) {
+	clk := clock.NewFake(t0)
+	s := &pausedSink{tries: make(chan struct{}), stored: make(chan int)}
+	s.paused.Store(true)
+	reg := metrics.New()
+	q := New(s, Options{MaxBytes: 1 << 20, Batch: 1, Clock: clk, Metrics: reg})
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { defer close(done); q.Run(ctx) }()
+	q.Push(call(1))
+	<-s.tries
+	for i := range 8 {
+		for clk.Pending() == 0 {
+			runtime.Gosched()
+		}
+		if i == 7 {
+			s.paused.Store(false)
+		}
+		clk.Advance(PauseRetry)
+		if i < 7 {
+			<-s.tries
+		}
+	}
+	if n := <-s.stored; n != 1 || q.Failing() {
+		t.Errorf("%d records stored, failing %v", n, q.Failing())
+	}
+	cancel()
+	<-done
+
+	s = &pausedSink{tries: make(chan struct{}, 1)}
+	s.paused.Store(true)
+	q = New(s, Options{MaxBytes: 1 << 20, Batch: 1, Clock: clk, Metrics: reg})
+	q.Push(call(1))
+	if n := q.Drain(t.Context()); n != 1 {
+		t.Errorf("%d records dropped at the stop, want 1", n)
 	}
 }

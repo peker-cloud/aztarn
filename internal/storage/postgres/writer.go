@@ -118,6 +118,9 @@ func (w *Writer) Write(ctx context.Context, batch []writeq.Record) error {
 	if len(batch) == 0 {
 		return nil
 	}
+	if w.o.Paused() {
+		return storage.ErrPaused
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if err := w.ensure(ctx); err != nil {
