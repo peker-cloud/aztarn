@@ -28,6 +28,10 @@ func fixedValue(v float64) *float64 { return &v }
 // table (by its Component cell) to the budgets it sets. A new row, or a
 // new number in a row, makes the test fail until budgets.yaml and this
 // map are updated together.
+// specSource is the source of a budget set by a specification's success
+// criterion instead of the constitution, such as "spec 001 SC-005".
+var specSource = regexp.MustCompile(`^spec \d{3} SC-\d{3}$`)
+
 var constitutionRows = map[string][]rowBudget{
 	"Agent, 100 concurrent calls (~10,000 RTP packets/s)": {
 		{id: "agent.cpu", re: regexp.MustCompile(`Below (\d+)% of one CPU core on average`), scale: 1},
@@ -153,8 +157,13 @@ func TestBudgetsMatchConstitution(t *testing.T) {
 		}
 	}
 	for _, b := range budgets {
-		if !covered[b.ID] {
-			t.Errorf("bench/budgets.yaml has %s, which no constitution row sets", b.ID)
+		switch {
+		case covered[b.ID]:
+		case specSource.MatchString(b.Source):
+			// A success criterion of a specification (for example 001
+			// SC-005), not a constitution budget.
+		default:
+			t.Errorf("bench/budgets.yaml has %s, which no constitution row or specification criterion sets", b.ID)
 		}
 	}
 	if !byID["storage.bytes_per_call"].Informational {

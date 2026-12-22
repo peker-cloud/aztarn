@@ -226,19 +226,19 @@ description: "Task list for the capture agent (001)"
 
 **Purpose**: Reload, flood resilience, documentation, references and final gates.
 
-- [ ] T093 Tests for `SIGHUP` reload: `sighup` keys apply atomically, changes that affect the filter re-attach it, `restart` keys log AZ-1042, in `internal/agent/reload_test.go`
-- [ ] T094 Implement `SIGHUP` handling that passes new values to the pipeline between blocks, in `internal/agent/run.go` and `internal/agent/pipeline/reload.go`
-- [ ] T095 [P] Add the `sip-flood` profile (10,000 SIP requests/s from one source, a SIP responder, runs with and without the agent, p95 INVITE-to-provisional time compared within 5 %, agent CPU at most 2 % of a core) for SC-005, in `bench/profiles/sip-flood.yaml` and `tools/bench/agent_flood.go`
-- [ ] T096 [P] Add a `make check` rule that rejects `slog` calls in `internal/agent/pipeline`, `internal/rtp`, `internal/rtcp` and `internal/sip` (FR-030), in `tools/check/nolog.go`
-- [ ] T097 [P] Write `docs/en/agent/how-it-works.md` and `docs/es/agent/how-it-works.md`, covering the pipeline from kernel to collector and including the bounded fingerprint exception
-- [ ] T098 [P] Write `docs/en/agent/install-and-enroll.md` and `docs/es/agent/install-and-enroll.md`
-- [ ] T099 [P] Write `docs/en/agent/configuration.md` and `docs/es/agent/configuration.md`, linking the generated configuration reference
-- [ ] T100 [P] Write `docs/en/agent/limits.md` and `docs/es/agent/limits.md` from the bounds summary in data-model.md: each bound, its default and what happens when it is reached
-- [ ] T101 [P] Write `docs/en/agent/troubleshooting.md` and `docs/es/agent/troubleshooting.md`: no data, drops by reason, clock warnings (AZ-1060, AZ-1061), kernel too old (AZ-1001)
-- [ ] T102 [P] Write `docs/en/agent/hardening.md` and `docs/es/agent/hardening.md`, and `docs/en/agent/status-command.md` and `docs/es/agent/status-command.md`
-- [ ] T103 Add the agent pages to `docs/map.yaml`, then run `make docs-gen` and commit the regenerated configuration, metrics and error-code references in `docs/en/reference/` and `docs/es/reference/`
+- [X] T093 Tests for `SIGHUP` reload: `sighup` keys apply atomically, changes that affect the filter re-attach it, `restart` keys log AZ-1042, in `internal/agent/reload_test.go`
+- [X] T094 Implement `SIGHUP` handling that passes new values to the pipeline between blocks, in `internal/agent/run.go` and `internal/agent/pipeline/reload.go`
+- [X] T095 [P] Add the `sip-flood` profile (10,000 SIP requests/s from one source, a SIP responder, runs with and without the agent, p95 INVITE-to-provisional time compared within 5 %, agent CPU at most 2 % of a core) for SC-005, in `bench/profiles/sip-flood.yaml` and `tools/bench/agent_flood.go`
+- [X] T096 [P] Add a `make check` rule that rejects `slog` calls in `internal/agent/pipeline`, `internal/rtp`, `internal/rtcp` and `internal/sip` (FR-030), in `tools/check/nolog.go`
+- [X] T097 [P] Write `docs/en/overview/agent.md` and `docs/es/overview/agent.md` (the 13 sections of 012 FR-010 have no agent section), covering the pipeline from kernel to collector and including the bounded fingerprint exception
+- [X] T098 [P] Write `docs/en/installation/agent.md` and `docs/es/installation/agent.md`
+- [X] T099 [P] Write `docs/en/installation/agent-configuration.md` and `docs/es/installation/agent-configuration.md`, linking the generated configuration reference
+- [X] T100 [P] Write `docs/en/operations/agent-limits.md` and `docs/es/operations/agent-limits.md` from the bounds summary in data-model.md: each bound, its default and what happens when it is reached
+- [X] T101 [P] Write `docs/en/operations/agent-troubleshooting.md` and `docs/es/operations/agent-troubleshooting.md`: no data, drops by reason, clock warnings (AZ-1060, AZ-1061), kernel too old (AZ-1001)
+- [X] T102 [P] Write `docs/en/security/agent-hardening.md` and `docs/es/security/agent-hardening.md`, and `docs/en/operations/agent-status.md` and `docs/es/operations/agent-status.md`
+- [X] T103 Add the agent pages to `docs/map.yaml`, then run `make docs-gen` and commit the regenerated configuration, metrics and error-code references in `docs/en/reference/` and `docs/es/reference/`
 - [ ] T104 Run `make check`, `make test`, `make fuzz` (release gate time for every touched parser) and `make bench` for the `reference` and `sip-flood` profiles; commit the bench report under `bench/reports/` and update `specs/001-capture-agent/quickstart.md` only if a command or an expected value changed
-- [ ] T105 Run every section of [quickstart.md](./quickstart.md) on a Linux test host and fix any command that does not work as written
+- [X] T105 Run every section of [quickstart.md](./quickstart.md) on a Linux test host and fix any command that does not work as written
 
 ---
 

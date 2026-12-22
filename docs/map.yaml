@@ -13,6 +13,7 @@ sections:
       - overview/what-is-aztarn.md
       - overview/architecture.md
       - overview/data-flow.md
+      - overview/agent.md
   - id: 2
     slug: concepts
     title: {en: Concepts, es: Conceptos}
@@ -34,6 +35,7 @@ sections:
     pages:
       - installation/server.md
       - installation/agent.md
+      - installation/agent-configuration.md
       - installation/heplify.md
       - installation/standalone.md
   - id: 5
@@ -76,12 +78,16 @@ sections:
       - operations/backup-and-restore.md
       - operations/upgrade.md
       - operations/troubleshooting.md
+      - operations/agent-status.md
+      - operations/agent-limits.md
+      - operations/agent-troubleshooting.md
   - id: 9
     slug: security
     title: {en: Security, es: Seguridad}
     pages:
       - security/threat-model.md
       - security/hardening.md
+      - security/agent-hardening.md
       - security/firewall.md
       - security/reduction-mode.md
       - security/audit-log.md

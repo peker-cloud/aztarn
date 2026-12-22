@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# SIP flood (spec 001 SC-005): 10,000 SIP requests per second from one
+# source to a SIP responder, with test INVITEs timed to their first
+# provisional response. Runs once without the agent and once with it on
+# the reference hardware class (see reference.yaml); the p95 time with the
+# agent must stay within 5 % and the agent's CPU at or under 2 % of a core.
+schema: 1
+name: sip-flood
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+flood: {requests_per_s: 10000, invites_per_s: 20, duration_s: 120}
+systems: [agent-flood]

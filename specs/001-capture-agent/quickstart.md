@@ -22,15 +22,15 @@ Expected: every golden case in the spec's Testing Requirements passes the `sip`,
 ## 2. Packet path cost
 
 ```sh
-make bench BENCH='RTPPath|RTCPPath|SIPIndex|FilterVM'
+BENCH_PKGS='./internal/agent/pipeline ./internal/capture/filter' make bench-micro
 ```
 
-Expected: `0 allocs/op` on every path (FR-014); ns/op recorded in the report.
+Expected: `0 allocs/op` for `BenchmarkRTPPath`, `BenchmarkRTCPPath`, `BenchmarkSIPIndex` and `BenchmarkFilterVM` (FR-014); ns/op recorded in the report.
 
 ## 3. See every call with almost no cost (User Story 1, SC-001, SC-006)
 
 ```sh
-make bench PROFILE=reference TARGET=agent
+unshare -rn make bench-system
 ```
 
 The harness starts a collector stub and the agent in a network namespace, then replays the synthetic reference mix (100 concurrent calls, about 10,000 RTP packets/s) with `aztarn replay --iface`. Expected in the report: `agent.cpu < 1 %`, `agent.rss < 30 MiB`, `agent.disk_writes = 0`, `agent.net_per_call ≤ 4096 B/s`. Stub-side counters equal the replayed counters, and the p95 delay from capture to stub is at most 1.5 s.
@@ -38,10 +38,10 @@ The harness starts a collector stub and the agent in a network namespace, then r
 ## 4. No inbound surface and enrollment (User Story 2, SC-003)
 
 ```sh
-make test SUITES=integration RUN='Agent(Enroll|NoListen|Revoked|TokenReuse)'
+make test SUITES=unit,integration RUN='Enroll|NoInboundSockets|RejectedState'
 ```
 
-Expected: key and certificate files have mode 0600; the reused token gets AZ-1011; no socket of the agent appears in `/proc/net/{tcp,tcp6,udp,udp6,raw}` as listening; the revoked agent stays idle with backoff and logs AZ-1013.
+Expected: key and certificate files have mode 0600; the reused token gets AZ-1011 (`TestEnrollRefusals`); no socket of the agent appears in `/proc/net/{tcp,tcp6,udp,udp6,raw}` as listening; the revoked agent stays idle with backoff and logs AZ-1013.
 
 Manual check on a test host after enrollment:
 
@@ -67,7 +67,7 @@ aztarn agent status
 aztarn agent status --json | head -c 400
 ```
 
-Expected: root and group members get the view described in [contracts/cli.md](./contracts/cli.md); another user gets exit code 6 (AZ-1051).
+Expected: root and group members get the view described in [contracts/cli.md](./contracts/cli.md); another user gets exit code 6 (AZ-1051). The group member and other user tests switch user, so they need real root; inside `unshare -r` they are skipped with that reason.
 
 ## 7. HEP output (User Story 5)
 
@@ -80,10 +80,10 @@ Expected: the HEP decoder stub receives SIP and RTCP with correct chunks; with t
 ## 8. SIP flood (SC-005)
 
 ```sh
-make bench PROFILE=sip-flood TARGET=agent
+unshare -rn make bench-system BENCH_PROFILE=sip-flood
 ```
 
-Expected: agent CPU at most 2 % of one core; p95 INVITE-to-provisional time of test calls within 5 % of the run with the agent stopped; non-INVITE traffic appears as summary rows, and `drops`/`non_invite_overflow` are reported.
+Expected: the report in `build/bench/` shows `agent.flood_cpu` (agent CPU, at most 2 % of one core) and `agent.flood_latency` (increase of the p95 INVITE-to-100 Trying time over the run without the agent, at most 5 %). Both are measured on the reference hardware class; `AZTARN_BENCH_FLOOD_S` shortens each run for a smoke test. The flood requests appear at the collector as non-INVITE summary rows, not as forwarded messages.
 
 ## 9. Configuration
 
@@ -92,4 +92,4 @@ aztarn agent --check-config --config testdata/agent/invalid.yaml   # exit 2, key
 aztarn agent --check-config --config testdata/agent/valid.yaml     # exit 0
 ```
 
-Then send `SIGHUP` with a changed `capture.sip.ports` and confirm in status that the filter was rebuilt; a changed `limits.dialogs` logs AZ-1042.
+Then send `SIGHUP` with a changed `capture.sip.ports`: the log line `configuration reloaded` has `filter_rebuilt` true. A changed `limits.dialogs` logs AZ-1042 with the key and keeps the running value (`aztarn agent status --diag` shows it).

@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# An invalid agent configuration for quickstart section 9 (spec 001):
+# every error is listed with its key path.
+collector:
+  addresses: ["collector.example.com"]
+capture:
+  interfaces: [lo]
+  sip:
+    ports: [70000]
+  rtp:
+    port_ranges: ["20000-10000"]
+limits:
+  dialogs: 0

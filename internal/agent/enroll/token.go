@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // Token layout (agent-protocol.md, Enrollment token): base64url without
@@ -38,7 +39,12 @@ var ErrToken = errors.New("enroll: malformed token")
 
 // DecodeToken parses the token printed by the collector.
 func DecodeToken(s string) (*Token, error) {
-	b, err := base64.RawURLEncoding.DecodeString(s)
+	// The decoder skips CR and LF; a token is one canonical string, so
+	// any character outside the base64url alphabet is refused.
+	if strings.ContainsAny(s, "\r\n") {
+		return nil, ErrToken
+	}
+	b, err := base64.RawURLEncoding.Strict().DecodeString(s)
 	if err != nil {
 		return nil, ErrToken
 	}

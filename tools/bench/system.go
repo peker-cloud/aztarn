@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -23,6 +24,20 @@ type Profile struct {
 	CollectorLimits CollectorLimits `yaml:"collector_limits"`
 	Rates           Rates           `yaml:"rates"`
 	Dataset         Dataset         `yaml:"dataset"`
+	// Flood is the SIP flood load (spec 001 SC-005), for agent-flood.
+	Flood Flood `yaml:"flood"`
+	// Systems, when set, are the only system benchmarks the profile runs;
+	// otherwise every benchmark that is not Named runs.
+	Systems []string `yaml:"systems"`
+}
+
+// Flood is a SIP flood: requests per second from one source, test INVITEs
+// per second whose time to the first provisional response is compared
+// with and without the agent, and the duration of each run.
+type Flood struct {
+	RequestsPerS int `yaml:"requests_per_s"`
+	InvitesPerS  int `yaml:"invites_per_s"`
+	DurationS    int `yaml:"duration_s"`
 }
 
 // Hardware describes a machine class, never a vendor or model.
@@ -101,6 +116,8 @@ type SystemBench struct {
 	Name    string
 	Budgets []string // budget IDs it measures
 	Run     func(ctx context.Context, env *SystemEnv) ([]Measurement, error)
+	// Named benchmarks run only when the profile lists them in systems.
+	Named bool
 }
 
 var systemRegistry = map[string]SystemBench{}
@@ -120,6 +137,14 @@ func systemBenches() []SystemBench {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// selected reports whether profile p runs benchmark b.
+func selected(p *Profile, b SystemBench) bool {
+	if p == nil || len(p.Systems) == 0 {
+		return !b.Named
+	}
+	return slices.Contains(p.Systems, b.Name)
 }
 
 func reduce(m Measurement) float64 {
@@ -153,6 +178,9 @@ func RunSystem(ctx context.Context, env *SystemEnv, budgets []Budget) ([]Result,
 	measured := map[string]bool{}
 	var out []Result
 	for _, sb := range systemBenches() {
+		if !selected(env.Profile, sb) {
+			continue
+		}
 		ms, err := sb.Run(ctx, env)
 		if err != nil {
 			return nil, nil, fmt.Errorf("system benchmark %s: %w", sb.Name, err)
@@ -170,9 +198,25 @@ func RunSystem(ctx context.Context, env *SystemEnv, budgets []Budget) ([]Result,
 			measured[b.ID] = true
 		}
 	}
+	// A profile with a systems list expects only the budgets of the listed
+	// benchmarks; otherwise the constitution budgets are expected, and a
+	// specification's criteria only where a named profile measures them.
+	mine := map[string]bool{}
+	for _, sb := range systemBenches() {
+		if selected(env.Profile, sb) {
+			for _, id := range sb.Budgets {
+				mine[id] = true
+			}
+		}
+	}
+	explicit := env.Profile != nil && len(env.Profile.Systems) > 0
 	var notMeasured []string
 	for _, b := range budgets {
-		if !measured[b.ID] {
+		switch {
+		case measured[b.ID]:
+		case explicit && !mine[b.ID]:
+		case !explicit && b.Source != "" && b.Source != "constitution":
+		default:
 			notMeasured = append(notMeasured, b.ID)
 		}
 	}

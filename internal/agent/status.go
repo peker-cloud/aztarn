@@ -74,7 +74,7 @@ func (r *Runtime) sampleSelf(now time.Time) {
 // call from any goroutine.
 func (r *Runtime) Status() *status.Snapshot {
 	now := r.deps.Now()
-	cfg := r.cfg
+	cfg := r.config()
 	c := status.FromMetrics(r.deps.Registry.Snapshot())
 	s := &status.Snapshot{
 		V: status.Version, Version: r.deps.TLS.AgentVersion, BootID: r.deps.TLS.BootID,

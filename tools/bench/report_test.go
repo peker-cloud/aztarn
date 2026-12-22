@@ -97,7 +97,7 @@ func runFixture(t *testing.T, mode string, env map[string]string, micro []Result
 		}
 		var nm []string
 		for _, b := range budgets {
-			if !seen[b.ID] {
+			if !seen[b.ID] && b.Source == "constitution" { // the reference profile's budgets
 				nm = append(nm, b.ID)
 			}
 		}

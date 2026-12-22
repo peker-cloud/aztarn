@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/agent/config"
@@ -26,7 +27,7 @@ func enrollClient() *enroll.Client {
 
 // enrollCmd is `aztarn agent enroll`: one attempt, exit 4 on failure.
 func enrollCmd(ctx context.Context, env *cli.Env, cfg *config.Config, collector, token string) int {
-	tok, err := enroll.DecodeToken(token)
+	tok, err := enroll.DecodeToken(strings.TrimSpace(token))
 	if err != nil {
 		fmt.Fprintln(env.Stderr, env.Loc.T("cli.agent.enroll.bad_token"))
 		return cli.AgentExitEnroll
@@ -53,7 +54,7 @@ func EnrollUntilDone(ctx context.Context, cfg *config.Config, log *slog.Logger, 
 	if enroll.Exists(cfg.Identity.Dir) || cfg.Enrollment.Token == "" {
 		return nil
 	}
-	tok, err := enroll.DecodeToken(cfg.Enrollment.Token)
+	tok, err := enroll.DecodeToken(strings.TrimSpace(cfg.Enrollment.Token))
 	if err != nil {
 		return err
 	}

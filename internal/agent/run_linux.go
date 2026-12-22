@@ -48,7 +48,9 @@ func kernelRelease() string {
 func runLinux(ctx context.Context, env *cli.Env, cfg *config.Config, path string) int {
 	// The last lines actually logged (after rate limiting) are kept in
 	// memory for the diag bundle.
-	logRing := ratelog.NewRing(slog.NewJSONHandler(env.Stderr, nil))
+	level := new(slog.LevelVar)
+	level.Set(LogLevel(cfg.Log.Level))
+	logRing := ratelog.NewRing(slog.NewJSONHandler(env.Stderr, &slog.HandlerOptions{Level: level}))
 	log := slog.New(ratelog.New(logRing, clock.Real()))
 	if err := privs.CheckKernel(kernelRelease()); err != nil {
 		return cli.Fail(env, err, cli.AgentExitKernel)
@@ -128,7 +130,8 @@ func runLinux(ctx context.Context, env *cli.Env, cfg *config.Config, path string
 	bootID := NewBootID()
 	reg := metrics.New()
 	rt, err := NewRuntime(cfg, Deps{
-		Log: log, Registry: reg, Sources: sources, Link: link,
+		Level: level,
+		Log:   log, Registry: reg, Sources: sources, Link: link,
 		TLS: transport.Config{
 			TLS: tlsCfg, NodeID: nodeID, BootID: bootID, AgentVersion: cli.Version(),
 			Renew: renewer,

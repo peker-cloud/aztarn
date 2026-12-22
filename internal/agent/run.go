@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"reflect"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -56,9 +57,10 @@ func NewBootID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
-// Reload reads the configuration again after SIGHUP, applies the sighup
-// keys this runtime supports (limits) and logs restart keys that changed
-// (AZ-1042). It returns the configuration now in effect.
+// Reload reads the configuration again after SIGHUP. A restart key that
+// changed is logged (AZ-1042) and keeps its running value until restart;
+// the memory limit applies at once. It returns the configuration now in
+// effect, which Runtime.Reload hands to the pipeline.
 func Reload(path string, log *slog.Logger, old *config.Config) (*config.Config, error) {
 	c, err := config.Load(path)
 	if err != nil {
@@ -70,8 +72,9 @@ func Reload(path string, log *slog.Logger, old *config.Config) (*config.Config, 
 	if log != nil && old != nil {
 		oldF, newF := config.Fields(old), config.Fields(c)
 		for i := range oldF {
-			if i < len(newF) && oldF[i].Reload == "restart" && fmt.Sprint(oldF[i].Value) != fmt.Sprint(newF[i].Value) {
+			if i < len(newF) && oldF[i].Reload == "restart" && !reflect.DeepEqual(oldF[i].Value.Interface(), newF[i].Value.Interface()) {
 				log.Warn(errcode.New(errcode.AgentConfigRestart, oldF[i].Key).Error(), "key", oldF[i].Key)
+				newF[i].Value.Set(oldF[i].Value)
 			}
 		}
 	}
@@ -152,6 +155,8 @@ type Deps struct {
 	// Sink stores on-demand captures; nil until 010 provides the disk
 	// writer (captures are then enforced and counted, not stored).
 	Sink instr.CaptureSink
+	// Level is the log level, changed by log.level on SIGHUP.
+	Level *slog.LevelVar
 }
 
 // Enrollment states reported by the status socket (data-model.md Agent
@@ -164,7 +169,8 @@ const (
 
 // Runtime is a running agent.
 type Runtime struct {
-	cfg   *config.Config
+	cfgp  atomic.Pointer[config.Config] // in effect; replaced on SIGHUP
+	ids   [2]string                     // agent ID, boot ID
 	deps  Deps
 	pipe  *pipeline.Pipeline
 	queue *transport.Queue
@@ -205,12 +211,13 @@ func NewRuntime(cfg *config.Config, d Deps, agentID, bootID string) (*Runtime, e
 		return nil, err
 	}
 	r := &Runtime{
-		cfg: cfg, deps: d, pipe: p, queue: q,
+		deps: d, pipe: p, queue: q, ids: [2]string{agentID, bootID},
 		media:   transport.NewMediaQueue(int(cfg.Instructions.Live.BufferBytes)),
 		instrCh: make(chan *agentv1.Instruction, instrQueue),
 		lost:    make(chan struct{}, 1),
 		reload:  make(chan *config.Config, 1),
 	}
+	r.cfgp.Store(cfg)
 	r.failover = transport.NewFailover(cfg.Collector.Addresses)
 	r.status.started = d.Now()
 	pol := instr.FromConfig(cfg)
@@ -223,6 +230,42 @@ func NewRuntime(cfg *config.Config, d Deps, agentID, bootID string) (*Runtime, e
 	p.HEP = r.hep
 	d.Registry.Gauge("queue_max_bytes").Set(float64(cfg.Queue.MaxBytes))
 	return r, nil
+}
+
+// config returns the configuration in effect.
+func (r *Runtime) config() *config.Config { return r.cfgp.Load() }
+
+// apply hands a reloaded configuration to every part, on the pipeline
+// goroutine between blocks (T094): the pipeline values, the filter when
+// its inputs changed, the instruction policy, the queue, the collector
+// list, the HEP outputs and the log level.
+func (r *Runtime) apply(c *config.Config) {
+	old := r.cfgp.Swap(c)
+	r.pipe.Reload(PipelineConfig(c, r.ids[0], r.ids[1]))
+	rebuilt := !reflect.DeepEqual(FilterConfig(old, r.deps.Link, nil), FilterConfig(c, r.deps.Link, nil))
+	if rebuilt {
+		r.attachFilter()
+	}
+	pol := instr.FromConfig(c)
+	r.policy.Store(&pol)
+	r.pipe.Instructions().SetConfig(pol)
+	r.pipe.ResizeQueue(int(c.Queue.MaxBytes))
+	r.deps.Registry.Gauge("queue_max_bytes").Set(float64(c.Queue.MaxBytes))
+	r.failover.SetAddresses(c.Collector.Addresses)
+	r.hep.Apply(c.HEP.Destinations)
+	if r.deps.Level != nil {
+		r.deps.Level.Set(LogLevel(c.Log.Level))
+	}
+	r.deps.Log.Info("configuration reloaded", "filter_rebuilt", rebuilt)
+}
+
+// LogLevel maps log.level to a slog level (info when unknown).
+func LogLevel(s string) slog.Level {
+	var l slog.Level
+	if l.UnmarshalText([]byte(s)) != nil {
+		return slog.LevelInfo
+	}
+	return l
 }
 
 // send queues a frame on the current session; false without one.
@@ -330,7 +373,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 		r.sender(sendCtx)
 	}()
 	go r.clock(readCtx)
-	r.hep.Start(context.WithoutCancel(ctx), r.cfg.HEP.Destinations)
+	r.hep.Start(context.WithoutCancel(ctx), r.config().HEP.Destinations)
 	defer r.hep.Stop()
 
 	r.attachFilter() // the full-length set starts empty
@@ -352,13 +395,7 @@ loop:
 		case <-r.lost:
 			r.pipe.ConnectionLost()
 		case c := <-r.reload:
-			pol := instr.FromConfig(c)
-			r.policy.Store(&pol)
-			r.pipe.Instructions().SetConfig(pol)
-			r.pipe.ResizeQueue(int(c.Queue.MaxBytes))
-			r.deps.Registry.Gauge("queue_max_bytes").Set(float64(c.Queue.MaxBytes))
-			r.failover.SetAddresses(c.Collector.Addresses)
-			r.hep.Apply(c.HEP.Destinations)
+			r.apply(c)
 		case <-tick.C:
 		}
 		now := r.deps.Now()
@@ -434,7 +471,7 @@ func (r *Runtime) reader(ctx context.Context, src Source, out chan<- taggedBlock
 // replaces it on every socket. It runs on the pipeline goroutine.
 func (r *Runtime) attachFilter() {
 	full := r.pipe.FullLength()
-	prog, err := filter.Compile(FilterConfig(r.cfg, r.deps.Link, full.Endpoints()))
+	prog, err := filter.Compile(FilterConfig(r.config(), r.deps.Link, full.Endpoints()))
 	if err == nil {
 		var raw []bpf.RawInstruction
 		if raw, err = filter.Assemble(prog); err == nil {
@@ -505,7 +542,11 @@ func (r *Runtime) sessionConfig() transport.Config {
 	reg := r.deps.Registry
 	cfg := r.deps.TLS
 	cfg.Queue = r.queue
-	cfg.OffsetInterval = r.cfg.Clock.OffsetInterval.D()
+	cfg.OffsetInterval = r.config().Clock.OffsetInterval.D()
+	if sn := r.config().Collector.ServerName; cfg.TLS != nil && sn != "" && sn != cfg.TLS.ServerName {
+		cfg.TLS = cfg.TLS.Clone() // a reloaded server_name applies on the next connection
+		cfg.TLS.ServerName = sn
+	}
 	pol := r.policy.Load()
 	cfg.Capture, cfg.Live = pol.Capture.Enabled, pol.Live.Enabled
 	cfg.OnInstruction, cfg.Media = r.onInstruction, r.media

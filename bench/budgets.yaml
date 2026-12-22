@@ -4,7 +4,8 @@
 # Resource budgets from the constitution's "Performance and Resource
 # Budgets" table (spec 012 FR-005, contracts/reports.md). Every row of that
 # table has an entry here with the same value; tools/bench/budgets_test.go
-# checks it. "A few kilobytes per second per active call" is set to
+# checks it. Entries with a "spec NNN SC-NNN" source are a specification's
+# success criteria. "A few kilobytes per second per active call" is set to
 # 4096 B/s as the testable value (plan). Storage per call is measured and
 # documented, never failing (informational).
 schema: 1
@@ -19,3 +20,6 @@ budgets:
   - {id: search.1d_p95,           metric: search_1d_p95,             comparator: lt, value: 500,  unit: ms,              source: constitution}
   - {id: collector.idle_rss,      metric: collector_idle_rss,        comparator: lt, value: 100,  unit: MiB,             source: constitution}
   - {id: storage.bytes_per_call,  metric: storage_bytes_per_call,    comparator: le, value: 8192, unit: bytes,           source: constitution, informational: true}
+  # Success criteria of specifications, measured by named profiles only.
+  - {id: agent.flood_cpu,         metric: agent_flood_cpu_avg,       comparator: le, value: 2,    unit: percent_of_core, source: spec 001 SC-005}
+  - {id: agent.flood_latency,     metric: agent_flood_p95_increase,  comparator: le, value: 5,    unit: percent,         source: spec 001 SC-005}

@@ -90,15 +90,6 @@ func runAgentBench(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	bin := os.Getenv("AZTARN_BENCH_BINARY")
-	if bin == "" {
-		bin = filepath.Join(dir, "aztarn")
-		cmd := exec.CommandContext(ctx, "go", "build", "-o", bin, "./cmd/aztarn")
-		cmd.Dir, cmd.Env = env.Root, append(os.Environ(), "CGO_ENABLED=0")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return nil, fmt.Errorf("build: %v: %s", err, out)
-		}
-	}
 	for _, args := range [][]string{
 		{"link", "set", "lo", "up"},
 		{"link", "add", benchIfReplay, "type", "veth", "peer", "name", benchIfAgent},
@@ -111,52 +102,11 @@ func runAgentBench(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 	}
 	defer exec.Command("ip", "link", "del", benchIfReplay).Run()
 
-	serverCfg, err := writeIdentity(dir)
+	agent, rx, stop, err := startBenchAgent(ctx, env, dir, benchIfAgent)
 	if err != nil {
 		return nil, err
 	}
-	var rx atomic.Uint64
-	tcp, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return nil, err
-	}
-	ln := tls.NewListener(countingListener{tcp, &rx}, serverCfg)
-	defer ln.Close()
-	go serveStub(ln)
-
-	cfg := fmt.Sprintf(`collector:
-  addresses: ["%s"]
-  server_name: collector.example.com
-identity:
-  dir: %s
-capture:
-  interfaces: [%s]
-  rtp:
-    port_ranges: ["10000-60000"]
-status:
-  socket: %s
-`, tcp.Addr(), dir, benchIfAgent, filepath.Join(dir, "agent.sock"))
-	cfgPath := filepath.Join(dir, "agent.yaml")
-	if err := os.WriteFile(cfgPath, []byte(cfg), 0o600); err != nil {
-		return nil, err
-	}
-	agent := exec.CommandContext(ctx, bin, "agent", "run", "--config", cfgPath)
-	agent.Stderr = io.Discard
-	if path := os.Getenv("AZTARN_BENCH_AGENT_LOG"); path != "" {
-		f, err := os.Create(path)
-		if err != nil {
-			return nil, err
-		}
-		defer f.Close()
-		agent.Stderr = f
-	}
-	if err := agent.Start(); err != nil {
-		return nil, err
-	}
-	defer func() {
-		agent.Process.Signal(os.Interrupt)
-		agent.Wait()
-	}()
+	defer stop()
 
 	// The reference load: every call starts in the first second and lasts
 	// callSeconds; the run loops until the window ends.
@@ -296,4 +246,71 @@ func writeIdentity(dir string) (*tls.Config, error) {
 		Certificates: []tls.Certificate{{Certificate: [][]byte{srvDER}, PrivateKey: srvKey}},
 		NextProtos:   []string{transport.ALPN},
 	}, nil
+}
+
+// startBenchAgent builds (or takes) the binary, writes a throwaway
+// identity, starts a stub collector that counts what it receives, and
+// runs `aztarn agent run` capturing on iface. stop ends the agent.
+func startBenchAgent(ctx context.Context, env *SystemEnv, dir, iface string) (*exec.Cmd, *atomic.Uint64, func(), error) {
+	bin := os.Getenv("AZTARN_BENCH_BINARY")
+	if bin == "" {
+		bin = filepath.Join(dir, "aztarn")
+		cmd := exec.CommandContext(ctx, "go", "build", "-o", bin, "./cmd/aztarn")
+		cmd.Dir, cmd.Env = env.Root, append(os.Environ(), "CGO_ENABLED=0")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return nil, nil, nil, fmt.Errorf("build: %v: %s", err, out)
+		}
+	}
+	serverCfg, err := writeIdentity(dir)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	rx := new(atomic.Uint64)
+	tcp, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	ln := tls.NewListener(countingListener{tcp, rx}, serverCfg)
+	go serveStub(ln)
+
+	cfg := fmt.Sprintf(`collector:
+  addresses: ["%s"]
+  server_name: collector.example.com
+identity:
+  dir: %s
+capture:
+  interfaces: [%s]
+  rtp:
+    port_ranges: ["10000-60000"]
+status:
+  socket: %s
+run:
+  user: root
+`, tcp.Addr(), dir, iface, filepath.Join(dir, "agent.sock"))
+	cfgPath := filepath.Join(dir, "agent.yaml")
+	if err := os.WriteFile(cfgPath, []byte(cfg), 0o600); err != nil {
+		return nil, nil, nil, err
+	}
+	agent := exec.CommandContext(ctx, bin, "agent", "run", "--config", cfgPath)
+	agent.Stderr = io.Discard
+	var logFile *os.File
+	if path := os.Getenv("AZTARN_BENCH_AGENT_LOG"); path != "" {
+		if logFile, err = os.Create(path); err != nil {
+			return nil, nil, nil, err
+		}
+		agent.Stderr = logFile
+	}
+	if err := agent.Start(); err != nil {
+		ln.Close()
+		return nil, nil, nil, err
+	}
+	stop := func() {
+		agent.Process.Signal(os.Interrupt)
+		agent.Wait()
+		ln.Close()
+		if logFile != nil {
+			logFile.Close()
+		}
+	}
+	return agent, rx, stop, nil
 }

@@ -110,6 +110,12 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 
 func (s *Server) serve(c net.Conn) {
 	defer c.Close()
+	// End the write side first, so the client reads the end of the answer
+	// even when it sent more than one line (some systems lose it when the
+	// socket is closed with unread data).
+	if cw, ok := c.(interface{ CloseWrite() error }); ok {
+		defer cw.CloseWrite()
+	}
 	c.SetDeadline(time.Now().Add(Timeout))
 	// The request is read before the peer check, so a refused client gets
 	// its answer instead of a reset for unread data. It is bounded by
