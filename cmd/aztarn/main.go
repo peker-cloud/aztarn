@@ -12,6 +12,7 @@ import (
 
 	_ "github.com/peker-cloud/aztarn/internal/agent" // sets cli.AgentRun on Linux
 	"github.com/peker-cloud/aztarn/internal/cli"
+	_ "github.com/peker-cloud/aztarn/internal/collector" // sets cli.CollectorRun
 	"github.com/peker-cloud/aztarn/internal/i18n"
 )
 

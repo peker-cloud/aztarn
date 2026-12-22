@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# An invalid collector configuration (spec 002 quickstart section 9):
+# `aztarn collector --check-config --config testdata/collector/invalid.yaml`
+# exits 2 and names each key below.
+agents:
+  listen: "collector.example.net"   # AZ-1140: no port
+  cert_validity: 2d                 # AZ-1141: below 7d
+assembly:
+  dedup_window: 30s                 # AZ-1141: above 10s
+hep:
+  listen:
+    tcp: 192.0.2.5:9064
+  sources:
+    - name: edge-proxy
+      addresses: [192.0.2.0/24]
+      no_key: true
+    - name: Edge_Proxy              # AZ-1140: name characters
+      addresses: [192.0.2.10/32]    # AZ-1140: overlaps edge-proxy
+      key_file: /etc/aztarn/hep.key # AZ-1140: also no_key below
+      no_key: true
+log:
+  level: verbose                    # AZ-1140: unknown level

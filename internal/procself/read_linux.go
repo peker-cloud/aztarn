@@ -3,12 +3,12 @@
 
 //go:build linux
 
-package agent
+package procself
 
 import "os"
 
-// readSelf measures the process from /proc/self.
-func readSelf() (Usage, bool) {
+// Read measures the process from /proc/self.
+func Read() (Usage, bool) {
 	stat, err := os.ReadFile("/proc/self/stat")
 	if err != nil {
 		return Usage{}, false

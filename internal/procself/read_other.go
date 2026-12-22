@@ -3,7 +3,7 @@
 
 //go:build !linux
 
-package agent
+package procself
 
-// readSelf is unknown off Linux; the agent runs only on Linux.
-func readSelf() (Usage, bool) { return Usage{}, false }
+// Read is unknown off Linux.
+func Read() (Usage, bool) { return Usage{}, false }

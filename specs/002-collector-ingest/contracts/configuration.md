@@ -33,7 +33,7 @@ File: `/etc/aztarn/collector.yaml` (`--config` to change). Every key can be over
 | `hep.listen.udp` / `.tcp` / `.tls` | empty | restart | See [hep-input.md](./hep-input.md) |
 | `hep.tls.cert_file`, `hep.tls.key_file` | empty | restart | |
 | `hep.queue` | 65536 | restart | |
-| `hep.sources` | empty | sighup | Keys read from `key_env` at load |
+| `hep.sources` | empty | sighup | Each key from `key_env` (read at start; a new value needs a restart) or `key_file` (mode 0600, read again on `SIGHUP`) |
 | `non_invite.store_full` | false | sighup | |
 | `writeq.max_bytes` | `256MiB` | sighup | |
 | `writeq.batch` | 500 | sighup | |

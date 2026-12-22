@@ -4,7 +4,7 @@ title: Referencia de métricas
 section: 5
 status: complete
 generated: docgen:metrics
-source_sha256: 2eb3ca9c1e55778d391084c03f4606614663ebf402dffd4285b47105a4674d28
+source_sha256: cd8d6b48683cad81212de3ca54342381420209a4841e2d0d32f87b7653cae14c
 ---
 
 # Referencia de métricas
@@ -45,3 +45,25 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `aztarn_agent_rtcp_parse_errors_total` | counter | `reason` | Paquetes RTCP que no se pudieron analizar, por motivo. |
 | `aztarn_agent_sip_parse_errors_total` | counter | `reason` | Mensajes SIP que no se pudieron analizar, por motivo; tls_record cuenta TLS en puertos SIP, que nunca se descifra. |
 | `aztarn_agent_tcp_resync_total` | counter | - | Flujos TCP resincronizados en una línea de inicio SIP después de un hueco. |
+| `collector_active_calls` | gauge | - | Llamadas en curso. |
+| `collector_agent_drops_total` | counter | `reason` | Descartes informados por los agentes, por motivo. |
+| `collector_agent_handshake_refused_total` | counter | `reason` | Sesiones de agentes rechazadas en el inicio, por motivo. |
+| `collector_agents_connected` | gauge | - | Agentes con una sesión abierta. |
+| `collector_calls_closed_total` | counter | `reason` | Llamadas cerradas, por motivo de cierre. |
+| `collector_drops_total` | counter | `reason` | Elementos, saltos o registros descartados por el colector, por motivo. |
+| `collector_enrollments_total` | counter | `result` | Intentos de enrolamiento, por resultado. |
+| `collector_events_total` | counter | `type` | Eventos del colector, por tipo. |
+| `collector_evicted_total` | counter | `stored` | Llamadas desalojadas al alcanzar el límite de llamadas activas; stored indica si la llamada se escribió. |
+| `collector_go_heap_bytes` | gauge | - | Bytes asignados en el montón de Go. |
+| `collector_hep_refused_total` | counter | `reason` | Paquetes HEP rechazados, por motivo. |
+| `collector_ingest_items_total` | counter | `kind`, `source` | Elementos de entrada enviados a las particiones de ensamblado, por tipo y origen. |
+| `collector_live_event_delay_seconds` | histogram | - | Tiempo desde la captura hasta la emisión del evento en vivo. |
+| `collector_live_subscribers` | gauge | - | Suscriptores de eventos en vivo. |
+| `collector_node_clock_confidence` | gauge | `node` | Confianza, de 0 a 1, de los desfases estimados de los nodos. |
+| `collector_node_clock_offset_seconds` | gauge | `node`, `source` | Desfase de reloj de cada nodo respecto del reloj del colector, por origen de la corrección. |
+| `collector_process_cpu_seconds_total` | counter | - | Tiempo de CPU usado por el proceso del colector. |
+| `collector_process_resident_bytes` | gauge | - | Memoria residente del proceso del colector. |
+| `collector_shard_inbox_items` | gauge | `shard` | Elementos en espera en la bandeja de entrada de cada partición. |
+| `collector_write_batch_records` | histogram | - | Registros por escritura en el destino de almacenamiento. |
+| `collector_write_queue_bytes` | gauge | - | Bytes de llamadas cerradas en espera de escritura. |
+| `collector_write_seconds` | histogram | `result` | Duración de las escrituras en el destino de almacenamiento, por resultado. |

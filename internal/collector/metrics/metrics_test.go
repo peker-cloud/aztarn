@@ -1,0 +1,125 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package metrics
+
+import (
+	"bytes"
+	"fmt"
+	"math"
+	"strings"
+	"testing"
+)
+
+// contractNames is the metric table of contracts/metrics.md.
+var contractNames = []string{
+	"collector_ingest_items_total", "collector_drops_total", "collector_agent_drops_total", "collector_hep_refused_total",
+	"collector_active_calls", "collector_calls_closed_total", "collector_evicted_total", "collector_shard_inbox_items",
+	"collector_write_queue_bytes", "collector_write_batch_records", "collector_write_seconds", "collector_live_subscribers",
+	"collector_live_event_delay_seconds", "collector_agents_connected", "collector_enrollments_total",
+	"collector_agent_handshake_refused_total", "collector_node_clock_offset_seconds", "collector_node_clock_confidence",
+	"collector_events_total", "collector_process_cpu_seconds_total", "collector_process_resident_bytes", "collector_go_heap_bytes",
+}
+
+// Requirements: 002/FR-022
+func TestFamiliesMatchContract(t *testing.T) {
+	if len(Families) != len(contractNames) {
+		t.Fatalf("%d families, contract lists %d", len(Families), len(contractNames))
+	}
+	for i, f := range Families {
+		if f.Name != contractNames[i] {
+			t.Errorf("family %d is %s, want %s", i, f.Name, contractNames[i])
+		}
+		if f.Kind == KindHistogram && len(f.Buckets) == 0 {
+			t.Errorf("%s has no buckets", f.Name)
+		}
+	}
+}
+
+// Requirements: 002/FR-022
+func TestPrometheusText(t *testing.T) {
+	r := New()
+	r.Counter("collector_ingest_items_total", "sip", "agent").Add(3)
+	r.Counter("collector_drops_total", "hops_cap").Inc()
+	r.Gauge("collector_active_calls").Set(812)
+	r.Gauge("collector_node_clock_offset_seconds", `pbx"1`, "measured").Set(-0.062)
+	h := r.Histogram("collector_write_seconds", "ok")
+	h.Observe(0.003)
+	h.Observe(0.2)
+	h.Observe(20)
+	r.UpdateProcess()
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	for _, want := range []string{
+		"# TYPE collector_ingest_items_total counter\n",
+		`collector_ingest_items_total{kind="sip",source="agent"} 3` + "\n",
+		`collector_drops_total{reason="hops_cap"} 1` + "\n",
+		"collector_active_calls 812\n",
+		`collector_node_clock_offset_seconds{node="pbx\"1",source="measured"} -0.062` + "\n",
+		"# TYPE collector_write_seconds histogram\n",
+		`collector_write_seconds_bucket{result="ok",le="0.005"} 1` + "\n",
+		`collector_write_seconds_bucket{result="ok",le="0.25"} 2` + "\n",
+		`collector_write_seconds_bucket{result="ok",le="+Inf"} 3` + "\n",
+		`collector_write_seconds_count{result="ok"} 3` + "\n",
+		"collector_go_heap_bytes ",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	if q := h.Quantile(0.5); q != 0.25 {
+		t.Errorf("p50 = %v", q)
+	}
+	if q := h.Quantile(0.99); !math.IsInf(q, 1) {
+		t.Errorf("p99 = %v", q)
+	}
+}
+
+// Requirements: 002/FR-022
+func TestNodeLabelFold(t *testing.T) {
+	r := New()
+	for i := range MaxNodes + 5 {
+		r.Gauge("collector_node_clock_confidence", fmt.Sprintf("hep/%d", i)).Set(1)
+	}
+	var b bytes.Buffer
+	_ = r.WriteText(&b)
+	if n := strings.Count(b.String(), "collector_node_clock_confidence{"); n != MaxNodes+1 {
+		t.Errorf("%d series, want %d plus other", n, MaxNodes)
+	}
+	if !strings.Contains(b.String(), `collector_node_clock_confidence{node="other"}`) {
+		t.Error("no other series")
+	}
+	// A node already known keeps its own series.
+	if r.Gauge("collector_node_clock_confidence", "hep/0") == r.Gauge("collector_node_clock_confidence", "hep/9999") {
+		t.Error("known node folded")
+	}
+}
+
+// Requirements: 002/FR-022
+func TestWrongUsePanics(t *testing.T) {
+	for name, f := range map[string]func(){
+		"unknown":     func() { New().Counter("collector_nope") },
+		"wrong kind":  func() { New().Gauge("collector_drops_total", "x") },
+		"label count": func() { New().Counter("collector_drops_total") },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s: no panic", name)
+				}
+			}()
+			f()
+		}()
+	}
+}
+
+func BenchmarkCounterInc(b *testing.B) {
+	c := New().Counter("collector_drops_total", "hops_cap")
+	b.ReportAllocs()
+	for b.Loop() {
+		c.Inc()
+	}
+}

@@ -67,7 +67,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 
 - **Decision**:
   - **Listeners:** UDP, TCP and TLS, each opened only when `hep.listen.<proto>` is set and at least one source is configured.
-  - **Sources:** each `hep.sources[]` entry has a name, `addresses` (CIDRs), optional `node_ids` (allowed HEP capture IDs), and either a key (`key_env`, the name of an environment variable) or `no_key: true`.
+  - **Sources:** each `hep.sources[]` entry has a name, `addresses` (CIDRs), optional `node_ids` (allowed HEP capture IDs), and exactly one of `key_env` (the name of an environment variable, read at start), `key_file` (a file at mode 0600, read again on `SIGHUP` so a key can be rotated without a restart) or `no_key: true`.
   - **Packet checks, in order:**
     1. Source address in some source's CIDRs, else `hep_unknown_source`.
     2. HEP v2 only for `no_key` sources, else `hep_v2_needs_no_key`.

@@ -23,7 +23,6 @@ import (
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
 	"github.com/peker-cloud/aztarn/internal/agent/metrics"
 	"github.com/peker-cloud/aztarn/internal/agent/privs"
-	"github.com/peker-cloud/aztarn/internal/agent/ratelog"
 	"github.com/peker-cloud/aztarn/internal/agent/status"
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
 	"github.com/peker-cloud/aztarn/internal/capture/afpacket"
@@ -31,6 +30,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/ratelog"
 )
 
 func init() { cli.AgentRun = runLinux }

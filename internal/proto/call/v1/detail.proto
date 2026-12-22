@@ -1,0 +1,111 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Detail block of a closed call, schema version 1 (spec 002,
+// contracts/call-sink.md). The collector writes it once, zstd-compressed,
+// when the call closes; storage (003) keeps the bytes and readers (004)
+// decode them. Readers MUST reject a schema they do not know.
+//
+// Raw SIP is kept exactly as captured (constitution Principle I). Values
+// that are not known are absent, never 0. Regenerate the Go code with
+// `make proto`.
+syntax = "proto3";
+
+package aztarn.call.v1;
+
+import "agent/v1/agent.proto";
+
+option go_package = "github.com/peker-cloud/aztarn/internal/proto/call/v1;callv1";
+
+// Schema is the current detail schema version.
+enum Schema {
+  SCHEMA_UNSPECIFIED = 0;
+  SCHEMA_V1 = 1;
+}
+
+message CallDetail {
+  Schema schema = 1;
+  bytes call_uuid = 2; // 16 bytes
+  repeated Hop hops = 3; // causal order
+  repeated Flow flows = 4;
+  repeated RtcpReport rtcp = 5;
+  repeated ClockCorrection corrections = 6; // offsets used, one per node
+  map<string, uint64> overflow = 7; // messages beyond the per-call caps, by method
+  repeated aztarn.agent.v1.Fingerprint fingerprints = 8;
+  bool partial = 9; // created from an in-dialog message
+  bool order_conflict = 10; // contradictory causal edges were dropped
+}
+
+// HopKey identifies one SIP message across nodes (research R-11).
+message HopKey {
+  uint32 cseq_num = 1;
+  string cseq_method = 2;
+  optional string method = 3; // requests
+  optional uint32 status = 4; // responses
+  bytes via_branch = 5;
+  uint64 body_hash = 6; // FNV-1a 64 of the body
+}
+
+message Hop {
+  uint32 seq = 1; // causal position, from 1
+  HopKey key = 2;
+  bool retransmission = 3; // same message seen again on the same node
+  bool uncorrected = 4; // the node had no usable offset
+  repeated Observation observations = 5; // at most 8, one per node
+}
+
+message Observation {
+  string node_id = 1;
+  int64 capture_ns = 2; // as captured at the node
+  int64 corrected_ns = 3; // on the collector's clock
+  optional ClockCorrection correction = 4;
+  aztarn.agent.v1.Endpoint src = 5;
+  aztarn.agent.v1.Endpoint dst = 6;
+  aztarn.agent.v1.Transport transport = 7;
+  bytes raw = 8; // exactly as captured
+}
+
+enum CorrectionSource {
+  CORRECTION_SOURCE_UNSPECIFIED = 0;
+  CORRECTION_SOURCE_MEASURED = 1;
+  CORRECTION_SOURCE_ESTIMATED = 2;
+  CORRECTION_SOURCE_NONE = 3;
+}
+
+message ClockCorrection {
+  string node_id = 1;
+  int64 offset_ns = 2; // node clock − collector clock
+  CorrectionSource source = 3;
+  float confidence = 4; // 0–1; 1 for measured
+  string estimated_against = 5; // node used for the estimate
+  uint32 samples = 6;
+}
+
+message Flow {
+  string node_id = 1;
+  aztarn.agent.v1.FlowSnapshot snapshot = 2; // last snapshot
+  repeated aztarn.agent.v1.SsrcEntry ssrc_history = 3;
+}
+
+enum RtcpForm {
+  RTCP_FORM_UNSPECIFIED = 0;
+  RTCP_FORM_BINARY = 1;
+  RTCP_FORM_HEP_JSON = 2;
+}
+
+message RtcpReport {
+  string node_id = 1;
+  RtcpForm form = 2;
+  aztarn.agent.v1.RtcpReport report = 3;
+}
+
+// LateAddition holds observations that arrived after the call was
+// stored, within the late window (research R-14). It never rewrites the
+// stored call.
+message LateAddition {
+  Schema schema = 1;
+  bytes uuid = 2;
+  bytes call_uuid = 3;
+  repeated Hop hops = 4;
+  repeated RtcpReport rtcp = 5;
+}

@@ -18,13 +18,16 @@ hep:
     - name: edge-proxy            # [a-z0-9-], unique
       addresses: [192.0.2.10/32]  # required, at least one CIDR
       node_ids: [2001]            # optional; allowed HEP capture IDs
-      key_env: AZTARN_HEP_KEY_EDGE_PROXY   # required unless no_key
+      key_env: AZTARN_HEP_KEY_EDGE_PROXY   # or key_file; one of key_env, key_file, no_key
+    - name: core-proxy
+      addresses: [192.0.2.20/32]
+      key_file: /etc/aztarn/hep-core-proxy.key  # mode 0600; read again on SIGHUP
     - name: old-pbx
       addresses: [198.51.100.0/28]
       no_key: true                # shown as unauthenticated in node status
 ```
 
-Exactly one of `key_env` or `no_key: true` is required. Overlapping CIDRs across sources are AZ-1140.
+Exactly one of `key_env`, `key_file` or `no_key: true` is required. A key from `key_env` is read at start, because the environment of a running process does not change; rotating it needs a restart. A key from `key_file` is read again on `SIGHUP`, so it can be rotated without a restart. An unset variable or unreadable file is AZ-1140 with the key path. Overlapping CIDRs across sources are AZ-1140.
 
 ## Packet checks (in order)
 
