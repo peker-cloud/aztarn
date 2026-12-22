@@ -44,6 +44,7 @@ message HopKey {
   optional uint32 status = 4; // responses
   bytes via_branch = 5;
   uint64 body_hash = 6; // FNV-1a 64 of the body
+  bytes to_tag = 7; // tells forked responses apart
 }
 
 message Hop {

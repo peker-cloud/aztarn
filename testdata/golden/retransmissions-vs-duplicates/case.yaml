@@ -1,0 +1,8 @@
+id: retransmissions-vs-duplicates
+description: "An INVITE retransmitted after 500 ms through two proxies: copies on both nodes merge, the retransmission on the same node is a separate hop."
+tags: [multi-node]
+origin: synthetic
+requirements: [002/FR-007]
+profiles: []
+reviewed: false
+reviewed_by: ""

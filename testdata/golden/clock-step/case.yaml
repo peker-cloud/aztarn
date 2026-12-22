@@ -1,0 +1,10 @@
+id: clock-step
+description: "The second node's clock steps by 200 ms in the middle of a call; values on each side of the step are not interpolated."
+tags: [multi-node, clock-skew]
+origin: synthetic
+requirements: [002/FR-005, 002/FR-007, 002/FR-008, 002/FR-009, 002/FR-010]
+profiles: []
+clock_offsets:
+  node-b: [{t_us: 0, offset_us: 0}, {t_us: 5000000, offset_us: 0}, {t_us: 5000001, offset_us: 200000}]
+reviewed: false
+reviewed_by: ""

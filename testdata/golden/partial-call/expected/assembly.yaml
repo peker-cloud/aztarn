@@ -1,0 +1,108 @@
+calls:
+  - call_key: c1
+    call_ids:
+      - "part@example.com"
+    state: terminating
+    partial: true
+    hops:
+      - seq: 1
+        t_us: 0
+        node: hep-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "INVITE sip:5550002@example.org"
+        cseq: 5 INVITE
+        branch: z9hG4bKpart5invite0
+        uncorrected: true
+      - seq: 2
+        t_us: 1000
+        node: hep-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:5550002@example.org"
+        cseq: 5 INVITE
+        branch: z9hG4bKpart5invite1
+        uncorrected: true
+      - seq: 3
+        t_us: 56000
+        node: hep-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 5 INVITE
+        branch: z9hG4bKpart5invite1
+        uncorrected: true
+      - seq: 4
+        t_us: 57000
+        node: hep-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 5 INVITE
+        branch: z9hG4bKpart5invite0
+        uncorrected: true
+      - seq: 5
+        t_us: 67000
+        node: hep-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "ACK sip:5550002@example.org"
+        cseq: 5 ACK
+        branch: z9hG4bKpart5ack0
+        uncorrected: true
+      - seq: 6
+        t_us: 68000
+        node: hep-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:5550002@example.org"
+        cseq: 5 ACK
+        branch: z9hG4bKpart5ack1
+        uncorrected: true
+      - seq: 7
+        t_us: 2062000
+        node: hep-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "BYE sip:5550002@example.org"
+        cseq: 9 BYE
+        branch: z9hG4bKpart9bye0
+        uncorrected: true
+      - seq: 8
+        t_us: 2063000
+        node: hep-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: "BYE sip:5550002@example.org"
+        cseq: 9 BYE
+        branch: z9hG4bKpart9bye1r
+        uncorrected: true
+      - seq: 9
+        t_us: 2068000
+        node: hep-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 9 BYE
+        branch: z9hG4bKpart9bye1r
+        uncorrected: true
+      - seq: 10
+        t_us: 2069000
+        node: hep-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: 200 OK
+        cseq: 9 BYE
+        branch: z9hG4bKpart9bye0
+        uncorrected: true
+corrections: []

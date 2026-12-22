@@ -1,0 +1,602 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package assembly
+
+import (
+	"bytes"
+	"context"
+	"maps"
+	"net/netip"
+	"slices"
+	"time"
+
+	"github.com/peker-cloud/aztarn/internal/clock"
+	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
+	"github.com/peker-cloud/aztarn/internal/collector/ingest"
+	"github.com/peker-cloud/aztarn/internal/collector/live"
+	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/order"
+	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
+	"github.com/peker-cloud/aztarn/internal/sdp"
+)
+
+// TickEvery is the live emission tick; EmitEvery the coalescing period
+// per call (research R-12).
+const (
+	TickEvery = 250 * time.Millisecond
+	EmitEvery = time.Second
+)
+
+// Config is what a shard needs from collector.yaml.
+type Config struct {
+	DedupWindow time.Duration
+	Limits      Limits
+}
+
+// Deps are the shared parts a shard works with.
+type Deps struct {
+	Clock      clock.Clock
+	Corrector  *clockcorr.Corrector
+	Flows      *ingest.FlowIndex
+	Index      *live.Index
+	Hub        *live.Hub
+	Correlator Correlator
+	Metrics    *metrics.Registry
+	// NonInvite receives items that belong to no call: non-INVITE rows
+	// and non-INVITE messages outside a dialog (FR-013). May be nil.
+	NonInvite func(ingest.Item)
+	// Closed receives each call the shard closed. May be nil.
+	Closed func(*Call)
+}
+
+// Shard owns the calls of one shard. Only its goroutine touches them.
+type Shard struct {
+	id     int
+	cfg    Config
+	d      Deps
+	part   *live.Part
+	calls  map[string]*Call
+	media  map[netip.AddrPort]*Call
+	dirty  map[*Call]struct{}
+	cfgCh  chan Config
+	drops  map[string]*metrics.Counter
+	active *metrics.Gauge
+}
+
+// NewShard returns shard id.
+func NewShard(id int, cfg Config, d Deps) *Shard {
+	if d.Correlator == nil {
+		d.Correlator = NopCorrelator{}
+	}
+	if d.Metrics == nil {
+		d.Metrics = metrics.New()
+	}
+	s := &Shard{
+		id: id, cfg: cfg, d: d, part: d.Index.Part(id),
+		calls: map[string]*Call{}, media: map[netip.AddrPort]*Call{}, dirty: map[*Call]struct{}{},
+		cfgCh: make(chan Config, 1), drops: map[string]*metrics.Counter{},
+		active: d.Metrics.Gauge("collector_active_calls"),
+	}
+	return s
+}
+
+// SetConfig hands a new configuration to the shard's goroutine (SIGHUP).
+func (s *Shard) SetConfig(c Config) {
+	select {
+	case <-s.cfgCh:
+	default:
+	}
+	s.cfgCh <- c
+}
+
+// Len returns the number of active calls (shard goroutine only).
+func (s *Shard) Len() int { return len(s.calls) }
+
+// Call returns an active call by Call-ID (shard goroutine only).
+func (s *Shard) Call(callID string) *Call { return s.calls[callID] }
+
+// Calls returns every active call (shard goroutine only).
+func (s *Shard) Calls() []*Call {
+	out := make([]*Call, 0, len(s.calls))
+	for _, c := range s.calls {
+		out = append(out, c)
+	}
+	return out
+}
+
+func (s *Shard) drop(reason string) {
+	c := s.drops[reason]
+	if c == nil {
+		c = s.d.Metrics.Counter("collector_drops_total", reason)
+		s.drops[reason] = c
+	}
+	c.Inc()
+}
+
+// Run processes the inbox until it closes, emitting live events every tick.
+func (s *Shard) Run(ctx context.Context, inbox <-chan ingest.Item) {
+	t := s.d.Clock.NewTicker(TickEvery)
+	defer t.Stop()
+	done := ctx.Done()
+	for {
+		select {
+		case it, ok := <-inbox:
+			if !ok {
+				return
+			}
+			s.Handle(it)
+		case now := <-t.C():
+			s.Tick(now)
+		case c := <-s.cfgCh:
+			s.cfg = c
+		case <-done:
+			// Keep draining until the router closes the inbox on stop.
+			done = nil
+		}
+	}
+}
+
+// Handle applies one item.
+func (s *Shard) Handle(it ingest.Item) {
+	s.d.Metrics.Counter("collector_ingest_items_total", it.Kind.String(), it.Source.String()).Inc()
+	switch {
+	case it.Kind == ingest.KindSIP && it.SIP == nil, it.Kind == ingest.KindRTCP && it.RTCP == nil,
+		it.Kind == ingest.KindDialogClose && it.Close == nil, it.Kind == ingest.KindFingerprint && it.Fingerprint == nil:
+		return // the constructors always set the payload; a bare item carries nothing to assemble
+	}
+	switch it.Kind {
+	case ingest.KindSIP:
+		s.sip(&it)
+	case ingest.KindFlow:
+		s.flow(&it)
+	case ingest.KindRTCP:
+		s.rtcp(&it)
+	case ingest.KindDialogClose:
+		s.dialogClose(&it)
+	case ingest.KindFingerprint:
+		s.fingerprint(&it)
+	case ingest.KindNonInvite:
+		if s.d.NonInvite != nil {
+			s.d.NonInvite(it)
+		}
+	}
+}
+
+func (s *Shard) sip(it *ingest.Item) {
+	m := it.SIP
+	callID := string(it.CallID)
+	c := s.calls[callID]
+	corrected, corr := s.d.Corrector.Correct(it.Node, it.CaptureNS)
+	if it.Source == ingest.SourceAgent && corr.Source == clockcorr.Measured {
+		s.d.Corrector.LearnAddrs(it.Node, m.Src.Addr(), m.Dst.Addr())
+	}
+	if c == nil {
+		initial := m.IsRequest && m.Method == "INVITE" && len(m.ToTag) == 0
+		inDialog := len(m.ToTag) > 0 || !m.IsRequest
+		switch {
+		case initial:
+		case inDialog && isInviteDialog(m):
+		default:
+			// Non-INVITE outside an INVITE dialog: aggregates (FR-013).
+			if s.d.NonInvite != nil {
+				s.d.NonInvite(*it)
+			}
+			return
+		}
+		if len(s.calls) >= s.cfg.Limits.ActiveCalls {
+			s.drop(ReasonActiveCallsCap)
+			return
+		}
+		c = newCall(callID)
+		c.Partial = !initial
+		if c.Partial && m.IsRequest && m.Method != "BYE" && m.Method != "CANCEL" {
+			// An in-dialog request: the dialog was established before.
+			c.State = Confirmed
+		}
+		c.FirstNS = corrected
+		c.FromURI, c.ToURI = string(m.FromURI), string(m.ToURI)
+		c.Src, c.Dst = m.Src, m.Dst
+		s.calls[callID] = c
+		s.active.Add(1)
+		c.addNode(it.Node)
+		s.addObservation(c, it, corrected, corr)
+		s.order(c)
+		row := c.Row()
+		s.part.Put(row)
+		s.publish(live.Event{Type: live.CallStarted, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, CaptureNS: corrected})
+		for _, h := range c.Hops {
+			h.emitted = true
+		}
+		c.lastEmitNS = s.d.Clock.Now().UnixNano()
+		s.d.Correlator.Summary(c.summary(PhaseStart))
+		c.media = false
+		return
+	}
+	c.addNode(it.Node)
+	s.addObservation(c, it, corrected, corr)
+	s.markDirty(c)
+}
+
+// isInviteDialog tells whether a message without a call belongs to an
+// INVITE dialog: in-dialog requests of the INVITE family and responses to
+// them. A partial call is created for these (FR-005).
+func isInviteDialog(m *ingest.SIP) bool {
+	switch m.CSeqMethod {
+	case "INVITE", "ACK", "BYE", "CANCEL", "PRACK", "UPDATE", "INFO", "REFER":
+		return true
+	}
+	return false
+}
+
+// addObservation places an observation in its hop, deduplicating across
+// nodes and enforcing the per-call caps.
+func (s *Shard) addObservation(c *Call, it *ingest.Item, corrected int64, corr clockcorr.Record) {
+	m := it.SIP
+	key := keyOf(m)
+	obs := Observation{
+		Node: it.Node, Source: it.Source, CaptureNS: it.CaptureNS, CorrectedNS: corrected, Correction: corr,
+		Src: m.Src, Dst: m.Dst, Transport: m.Transport, Raw: m.Raw, Arrival: it.Arrival,
+	}
+	where, h := place(c, key, it.Node, corrected, int64(s.cfg.DedupWindow))
+	if where == sameHop {
+		if len(h.Observations) >= MaxObservations {
+			s.drop(ReasonObservationsCap)
+			return
+		}
+		s.sampleClock(h, &obs)
+		h.Observations = append(h.Observations, obs)
+		h.Uncorrected = h.Uncorrected && corr.Source == clockcorr.None
+		c.touch(corrected)
+		return
+	}
+	if len(c.Hops) >= s.cfg.Limits.HopsPerCall || c.RawBytes+int64(len(m.Raw)) > s.cfg.Limits.RawBytesPerCall {
+		name := m.Method
+		if !m.IsRequest {
+			name = m.CSeqMethod
+		}
+		c.Overflow[name]++
+		s.drop(ReasonHopsCap)
+		return
+	}
+	h = &Hop{
+		Key: key, IsRequest: m.IsRequest, FromTag: string(m.FromTag), ToTag: string(m.ToTag), Line: line(m),
+		Retransmission: where == retransHop, Uncorrected: corr.Source == clockcorr.None,
+		Observations: []Observation{obs},
+	}
+	c.Hops = append(c.Hops, h)
+	c.byKey[key] = append(c.byKey[key], h)
+	c.RawBytes += int64(len(m.Raw))
+	c.touch(corrected)
+	if where == newHop {
+		if !c.advance(m, corrected, s.cfg.Limits.DialogsPerCall) {
+			s.drop(ReasonDialogsCap)
+		}
+		s.sdp(c, m)
+	}
+}
+
+func (c *Call) touch(ns int64) {
+	if c.FirstNS == 0 || ns < c.FirstNS {
+		c.FirstNS = ns
+	}
+	c.LastNS = max(c.LastNS, ns)
+	c.newestNS = max(c.newestNS, ns)
+}
+
+// sampleClock feeds the offset estimate of a HEP node from a message also
+// seen on an agent node with a measured offset (R-10).
+func (s *Shard) sampleClock(h *Hop, obs *Observation) {
+	for i := range h.Observations {
+		o := &h.Observations[i]
+		var hep, agent *Observation
+		switch {
+		case obs.Source == ingest.SourceHEP && o.Correction.Source == clockcorr.Measured:
+			hep, agent = obs, o
+		case o.Source == ingest.SourceHEP && obs.Correction.Source == clockcorr.Measured:
+			hep, agent = o, obs
+		default:
+			continue
+		}
+		dir := s.d.Corrector.Direction(agent.Node, agent.Src.Addr(), agent.Dst.Addr())
+		s.d.Corrector.Sample(hep.Node, agent.Node, dir, hep.CaptureNS-agent.CorrectedNS, s.d.Clock.Now())
+		return
+	}
+}
+
+// sdp registers the media endpoints a message's SDP announces. An SDP
+// replaces what the same sender (its tag, from the same address) announced
+// before, so a re-INVITE that moves the media updates the expected flows.
+func (s *Shard) sdp(c *Call, m *ingest.SIP) {
+	if len(m.Body) == 0 || !bytes.Contains(bytes.ToLower(m.ContentType), []byte("application/sdp")) {
+		return
+	}
+	var sess sdp.Session
+	if sdp.Parse(m.Body, &sess) != nil {
+		return
+	}
+	var eps []netip.AddrPort
+	for _, md := range sess.Media() {
+		if md.Port == 0 || !md.Addr.IsValid() {
+			continue
+		}
+		ep := netip.AddrPortFrom(md.Addr.Unmap(), md.Port)
+		if !slices.Contains(eps, ep) {
+			eps = append(eps, ep)
+		}
+	}
+	tag := m.FromTag
+	if !m.IsRequest {
+		tag = m.ToTag
+	}
+	who := string(tag) + "|" + m.Src.Addr().String()
+	if c.announced == nil {
+		c.announced = map[string][]netip.AddrPort{}
+	}
+	if slices.Equal(c.announced[who], eps) {
+		return
+	}
+	c.announced[who] = eps
+	old := c.Media
+	c.Media = c.Media[:0:0]
+	for _, k := range slices.Sorted(maps.Keys(c.announced)) {
+		for _, ep := range c.announced[k] {
+			if !slices.Contains(c.Media, ep) {
+				c.Media = append(c.Media, ep)
+			}
+		}
+	}
+	for _, ep := range old {
+		if !slices.Contains(c.Media, ep) {
+			s.unannounce(c, ep)
+		}
+	}
+	for _, ep := range c.Media {
+		if prev := s.media[ep]; prev != c {
+			if prev != nil {
+				prev.Media = slices.DeleteFunc(prev.Media, func(x netip.AddrPort) bool { return x == ep })
+			}
+			s.media[ep] = c
+			s.d.Flows.Add(ep, s.id)
+		}
+	}
+	c.media = true
+}
+
+func (s *Shard) unannounce(c *Call, ep netip.AddrPort) {
+	if s.media[ep] == c {
+		delete(s.media, ep)
+		s.d.Flows.Remove(ep, s.id)
+	}
+}
+
+// callOfFlow finds the call of a flow key by its announced endpoints.
+func (s *Shard) callOfFlow(k ingest.FlowKey) *Call {
+	for _, ep := range [...]netip.AddrPort{k.Dst, k.Src, below(k.Dst), below(k.Src)} {
+		if c := s.media[ep]; c != nil {
+			return c
+		}
+	}
+	return nil
+}
+
+func below(ep netip.AddrPort) netip.AddrPort {
+	if !ep.IsValid() || ep.Port() == 0 {
+		return netip.AddrPort{}
+	}
+	return netip.AddrPortFrom(ep.Addr(), ep.Port()-1)
+}
+
+func (s *Shard) callOf(it *ingest.Item) *Call {
+	if len(it.CallID) > 0 {
+		if c := s.calls[string(it.CallID)]; c != nil {
+			return c
+		}
+	}
+	return s.callOfFlow(it.Flow)
+}
+
+func (s *Shard) flow(it *ingest.Item) {
+	c := s.callOf(it)
+	if c == nil {
+		s.drop(ingest.ReasonUnmatchedFlow)
+		return
+	}
+	s.attachFlow(c, it.Node, it.Flow, it.FlowSnap)
+}
+
+func (s *Shard) attachFlow(c *Call, node string, k ingest.FlowKey, snap *agentv1.FlowSnapshot) {
+	for _, f := range c.Flows {
+		if f.Node == node && f.Key == k {
+			if snap != nil {
+				f.Snapshot = snap
+			}
+			c.countersNew = true
+			s.markDirty(c)
+			return
+		}
+	}
+	if len(c.Flows) >= s.cfg.Limits.FlowsPerCall {
+		s.drop(ReasonFlowsCap)
+		return
+	}
+	f := &Flow{Node: node, Key: k, Snapshot: snap}
+	c.Flows = append(c.Flows, f)
+	c.addNode(node)
+	c.media, c.countersNew = true, true
+	s.markDirty(c)
+}
+
+func (s *Shard) rtcp(it *ingest.Item) {
+	c := s.callOf(it)
+	if c == nil {
+		s.drop(ingest.ReasonUnmatchedFlow)
+		return
+	}
+	if len(c.RTCP) >= s.cfg.Limits.RTCPPerCall {
+		s.drop(ReasonRTCPCap)
+		return
+	}
+	corrected, _ := s.d.Corrector.Correct(it.Node, it.CaptureNS)
+	c.RTCP = append(c.RTCP, RTCP{Node: it.Node, RTCP: it.RTCP, CaptureNS: it.CaptureNS})
+	c.touch(corrected)
+	c.countersNew = true
+	s.markDirty(c)
+}
+
+// dialogClose keeps an agent's close record as evidence and takes its
+// final flow snapshots. It does not close the call: other nodes may still
+// see it (R-08).
+func (s *Shard) dialogClose(it *ingest.Item) {
+	c := s.calls[string(it.CallID)]
+	if c == nil {
+		s.drop(ingest.ReasonUnmatchedFlow)
+		return
+	}
+	c.Closes = append(c.Closes, it.Close)
+	for _, f := range it.Close.GetFlows() {
+		s.attachFlow(c, it.Node, ingest.FlowKeyOf(f.GetKey()), f)
+	}
+	s.markDirty(c)
+}
+
+func (s *Shard) fingerprint(it *ingest.Item) {
+	c := s.callOfFlow(it.Flow)
+	if c == nil {
+		s.drop(ingest.ReasonUnmatchedFlow)
+		return
+	}
+	c.Fingerprints = append(c.Fingerprints, it.Fingerprint)
+	c.media = true
+	s.markDirty(c)
+}
+
+func (s *Shard) markDirty(c *Call) {
+	c.dirty = true
+	s.dirty[c] = struct{}{}
+}
+
+// order recomputes corrected times (a later measured value refines the
+// interpolation; an estimate may have arrived) and the causal order of the
+// call's hops (R-09).
+func (s *Shard) order(c *Call) {
+	hops := make([]order.Hop, len(c.Hops))
+	for i, h := range c.Hops {
+		unc := true
+		for k := range h.Observations {
+			o := &h.Observations[k]
+			o.CorrectedNS, o.Correction = s.d.Corrector.Correct(o.Node, o.CaptureNS)
+			unc = unc && o.Correction.Source == clockcorr.None
+		}
+		h.Uncorrected = unc
+		first := h.First()
+		oh := order.Hop{
+			IsRequest: h.IsRequest, Method: h.Key.Method, Status: h.Key.Status, CSeq: h.Key.CSeq, CSeqMethod: h.Key.CSeqMethod,
+			Branch: h.Key.Branch, FromTag: h.FromTag, ToTag: h.ToTag, Retrans: h.Retransmission,
+			CorrectedNS: first.CorrectedNS, Node: first.Node, Arrival: first.Arrival,
+			Obs: make([]order.Obs, len(h.Observations)),
+		}
+		for k, o := range h.Observations {
+			oh.Obs[k] = order.Obs{Node: o.Node, CaptureNS: o.CaptureNS, Arrival: o.Arrival}
+		}
+		hops[i] = oh
+	}
+	r := order.Sort(hops)
+	if r.Conflicts > 0 && !c.OrderConflict {
+		c.OrderConflict = true
+		s.d.Metrics.Counter("collector_drops_total", ReasonOrderConflicts).Add(uint64(r.Conflicts))
+	}
+	sorted := make([]*Hop, len(r.Order))
+	for seq, i := range r.Order {
+		c.Hops[i].Seq = uint32(seq + 1)
+		sorted[seq] = c.Hops[i]
+	}
+	c.Hops = sorted
+}
+
+// Tick emits coalesced events: at most one per dirty call per EmitEvery.
+func (s *Shard) Tick(now time.Time) {
+	nowNS := now.UnixNano()
+	for c := range s.dirty {
+		if nowNS-c.lastEmitNS < int64(EmitEvery) {
+			continue
+		}
+		delete(s.dirty, c)
+		s.emit(c, now)
+	}
+}
+
+// Flush emits every pending change now (tests and close).
+func (s *Shard) Flush(now time.Time) {
+	for c := range s.dirty {
+		delete(s.dirty, c)
+		s.emit(c, now)
+	}
+}
+
+func (s *Shard) emit(c *Call, now time.Time) {
+	c.dirty = false
+	c.lastEmitNS = now.UnixNano()
+	s.order(c)
+	row := c.Row()
+	s.part.Put(row)
+	var added []live.HopSummary
+	for _, h := range c.Hops {
+		if !h.emitted {
+			h.emitted = true
+			o := h.First()
+			added = append(added, live.HopSummary{Seq: h.Seq, Node: o.Node, CorrectedAt: time.Unix(0, o.CorrectedNS).UTC(), Line: h.Line})
+		}
+	}
+	if len(added) > 0 {
+		s.publish(live.Event{Type: live.HopAdded, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, Hops: added, At: now, CaptureNS: c.newestNS})
+	}
+	if c.countersNew {
+		c.countersNew = false
+		s.publish(live.Event{Type: live.CountersUpdated, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, Counters: counters(c), At: now, CaptureNS: c.newestNS})
+	}
+	if c.media {
+		c.media = false
+		s.d.Correlator.Summary(c.summary(PhaseChange))
+	}
+}
+
+func counters(c *Call) map[string]any {
+	var packets, lost uint64
+	for _, f := range c.Flows {
+		if st := f.Snapshot.GetStats(); st != nil {
+			packets += st.GetPackets()
+			lost += st.GetLost()
+		}
+	}
+	return map[string]any{"flows": len(c.Flows), "packets": packets, "lost": lost, "rtcp_reports": len(c.RTCP)}
+}
+
+func (s *Shard) publish(e live.Event) {
+	if s.d.Hub != nil {
+		s.d.Hub.Publish(e)
+	}
+}
+
+// CloseCall closes an active call with a reason: final order, call_closed
+// event, close summary for correlation, then hand-off to Closed.
+func (s *Shard) CloseCall(c *Call, reason string, now time.Time) {
+	if s.calls[c.CallID] == c {
+		delete(s.calls, c.CallID)
+		s.active.Add(-1)
+	}
+	delete(s.dirty, c)
+	for _, ep := range c.Media {
+		s.unannounce(c, ep)
+	}
+	s.order(c)
+	c.Outcome, c.State, c.CloseReason = c.State, Closed, reason
+	row := c.Row()
+	s.part.Delete(row.CallUUID)
+	s.publish(live.Event{Type: live.CallClosed, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, Reason: reason, At: now})
+	s.d.Correlator.Summary(c.summary(PhaseClose))
+	s.d.Metrics.Counter("collector_calls_closed_total", reason).Inc()
+	if s.d.Closed != nil {
+		s.d.Closed(c)
+	}
+}

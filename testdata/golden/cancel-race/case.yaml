@@ -1,0 +1,8 @@
+id: cancel-race
+description: "The caller cancels while the callee answers: the 200 OK crosses the CANCEL, the call is confirmed and then ended with a BYE."
+tags: []
+origin: synthetic
+requirements: [002/FR-005, 002/FR-008]
+profiles: []
+reviewed: false
+reviewed_by: ""

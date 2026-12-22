@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Command goldencases writes the synthetic captures of the capture agent's
-// golden cases (spec 001 Testing Requirements) into testdata/golden. Each
+// golden cases (spec 001 Testing Requirements) and the collector's
+// multi-node cases (spec 002) into testdata/golden. Each
 // case is a deterministic scenario between documentation addresses; run
 // `make golden-add CASE=testdata/golden/<case>` afterwards to produce the
 // expected files, then review them.
@@ -512,6 +513,7 @@ func main() {
 		}
 		fmt.Printf("goldencases: %s: %d frames\n", c.id, len(s.frames))
 	}
+	writeMultiNode(root)
 }
 
 func fail(err error) {

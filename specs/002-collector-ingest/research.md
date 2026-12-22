@@ -134,9 +134,9 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
   - **Estimated (HEP nodes):**
     1. For each message seen both on HEP node H and on a corrected agent node A within the deduplication window, compute d = t_H − t_A(corrected).
     2. Keep d for messages A→H and H→A separately over a 5-minute sliding window (at most 512 samples per pair).
-    3. When both directions have samples, offset_H = (min d(A→H) + min d(H→A)) / 2. This is the minimum-transit estimate with symmetric paths.
-    4. With one direction only, offset_H = min d. Transit is then assumed to be zero, so the confidence is lower.
-    5. Confidence in [0, 1] grows with sample count (saturating at 32), is lower with a wider spread between the minimum and the 10th percentile, and is halved for one direction.
+    3. For A→H, d = offset_H + transit, so the smallest d is the closest to the offset; for H→A, d = offset_H − transit, so the largest d is. When both directions have samples, offset_H = (min d(A→H) + max d(H→A)) / 2. This is the minimum-transit estimate with symmetric paths.
+    4. With one direction only, offset_H = min d(A→H) or max d(H→A). Transit is then assumed to be zero, so the confidence is lower. The direction comes from the agent node's own address (the address present in most of its captures): a message from it is A→H, to it is H→A.
+    5. Confidence in [0, 1] is min(samples, 32) / 32, divided by 1 + spread in milliseconds (the distance between the extreme and the 10th percentile), and halved for one direction.
     6. Only estimates with confidence ≥ 0.3 are applied; otherwise the node is shown as uncorrected.
   - **Events:** an `|offset|` above `clock.offset_threshold` (50 ms) or a change above `clock.step_threshold` (50 ms) records a collector event (AZ-1170, AZ-1171) and updates `collector_node_clock_offset_seconds`. No one is notified (FR-010).
 - **Rationale**: The agents already measure against the collector, so the collector clock is the natural reference (clarification). The minimum-transit method is NTP's insight applied passively; it is robust to queuing delay because it uses the minimum.
@@ -145,7 +145,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 ## R-11. Hop deduplication (FR-007)
 
 - **Decision**:
-  - **Key:** Call-ID, CSeq number and method, request method or response status, top Via branch, and a 64-bit FNV-1a hash of the body.
+  - **Key:** Call-ID, CSeq number and method, request method or response status, top Via branch, To tag (so forked responses with the same status are separate hops), and a 64-bit FNV-1a hash of the body.
   - **Window:** an observation whose key matches an existing hop from a different node within `assembly.dedup_window` (2 s, corrected time) is added to that hop. An observation on the same node is a retransmission: a new hop with `retransmission: true`.
   - **Changed messages:** a message changed by a proxy (different Via branch on the second hop) is a different hop by design. That is a hop between nodes, not a duplicate.
 - **Rationale**: A message relayed through a proxy gets a new branch; a copy of the same message seen at two capture points keeps all fields identical. Same-node copies are true retransmissions and must stay visible (terminology: Retransmission).

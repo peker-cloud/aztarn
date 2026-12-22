@@ -1,0 +1,8 @@
+id: challenge-then-invite
+description: "The callee challenges the first INVITE with 401; the caller sends a new INVITE with a higher CSeq and the same Call-ID, which is answered."
+tags: []
+origin: synthetic
+requirements: [002/FR-005]
+profiles: []
+reviewed: false
+reviewed_by: ""

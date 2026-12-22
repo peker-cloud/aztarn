@@ -307,6 +307,7 @@ type HopKey struct {
 	Status        *uint32                `protobuf:"varint,4,opt,name=status,proto3,oneof" json:"status,omitempty"` // responses
 	ViaBranch     []byte                 `protobuf:"bytes,5,opt,name=via_branch,json=viaBranch,proto3" json:"via_branch,omitempty"`
 	BodyHash      uint64                 `protobuf:"varint,6,opt,name=body_hash,json=bodyHash,proto3" json:"body_hash,omitempty"` // FNV-1a 64 of the body
+	ToTag         []byte                 `protobuf:"bytes,7,opt,name=to_tag,json=toTag,proto3" json:"to_tag,omitempty"`           // tells forked responses apart
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -381,6 +382,13 @@ func (x *HopKey) GetBodyHash() uint64 {
 		return x.BodyHash
 	}
 	return 0
+}
+
+func (x *HopKey) GetToTag() []byte {
+	if x != nil {
+		return x.ToTag
+	}
+	return nil
 }
 
 type Hop struct {
@@ -862,7 +870,7 @@ const file_call_v1_detail_proto_rawDesc = "" +
 	" \x01(\bR\rorderConflict\x1a;\n" +
 	"\rOverflowEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xd0\x01\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xe7\x01\n" +
 	"\x06HopKey\x12\x19\n" +
 	"\bcseq_num\x18\x01 \x01(\rR\acseqNum\x12\x1f\n" +
 	"\vcseq_method\x18\x02 \x01(\tR\n" +
@@ -871,7 +879,8 @@ const file_call_v1_detail_proto_rawDesc = "" +
 	"\x06status\x18\x04 \x01(\rH\x01R\x06status\x88\x01\x01\x12\x1d\n" +
 	"\n" +
 	"via_branch\x18\x05 \x01(\fR\tviaBranch\x12\x1b\n" +
-	"\tbody_hash\x18\x06 \x01(\x04R\bbodyHashB\t\n" +
+	"\tbody_hash\x18\x06 \x01(\x04R\bbodyHash\x12\x15\n" +
+	"\x06to_tag\x18\a \x01(\fR\x05toTagB\t\n" +
 	"\a_methodB\t\n" +
 	"\a_status\"\xcc\x01\n" +
 	"\x03Hop\x12\x10\n" +

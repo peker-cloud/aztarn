@@ -18,6 +18,7 @@ One directory under `testdata/golden/<case-id>/`. Schema: [contracts/golden-case
 | `requirements` | list of req ID | Qualified IDs (`002/FR-005`); each must exist in the requirement catalog |
 | `profiles` | list of enum | Analysis profiles that have expected findings and measurements: `conservative`, `standard`, `strict` |
 | `clock_skews` | map node → µs | Known injected offsets, for clock correction checks (optional) |
+| `clock_offsets` | map node → list of {`t_us`, `offset_us`} | Offsets that change during the capture (drift, steps), relative to the capture start, with increasing `t_us`; linear between points. A node listed here uses this series instead of `clock_skews` (optional) |
 | `reviewed` | bool | `false` after `golden-add`; the suite fails until a reviewer sets it to `true` |
 | `reviewed_by` | string | A role or handle; must not contain an email address |
 

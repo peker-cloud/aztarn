@@ -20,8 +20,11 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/clock"
+	"github.com/peker-cloud/aztarn/internal/collector/assembly"
+	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
+	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
@@ -45,13 +48,20 @@ type Runtime struct {
 	Observe *observe.Server
 	Started time.Time
 
+	// Assembly: clock correction, the live index and hub, and one shard
+	// per router inbox.
+	Corrector *clockcorr.Corrector
+	Index     *live.Index
+	Hub       *live.Hub
+	Shards    []*assembly.Shard
+
 	cfg     atomic.Pointer[config.Config]
 	level   *slog.LevelVar
 	path    string
 	started chan struct{}
 
-	// Shard runs the assembly loop of one shard until its inbox closes.
-	// User Story 1 provides the assembly; until then items are counted.
+	// Shard runs the loop of one shard until its inbox closes: the
+	// assembly by default; tests may replace it.
 	Shard func(ctx context.Context, rt *Runtime, shard int)
 }
 
@@ -85,16 +95,35 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	}
 	rt.State = st
 	rt.Router = ingest.NewRouter(ingest.LocalOwner{N: cfg.Assembly.Shards}, cfg.Assembly.Shards, cfg.Assembly.Inbox, 4*cfg.Limits.ActiveCalls)
-	rt.Shard = countingShard
+	rt.Corrector = clockcorr.New(ClockConfig(cfg), rt.Events.Add, rt.Metrics)
+	rt.Index = live.NewIndex(cfg.Assembly.Shards)
+	rt.Hub = live.NewHub(cfg.Live.MaxSubscribers, cfg.Live.Ring, rt.Index, rt.Metrics, clk.Now)
+	for i := range cfg.Assembly.Shards {
+		rt.Shards = append(rt.Shards, assembly.NewShard(i, AssemblyConfig(cfg), assembly.Deps{
+			Clock: clk, Corrector: rt.Corrector, Flows: rt.Router.Flows(), Index: rt.Index, Hub: rt.Hub, Metrics: rt.Metrics,
+		}))
+	}
+	rt.Shard = assemblyShard
 	return rt, nil
 }
 
-// countingShard drains a shard's inbox, counting items, until the
-// assembly is wired in.
-func countingShard(_ context.Context, rt *Runtime, shard int) {
-	for it := range rt.Router.Inbox(shard) {
-		rt.Metrics.Counter("collector_ingest_items_total", it.Kind.String(), it.Source.String()).Inc()
-	}
+// ClockConfig is the clock correction part of the configuration.
+func ClockConfig(cfg *config.Config) clockcorr.Config {
+	return clockcorr.Config{OffsetThreshold: cfg.Clock.OffsetThreshold.D(), StepThreshold: cfg.Clock.StepThreshold.D(), MinConfidence: cfg.Clock.MinConfidence}
+}
+
+// AssemblyConfig is the shard part of the configuration.
+func AssemblyConfig(cfg *config.Config) assembly.Config {
+	l := cfg.Limits
+	return assembly.Config{DedupWindow: cfg.Assembly.DedupWindow.D(), Limits: assembly.Limits{
+		ActiveCalls: max(1, l.ActiveCalls/cfg.Assembly.Shards), HopsPerCall: l.HopsPerCall, RawBytesPerCall: int64(l.RawBytesPerCall),
+		FlowsPerCall: l.FlowsPerCall, RTCPPerCall: l.RTCPPerCall, DialogsPerCall: l.DialogsPerCall,
+	}}
+}
+
+// assemblyShard runs shard i's assembly loop.
+func assemblyShard(ctx context.Context, rt *Runtime, i int) {
+	rt.Shards[i].Run(ctx, rt.Router.Inbox(i))
 }
 
 // Run is `aztarn collector run` after the configuration was validated.
@@ -194,6 +223,11 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 		rt.Log.Warn("key needs a restart; running value kept", "code", errcode.CollectorConfigRestart.ID(), "key", key)
 	}
 	rt.level.Set(LogLevel(next.Log.Level))
+	rt.Corrector.SetConfig(ClockConfig(next))
+	rt.Hub.SetLimits(next.Live.MaxSubscribers, next.Live.Ring)
+	for _, sh := range rt.Shards {
+		sh.SetConfig(AssemblyConfig(next))
+	}
 	rt.cfg.Store(next)
 	rt.Log.Info("configuration reloaded")
 	return next, nil

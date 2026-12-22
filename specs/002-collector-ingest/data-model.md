@@ -96,7 +96,7 @@ Close reasons: `bye`, `cancel`, `failure_response`, `no_media`, `session_timer`,
 | Field | Type | Notes |
 |---|---|---|
 | `seq` | uint32 | Causal position (R-09), from 1 |
-| `key` | {cseq_num, cseq_method, method or status, via_branch, body_hash} | Dedup key (R-11) |
+| `key` | {cseq_num, cseq_method, method or status, via_branch, to_tag, body_hash} | Dedup key (R-11) |
 | `observations` | list ≤ 8 | Further observations are counted `observations_cap`, not kept. One per node: node, capture time, corrected time, correction {offset_ns, source, confidence}, src, dst, transport, raw |
 | `retransmission` | bool | Same node, same key |
 | `uncorrected` | bool | Node without a usable offset |

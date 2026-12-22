@@ -1,0 +1,285 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package assembly
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"net/netip"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
+	"github.com/peker-cloud/aztarn/internal/collector/ingest"
+	"github.com/peker-cloud/aztarn/internal/collector/live"
+	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
+)
+
+// State is data-model.md `Active call.state`; the values are live.State's.
+type State = live.State
+
+// The states of a call.
+const (
+	Trying      = live.Trying
+	Early       = live.Early
+	Confirmed   = live.Confirmed
+	Terminating = live.Terminating
+	Failed      = live.Failed
+	Closed      = live.Closed
+)
+
+// ParseState accepts only the values of data-model.md.
+func ParseState(s string) (State, error) {
+	switch v := State(s); v {
+	case Trying, Early, Confirmed, Terminating, Failed, Closed:
+		return v, nil
+	}
+	return "", fmt.Errorf("%q is not a call state", s)
+}
+
+// MaxObservations bounds data-model.md `Hop.observations`.
+const MaxObservations = 8
+
+// Drop reasons of the assembly (collector_drops_total).
+const (
+	ReasonActiveCallsCap  = "active_calls_cap"
+	ReasonHopsCap         = "hops_cap"
+	ReasonFlowsCap        = "flows_cap"
+	ReasonRTCPCap         = "rtcp_cap"
+	ReasonDialogsCap      = "dialogs_cap"
+	ReasonObservationsCap = "observations_cap"
+	ReasonOrderConflicts  = "order_conflicts"
+)
+
+// Limits are the per-call caps of contracts/configuration.md limits.*.
+type Limits struct {
+	ActiveCalls     int
+	HopsPerCall     int
+	RawBytesPerCall int64
+	FlowsPerCall    int
+	RTCPPerCall     int
+	DialogsPerCall  int
+}
+
+// UUID is a random (v4) call identifier, the idempotency key of writes.
+type UUID [16]byte
+
+// NewUUID returns a random UUID.
+func NewUUID() UUID {
+	var u UUID
+	_, _ = rand.Read(u[:])
+	u[6] = u[6]&0x0f | 0x40
+	u[8] = u[8]&0x3f | 0x80
+	return u
+}
+
+func (u UUID) String() string {
+	var b [36]byte
+	hex.Encode(b[0:8], u[0:4])
+	b[8] = '-'
+	hex.Encode(b[9:13], u[4:6])
+	b[13] = '-'
+	hex.Encode(b[14:18], u[6:8])
+	b[18] = '-'
+	hex.Encode(b[19:23], u[8:10])
+	b[23] = '-'
+	hex.Encode(b[24:], u[10:])
+	return string(b[:])
+}
+
+// HopKey identifies one SIP message across nodes (research R-11).
+type HopKey struct {
+	CSeq       uint32
+	CSeqMethod string
+	Method     string // requests
+	Status     int    // responses
+	Branch     string
+	ToTag      string // tells forked responses apart
+	BodyHash   uint64
+}
+
+// Observation is one capture of a hop on a node.
+type Observation struct {
+	Node        string
+	Source      ingest.Source
+	CaptureNS   int64 // node clock
+	CorrectedNS int64 // collector clock
+	Correction  clockcorr.Record
+	Src, Dst    netip.AddrPort
+	Transport   agentv1.Transport
+	Raw         []byte // exactly as captured
+	Arrival     uint64
+}
+
+// Hop is one SIP message of a call (data-model.md Hop).
+type Hop struct {
+	Seq            uint32 // causal position from 1; 0 until ordered
+	Key            HopKey
+	IsRequest      bool
+	FromTag, ToTag string
+	Line           string // "INVITE sip:…" or "180 Ringing"
+	Retransmission bool
+	Uncorrected    bool
+	Observations   []Observation
+	emitted        bool
+}
+
+// First returns the first observation.
+func (h *Hop) First() *Observation { return &h.Observations[0] }
+
+// Dialog is one dialog of a call, keyed by From and To tags.
+type Dialog struct {
+	FromTag, ToTag string
+	State          State
+	SessionExpires uint32 // seconds; 0 when not negotiated
+	EstablishedNS  int64  // corrected time of the 2xx; 0 when not confirmed
+}
+
+// Flow is one media flow seen by a node, attached to its call.
+type Flow struct {
+	Node     string
+	Key      ingest.FlowKey
+	Snapshot *agentv1.FlowSnapshot
+}
+
+// RTCP is one RTCP report of a call.
+type RTCP struct {
+	Node string
+	*ingest.RTCP
+	CaptureNS int64
+}
+
+// Call is data-model.md Active call. It is owned by one shard goroutine.
+type Call struct {
+	UUID          UUID
+	CallID        string
+	State         State
+	Partial       bool
+	Dialogs       []*Dialog
+	Hops          []*Hop
+	RawBytes      int64
+	Flows         []*Flow
+	Media         []netip.AddrPort // receiving endpoints announced in SDP
+	RTCP          []RTCP
+	Overflow      map[string]uint64 // messages beyond the per-call caps, by method
+	OrderConflict bool
+	FirstNS       int64 // corrected
+	LastNS        int64 // corrected
+	AnsweredNS    int64 // corrected time of the first 2xx to the initial INVITE; 0 when not answered
+	Nodes         []string
+	Closes        []*agentv1.DialogClose
+	Fingerprints  []*agentv1.Fingerprint
+	CloseReason   string
+	Outcome       State // the state when the call closed
+
+	// Caller and callee as the first INVITE gave them.
+	FromURI, ToURI string
+	Src, Dst       netip.AddrPort
+
+	announced   map[string][]netip.AddrPort // SDP endpoints by sender
+	initialCSeq uint32                      // CSeq of the latest initial INVITE
+	byKey       map[HopKey][]*Hop
+	dirty       bool // changed since the last live emission
+	media       bool // SDP or flows changed since the last correlation summary
+	countersNew bool // flows changed since the last live emission
+	lastEmitNS  int64
+	newestNS    int64 // corrected capture time of the newest data
+}
+
+func newCall(callID string) *Call {
+	return &Call{UUID: NewUUID(), CallID: callID, State: Trying, byKey: map[HopKey][]*Hop{}, Overflow: map[string]uint64{}}
+}
+
+func (c *Call) addNode(n string) {
+	if !slices.Contains(c.Nodes, n) {
+		c.Nodes = append(c.Nodes, n)
+		slices.Sort(c.Nodes)
+	}
+}
+
+// dialog returns the dialog of the tags, creating it within the cap. ok is
+// false when the cap was reached.
+func (c *Call) dialog(from, to string, limit int) (d *Dialog, ok bool) {
+	for _, d := range c.Dialogs {
+		if (d.FromTag == from && d.ToTag == to) || (d.FromTag == to && d.ToTag == from) {
+			return d, true
+		}
+	}
+	if len(c.Dialogs) >= limit {
+		return nil, false
+	}
+	d = &Dialog{FromTag: from, ToTag: to, State: Early}
+	c.Dialogs = append(c.Dialogs, d)
+	return d, true
+}
+
+// Row is the call's live index row.
+func (c *Call) Row() live.IndexRow {
+	return live.IndexRow{
+		CallUUID: c.UUID.String(), CallID: c.CallID, State: c.State, Partial: c.Partial,
+		Caller: userPart(c.FromURI), Callee: userPart(c.ToURI), FromURI: c.FromURI, ToURI: c.ToURI,
+		NodeIDs: slices.Clone(c.Nodes), Src: c.Src, Dst: c.Dst, FirstAt: time.Unix(0, c.FirstNS).UTC(),
+		Hops: len(c.Hops), Flows: len(c.Flows),
+	}
+}
+
+// userPart returns the user of a SIP URI ("sip:5550001@example.org" →
+// "5550001").
+func userPart(uri string) string {
+	s := uri
+	for _, p := range []string{"sips:", "sip:", "tel:"} {
+		if len(s) >= len(p) && s[:len(p)] == p {
+			s = s[len(p):]
+			break
+		}
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] == '@' || s[i] == ';' || s[i] == '>' {
+			return s[:i]
+		}
+	}
+	return s
+}
+
+// line is the one-line summary of a message.
+func line(s *ingest.SIP) string {
+	if s.IsRequest {
+		_, uri, _ := cutRequestLine(s.Raw)
+		if uri != "" {
+			return s.Method + " " + uri
+		}
+		return s.Method
+	}
+	_, _, phrase := cutRequestLine(s.Raw)
+	if phrase != "" {
+		return strconv.Itoa(s.Status) + " " + phrase
+	}
+	return strconv.Itoa(s.Status)
+}
+
+// cutRequestLine splits the first line of a message in three parts.
+func cutRequestLine(raw []byte) (a, b, c string) {
+	end := len(raw)
+	for i, ch := range raw {
+		if ch == '\r' || ch == '\n' {
+			end = i
+			break
+		}
+	}
+	first := string(raw[:end])
+	parts := [3]string{}
+	n := 0
+	start := 0
+	for i := 0; i < len(first) && n < 2; i++ {
+		if first[i] == ' ' {
+			parts[n] = first[start:i]
+			n++
+			start = i + 1
+		}
+	}
+	parts[n] = first[start:]
+	return parts[0], parts[1], parts[2]
+}

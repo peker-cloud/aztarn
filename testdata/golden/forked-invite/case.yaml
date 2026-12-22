@@ -1,0 +1,8 @@
+id: forked-invite
+description: "A proxy forks an INVITE to two contacts; both ring, the second answers and the first is cancelled."
+tags: [forked]
+origin: synthetic
+requirements: [002/FR-005, 002/FR-008]
+profiles: []
+reviewed: false
+reviewed_by: ""
