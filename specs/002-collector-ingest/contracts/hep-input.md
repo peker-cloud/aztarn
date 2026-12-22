@@ -4,7 +4,7 @@
 
 | Key | Default | Notes |
 |---|---|---|
-| `hep.listen.udp` | empty (closed) | For example `0.0.0.0:9064` |
+| `hep.listen.udp` | empty (closed) | No default bind address; set an internal address, for example `192.0.2.5:9064` |
 | `hep.listen.tcp` | empty (closed) | HEP v3 only |
 | `hep.listen.tls` | empty (closed) | HEP v3 only; server certificate from `hep.tls.cert_file` and `hep.tls.key_file`, or the internal CA server certificate when unset; no client certificate |
 

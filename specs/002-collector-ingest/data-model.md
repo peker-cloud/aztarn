@@ -64,7 +64,7 @@ The normalized unit routed to a shard (R-01). It is one of:
 | Field | Type | Notes |
 |---|---|---|
 | `uuid` | UUID v4 | Created with the call; idempotency key for writes (R-13) |
-| `call_id` | bytes ≤ 1,024 | |
+| `call_id` | bytes ≤ 1,024 | Longer Call-IDs are refused and counted `call_id_too_long` |
 | `state` | enum | `trying`, `early`, `confirmed`, `terminating`, `failed`, `closed` |
 | `partial` | bool | Created from an in-dialog message (FR-005) |
 | `dialogs` | list ≤ 16 | From tag, To tag, state, CSeq tracking, session timer |
@@ -97,7 +97,7 @@ Close reasons: `bye`, `cancel`, `failure_response`, `no_media`, `session_timer`,
 |---|---|---|
 | `seq` | uint32 | Causal position (R-09), from 1 |
 | `key` | {cseq_num, cseq_method, method or status, via_branch, body_hash} | Dedup key (R-11) |
-| `observations` | list ≤ 8 | One per node: node, capture time, corrected time, correction {offset_ns, source, confidence}, src, dst, transport, raw |
+| `observations` | list ≤ 8 | Further observations are counted `observations_cap`, not kept. One per node: node, capture time, corrected time, correction {offset_ns, source, confidence}, src, dst, transport, raw |
 | `retransmission` | bool | Same node, same key |
 | `uncorrected` | bool | Node without a usable offset |
 
@@ -120,6 +120,19 @@ At most 64 segments kept per node (drift interpolation), 512 samples per estimat
 - `CallSummary`: uuid, call_id, partial, close reason, first and last corrected time, caller and callee (from the first INVITE: From and To user parts and URIs), nodes, hop count, retransmissions, outcome (final status of the INVITE or `answered`), release cause fields (status, Reason header, Q.850 when present), flow count, overflow counts, corrections summary (per node offset and source), analyzer output reference (006).
 - `CallDetail` (Protobuf, zstd): every hop with every observation and raw SIP, flows with final snapshots and SSRC history, RTCP reports, clock offset records used, overflow, correlation hints. Schema in [contracts/call-sink.md](./contracts/call-sink.md#detail-block).
 - `LateAddition`: call uuid, observations, written separately (R-14).
+
+## Audit record
+
+| Field | Type | Notes |
+|---|---|---|
+| `at` | time | |
+| `actor` | {uid, user} | From `SO_PEERCRED` |
+| `action` | enum | `token_create`, `agent_revoke` |
+| `target` | string | Token ID or node ID; never the token secret |
+| `result` | enum | `ok`, `refused` with error code |
+| `prev_sha256` | 32 bytes, hex | SHA-256 of the previous line; zeros for the first record |
+
+Written to `state.dir/audit/`, append-only (research R-16).
 
 ## Per-minute aggregate
 
@@ -161,6 +174,8 @@ At most 64 segments kept per node (drift interpolation), 512 samples per estimat
 | Flows per call | 32 | `limits.flows_per_call` | Count `flows_cap` |
 | RTCP reports per call | 2,000 | `limits.rtcp_per_call` | Count `rtcp_cap` |
 | Dialogs per call | 16 | `limits.dialogs_per_call` | Count `dialogs_cap` |
+| Observations per hop | 8 | fixed | Count `observations_cap` |
+| Call-ID length | 1,024 bytes | fixed | Refuse and count `call_id_too_long` |
 | Shard inbox | 16,384 items | `assembly.inbox` | Agents wait (R-02); HEP UDP drops |
 | HEP UDP queue | 65,536 packets | `hep.queue` | Drop `hep_queue_full` |
 | HEP packet size | 64 KiB | fixed | Drop `hep_too_large` |
@@ -175,3 +190,4 @@ At most 64 segments kept per node (drift interpolation), 512 samples per estimat
 | Unused tokens | 1,000 | fixed | AZ-1112 |
 | Nodes with per-node metrics | 1,000 | fixed | Sum into `other` |
 | Admin request | 64 KiB | fixed | Close |
+| Audit storage | 16 files of 16 MiB | fixed | Refuse admin actions with AZ-1152; never delete records |

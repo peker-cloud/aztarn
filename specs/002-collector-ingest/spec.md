@@ -132,7 +132,7 @@ An administrator creates an enrollment token for a new node. The agent on that n
 - **FR-002**: The collector MUST accept HEP v2 and v3 over UDP, TCP and TLS, on configurable addresses (internal by default), with a source IP allowlist and HEP v3 auth key validation per source. The key is required by default; an operator may mark an individual source as "no key" (needed for HEP v2), and node status shows such a source as unauthenticated. The allowlist applies to every source. No HEP listener is open until a source is configured, and an empty allowlist accepts nothing.
 - **FR-003**: The collector MUST map each HEP source to a configured node (by source address and HEP node ID) so that its messages carry a node identity.
 - **FR-004**: The collector MUST deduplicate agent batches using agent sequence numbers after reconnections, so that each batch is applied exactly once per agent boot.
-- **FR-024**: The collector MUST implement the collector side of the agent protocol of spec 001: select a protocol version that both sides support (the current and the previous version are supported), refuse others with AZ-1021, acknowledge each batch once it is applied in memory, tell a reconnecting agent the sequence to resume from, and answer clock probes with its own receive and send times.
+- **FR-024**: The collector MUST implement the collector side of the agent protocol of spec 001: select a protocol version that both sides support (the current and the previous version are supported), refuse others with AZ-1021, acknowledge each batch once all its items are queued for assembly in memory, tell a reconnecting agent the sequence to resume from, and answer clock probes with its own receive and send times.
 - **FR-025**: The collector MUST enroll agents: it exchanges a one-time enrollment token (valid for a configurable time, default 24 hours, stored only as a hash) for a certificate issued by its internal certification authority naming the agent's node ID, refuses reused or expired tokens, renews certificates over the agent's connection before they expire, and applies a revocation to new connections at once and to open connections within one minute. Creating tokens and revoking agents require a permission defined in spec 008.
 - **FR-026**: The collector MUST keep a status per node: connection state, protocol version, last data received, clock synchronization state and offset with its source, capabilities announced by the agent, and drop counts by reason reported by the agent, and expose it to the web layer and the self metrics.
 - **FR-027**: Every message MUST carry the capture timestamp from its source (the agent's kernel capture time, or the HEP timestamp). Messages without a capture timestamp are discarded and counted; the collector never substitutes its own arrival time.
@@ -147,7 +147,7 @@ An administrator creates an enrollment token for a new node. The agent on that n
 - **FR-010**: The collector MUST record a collector event and update a self metric when a node's offset exceeds a configurable threshold (default 50 ms) or changes by more than a configurable step (default 50 ms) between consecutive values. Alert rules (spec 009) may use these events; the collector notifies no one by itself.
 - **FR-011**: The collector MUST close calls on BYE plus a grace period (default 32 seconds), on final failure responses plus the same grace period, and on configurable timeouts with the same defaults as spec 001: no RTP or RTCP in either direction for 5 minutes after answer, Session-Expires plus 32 seconds without a refresh when a session timer was negotiated, an absolute maximum of 24 hours, and unanswered INVITE dialogs 3 minutes after their last message. The close reason is recorded.
 - **FR-012**: The collector MUST accept late messages for closed calls within a configurable late window (default 5 minutes) and store them with the call as an addition that does not rewrite the stored call (Principle V); later messages are counted.
-- **FR-013**: Non-INVITE summaries from agents and non-INVITE HEP messages MUST be aggregated per minute, source, node and method; storing full non-INVITE messages is optional per configuration.
+- **FR-013**: Non-INVITE summaries from agents and non-INVITE HEP messages (requests outside an INVITE dialog, such as OPTIONS, REGISTER, SUBSCRIBE, NOTIFY and MESSAGE, and their responses; in-dialog requests such as BYE, ACK or UPDATE belong to their call) MUST be aggregated per minute, source, node and method; storing full non-INVITE messages is optional per configuration.
 - **FR-028**: Fields that an agent marked as truncated MUST be re-extracted from the complete raw message before the message is joined to a call.
 
 **Limits**
@@ -221,11 +221,11 @@ An administrator creates an enrollment token for a new node. The agent on that n
 ## Assumptions
 
 - A single collector is enough for the expected scale (SC-001); every agent and HEP source of a deployment sends to it.
-- The collector acknowledges an agent batch once it is applied in memory. Calls in progress live only in memory (Principle V), so a crash loses them; their later messages form partially observed calls. A graceful stop persists them (FR-030).
+- The collector acknowledges an agent batch once its items are queued for assembly in memory. Calls in progress live only in memory (Principle V), so a crash loses them; their later messages form partially observed calls. A graceful stop persists them (FR-030).
 - HEP sources provide reasonable timestamps; passive estimation corrects small skews but cannot recover sources with wildly wrong clocks, which are shown with their offset.
 - HEP sources send SIP and RTCP; RTP counters come only from agents.
 - The standalone mode runs the same ingest and assembly with the storage backend of spec 003.
-- The enrollment token screen belongs to spec 005, its permissions to spec 008, and the installer flow to spec 011.
+- The enrollment token screen belongs to spec 005, its permissions to spec 008, and the installer flow to spec 011. Until 008 exists, only root on the collector host can create tokens and revoke agents, and those actions are recorded in an append-only audit file that 008 later imports.
 
 ## Out of Scope
 

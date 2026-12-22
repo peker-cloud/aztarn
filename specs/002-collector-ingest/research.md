@@ -169,7 +169,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
     2. a `CallDetail` Protobuf (`internal/proto/call/v1`): every hop with every observation, its raw SIP as captured, its corrected time and correction, the flows with their final snapshots, RTCP reports, silence and SSRC history, overflow counts, correlation hints (fingerprints and the summaries for 007).
 
     The detail is compressed with zstd (level "default"). A dictionary trained on SIP is 003's decision, so the dictionary ID field exists but is 0 in 002.
-  - **Hooks.** `Analyzer` (006: measurements and findings) and `Correlator` (007: publishes summaries, FR-021) run in the closer through interfaces. The defaults do nothing.
+  - **Hooks.** `Analyzer` (006: measurements and findings) runs in the closer. `Correlator` (007, FR-021) receives call summaries from the shard at three points: when a call starts, when its SDP or flows change (coalesced to at most once per call per second, like live events), and at close. Summaries hold Call-ID, From and To, nodes, start time, SDP media endpoints and fingerprints. Both interfaces have defaults that do nothing.
   - **Write queue.**
     - Records go to a queue bounded by encoded bytes (256 MiB); when full, the oldest record is dropped (`write_queue_full`), counted, and an AZ-1161 event is recorded.
     - The writer takes batches of up to 500 records or 1 s, whichever comes first, and calls `CallSink.Write(ctx, batch)`.
@@ -185,7 +185,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
   - **Late index.** Closed calls stay in a per-shard late index (Call-ID → call UUID and close time) for `assembly.late_window` (5 min), bounded at 200,000 entries in total; beyond that the oldest is evicted.
   - **Late additions.** A message for an indexed call becomes a `LateAddition{call_uuid, observations[]}` record, batched and written through the same queue. Messages after the window, or for evicted entries, are counted as `late_dropped`.
   - **Aggregates** are keyed by (minute, node, source address, method or call outcome) and kept in memory. Minute m is flushed at m + 1 min + 10 s. A contribution to an already flushed minute (late close, late batch) is written as a correction row with the same key and the delta (insert-only, summed by readers). At most 100,000 keys per minute; beyond that, contributions go to an `other` key and are counted.
-  - **Non-INVITE inputs:** agent `NonInviteRow`s and HEP non-INVITE messages feed these aggregates. Full non-INVITE messages are stored only when `non_invite.store_full: true` (default false).
+  - **Non-INVITE inputs:** agent `NonInviteRow`s and HEP non-INVITE messages feed these aggregates. For HEP, "non-INVITE" means requests outside an INVITE dialog (no To tag of a known INVITE dialog, method other than INVITE, ACK, CANCEL, BYE, PRACK, UPDATE, INFO, REFER) and their responses; in-dialog messages join their call. Full non-INVITE messages are stored only when `non_invite.store_full: true` (default false).
 - **Rationale**: Principle V forbids rewriting; addition and correction rows keep every write an insert.
 - **Alternatives considered**: Reopening the closed call in memory (unbounded under late floods). Updating aggregate rows (not insert-only).
 
@@ -211,7 +211,12 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
     - `aztarn collector token create [--node NAME] [--ttl 24h] [--address host:port]` prints the token once.
     - `aztarn collector agent list` and `aztarn collector agent revoke NODE`.
     - `aztarn collector status [--json] [--diag]`.
-  - **Audit.** Every token and revocation action is passed to an `AuditSink` with actor (uid and user name), action, target and time. In 002 the sink writes structured log records with `audit=true`; 008 replaces it with the append-only audit log.
+  - **Audit.** Every token and revocation action is passed to an `AuditSink` with actor (uid and user name), action, target, result and time. In 002 the sink is an append-only file, `state.dir/audit/audit-NNNN.jsonl`:
+    - opened with `O_APPEND`, mode 0600, one JSON record per line, `fsync` after each record, never rewritten;
+    - each record carries the SHA-256 of the previous line, so a removed or edited record breaks the chain, and `aztarn collector status --diag` reports whether the chain verifies;
+    - files rotate at 16 MiB, and at most 16 files are kept. When the limit is reached, admin actions are refused with AZ-1152 instead of deleting audit data (Principle III bounds disk use; Principle IV keeps the log append-only).
+
+    The action is refused (AZ-1152) if its audit record cannot be written. 008 imports these files into its audit log and then takes over through the same interface.
 
   On non-Linux development systems the socket serves tests only (no peer credentials; root-only actions refused).
 - **Rationale**: Operators need tokens before the web UI exists. Root-only keeps the power with the host administrator until 008 defines permissions.
