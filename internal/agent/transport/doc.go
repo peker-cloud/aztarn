@@ -3,4 +3,6 @@
 
 // Package transport implements the TLS session to the collectors, framing, failover, the batch queue and acknowledgments (R-10) of the
 // capture agent (spec 001).
+//
+//aztarn:parser
 package transport

@@ -20,8 +20,10 @@ import (
 	"github.com/peker-cloud/aztarn/internal/agent/clocksync"
 	"github.com/peker-cloud/aztarn/internal/agent/config"
 	"github.com/peker-cloud/aztarn/internal/agent/dialog"
+	"github.com/peker-cloud/aztarn/internal/agent/instr"
 	"github.com/peker-cloud/aztarn/internal/agent/metrics"
 	"github.com/peker-cloud/aztarn/internal/agent/pipeline"
+	"github.com/peker-cloud/aztarn/internal/agent/privs"
 	"github.com/peker-cloud/aztarn/internal/agent/summary"
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
 	"github.com/peker-cloud/aztarn/internal/capture"
@@ -36,6 +38,7 @@ const (
 	StatusInterval  = 60 * time.Second
 	ShutdownFlush   = 2 * time.Second
 	blockQueue      = 8
+	instrQueue      = 16
 	backoffBase     = time.Second
 	backoffCap      = 60 * time.Second
 )
@@ -148,7 +151,18 @@ type Deps struct {
 	ReadKernel func() (clocksync.Status, error)
 	Now        func() time.Time
 	Mono       func() int64
+	// Sink stores on-demand captures; nil until 010 provides the disk
+	// writer (captures are then enforced and counted, not stored).
+	Sink instr.CaptureSink
 }
+
+// Enrollment states reported by the status socket (data-model.md Agent
+// identity.enrollment_state).
+const (
+	StateUnenrolled = "unenrolled"
+	StateEnrolled   = "enrolled"
+	StateRejected   = "rejected"
+)
 
 // Runtime is a running agent.
 type Runtime struct {
@@ -164,6 +178,14 @@ type Runtime struct {
 	lastMetr  int64
 	connected atomic.Bool
 	active    atomic.Pointer[string]
+
+	session atomic.Pointer[transport.Session]
+	media   *transport.MediaQueue
+	instrCh chan *agentv1.Instruction
+	lost    chan struct{}
+	reload  chan *config.Config
+	policy  atomic.Pointer[instr.Config]
+	state   atomic.Pointer[string]
 }
 
 // NewRuntime builds the pipeline and queue.
@@ -182,11 +204,70 @@ func NewRuntime(cfg *config.Config, d Deps, agentID, bootID string) (*Runtime, e
 	if err != nil {
 		return nil, err
 	}
-	r := &Runtime{cfg: cfg, deps: d, pipe: p, queue: q}
+	r := &Runtime{
+		cfg: cfg, deps: d, pipe: p, queue: q,
+		media:   transport.NewMediaQueue(int(cfg.Instructions.Live.BufferBytes)),
+		instrCh: make(chan *agentv1.Instruction, instrQueue),
+		lost:    make(chan struct{}, 1),
+		reload:  make(chan *config.Config, 1),
+	}
+	pol := instr.FromConfig(cfg)
+	r.policy.Store(&pol)
+	r.setState(StateEnrolled)
+	p.NewInstructions(pol, instr.Deps{Sink: d.Sink, Media: r.media, Send: r.send})
 	p.Clock = r.clockStatus
 	p.Metrics = r.selfMetrics
 	d.Registry.Gauge("queue_max_bytes").Set(float64(cfg.Queue.MaxBytes))
 	return r, nil
+}
+
+// send queues a frame on the current session; false without one.
+func (r *Runtime) send(f *agentv1.Frame) bool {
+	s := r.session.Load()
+	return s != nil && s.Connected() && s.Send(f)
+}
+
+func (r *Runtime) setState(st string) { r.state.Store(&st) }
+
+// EnrollmentState returns enrolled or rejected (AZ-1013 from the
+// collector).
+func (r *Runtime) EnrollmentState() string { return *r.state.Load() }
+
+// Reload applies a reloaded configuration's instruction policy on the
+// pipeline goroutine.
+func (r *Runtime) Reload(c *config.Config) {
+	select {
+	case r.reload <- c:
+	default:
+		<-r.reload
+		r.reload <- c
+	}
+}
+
+// onInstruction runs on the session goroutine and hands the instruction
+// to the pipeline. A full hand-over queue refuses it (AZ-1032).
+func (r *Runtime) onInstruction(in *agentv1.Instruction) {
+	select {
+	case r.instrCh <- in:
+	default:
+		r.send(&agentv1.Frame{Msg: &agentv1.Frame_InstructionResult{InstructionResult: &agentv1.InstructionResult{
+			Id: instrID(in), Status: agentv1.InstructionStatus_INSTRUCTION_STATUS_REFUSED, Code: errcode.AgentInstrTooMany.ID(),
+		}}})
+	}
+}
+
+func instrID(in *agentv1.Instruction) string {
+	switch k := in.GetKind().(type) {
+	case *agentv1.Instruction_StartCapture:
+		return k.StartCapture.GetId()
+	case *agentv1.Instruction_StopCapture:
+		return k.StopCapture.GetId()
+	case *agentv1.Instruction_StartLiveForward:
+		return k.StartLiveForward.GetId()
+	case *agentv1.Instruction_StopLiveForward:
+		return k.StopLiveForward.GetId()
+	}
+	return ""
 }
 
 // Pipeline returns the pipeline, for status and tests.
@@ -260,6 +341,14 @@ loop:
 				r.pipe.Packet(&pk)
 			}
 			tb.b.Release()
+		case in := <-r.instrCh:
+			r.pipe.Instruction(in)
+		case <-r.lost:
+			r.pipe.ConnectionLost()
+		case c := <-r.reload:
+			pol := instr.FromConfig(c)
+			r.policy.Store(&pol)
+			r.pipe.Instructions().SetConfig(pol)
 		case <-tick.C:
 		}
 		now := r.deps.Now()
@@ -350,6 +439,9 @@ func (r *Runtime) sender(ctx context.Context) {
 			cfg := r.deps.TLS
 			cfg.Address, cfg.Queue = addr, r.queue
 			cfg.OffsetInterval = r.cfg.Clock.OffsetInterval.D()
+			pol := r.policy.Load()
+			cfg.Capture, cfg.Live = pol.Capture.Enabled, pol.Live.Enabled
+			cfg.OnInstruction, cfg.Media = r.onInstruction, r.media
 			cfg.OnClock = func(o clocksync.Offset) {
 				r.mu.Lock()
 				r.offset = o
@@ -358,6 +450,7 @@ func (r *Runtime) sender(ctx context.Context) {
 				reg.Gauge("clock_round_trip_seconds").Set(float64(o.RoundTripNs) / 1e9)
 			}
 			s := transport.NewSession(cfg)
+			r.session.Store(s)
 			r.active.Store(&addr)
 			done := make(chan error, 1)
 			go func() { done <- s.Run(ctx) }()
@@ -371,22 +464,36 @@ func (r *Runtime) sender(ctx context.Context) {
 				case <-time.After(50 * time.Millisecond):
 					if s.Connected() && !r.connected.Swap(true) {
 						backoff = 0
+						r.setState(StateEnrolled)
 						reg.Gauge("connection_state", "connected").Set(1)
 						r.deps.Log.Info("connected", "collector", addr)
 					}
 				}
 			}
+			r.session.Store(nil)
+			r.media.Clear()
 			if r.connected.Swap(false) {
 				reg.Gauge("connection_state", "connected").Set(0)
 				reg.Counter("reconnects_total").Inc()
+				select {
+				case r.lost <- struct{}{}:
+				default:
+				}
 			}
 			reg.Counter("batches_sent_total").Add(s.SentBatches.Load())
 			if ctx.Err() != nil {
 				return
 			}
+			if errcode.Is(err, errcode.AgentCertRevoked) {
+				// Rejected: idle with backoff, one log line per step; the
+				// other addresses share the CA.
+				r.setState(StateRejected)
+				r.deps.Log.Error(errcode.New(errcode.AgentCertRevoked).Error(), "code", errcode.AgentCertRevoked.ID(), "address", addr)
+				break
+			}
 			r.deps.Log.Warn("collector", "address", addr, "error", err)
-			if errcode.Is(err, errcode.AgentCertRevoked) || errcode.Is(err, errcode.AgentNoCommonVersion) {
-				break // idle with backoff: the other addresses share the CA
+			if errcode.Is(err, errcode.AgentNoCommonVersion) {
+				break // idle with backoff
 			}
 		}
 		backoff = min(max(2*backoff, backoffBase), backoffCap)
@@ -458,9 +565,5 @@ var ErrNoCollector = errors.New("agent: collector.addresses is empty")
 // KernelAtLeast reports whether a kernel release string such as
 // "6.1.0-18-amd64" is at least major.minor (TPACKET_V3 needs 3.2).
 func KernelAtLeast(release string, major, minor int) bool {
-	var ma, mi int
-	if _, err := fmt.Sscanf(release, "%d.%d", &ma, &mi); err != nil {
-		return false
-	}
-	return ma > major || ma == major && mi >= minor
+	return privs.KernelAtLeast(release, major, minor)
 }

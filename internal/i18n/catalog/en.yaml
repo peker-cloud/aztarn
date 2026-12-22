@@ -253,6 +253,8 @@ cli.agent.flag.no_system: "Skip the checks that need this host (interfaces and t
 cli.agent.config_valid: "Configuration %s is valid."
 cli.agent.unsupported: "The capture agent runs only on Linux."
 cli.agent.not_enrolled: "No agent identity in %s: run aztarn agent enroll first."
+cli.agent.enrolled: "Enrolled as node %s; identity written to %s."
+cli.agent.enroll.bad_token: "The enrollment token is malformed."
 cli.agent.run.usage: "Usage: aztarn agent run [--config PATH]"
 cli.agent.enroll.usage: "Usage: aztarn agent enroll --collector HOST:PORT --token TOKEN [--config PATH]"
 cli.agent.enroll.flag.collector: "Collector address for enrollment, as host:port."

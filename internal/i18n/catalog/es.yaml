@@ -253,6 +253,8 @@ cli.agent.flag.no_system: "Omite las comprobaciones que necesitan este equipo (i
 cli.agent.config_valid: "La configuración %s es válida."
 cli.agent.unsupported: "El agente de captura solo se ejecuta en Linux."
 cli.agent.not_enrolled: "No hay identidad del agente en %s: ejecute primero aztarn agent enroll."
+cli.agent.enrolled: "Inscrito como nodo %s; identidad escrita en %s."
+cli.agent.enroll.bad_token: "El token de inscripción está mal formado."
 cli.agent.run.usage: "Uso: aztarn agent run [--config RUTA]"
 cli.agent.enroll.usage: "Uso: aztarn agent enroll --collector EQUIPO:PUERTO --token TOKEN [--config RUTA]"
 cli.agent.enroll.flag.collector: "Dirección del colector para el enrolamiento, como equipo:puerto."

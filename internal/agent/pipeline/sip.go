@@ -10,6 +10,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/agent/batch"
 	"github.com/peker-cloud/aztarn/internal/agent/dialog"
+	"github.com/peker-cloud/aztarn/internal/agent/instr"
 	"github.com/peker-cloud/aztarn/internal/agent/summary"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/sdp"
@@ -46,6 +47,8 @@ func (p *Pipeline) sip(raw []byte, tr summary.Transport) {
 		d, err = p.dialogs.Create(p.at, m, p.onClose)
 		if err != nil {
 			d = nil // counted by the table: drops{reason="table_full", kind="dialog"}
+		} else if p.busy() {
+			p.instr.CallStarted(instr.Call{ID: d.CallID(), Numbers: [][]byte{uriUser(m.FromURI), uriUser(m.ToURI)}})
 		}
 	default:
 		forward = p.summary.Observe(p.at, p.pkt.src, m, tr)
@@ -54,10 +57,20 @@ func (p *Pipeline) sip(raw []byte, tr summary.Transport) {
 		if err := sdp.Parse(m.Body, &p.sess); err == nil {
 			if d.ApplySDP(p.at, m, &p.sess) {
 				p.flows.Expect(d, p.at, p.onPromote)
+				if p.busy() && p.instr.Follows(d.CallID()) {
+					p.instr.Media(d.CallID(), mediaEndpoints(d))
+				}
 			}
 		} else {
 			p.m.parseError("sdp", 1)
 		}
+	}
+	if p.busy() {
+		var id []byte
+		if d != nil {
+			id = d.CallID()
+		}
+		p.instr.Packet(id, false, p.at, netip.AddrPortFrom(p.pkt.src, p.pkt.sport), netip.AddrPortFrom(p.pkt.dst, p.pkt.dport), m.Raw)
 	}
 	if forward {
 		if p.builder.AddSIP(p.sipProto(m, tr)) {

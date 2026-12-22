@@ -36,6 +36,9 @@ func (p *Pipeline) media(wireLen int) {
 	f, err := p.flows.Match(key, p.at)
 	switch {
 	case errors.Is(err, flow.ErrNoExpected):
+		if p.busy() {
+			p.instr.Packet(nil, true, p.at, key.Src, key.Dst, d.payload)
+		}
 		c, ok := p.flows.Candidate(key, p.at)
 		if ok {
 			rate, _ := sdp.StaticClockRate(h.PayloadType)
@@ -57,6 +60,18 @@ func (p *Pipeline) media(wireLen int) {
 	}
 	isNew := f.Stats.Packets == 0
 	f.Stats.Update(p.at, h, wireLen, rate)
+	if p.busy() {
+		var id []byte
+		if dl != nil {
+			id = dl.CallID()
+			if isNew && p.instr.Follows(id) {
+				// The observed destination, which NAT may make differ from
+				// the announced one.
+				p.instr.Media(id, []netip.AddrPort{key.Dst})
+			}
+		}
+		p.instr.Packet(id, true, p.at, key.Src, key.Dst, d.payload)
+	}
 	p.fingerprint(f, h, isNew)
 }
 
@@ -141,6 +156,9 @@ func (p *Pipeline) dialogClosed(d *dialog.Dialog) {
 		snaps = append(snaps, batch.FlowSnapshot(f, callID))
 	})
 	p.builder.AddClose(batch.DialogClose(d, append([]*agentv1.FlowSnapshot(nil), snaps...)))
+	if p.busy() {
+		p.instr.CallEnded(d.CallID())
+	}
 	p.closeSnap = snaps[:0]
 	p.m.closed(d.CloseReason)
 }
@@ -182,6 +200,13 @@ func (p *Pipeline) rtcp(key flow.Key) {
 		countRTCP(f, c)
 	}
 	rep.Packets = p.rtcpPackets(c)
+	if p.busy() {
+		var id []byte
+		if dl != nil {
+			id = dl.CallID()
+		}
+		p.instr.Packet(id, false, p.at, key.Src, key.Dst, p.pkt.payload)
+	}
 	if p.builder.AddRTCP(rep) {
 		p.Flush(p.wall())
 	}

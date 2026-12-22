@@ -308,6 +308,25 @@ func NewReopening(o Options) *Reopening {
 	return s
 }
 
+// Open opens the ring now instead of on the first Wait, so the agent can
+// drop its privileges after every socket exists (R-13). On failure the
+// source stays down and Wait keeps retrying.
+func (s *Reopening) Open() error {
+	if s.ring != nil {
+		return nil
+	}
+	if s.OnFilter != nil {
+		s.opts.Filter = s.OnFilter()
+	}
+	r, err := Open(s.opts)
+	if err != nil {
+		s.fail(err)
+		return err
+	}
+	s.ring, s.backoff = r, 0
+	return nil
+}
+
 // Down reports whether the interface is down and the last error.
 func (s *Reopening) Down() (bool, error) {
 	if p := s.lastErr.Load(); p != nil {

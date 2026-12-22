@@ -12,6 +12,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -96,6 +97,21 @@ type Config struct {
 	// OnInstruction and OnClock are called from the session goroutine.
 	OnInstruction func(*agentv1.Instruction)
 	OnClock       func(clocksync.Offset)
+	// Media carries live-forward chunks outside the batch queue (optional).
+	Media *MediaQueue
+	// Renew renews the certificate at two thirds of its lifetime
+	// (optional; enroll.Renewer implements it).
+	Renew Renewer
+	// OnRenew reports the outcome of a renewal.
+	OnRenew func(error)
+}
+
+// Renewer is the certificate renewal of the agent identity.
+type Renewer interface {
+	Due(now time.Time) bool
+	Request() (csr []byte, err error)
+	Complete(certDER []byte) error
+	Abort()
 }
 
 // Session is one connection to one collector. Run blocks until the
@@ -109,6 +125,8 @@ type Session struct {
 	roundAt  time.Time
 	roundID  uint32
 	nextProb time.Time
+
+	renewing bool
 
 	connected atomic.Bool
 	version   atomic.Uint32
@@ -166,6 +184,28 @@ func rejected(r *agentv1.Reject) error {
 	return e
 }
 
+// certAlerts are the TLS alerts a collector sends for a revoked or
+// unknown client certificate.
+var certAlerts = []string{"tls: revoked certificate", "tls: bad certificate", "tls: unknown certificate", "tls: unknown certificate authority", "tls: certificate required"}
+
+// certError maps a collector's certificate alert to AZ-1013; other errors
+// are returned unchanged.
+func certError(err error) error {
+	if err == nil || errcode.Is(err, errcode.AgentCertRevoked) {
+		return err
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "remote error") {
+		return err
+	}
+	for _, a := range certAlerts {
+		if strings.Contains(msg, a) {
+			return errcode.Wrap(errcode.AgentCertRevoked, err)
+		}
+	}
+	return err
+}
+
 // Run connects, says Hello, and then sends queued batches, pings and clock
 // probes, and handles acknowledgments, replies and instructions, until the
 // connection fails or ctx ends.
@@ -182,8 +222,13 @@ func (s *Session) Run(ctx context.Context) error {
 
 	r := NewReader(conn)
 	if err := s.hello(r); err != nil {
-		return err
+		return certError(err)
 	}
+	defer func() {
+		if s.renewing && s.cfg.Renew != nil {
+			s.cfg.Renew.Abort()
+		}
+	}()
 	s.connected.Store(true)
 	s.startRound()
 
@@ -221,6 +266,7 @@ func (s *Session) Run(ctx context.Context) error {
 				return err
 			}
 		case <-s.cfg.Queue.Ready():
+		case <-s.mediaReady():
 		case f := <-s.out:
 			if err := s.write(f, &lastWrite); err != nil {
 				return err
@@ -246,7 +292,7 @@ func (s *Session) connect(ctx context.Context) (*tls.Conn, error) {
 	conn := tls.Client(raw, s.cfg.TLS)
 	if err := conn.HandshakeContext(hctx); err != nil {
 		raw.Close()
-		return nil, err
+		return nil, certError(err)
 	}
 	if p := conn.ConnectionState().NegotiatedProtocol; p != ALPN {
 		conn.Close()
@@ -306,7 +352,22 @@ func (s *Session) flush(last *time.Time) error {
 	return err
 }
 
+func (s *Session) mediaReady() <-chan struct{} {
+	if s.cfg.Media == nil {
+		return nil
+	}
+	return s.cfg.Media.Ready()
+}
+
 func (s *Session) drainQueue(last *time.Time) error {
+	if s.cfg.Media != nil {
+		// Live audio first: it is worthless late, batches are not.
+		for f := s.cfg.Media.Pop(); f != nil; f = s.cfg.Media.Pop() {
+			if err := s.write(f, last); err != nil {
+				return err
+			}
+		}
+	}
 	for e := s.cfg.Queue.Next(); e != nil; e = s.cfg.Queue.Next() {
 		b, err := AppendBatchFrame(s.buf[:0], e.Encoded)
 		if err != nil {
@@ -332,6 +393,16 @@ func (s *Session) handle(f *agentv1.Frame) error {
 	case *agentv1.Frame_Instruction:
 		if s.cfg.OnInstruction != nil {
 			s.cfg.OnInstruction(m.Instruction)
+		}
+	case *agentv1.Frame_RenewOk:
+		if !s.renewing || s.cfg.Renew == nil {
+			s.UnknownFrames.Add(1)
+			return nil
+		}
+		s.renewing = false
+		err := s.cfg.Renew.Complete(m.RenewOk.GetCertificateDer())
+		if s.cfg.OnRenew != nil {
+			s.cfg.OnRenew(err)
 		}
 	case *agentv1.Frame_Ping:
 		return s.write(&agentv1.Frame{Msg: &agentv1.Frame_Pong{Pong: &agentv1.Pong{SentNs: m.Ping.GetSentNs()}}}, new(time.Time))
@@ -371,6 +442,19 @@ func (s *Session) timers(last *time.Time) error {
 		if p, ok := s.round.Next(s.cfg.Now().UnixNano()); ok {
 			s.nextProb = now.Add(clocksync.ProbeSpacing)
 			if err := s.write(&agentv1.Frame{Msg: &agentv1.Frame_ClockProbe{ClockProbe: p}}, last); err != nil {
+				return err
+			}
+		}
+	}
+	if s.cfg.Renew != nil && !s.renewing && s.cfg.Renew.Due(s.cfg.Now()) {
+		csr, err := s.cfg.Renew.Request()
+		if err != nil {
+			if s.cfg.OnRenew != nil {
+				s.cfg.OnRenew(err)
+			}
+		} else {
+			s.renewing = true
+			if err := s.write(&agentv1.Frame{Msg: &agentv1.Frame_RenewRequest{RenewRequest: &agentv1.RenewRequest{CsrDer: csr}}}, last); err != nil {
 				return err
 			}
 		}

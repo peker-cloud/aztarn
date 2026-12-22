@@ -130,3 +130,36 @@ func (ca *CA) ClientConfig(cert tls.Certificate, serverName string, alpn ...stri
 		NextProtos:   alpn,
 	}
 }
+
+// SignCSR issues a client certificate for a certificate request, as the
+// collector does at enrollment and renewal. The subject is cn and the
+// certificate is valid from notBefore for lifetime.
+func (ca *CA) SignCSR(t testing.TB, csrDER []byte, cn string, notBefore time.Time, lifetime time.Duration) []byte {
+	t.Helper()
+	der, err := ca.Sign(csrDER, cn, notBefore, lifetime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return der
+}
+
+// Sign is SignCSR returning the error, for servers running outside the
+// test goroutine.
+func (ca *CA) Sign(csrDER []byte, cn string, notBefore time.Time, lifetime time.Duration) ([]byte, error) {
+	csr, err := x509.ParseCertificateRequest(csrDER)
+	if err != nil {
+		return nil, err
+	}
+	if err := csr.CheckSignature(); err != nil {
+		return nil, err
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(ca.serial.Add(1)),
+		Subject:      pkix.Name{CommonName: cn},
+		NotBefore:    notBefore,
+		NotAfter:     notBefore.Add(lifetime),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}
+	return x509.CreateCertificate(rand.Reader, tmpl, ca.Cert, csr.PublicKey, ca.Key)
+}

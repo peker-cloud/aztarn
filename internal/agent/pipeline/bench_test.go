@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/peker-cloud/aztarn/internal/agent/instr"
+
 	"github.com/peker-cloud/aztarn/internal/agent/metrics"
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
 	"github.com/peker-cloud/aztarn/internal/capture"
@@ -26,6 +28,8 @@ func warm(tb testing.TB) (p *Pipeline, rtpPk, rtcpPk capture.Packet) {
 	if err != nil {
 		tb.Fatal(err)
 	}
+	// An idle instruction manager costs nothing on the packet path.
+	p.NewInstructions(instr.Config{}, instr.Deps{})
 	for _, f := range frames {
 		pk := capture.Packet{TS: f.Time.UnixNano(), Data: f.Data, WireLen: len(f.Data), LinkType: 1}
 		p.Packet(&pk)

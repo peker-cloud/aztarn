@@ -19,7 +19,9 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/agent/clocksync"
 	"github.com/peker-cloud/aztarn/internal/agent/config"
+	"github.com/peker-cloud/aztarn/internal/agent/enroll"
 	"github.com/peker-cloud/aztarn/internal/agent/metrics"
+	"github.com/peker-cloud/aztarn/internal/agent/privs"
 	"github.com/peker-cloud/aztarn/internal/agent/ratelog"
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
 	"github.com/peker-cloud/aztarn/internal/capture/afpacket"
@@ -43,11 +45,23 @@ func kernelRelease() string {
 // the pipeline, sender and clock goroutines until SIGTERM.
 func runLinux(ctx context.Context, env *cli.Env, cfg *config.Config, path string) int {
 	log := slog.New(ratelog.New(slog.NewJSONHandler(env.Stderr, nil), clock.Real()))
-	if rel := kernelRelease(); !KernelAtLeast(rel, 3, 2) {
-		return cli.Fail(env, errcode.New(errcode.AgentKernelTooOld, rel), cli.AgentExitKernel)
+	if err := privs.CheckKernel(kernelRelease()); err != nil {
+		return cli.Fail(env, err, cli.AgentExitKernel)
 	}
 	if len(cfg.Collector.Addresses) == 0 {
 		return cli.Fail(env, errcode.Wrap(errcode.AgentConfigInvalid, ErrNoCollector, "collector.addresses", "is empty"), cli.AgentExitConfig)
+	}
+	if cfg.Enrollment.Token != "" && !enroll.Exists(cfg.Identity.Dir) {
+		if err := EnrollUntilDone(ctx, cfg, log, enrollClient()); err != nil {
+			if errors.Is(err, enroll.ErrToken) {
+				fmt.Fprintln(env.Stderr, env.Loc.T("cli.agent.enroll.bad_token"))
+				return cli.AgentExitEnroll
+			}
+			return cli.Fail(env, err, cli.AgentExitEnroll)
+		}
+	}
+	if err := enroll.CheckPerms(cfg.Identity.Dir); err != nil {
+		return cli.Fail(env, err, cli.AgentExitEnroll)
 	}
 	tlsCfg, nodeID, err := transport.LoadTLS(cfg.Identity.Dir, cfg.Collector.ServerName)
 	if err != nil {
@@ -57,6 +71,10 @@ func runLinux(ctx context.Context, env *cli.Env, cfg *config.Config, path string
 			fmt.Fprintln(env.Stderr, err)
 		}
 		return cli.AgentExitEnroll
+	}
+	renewer, err := enroll.NewRenewer(cfg.Identity.Dir, tlsCfg)
+	if err != nil {
+		return cli.Fail(env, err, cli.AgentExitEnroll)
 	}
 	ApplyLimits(cfg)
 
@@ -76,8 +94,20 @@ func runLinux(ctx context.Context, env *cli.Env, cfg *config.Config, path string
 			Iface: name, Index: i, Blocks: cfg.Capture.Ring.Blocks, BlockBytes: int(cfg.Capture.Ring.BlockBytes),
 			Promiscuous: cfg.Capture.Promiscuous, Filter: raw,
 		})
+		if err := s.Open(); err != nil {
+			log.Warn("capture", "interface", name, "error", err) // retried by the reader
+		}
 		sources = append(sources, s)
 	}
+	// Every socket is open: keep only CAP_NET_RAW from here on.
+	rep, err := privs.Drop(cfg.Run.User)
+	if err != nil {
+		for _, s := range sources {
+			s.Close()
+		}
+		return cli.Fail(env, err, cli.AgentExitRuntime)
+	}
+	log.Info("privileges", "uid", rep.UID, "gid", rep.GID, "user_switched", rep.UserSwitched, "bounding_set_reduced", rep.BoundingReduced)
 
 	bootID := NewBootID()
 	reg := metrics.New()
@@ -85,7 +115,14 @@ func runLinux(ctx context.Context, env *cli.Env, cfg *config.Config, path string
 		Log: log, Registry: reg, Sources: sources, Link: link,
 		TLS: transport.Config{
 			TLS: tlsCfg, NodeID: nodeID, BootID: bootID, AgentVersion: cli.Version(),
-			Capture: cfg.Instructions.Capture.Enabled, Live: cfg.Instructions.Live.Enabled,
+			Renew: renewer,
+			OnRenew: func(err error) {
+				if err != nil {
+					log.Error("certificate renewal", "error", err)
+				} else {
+					log.Info("certificate renewed", "not_after", renewer.Current().NotAfter)
+				}
+			},
 		},
 		ReadKernel: clocksync.ReadKernel,
 	}, nodeID, bootID)
@@ -101,6 +138,7 @@ func runLinux(ctx context.Context, env *cli.Env, cfg *config.Config, path string
 				log.Error("reload", "error", err)
 			} else {
 				cfg = c
+				rt.Reload(c)
 			}
 		}
 	}()

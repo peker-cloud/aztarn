@@ -29,6 +29,10 @@ agent ← Reject{code, message}     codes: AZ-1010 expired, AZ-1011 already used
 
 The agent closes the connection after the answer. The token secret is never logged.
 
+The collector's certificate chain on this ALPN includes its CA certificate. The agent verifies the leaf against the chain certificate whose SHA-256 SubjectPublicKeyInfo pin matches the token (AZ-1014 otherwise), then checks that the issued certificate carries its own key, chains to that CA and names `node_id` as its subject.
+
+**Enrollment token**: base64url without padding of `version (1 byte, 1) | id length (1 byte, 1–64) | id | secret (32 bytes) | CA pin (32 bytes, SHA-256 of the CA's SubjectPublicKeyInfo) | address length (1 byte) | address (host:port, may be empty)`.
+
 ## Session (ALPN `aztarn-agent/1`)
 
 ```text

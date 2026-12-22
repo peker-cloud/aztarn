@@ -13,6 +13,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/agent/batch"
 	"github.com/peker-cloud/aztarn/internal/agent/dialog"
 	"github.com/peker-cloud/aztarn/internal/agent/flow"
+	"github.com/peker-cloud/aztarn/internal/agent/instr"
 	"github.com/peker-cloud/aztarn/internal/agent/metrics"
 	"github.com/peker-cloud/aztarn/internal/agent/summary"
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
@@ -69,6 +70,7 @@ type Pipeline struct {
 	tcp     *stream.Table
 	frags   *netpkt.Reassembler
 	full    *filter.FullLengthSet
+	instr   *instr.Manager
 	builder *batch.Builder
 	queue   *transport.Queue
 	m       *counters
@@ -258,6 +260,9 @@ func (p *Pipeline) Run(ctx context.Context, src capture.Source, now func() time.
 // Tick runs the timers at most once per second and flushes the batch when
 // it is due.
 func (p *Pipeline) Tick(now int64) {
+	if p.instr != nil {
+		p.instr.Tick()
+	}
 	if now-p.lastTick >= int64(time.Second) {
 		p.lastTick = now
 		p.dialogs.Tick(now, p.onClose)
@@ -301,6 +306,9 @@ func (p *Pipeline) Flush(now int64) {
 
 // Shutdown closes every dialog with reason shutdown and flushes.
 func (p *Pipeline) Shutdown(now int64) {
+	if p.instr != nil {
+		p.instr.Shutdown()
+	}
 	p.dialogs.CloseAll(now, dialog.ReasonShutdown, p.onClose)
 	p.Flush(now)
 }
