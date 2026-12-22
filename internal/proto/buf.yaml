@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# buf module of the Protobuf definitions; `make proto` regenerates the Go code.
+version: v2

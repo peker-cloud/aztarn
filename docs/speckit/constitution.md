@@ -24,7 +24,7 @@ The product exists to show what really happened on the wire. Every feature MUST 
 Heavy work happens where the packets are. The central components receive less, already-digested data.
 
 - Agents parse SIP and SDP, follow only the RTP flows announced in SDP, count and measure RTP, parse RTCP and send compact batched summaries. Agents MUST NOT forward RTP payload except for explicit, bounded on-demand capture or live listening.
-- Packet filtering MUST happen in the kernel. RTP MUST reach user space truncated to its headers.
+- Packet filtering MUST happen in the kernel. RTP MUST reach user space truncated to its headers, with two bounded exceptions: packets of calls under an explicit on-demand capture or live listening, and the first packets of a new flow needed to compute a payload fingerprint for leg correlation, which are hashed in place and never stored or forwarded. Both exceptions MUST be limited in count and time and selected in the kernel filter.
 - The agent runs on production telephony hosts. Under any pressure (CPU, memory, network, collector outage) the agent MUST drop monitoring data and record the drop, and MUST NEVER degrade the host or the telephony service.
 - Resource budgets in the "Performance and Resource Budgets" section are requirements, not aspirations. A phase that misses them is not done.
 
@@ -35,7 +35,7 @@ Nothing in the system may grow without a limit.
 - Every queue, buffer, cache, map of active calls, map of followed flows, message size, reassembly buffer, batch, export, search, deep search and API response MUST have a configured upper bound with a safe default.
 - When a bound is reached, the system MUST degrade predictably (drop oldest, reject, truncate) and expose a counter for it.
 - Every search MUST carry a time range, pagination and a server-side timeout. No query may scan unbounded data.
-- Disk usage MUST be bounded by retention and quotas. The agent writes nothing to disk in normal operation.
+- Disk usage MUST be bounded by retention and quotas. The agent writes nothing to disk in normal operation, except its own credentials at enrollment and certificate renewal and the quota-limited files of an on-demand capture.
 
 ### IV. Secure by Design
 
@@ -72,7 +72,7 @@ Storage is designed so that writing is sequential and searching never touches ra
 
 - All product code is Go, built as a single static binary without CGO, containing the agent, the collector, the standalone mode and the embedded web UI.
 - The web UI uses server-rendered HTML with minimal JavaScript and no build step. No frontend framework that requires a bundler.
-- The only non-Go code allowed is: SQL migrations, shell and PowerShell install scripts, Ansible content, and, only if approved under Principle XI, a small eBPF program in C.
+- The only non-Go code allowed is: SQL migrations, shell and PowerShell install scripts, Ansible content, the repository's git hooks in `.githooks/`, plain JavaScript and CSS for the web UI without a build step (see Technology Constraints), pinned third-party assets used only at build or test time that never ship in the binary or in the generated documentation site (for example a diagram renderer whose output is static SVG), and, only if approved under Principle XI, a small eBPF program in C.
 - Rust, Python and other runtimes are not part of the product.
 
 ### VIII. English First, Localized Always
@@ -161,7 +161,7 @@ These targets MUST be verified by benchmarks and load tests on the reference har
 
 | Component | Budget |
 | --- | --- |
-| Agent, 100 concurrent calls (~10,000 RTP packets/s) | Below 1% of one CPU core on average; below 30 MB resident memory; hard memory cap configurable; zero disk writes outside on-demand capture |
+| Agent, 100 concurrent calls (~10,000 RTP packets/s) | Below 1% of one CPU core on average; below 30 MB resident memory; hard memory cap configurable; zero disk writes outside on-demand capture and credential renewal |
 | Agent network to collector | A few kilobytes per second per active call |
 | Collector + PostgreSQL on 2 vCPU / 4 GB | Sustain 5,000 concurrent calls and 50 new calls per second without drops |
 | Live latency | Under 2 seconds from packet capture to browser update |
@@ -200,4 +200,4 @@ These targets MUST be verified by benchmarks and load tests on the reference har
 - Amendments require a written rationale, an updated version number and a review of affected specifications. Versioning of this document: MAJOR for removed or redefined principles, MINOR for new principles or sections, PATCH for clarifications.
 - Every plan's Constitution Check is the compliance review. Unjustified complexity is rejected.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19
+**Version**: 1.0.2 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-21

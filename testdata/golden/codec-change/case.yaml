@@ -1,0 +1,8 @@
+id: codec-change
+description: A re-INVITE moves the call from PCMU to PCMA; the payload type of both streams changes.
+tags: []
+origin: synthetic
+requirements: [001/FR-008, 001/FR-011]
+profiles: []
+reviewed: false
+reviewed_by: ""

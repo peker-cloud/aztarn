@@ -1,0 +1,8 @@
+id: sip-tcp-split-coalesced
+description: "SIP over TCP: the INVITE is split across three segments and the 100 and 180 arrive coalesced in one segment."
+tags: []
+origin: synthetic
+requirements: [001/FR-006]
+profiles: []
+reviewed: false
+reviewed_by: ""

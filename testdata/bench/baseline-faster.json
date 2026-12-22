@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "version": "0.0.0-fixture",
+  "commit": "0000000",
+  "date": "2026-01-01T00:00:00Z",
+  "profile": "reference",
+  "host": {"fingerprint": "", "cores": 4, "kernel": "", "go": "", "arch": "amd64"},
+  "baseline": "none",
+  "results": [
+    {"micro": "BenchmarkDecodeRTPFrame", "measured": 1, "unit": "ns/op", "samples": 6, "values": [1, 1, 1, 1, 1, 1],
+     "result": "info", "previous": null, "delta_pct": null, "regression": false},
+    {"micro": "BenchmarkDecodeSIP", "measured": 1, "unit": "ns/op", "samples": 6, "values": [1, 1, 1, 1, 1, 1],
+     "result": "info", "previous": null, "delta_pct": null, "regression": false}
+  ],
+  "summary": {"budgets_pass": 0, "budgets_fail": 0, "informational": 0, "regressions": 0, "not_measured": 0}
+}

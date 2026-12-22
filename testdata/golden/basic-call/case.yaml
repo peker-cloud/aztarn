@@ -1,0 +1,8 @@
+id: basic-call
+description: One answered INVITE dialog over UDP between two documentation addresses, with five RTP packets each way and a BYE.
+tags: []
+origin: synthetic
+requirements: [012/FR-002]
+profiles: []
+reviewed: false
+reviewed_by: ""

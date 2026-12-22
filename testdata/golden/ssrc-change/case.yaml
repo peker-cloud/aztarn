@@ -1,0 +1,8 @@
+id: ssrc-change
+description: The callee's stream changes SSRC (and sequence base) half way through the call.
+tags: []
+origin: synthetic
+requirements: [001/FR-011]
+profiles: []
+reviewed: false
+reviewed_by: ""

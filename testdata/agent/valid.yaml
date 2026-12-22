@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# A valid agent configuration for quickstart section 9 (spec 001).
+collector:
+  addresses: ["collector.example.com:4433"]
+capture:
+  interfaces: [lo]
+  sip:
+    ports: [5060]
+  rtp:
+    port_ranges: ["10000-20000"]

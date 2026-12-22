@@ -1,0 +1,8 @@
+id: sequence-wraparound
+description: RTP sequence numbers wrap from 65535 to 0 in both directions without loss.
+tags: []
+origin: synthetic
+requirements: [001/FR-011]
+profiles: []
+reviewed: false
+reviewed_by: ""

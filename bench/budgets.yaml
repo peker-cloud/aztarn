@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Resource budgets from the constitution's "Performance and Resource
+# Budgets" table (spec 012 FR-005, contracts/reports.md). Every row of that
+# table has an entry here with the same value; tools/bench/budgets_test.go
+# checks it. Entries with a "spec NNN SC-NNN" source are a specification's
+# success criteria. "A few kilobytes per second per active call" is set to
+# 4096 B/s as the testable value (plan). Storage per call is measured and
+# documented, never failing (informational).
+schema: 1
+budgets:
+  - {id: agent.cpu,               metric: agent_cpu_avg,             comparator: lt, value: 1,    unit: percent_of_core, source: constitution}
+  - {id: agent.rss,               metric: agent_rss_max,             comparator: lt, value: 30,   unit: MiB,             source: constitution}
+  - {id: agent.disk_writes,       metric: agent_write_bytes,         comparator: eq, value: 0,    unit: bytes,           source: constitution}
+  - {id: agent.net_per_call,      metric: agent_tx_bytes_per_call_s, comparator: le, value: 4096, unit: bytes_per_s,     source: constitution}
+  - {id: collector.sustain_drops, metric: collector_drops_total,     comparator: eq, value: 0,    unit: count,           source: constitution}
+  - {id: live.latency,            metric: live_latency_p99,          comparator: lt, value: 2000, unit: ms,              source: constitution}
+  - {id: call.open_p95,           metric: call_open_p95,             comparator: lt, value: 200,  unit: ms,              source: constitution}
+  - {id: search.1d_p95,           metric: search_1d_p95,             comparator: lt, value: 500,  unit: ms,              source: constitution}
+  - {id: collector.idle_rss,      metric: collector_idle_rss,        comparator: lt, value: 100,  unit: MiB,             source: constitution}
+  - {id: storage.bytes_per_call,  metric: storage_bytes_per_call,    comparator: le, value: 8192, unit: bytes,           source: constitution, informational: true}
+  # Success criteria of specifications, measured by named profiles only.
+  - {id: agent.flood_cpu,         metric: agent_flood_cpu_avg,       comparator: le, value: 2,    unit: percent_of_core, source: spec 001 SC-005}
+  - {id: agent.flood_latency,     metric: agent_flood_p95_increase,  comparator: le, value: 5,    unit: percent,         source: spec 001 SC-005}

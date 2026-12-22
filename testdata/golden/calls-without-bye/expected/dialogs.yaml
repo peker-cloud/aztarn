@@ -1,0 +1,9 @@
+dialogs:
+  - call_id: "e2a7b6c8@example.com"
+    to_tag: be2a7
+    close_reason: CLOSE_REASON_SHUTDOWN
+    created_at_us: 0
+    answered_at_us: 2000000
+    closed_at_us: 5025000
+    flows: 2
+non_invite: []

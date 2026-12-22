@@ -21,6 +21,15 @@ git config core.hooksPath .githooks
 
 They reject commits made with a non no-reply email address, changes or commit messages that contain personal email addresses, and commit messages that do not follow Conventional Commits. Use your GitHub no-reply address for commits. Never commit with `--no-verify`.
 
+| Hook | Blocks |
+|---|---|
+| `.githooks/pre-commit` | A git identity (author or committer) whose address is not on the allowlist, and staged added lines that contain an address not on the allowlist |
+| `.githooks/commit-msg` | A subject line that is not a Conventional Commit, and a message (trailers such as `Co-authored-by` included) that contains an address not on the allowlist |
+
+The allowlist is one file, `.githooks/allowed-emails`: one extended regular expression per line. It allows GitHub no-reply addresses, `noreply@anthropic.com`, addresses at `example.com`, `example.org` and `example.net` and their subdomains, and the SSH remote form `git@github.com`. Both hooks and `make check` read it, so they cannot drift apart. Change it only in a reviewed pull request.
+
+`make check` repeats the hooks' work on everything, in case a hook was not enabled: its `emails` sub-check reads every tracked and untracked-but-not-ignored file as bytes (captures included) and the current branch's history (author and committer addresses, messages and trailers, and every added patch line, so an address that was added and later removed is still found). It reports the file and line, or the commit and where in it, and never prints the address. To clean an address out of history, rewrite the affected commits on your branch before opening a pull request.
+
 ## Local checks
 
 This repository has no CI. Run the checks locally before opening a pull request:

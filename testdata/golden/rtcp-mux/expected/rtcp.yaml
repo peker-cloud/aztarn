@@ -1,0 +1,17 @@
+reports:
+  - at_us: 3040000
+    src: 192.0.2.10:10000
+    dst: 198.51.100.20:20000
+    call_id: "e5a1b9c2@example.com"
+    flow: "192.0.2.10:10000 -> 198.51.100.20:20000"
+    types:
+      - 200
+    encrypted: false
+  - at_us: 3050000
+    src: 198.51.100.20:20000
+    dst: 192.0.2.10:10000
+    call_id: "e5a1b9c2@example.com"
+    flow: "198.51.100.20:20000 -> 192.0.2.10:10000"
+    types:
+      - 200
+    encrypted: false

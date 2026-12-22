@@ -1,0 +1,25 @@
+messages:
+  - at_us: 0
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: INVITE
+    call_id: "b5d2f1a3@example.com"
+    cseq: 1 INVITE
+    bytes: 431
+  - at_us: 20000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "100"
+    call_id: "b5d2f1a3@example.com"
+    cseq: 1 INVITE
+    bytes: 267
+  - at_us: 400000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "486"
+    call_id: "b5d2f1a3@example.com"
+    cseq: 1 INVITE
+    bytes: 280

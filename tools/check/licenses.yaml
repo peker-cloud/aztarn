@@ -1,0 +1,114 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# License of every module in the product's build list (`go list -m all`),
+# checked against constitution Principle XII by `make check` (licenses).
+# Use SPDX identifiers; "prefix/..." covers every module below prefix.
+# Add a module here, after reading its LICENSE file, in the same commit that
+# adds it to go.mod.
+
+modules:
+  - path: go.yaml.in/yaml/v3
+    license: MIT AND Apache-2.0
+
+  # PostgreSQL test harness (internal/testkit/pg).
+  - path: github.com/jackc/pgx/v5
+    license: MIT
+  - path: github.com/jackc/pgpassfile
+    license: MIT
+  - path: github.com/jackc/pgservicefile
+    license: MIT
+  - path: github.com/jackc/puddle/v2
+    license: MIT
+
+  # SQLite (pure Go). The SQLite C sources transpiled into modernc.org/sqlite
+  # are public domain; its LICENSE-3RD-PARTY.md lists the rest.
+  - path: modernc.org/sqlite
+    license: BSD-3-Clause AND MIT
+  - path: modernc.org/libc # includes musl (MIT) and BSD-2-Clause parts
+    license: BSD-3-Clause AND MIT AND BSD-2-Clause
+  - path: modernc.org/memory
+    license: BSD-3-Clause
+  - path: modernc.org/mathutil
+    license: BSD-3-Clause
+  - path: modernc.org/fileutil
+    license: BSD-3-Clause
+  - path: modernc.org/cc/v4
+    license: BSD-3-Clause
+  - path: modernc.org/ccgo/v4
+    license: BSD-3-Clause
+  - path: modernc.org/gc/v2
+    license: BSD-3-Clause
+  - path: modernc.org/gc/v3
+    license: BSD-3-Clause
+  - path: modernc.org/goabi0
+    license: BSD-3-Clause
+  - path: modernc.org/opt
+    license: BSD-3-Clause
+  - path: modernc.org/sortutil
+    license: BSD-3-Clause
+  - path: modernc.org/strutil
+    license: BSD-3-Clause
+  - path: modernc.org/token
+    license: BSD-3-Clause
+  - path: github.com/dustin/go-humanize
+    license: MIT
+  - path: github.com/google/uuid
+    license: BSD-3-Clause
+  - path: github.com/mattn/go-isatty
+    license: MIT
+  - path: github.com/ncruces/go-strftime
+    license: MIT
+  - path: github.com/remyoudompheng/bigfft
+    license: BSD-3-Clause
+  - path: github.com/google/pprof # test-only dependency of modernc.org/libc
+    license: Apache-2.0
+  - path: github.com/hashicorp/golang-lru/v2 # module graph only, not compiled
+    license: MPL-2.0
+
+  - path: github.com/yuin/goldmark # tools/docsite
+    license: MIT
+
+  # Capture agent (001): agent protocol and batch compression.
+  - path: google.golang.org/protobuf
+    license: BSD-3-Clause
+  - path: github.com/klauspost/compress # zstd; gzhttp is Apache-2.0, xxhash MIT
+    license: BSD-3-Clause AND Apache-2.0 AND MIT
+  - path: github.com/golang/protobuf # module graph only, via google.golang.org/protobuf
+    license: BSD-3-Clause
+  - path: github.com/google/go-cmp # test dependency of google.golang.org/protobuf
+    license: BSD-3-Clause
+
+  # Go project modules.
+  - path: golang.org/x/net # cBPF assembler and VM (internal/capture/filter)
+    license: BSD-3-Clause
+  - path: golang.org/x/crypto # module graph only, via golang.org/x/net
+    license: BSD-3-Clause
+  - path: golang.org/x/term # module graph only, via golang.org/x/net
+    license: BSD-3-Clause
+  - path: golang.org/x/sys # internal/testkit/netns, also via modernc.org/libc
+    license: BSD-3-Clause
+  - path: golang.org/x/text
+    license: BSD-3-Clause
+  - path: golang.org/x/mod
+    license: BSD-3-Clause
+  - path: golang.org/x/sync
+    license: BSD-3-Clause
+  - path: golang.org/x/tools
+    license: BSD-3-Clause
+
+  # Test dependencies of other modules (module graph only).
+  - path: gopkg.in/yaml.v3
+    license: MIT AND Apache-2.0
+  - path: github.com/stretchr/testify
+    license: MIT
+  - path: github.com/stretchr/objx
+    license: MIT
+  - path: github.com/davecgh/go-spew
+    license: ISC
+  - path: github.com/pmezard/go-difflib
+    license: BSD-3-Clause
+  - path: github.com/kr/pretty
+    license: MIT
+  - path: gopkg.in/check.v1
+    license: BSD-2-Clause

@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# A typical mix of carrier traffic for replay, load tests and benchmarks
+# (spec 012 R-18). Rates are fractions of calls; durations in seconds.
+seed: 20261221
+call_mix:
+  answer_ratio: 0.62
+  final_responses: {404: 0.10, 480: 0.12, 486: 0.30, 487: 0.38, 503: 0.10}
+duration: {mu: 4.0, sigma: 0.9, cap_s: 3600}
+codecs:
+  - {name: PCMA, pt: 8, bytes: 160, weight: 0.55}
+  - {name: PCMU, pt: 0, bytes: 160, weight: 0.25}
+  - {name: G729, pt: 18, bytes: 20, weight: 0.15}
+  - {name: G722, pt: 9, bytes: 160, weight: 0.05}
+quality:
+  loss: 0.05
+  burst: 0.02
+  jitter: 0.05
+  one_way: 0.01
+  no_media: 0.005
+  missing_rtcp: 0.20
+topology:
+  nodes: 2
+  b2bua_legs: 2
+  forking_ratio: 0.03
+  clock_skews_us: {node-b: 40000}
+noise:
+  options_per_second: 2
+  registers_per_second: 1
+  register_challenge_ratio: 0.5
+  scanner_bursts: 2
+  scanner_burst_packets: 50

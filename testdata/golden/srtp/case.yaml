@@ -1,0 +1,8 @@
+id: srtp
+description: "An SDES-SRTP call (RTP/SAVP with a=crypto): headers are measured, payloads stay opaque, SRTCP is marked encrypted."
+tags: []
+origin: synthetic
+requirements: [001/FR-011, 001/FR-013]
+profiles: []
+reviewed: false
+reviewed_by: ""
