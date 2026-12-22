@@ -30,6 +30,7 @@ Every metric Aztarn exports, generated from the metric registry.
 | `aztarn_agent_full_length_entries` | gauge | `purpose` | Media endpoints whose RTP the kernel returns whole, by purpose. |
 | `aztarn_agent_go_heap_bytes` | gauge | - | Go heap in use. |
 | `aztarn_agent_hep_dropped_total` | counter | `destination` | Packets dropped for a HEP destination because its queue was full. |
+| `aztarn_agent_hep_errors_total` | counter | `destination` | Failed connections and writes for a HEP destination; the packet of a failed write is lost. |
 | `aztarn_agent_hep_sent_total` | counter | `destination` | Packets sent to a HEP destination. |
 | `aztarn_agent_instructions_total` | counter | `type`, `status` | Collector instructions, by type and status. |
 | `aztarn_agent_kernel_drops_total` | counter | `interface` | Packets the kernel dropped because the ring was full. |

@@ -23,7 +23,7 @@ func TestRuntimeStatus(t *testing.T) {
 	cfg.Collector.Addresses = []string{"192.0.2.1:4433"}
 	cfg.Instructions.Capture.Enabled = true
 	cfg.Enrollment.Token = "dG9rZW4tc2VjcmV0"
-	cfg.HEP.Destinations = []config.HEPDestination{{Name: "migration", Address: "192.0.2.10:9060", Password: "hep-secret"}}
+	cfg.HEP.Destinations = []config.HEPDestination{{Name: "migration", Address: "192.0.2.10:9060", Transport: "udp", Password: "hep-secret"}}
 	reg := metrics.New()
 	start := time.Unix(1_800_000_000, 0)
 	now := start
@@ -37,6 +37,8 @@ func TestRuntimeStatus(t *testing.T) {
 	reg.Counter("drops_total", "queue_full", "sip").Add(5)
 	reg.Counter("drops_total", "table_full", "flow").Add(2)
 	reg.Counter("evictions_total", "dialogs").Add(1)
+	rt.hep.Start(t.Context(), cfg.HEP.Destinations)
+	t.Cleanup(rt.hep.Stop)
 	reg.Counter("hep_sent_total", "migration").Add(9)
 	now = start.Add(90 * time.Second)
 
@@ -62,7 +64,7 @@ func TestRuntimeStatus(t *testing.T) {
 	if s.Clock.Synchronized != nil || s.Clock.CollectorOffsetMs != nil || s.Resources.CPUPercentCore != nil {
 		t.Error("unknown values reported as known")
 	}
-	if len(s.HEP) != 1 || s.HEP[0].Sent != 9 || s.Resources.MemorySoftBytes != int64(cfg.Limits.MemorySoft) {
+	if len(s.HEP) != 1 || s.HEP[0].Name != "migration" || s.HEP[0].Sent != 9 || s.Resources.MemorySoftBytes != int64(cfg.Limits.MemorySoft) {
 		t.Errorf("hep %+v resources %+v", s.HEP, s.Resources)
 	}
 	b, _ := json.Marshal(s)

@@ -12,6 +12,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/agent/dialog"
 	"github.com/peker-cloud/aztarn/internal/agent/flow"
 	"github.com/peker-cloud/aztarn/internal/capture/filter"
+	"github.com/peker-cloud/aztarn/internal/hep"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/rtcp"
 	"github.com/peker-cloud/aztarn/internal/rtp"
@@ -200,6 +201,11 @@ func (p *Pipeline) rtcp(key flow.Key) {
 		countRTCP(f, c)
 	}
 	rep.Packets = p.rtcpPackets(c)
+	var corr []byte
+	if dl != nil {
+		corr = dl.CallID()
+	}
+	p.offerHEP(hep.TypeRTCP, 17, key.Src, key.Dst, corr, p.pkt.payload)
 	if p.busy() {
 		var id []byte
 		if dl != nil {

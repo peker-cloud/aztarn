@@ -127,6 +127,7 @@ Each entry records a decision, why it was taken and what else was considered. En
 
 - **Decision**: Uses the encoder in `internal/hep` (012). Each destination (`hep.destinations[]`) has its own goroutine, node ID, password (chunk 0x000e), transport (UDP, TCP or TLS with optional CA), queue (default 1 MiB, drop oldest) and counters. Sent: SIP messages (protocol type 1) and RTCP reports (protocol type 5, raw) with capture timestamps and addresses, plus the correlation ID chunk (0x0011) set to the Call-ID for RTCP when known. Failures never block the pipeline: the pipeline offers packets to each destination's queue without waiting.
 - **Rationale**: Isolation between outputs is required by User Story 5, scenario 2.
+- **Note (implementation)**: Each destination encodes on `Offer` (on the pipeline goroutine) and its goroutine only writes. TCP and TLS reconnect with backoff from 1 s to 30 s; the packet of a failed write is lost and counted in `hep_errors_total`; a full queue drops its oldest packets into `hep_dropped_total`. Every parsed SIP message is sent, not only the forwarded ones, so Homer sees what other HEP agents show.
 
 ## R-16. Configuration (FR-005, FR-026)
 

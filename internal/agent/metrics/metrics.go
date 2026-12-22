@@ -59,6 +59,7 @@ var Families = []Family{
 	{"instructions_total", KindCounter, []string{"type", "status"}},
 	{"hep_sent_total", KindCounter, []string{"destination"}},
 	{"hep_dropped_total", KindCounter, []string{"destination"}},
+	{"hep_errors_total", KindCounter, []string{"destination"}},
 	{"connection_state", KindGauge, []string{"state"}},
 	{"reconnects_total", KindCounter, nil},
 	{"clock_synchronized", KindGauge, nil},

@@ -24,7 +24,8 @@ Sent every 60 s in `Batch.metrics` (FR-029). The collector exposes them per node
 | `non_invite_overflow_total` | counter | | |
 | `fingerprints_total` | counter | `result` (`complete`, `partial`, `skipped`) | |
 | `instructions_total` | counter | `type`, `status` | |
-| `hep_sent_total` / `hep_dropped_total` | counter | `destination` | Destination names from configuration |
+| `hep_sent_total` / `hep_dropped_total` | counter | `destination` | Destination names from configuration; dropped counts a full queue |
+| `hep_errors_total` | counter | `destination` | Failed connections and writes; the packet of a failed write is lost |
 | `connection_state` | gauge | `state` | 1 for the current state |
 | `reconnects_total` | counter | | |
 | `clock_synchronized` | gauge | | 1 or 0 |

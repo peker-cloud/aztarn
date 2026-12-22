@@ -122,6 +122,7 @@ type HEP struct {
 	State   string `json:"state"`
 	Sent    uint64 `json:"sent"`
 	Dropped uint64 `json:"dropped"`
+	Errors  uint64 `json:"errors"`
 }
 
 // Resources are the agent's own CPU and memory.

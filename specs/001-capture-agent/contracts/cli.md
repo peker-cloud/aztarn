@@ -40,7 +40,7 @@ Response (one line of JSON):
   "clock": {"synchronized": true, "estimated_error_us": 0, "collector_offset_ms": 0.0,
             "round_trip_ms": 0.0, "last_step": null},
   "instructions": {"capture": {"enabled": true, "active": 0}, "live": {"enabled": true, "active": 0}},
-  "hep": [{"name": "migration", "state": "connected", "sent": 0, "dropped": 0}],
+  "hep": [{"name": "migration", "state": "connected", "sent": 0, "dropped": 0, "errors": 0}],
   "resources": {"cpu_percent_core": 0.0, "rss_bytes": 0, "memory_soft_bytes": 20971520}
 }
 ```
@@ -48,7 +48,7 @@ Response (one line of JSON):
 Table entries are `[used, cap]`. Fields that are unknown are `null`, never 0. Secrets never appear.
 
 - `connection.offered_versions` (a list of numbers) appears only while the agent is idle after AZ-1021, with the versions it offered (FR-020).
-- `hep[].state` is `configured` until the HEP outputs of User Story 5 report their connection state.
+- `hep[].state` is `connecting`, `connected` or `down`. For UDP, `connected` means the socket is open; a refused datagram shows in `errors`. `dropped` counts packets removed from a full queue (`queue_bytes`), `errors` failed connections and writes.
 - A bad request (not JSON, not `v` 1, unknown `cmd`, over 4 KiB) gets `{"v":1,"error":"AZ-1052"}`. A peer that is neither UID 0 nor in `status.group` gets `{"v":1,"error":"AZ-1051"}`; the client exits with code 6. The request is read (bounded, with the 1 s timeout) before the peer is checked, so a refused client receives the answer rather than a reset. A fifth concurrent connection is closed without an answer.
 
 `diag` response (one line of JSON): `{"v":1, "version", "status": <the status object>, "config": <the effective configuration with the file's keys; enrollment.token and HEP passwords replaced by "(redacted)">, "kernel": "<uname release>", "capabilities": {"uid", "gid", "cap_inh", "cap_prm", "cap_eff", "cap_bnd", "cap_amb", "no_new_privs"} (from /proc/self/status), "logs": [<the last 100 JSON log lines actually written, after rate limiting, oldest first>]}`. Key files are never read for it.

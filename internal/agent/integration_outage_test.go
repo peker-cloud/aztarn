@@ -21,6 +21,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/agent/batch"
 	"github.com/peker-cloud/aztarn/internal/agent/config"
 	"github.com/peker-cloud/aztarn/internal/agent/enroll/enrolltest"
+	"github.com/peker-cloud/aztarn/internal/agent/metrics"
 	"github.com/peker-cloud/aztarn/internal/agent/pipeline"
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
 	"github.com/peker-cloud/aztarn/internal/capture"
@@ -135,6 +136,7 @@ func veth(t *testing.T, a, b string) {
 type traffic struct {
 	mu      sync.Mutex
 	offline *transport.Queue
+	reg     *metrics.Registry // the offline pipeline's measurements
 	pipe    *pipeline.Pipeline
 	frames  int
 }
@@ -147,8 +149,8 @@ func playTraffic(t *testing.T, ctx context.Context, cfgYAML, iface string, cps f
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr := &traffic{offline: transport.NewQueue(1 << 30)}
-	tr.pipe, err = pipeline.New(PipelineConfig(cfg, "offline", "offline"), tr.offline, nil, time.Now().UnixNano())
+	tr := &traffic{offline: transport.NewQueue(1 << 30), reg: metrics.New()}
+	tr.pipe, err = pipeline.New(PipelineConfig(cfg, "offline", "offline"), tr.offline, tr.reg, time.Now().UnixNano())
 	if err != nil {
 		t.Fatal(err)
 	}

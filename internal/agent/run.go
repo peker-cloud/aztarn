@@ -19,6 +19,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/agent/clocksync"
 	"github.com/peker-cloud/aztarn/internal/agent/config"
 	"github.com/peker-cloud/aztarn/internal/agent/dialog"
+	"github.com/peker-cloud/aztarn/internal/agent/hepout"
 	"github.com/peker-cloud/aztarn/internal/agent/instr"
 	"github.com/peker-cloud/aztarn/internal/agent/metrics"
 	"github.com/peker-cloud/aztarn/internal/agent/pipeline"
@@ -184,6 +185,7 @@ type Runtime struct {
 	policy   atomic.Pointer[instr.Config]
 	state    atomic.Pointer[string]
 	status   statusState
+	hep      *hepout.Set
 }
 
 // NewRuntime builds the pipeline and queue.
@@ -217,6 +219,8 @@ func NewRuntime(cfg *config.Config, d Deps, agentID, bootID string) (*Runtime, e
 	p.NewInstructions(pol, instr.Deps{Sink: d.Sink, Media: r.media, Send: r.send})
 	p.Clock = r.clockStatus
 	p.Metrics = r.selfMetrics
+	r.hep = hepout.NewSet(d.Registry, d.Log)
+	p.HEP = r.hep
 	d.Registry.Gauge("queue_max_bytes").Set(float64(cfg.Queue.MaxBytes))
 	return r, nil
 }
@@ -326,6 +330,8 @@ func (r *Runtime) Run(ctx context.Context) error {
 		r.sender(sendCtx)
 	}()
 	go r.clock(readCtx)
+	r.hep.Start(context.WithoutCancel(ctx), r.cfg.HEP.Destinations)
+	defer r.hep.Stop()
 
 	r.attachFilter() // the full-length set starts empty
 	tick := time.NewTicker(100 * time.Millisecond)
@@ -352,6 +358,7 @@ loop:
 			r.pipe.ResizeQueue(int(c.Queue.MaxBytes))
 			r.deps.Registry.Gauge("queue_max_bytes").Set(float64(c.Queue.MaxBytes))
 			r.failover.SetAddresses(c.Collector.Addresses)
+			r.hep.Apply(c.HEP.Destinations)
 		case <-tick.C:
 		}
 		now := r.deps.Now()

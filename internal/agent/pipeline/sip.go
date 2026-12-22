@@ -12,6 +12,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/agent/dialog"
 	"github.com/peker-cloud/aztarn/internal/agent/instr"
 	"github.com/peker-cloud/aztarn/internal/agent/summary"
+	"github.com/peker-cloud/aztarn/internal/hep"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/sdp"
 	"github.com/peker-cloud/aztarn/internal/sip"
@@ -34,6 +35,11 @@ func (p *Pipeline) sip(raw []byte, tr summary.Transport) {
 		}
 		return
 	}
+	proto := uint8(6)
+	if tr == summary.UDP {
+		proto = 17
+	}
+	p.offerHEP(hep.TypeSIP, proto, netip.AddrPortFrom(p.pkt.src, p.pkt.sport), netip.AddrPortFrom(p.pkt.dst, p.pkt.dport), nil, m.Raw)
 	d := p.dialogs.Lookup(m.CallID)
 	forward := true
 	switch {

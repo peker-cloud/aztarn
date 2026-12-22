@@ -209,14 +209,14 @@ description: "Task list for the capture agent (001)"
 
 ### Tests for User Story 5 (write first, see them fail)
 
-- [ ] T088 [P] [US5] HEP output tests: chunks for SIP (type 1) and RTCP (type 5), node ID, password, correlation ID; UDP, TCP and TLS; queue drop-oldest; a down destination does not slow the pipeline, in `internal/agent/hepout/hepout_test.go`
-- [ ] T089 [P] [US5] `FuzzHEPEncodeDecode` round trip in `internal/agent/hepout/fuzz_test.go`
-- [ ] T090 [US5] Integration test with a HEP decoder stub, with the destination up and then down, while checking that the primary batches are unaffected, in `internal/agent/integration_hep_test.go` (build tag `integration`)
+- [X] T088 [P] [US5] HEP output tests: chunks for SIP (type 1) and RTCP (type 5), node ID, password, correlation ID; UDP, TCP and TLS; queue drop-oldest; a down destination does not slow the pipeline, in `internal/agent/hepout/hepout_test.go`
+- [X] T089 [P] [US5] `FuzzHEPEncodeDecode` round trip in `internal/agent/hepout/fuzz_test.go`
+- [X] T090 [US5] Integration test with a HEP decoder stub, with the destination up and then down, while checking that the primary batches are unaffected, in `internal/agent/integration_hep_test.go` (build tag `integration`)
 
 ### Implementation for User Story 5
 
-- [ ] T091 [US5] Implement HEP destinations with one goroutine, queue and set of counters each, and reconnects for TCP and TLS (data-model.md HEP destination.name, HEP destination.address, HEP destination.transport, HEP destination.node_id, HEP destination.password, HEP destination.queue_bytes, HEP destination.counters), in `internal/agent/hepout/hepout.go`
-- [ ] T092 [US5] Have the pipeline offer SIP messages and RTCP reports to each destination without blocking, and apply `hep.destinations` changes on `SIGHUP`, in `internal/agent/pipeline/pipeline.go` and `internal/agent/run.go`
+- [X] T091 [US5] Implement HEP destinations with one goroutine, queue and set of counters each, and reconnects for TCP and TLS (data-model.md HEP destination.name, HEP destination.address, HEP destination.transport, HEP destination.node_id, HEP destination.password, HEP destination.queue_bytes, HEP destination.counters), in `internal/agent/hepout/hepout.go`
+- [X] T092 [US5] Have the pipeline offer SIP messages and RTCP reports to each destination without blocking, and apply `hep.destinations` changes on `SIGHUP`, in `internal/agent/pipeline/pipeline.go` and `internal/agent/run.go`
 
 **Checkpoint**: All user stories work on their own.
 

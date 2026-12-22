@@ -117,7 +117,7 @@ func Render(loc i18n.Localizer, s *Snapshot) string {
 		line("hep_none")
 	}
 	for _, h := range s.HEP {
-		line("hep", h.Name, state(h.State), h.Sent, h.Dropped)
+		line("hep", h.Name, state(h.State), h.Sent, h.Dropped, h.Errors)
 	}
 
 	r := s.Resources

@@ -161,11 +161,9 @@ func (r *Runtime) Status() *status.Snapshot {
 		Capture: status.InstructionType{Enabled: pol.Capture.Enabled, Active: u.CaptureActive},
 		Live:    status.InstructionType{Enabled: pol.Live.Enabled, Active: u.LiveActive},
 	}
-	// HEP outputs report here once they exist (User Story 5): every
-	// configured destination with its counters.
-	for _, d := range cfg.HEP.Destinations {
-		e := c.HEP[d.Name]
-		s.HEP = append(s.HEP, status.HEP{Name: d.Name, State: "configured", Sent: e[0], Dropped: e[1]})
+	for _, d := range r.hep.Destinations() {
+		k := d.Counters()
+		s.HEP = append(s.HEP, status.HEP{Name: d.Name(), State: k.State, Sent: k.Sent, Dropped: k.Dropped, Errors: k.Errors})
 	}
 	return s
 }

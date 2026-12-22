@@ -4,7 +4,7 @@ title: Referencia de métricas
 section: 5
 status: complete
 generated: docgen:metrics
-source_sha256: b35f6cb331f4397cba8cc30b8a1c36ea9da5a0a3bc36e0db13d19df88825bdfd
+source_sha256: 2eb3ca9c1e55778d391084c03f4606614663ebf402dffd4285b47105a4674d28
 ---
 
 # Referencia de métricas
@@ -31,6 +31,7 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `aztarn_agent_full_length_entries` | gauge | `purpose` | Extremos de media cuyo RTP el kernel devuelve completo, por propósito. |
 | `aztarn_agent_go_heap_bytes` | gauge | - | Heap de Go en uso. |
 | `aztarn_agent_hep_dropped_total` | counter | `destination` | Paquetes descartados para un destino HEP porque su cola estaba llena. |
+| `aztarn_agent_hep_errors_total` | counter | `destination` | Conexiones y escrituras fallidas hacia un destino HEP; el paquete de una escritura fallida se pierde. |
 | `aztarn_agent_hep_sent_total` | counter | `destination` | Paquetes enviados a un destino HEP. |
 | `aztarn_agent_instructions_total` | counter | `type`, `status` | Instrucciones del colector, por tipo y estado. |
 | `aztarn_agent_kernel_drops_total` | counter | `interface` | Paquetes que descartó el kernel porque el anillo estaba lleno. |

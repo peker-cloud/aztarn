@@ -23,7 +23,7 @@ func fullSnapshot() *Snapshot {
 		Drops:        Drops{KernelRing: 7, QueueFull: 3},
 		Clock:        Clock{Synchronized: Ptr(true), EstimatedErrorUs: Ptr(int64(120)), CollectorOffsetMs: Ptr(0.4), RoundTripMs: Ptr(1.2), LastStep: &Step{At: "2026-12-22T09:00:00Z", SizeMs: -250}},
 		Instructions: Instructions{Capture: InstructionType{Enabled: true, Active: 1}},
-		HEP:          []HEP{{Name: "migration", State: "configured", Sent: 10, Dropped: 2}},
+		HEP:          []HEP{{Name: "migration", State: "connected", Sent: 10, Dropped: 2, Errors: 1}},
 		Resources:    Resources{CPUPercentCore: Ptr(0.4), RSSBytes: Ptr(uint64(18 << 20)), MemorySoftBytes: 20 << 20},
 	}
 }

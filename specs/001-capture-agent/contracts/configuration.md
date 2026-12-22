@@ -64,4 +64,5 @@ File: `/etc/aztarn/agent.yaml` (override with `--config`). Unknown keys are erro
 - Every `capture.interfaces` entry exists (warning only when checked offline with `--no-system`).
 - A parent interface and one of its VLAN or bond children are not both listed (duplicate capture) unless `capture.allow_overlap: true`.
 - `hep.destinations[].password` may come from `AZTARN_AGENT_HEP_DESTINATIONS_<NAME>_PASSWORD`.
+- HEP destinations receive every SIP message the agent parses (also those that only count in the non-INVITE summary, as other HEP agents send them) and every RTCP report, each as it is captured. On `SIGHUP`, unchanged destinations keep running with their queue; changed ones restart; removed ones stop.
 - Errors print the key path and an `AZ-104x` code; exit code 2.

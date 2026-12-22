@@ -13,6 +13,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/agent/batch"
 	"github.com/peker-cloud/aztarn/internal/agent/dialog"
 	"github.com/peker-cloud/aztarn/internal/agent/flow"
+	"github.com/peker-cloud/aztarn/internal/agent/hepout"
 	"github.com/peker-cloud/aztarn/internal/agent/instr"
 	"github.com/peker-cloud/aztarn/internal/agent/metrics"
 	"github.com/peker-cloud/aztarn/internal/agent/summary"
@@ -98,6 +99,21 @@ type Pipeline struct {
 	Clock func() *agentv1.ClockStatus
 	// Metrics, when set, returns the self metrics to send (every 60 s).
 	Metrics func(now int64) *agentv1.AgentMetrics
+	// HEP, when set, receives every parsed SIP message and RTCP report
+	// for the HEP destinations (R-15); offering never waits.
+	HEP    *hepout.Set
+	hepRec hepout.Record
+}
+
+// offerHEP offers one record to the HEP destinations, if any.
+func (p *Pipeline) offerHEP(typ, proto uint8, src, dst netip.AddrPort, corr, payload []byte) {
+	if p.HEP == nil || p.HEP.Len() == 0 {
+		return
+	}
+	r := &p.hepRec
+	*r = hepout.Record{Type: typ, Proto: proto, Src: src, Dst: dst, TsNs: p.at, CorrelationID: corr, Payload: payload}
+	p.HEP.Offer(r)
+	*r = hepout.Record{}
 }
 
 // portSet is a bitmap of the 65,536 ports.
