@@ -13,6 +13,15 @@ The agent side of the agent ↔ collector protocol is fixed by spec 001 ([contra
 
 Related specifications: 001 (agent and its protocol), 003 (storage), 005 (live UI and enrollment token screen), 006 (metrics and findings computed at close), 007 (correlation runs on call summaries), 008 (permissions and data scopes), 009 (alert rules evaluate the collector's events and aggregates), 010 (on-demand capture and live audio instructions), 011 (installation), 012 (testing, reference hardware).
 
+## Clarifications
+
+### Session 2026-12-22
+
+- Q: Is running several collectors that share calls in scope for this feature, or does it deliver a single collector and defer scale-out? → A: A single collector; scale-out is deferred (Principle XI). Call ownership sits behind an interface so it can be added later without changing call assembly.
+- Q: Must every HEP source send the HEP authentication key, or can an operator allow a source without one? → A: The key is required by default; an operator may mark an individual source as "no key" (needed for HEP v2), and node status shows it as unauthenticated. The source IP allowlist always applies.
+- Q: Which clock should the collector align all node timestamps to? → A: The collector's own clock. Agent offsets are measured against it; a HEP source's offset is estimated from messages it shares with an agent node that is already corrected.
+- Q: When the active-call cap evicts a dialog that never got past its first INVITE, is it stored as a call or only counted? → A: Only counted, in the per-minute aggregates by source, node and outcome "evicted"; a dialog that progressed further is stored with close reason "evicted".
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Calls in progress appear live, complete and in order (Priority: P1)
@@ -46,6 +55,7 @@ An operator points existing heplify instances, a PBX's HEP module and a SIP prox
 2. **Given** a HEP packet from a source not in the allowlist, or with a wrong key, **When** it arrives, **Then** it is discarded and counted by reason, and nothing is logged per packet.
 3. **Given** HEP sources without agent-measured clock offsets, **When** the same message is seen on a HEP source and on an agent, **Then** the HEP source's offset is estimated passively and shown as "estimated" with its confidence.
 4. **Given** a fresh installation, **When** no HEP source is configured, **Then** no HEP listener is open.
+5. **Given** a HEP v2 source marked "no key" by the operator, **When** it sends SIP from its allowed address, **Then** its messages join calls and node status shows the source as unauthenticated; the same source without that mark is refused.
 
 ---
 
@@ -76,7 +86,7 @@ A SIP scanner sends thousands of INVITEs per second through the SBC. The collect
 
 **Acceptance Scenarios**:
 
-1. **Given** the active-call cap is reached, **When** new INVITEs arrive, **Then** dialogs that never progressed past the initial transaction are evicted first, and new ones beyond the cap are counted as dropped.
+1. **Given** the active-call cap is reached, **When** new INVITEs arrive, **Then** dialogs that never progressed past the initial transaction are evicted first and counted in the per-minute aggregates by source, node and outcome "evicted" without being stored as calls; a dialog that progressed further is stored with close reason "evicted"; new ones beyond the cap are counted as dropped.
 2. **Given** a flood, **When** it lasts, **Then** the live stream and the search API keep meeting their latency targets (SC-006).
 
 ---
@@ -110,7 +120,7 @@ An administrator creates an enrollment token for a new node. The agent on that n
 - Very long calls (hours) and calls with thousands of messages: memory per call is bounded; beyond the per-call message cap, messages are counted and summarized.
 - Fields that the agent truncated: re-extracted from the complete raw message before joining (001 agent protocol contract).
 - HEP packets without a capture timestamp, or HEP node IDs that collide between sources: discarded and counted by reason, never assigned an arrival time.
-- Two collectors receiving parts of the same call: [NEEDS CLARIFICATION: Is running several collectors that share calls in scope for this feature, or does this feature deliver a single collector and defer scale-out?]
+- Data for one call arriving at two collectors: not handled by this feature; one collector receives all sources (scale-out is deferred, see Out of Scope).
 
 ## Requirements *(mandatory)*
 
@@ -119,7 +129,7 @@ An administrator creates an enrollment token for a new node. The agent on that n
 **Inputs**
 
 - **FR-001**: The collector MUST accept agent connections only over mutual TLS, verify the agent certificate against its internal certification authority and revocation list, and reject unknown or revoked agents with a stable error code and a counter by reason.
-- **FR-002**: The collector MUST accept HEP v2 and v3 over UDP, TCP and TLS, on configurable addresses (internal by default), with a source IP allowlist and HEP v3 auth key validation per source. No HEP listener is open until a source is configured, and an empty allowlist accepts nothing.
+- **FR-002**: The collector MUST accept HEP v2 and v3 over UDP, TCP and TLS, on configurable addresses (internal by default), with a source IP allowlist and HEP v3 auth key validation per source. The key is required by default; an operator may mark an individual source as "no key" (needed for HEP v2), and node status shows such a source as unauthenticated. The allowlist applies to every source. No HEP listener is open until a source is configured, and an empty allowlist accepts nothing.
 - **FR-003**: The collector MUST map each HEP source to a configured node (by source address and HEP node ID) so that its messages carry a node identity.
 - **FR-004**: The collector MUST deduplicate agent batches using agent sequence numbers after reconnections, so that each batch is applied exactly once per agent boot.
 - **FR-024**: The collector MUST implement the collector side of the agent protocol of spec 001: select a protocol version that both sides support (the current and the previous version are supported), refuse others with AZ-1021, acknowledge each batch once it is applied in memory, tell a reconnecting agent the sequence to resume from, and answer clock probes with its own receive and send times.
@@ -133,7 +143,7 @@ An administrator creates an enrollment token for a new node. The agent on that n
 - **FR-006**: The collector MUST attach RTP counters and RTCP reports to calls by matching flows announced in SDP, including flows reported by different nodes for the same call.
 - **FR-007**: The collector MUST deduplicate the same SIP message observed on several nodes (same Call-ID, CSeq, method or status, Via branch and body hash within a configurable window, default 2 seconds) into one hop with multiple observations. Observations of the same message on the same node are retransmissions and stay separate hops.
 - **FR-008**: The collector MUST order messages causally (response after request matched by Via branch and CSeq, ACK after 2xx, in-dialog requests after establishment) and use corrected timestamps only to order causally unrelated messages.
-- **FR-009**: The collector MUST correct timestamps per node using, in order of preference: offsets measured by the agent, offsets estimated passively from messages observed on two nodes (taking the minimum transit over a sliding window with a confidence value), and none. Every corrected message MUST record the offset and its source; uncorrected messages are marked as such.
+- **FR-009**: The collector MUST correct timestamps per node to the collector's own clock (the reference for every corrected time) using, in order of preference: offsets measured by the agent, offsets estimated passively from messages a node shares with an already corrected node (taking the minimum transit over a sliding window with a confidence value), and none. Every corrected message MUST record the offset and its source; uncorrected messages are marked as such.
 - **FR-010**: The collector MUST record a collector event and update a self metric when a node's offset exceeds a configurable threshold (default 50 ms) or changes by more than a configurable step (default 50 ms) between consecutive values. Alert rules (spec 009) may use these events; the collector notifies no one by itself.
 - **FR-011**: The collector MUST close calls on BYE plus a grace period (default 32 seconds), on final failure responses plus the same grace period, and on configurable timeouts with the same defaults as spec 001: no RTP or RTCP in either direction for 5 minutes after answer, Session-Expires plus 32 seconds without a refresh when a session timer was negotiated, an absolute maximum of 24 hours, and unanswered INVITE dialogs 3 minutes after their last message. The close reason is recorded.
 - **FR-012**: The collector MUST accept late messages for closed calls within a configurable late window (default 5 minutes) and store them with the call as an addition that does not rewrite the stored call (Principle V); later messages are counted.
@@ -142,7 +152,7 @@ An administrator creates an enrollment token for a new node. The agent on that n
 
 **Limits**
 
-- **FR-014**: The collector MUST enforce caps on active calls, messages per call, flows per call, HEP queue length, live subscribers and write queue length, with eviction policies and counters per cap. Defaults are documented and sized so the load of SC-001 uses at most a quarter of each cap.
+- **FR-014**: The collector MUST enforce caps on active calls, messages per call, flows per call, HEP queue length, live subscribers and write queue length, with eviction policies and counters per cap. When the active-call cap is reached, dialogs that never progressed past the initial transaction are evicted first and only counted in the per-minute aggregates (outcome "evicted"); an evicted dialog that progressed further is stored with close reason "evicted". Defaults are documented and sized so the load of SC-001 uses at most a quarter of each cap.
 - **FR-015**: Under database unavailability, the collector MUST buffer closed calls in a bounded queue, drop the oldest when full, count them, record a collector event, report not ready (FR-023), and keep the live view working.
 
 **Persistence (interface to spec 003)**
@@ -155,10 +165,10 @@ An administrator creates an enrollment token for a new node. The agent on that n
 - **FR-018**: The collector MUST publish live events (call started, message added, counters updated, call closed, call linked) to an internal stream consumed by the web layer, coalesced to at most one update per call per second. Events carry the node and trunk identities the web layer needs to enforce data scopes (spec 008).
 - **FR-019**: The collector MUST maintain a live index of active calls with the same filter fields used by search, so the live panel can be filtered server-side.
 
-**Scale-out**
+**Correlation interface**
 
-- **FR-020**: When several collectors are configured, each call MUST be owned by exactly one collector chosen by a stable hash of Call-ID; data for a call that arrives at another collector MUST be forwarded to the owner or counted as misrouted.
-- **FR-021**: Each collector MUST publish summaries of active and recently closed calls for the correlation step (spec 007), so correlation works across collectors.
+- **FR-020**: Call ownership MUST be decided in one place behind an interface; in this feature a single collector owns every call. Adding several collectors later MUST not change call assembly (scale-out is deferred, see Out of Scope).
+- **FR-021**: The collector MUST publish summaries of active and recently closed calls for the correlation step (spec 007) through an interface that a later multi-collector deployment can extend.
 
 **Operation and self observability**
 
@@ -170,16 +180,16 @@ An administrator creates an enrollment token for a new node. The agent on that n
 
 ### Key Entities
 
-- **Node**: identity (agent certificate or HEP source mapping), type (agent, HEP, heplify, PBX, SIP proxy, media server), clock offset and its source, connection state, capabilities, drop counts, status.
+- **Node**: identity (agent certificate or HEP source mapping), type (agent, HEP, heplify, PBX, SIP proxy, media server), clock offset and its source, connection state, capabilities, drop counts, authentication (certificate, HEP key, or none by operator choice), status.
 - **Enrollment token**: hash, expiry, creating user, use time and resulting node.
 - **Agent certificate**: serial, node ID, validity, revocation state.
 - **Active call**: Call-ID, dialogs and forks, ordered hops with observations, flows with counters, RTCP reports, state, timers, partial-observation mark.
 - **Hop**: one SIP message, its observations per node, corrected time, causal position, retransmission mark.
-- **Clock offset record**: node pair, offset, confidence, source, time.
+- **Clock offset record**: node, offset to the collector's clock, the node it was estimated against (when estimated), confidence, source, time.
 - **Closed call**: summary row, detail block, close reason, late additions.
-- **Per-minute aggregate**: minute, source, node, method or call outcome, counts.
+- **Per-minute aggregate**: minute, source, node, method or call outcome (including "evicted"), counts.
 - **Live event**: type, call reference, node and trunk identities, payload delta.
-- **Collector event**: type (clock offset, queue overflow, cap reached, misrouted data), subject, measured value, threshold, time.
+- **Collector event**: type (clock offset, queue overflow, cap reached), subject, measured value, threshold, time.
 
 ## Success Criteria *(mandatory)*
 
@@ -210,7 +220,7 @@ An administrator creates an enrollment token for a new node. The agent on that n
 
 ## Assumptions
 
-- A single collector is enough for the expected scale (SC-001).
+- A single collector is enough for the expected scale (SC-001); every agent and HEP source of a deployment sends to it.
 - The collector acknowledges an agent batch once it is applied in memory. Calls in progress live only in memory (Principle V), so a crash loses them; their later messages form partially observed calls. A graceful stop persists them (FR-030).
 - HEP sources provide reasonable timestamps; passive estimation corrects small skews but cannot recover sources with wildly wrong clocks, which are shown with their offset.
 - HEP sources send SIP and RTCP; RTP counters come only from agents.
@@ -220,6 +230,7 @@ An administrator creates an enrollment token for a new node. The agent on that n
 ## Out of Scope
 
 - Leg correlation logic (spec 007), metric calculations and analysis rules (spec 006), storage layout (spec 003).
+- Several collectors sharing calls (ownership by Call-ID hash, forwarding between collectors, shared correlation summaries): deferred until a measured deployment exceeds one collector (Principle XI).
 - Evaluating and delivering alerts (spec 009); the collector only records events and metrics.
 - Sending on-demand capture and live audio instructions to agents (spec 010).
 - User interface, authentication and data scopes (specs 005 and 008).

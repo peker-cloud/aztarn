@@ -13,13 +13,13 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
 - [x] All acceptance scenarios are defined
 - [x] Edge cases are identified
-- [ ] Scope is clearly bounded
+- [x] Scope is clearly bounded
 - [x] Dependencies and assumptions identified
 
 ## Feature Readiness
@@ -40,5 +40,6 @@
   - Defaults set for the close grace period and timeouts (aligned with 001's clarified defaults), the deduplication window, the late window, the clock thresholds and the cap sizing.
   - Skew in User Story 1 aligned with SC-002 (50 ms); SC-006 now states its targets; product names of HEP sources replaced by generic roles.
   - Existing FR numbers are kept, because 001 and 012 cite 002 FR-004, FR-005, FR-006 and FR-009; new requirements are numbered FR-024 to FR-031.
-- Open: one clarification on scale-out (Edge Cases; FR-020 and FR-021 depend on it). "Scope is clearly bounded" passes once it is answered.
+- Resolved on 2026-12-22: scale-out is deferred (answer A). FR-020 and FR-021 now keep call ownership and correlation summaries behind interfaces for a single collector; several collectors are Out of Scope.
+- Clarification session 2026-12-22: HEP key required by default with a per-source "no key" exception (FR-002), the collector's clock as the reference for corrected time (FR-009), and evicted early dialogs counted in aggregates rather than stored (FR-014).
 - Terminology checked against `docs/speckit/terminology.md`: no judgment words found.

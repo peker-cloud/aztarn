@@ -9,7 +9,7 @@
 
 A call crossing an SBC, a PBX and a contact-center media server produces several SIP dialogs with different Call-IDs. Some B2BUAs strip custom correlation headers (such as `X-CID`) and anchor media, so the trace is lost. Aztarn correlates legs with a ladder of methods from certain to probable (Principle I: probable results are always labeled).
 
-Related specifications: 001 (payload fingerprints), 002 (call summaries across collectors), 003 (`leg_links` storage), 005 (display), 006 (normalized numbers).
+Related specifications: 001 (payload fingerprints), 002 (published call summaries), 003 (`leg_links` storage), 005 (display), 006 (normalized numbers).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -76,7 +76,7 @@ An engineer sees a probable link at 82% and confirms it; another link at 71% is 
 - Several candidate pairs with similar scores (simultaneous calls to the same number): no link if the best candidate does not exceed the second by a configured margin.
 - Calls transferred mid-call (REFER, re-INVITE to a new party): new legs join the group with the transfer marked.
 - Conferences: groups can have more than two legs.
-- Legs handled by different collectors: correlation uses published summaries and works across collectors.
+- Legs handled by different collectors: not applicable while one collector receives all sources (002 defers scale-out); correlation reads the summaries published through the 002 interface, so a later multi-collector deployment can extend it.
 - Clock offsets between observation points: time windows account for measured or estimated offsets.
 
 ## Requirements *(mandatory)*

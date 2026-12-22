@@ -1,0 +1,57 @@
+# Contract: HEP Input
+
+## Listeners
+
+| Key | Default | Notes |
+|---|---|---|
+| `hep.listen.udp` | empty (closed) | For example `0.0.0.0:9064` |
+| `hep.listen.tcp` | empty (closed) | HEP v3 only |
+| `hep.listen.tls` | empty (closed) | HEP v3 only; server certificate from `hep.tls.cert_file` and `hep.tls.key_file`, or the internal CA server certificate when unset; no client certificate |
+
+A listener opens only when its address is set and `hep.sources` has at least one entry. `--check-config` reports a listener without sources as AZ-1140.
+
+## Sources
+
+```yaml
+hep:
+  sources:
+    - name: edge-proxy            # [a-z0-9-], unique
+      addresses: [192.0.2.10/32]  # required, at least one CIDR
+      node_ids: [2001]            # optional; allowed HEP capture IDs
+      key_env: AZTARN_HEP_KEY_EDGE_PROXY   # required unless no_key
+    - name: old-pbx
+      addresses: [198.51.100.0/28]
+      no_key: true                # shown as unauthenticated in node status
+```
+
+Exactly one of `key_env` or `no_key: true` is required. Overlapping CIDRs across sources are AZ-1140.
+
+## Packet checks (in order)
+
+| # | Check | On failure (counter `collector_hep_refused_total{reason}`) |
+|---|---|---|
+| 1 | Size ≤ 64 KiB and decodes (`internal/hep`) | `hep_too_large`, `hep_malformed` |
+| 2 | Source address in a source's CIDRs | `hep_unknown_source` |
+| 3 | Version 2 only for `no_key` sources | `hep_v2_needs_no_key` |
+| 4 | For keyed sources: auth key chunk equal to the key (constant time) | `hep_wrong_key` |
+| 5 | Capture ID in `node_ids` when set | `hep_unknown_node_id` |
+| 6 | Capture timestamp present and non-zero | `missing_timestamp` |
+| 7 | Payload type 1 (SIP) or 5 (RTCP) | `hep_unsupported_type` |
+| 8 | UDP only: queue not full | `hep_queue_full` |
+
+Nothing is logged per packet. The node status of the source shows its last refusal reason and time.
+
+## Payloads
+
+- **SIP (type 1)**: parsed with `internal/sip` and `internal/sdp` into the same input item as agent SIP. The node is `<source>/<capture id>`.
+- **RTCP (type 5)**: binary RTCP (first byte version 2) is parsed with `internal/rtcp`. A JSON object is decoded with a strict decoder into the same report:
+  - at most 16 KiB;
+  - known fields only: `sender_information`, `report_blocks[]` with `source_ssrc`, `fraction_lost`, `packets_lost`, `highest_seq_no`, `ia_jitter`, `lsr`, `dlsr`, plus `ssrc`, `type`, `report_count`;
+  - unknown fields ignored;
+  - wrong types → `hep_rtcp_malformed`.
+
+  The report joins its call by the HEP correlation ID chunk when it holds a Call-ID, otherwise by flow key.
+
+## TCP and TLS framing
+
+Each packet starts with `HEP3` and a 16-bit big-endian total length (≤ 64 KiB). A wrong magic or length closes the connection (`hep_stream_malformed`). Idle connections close after 5 minutes. At most 256 concurrent HEP connections.
