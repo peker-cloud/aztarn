@@ -110,6 +110,13 @@ func TestStateMachine(t *testing.T) {
 			{"CANCEL sip:bob@example.com SIP/2.0", "CANCEL", "", time.Second},
 			{"SIP/2.0 487 Request Terminated", "INVITE", "b2", 0},
 		}, Closed, ReasonCancel},
+		{"2xx crosses the cancel", []step{
+			{"SIP/2.0 180 Ringing", "INVITE", "b2", 0},
+			{"CANCEL sip:bob@example.com SIP/2.0", "CANCEL", "", time.Second},
+			{"SIP/2.0 200 OK", "INVITE", "b2", 0},
+			{"SIP/2.0 200 OK", "CANCEL", "", 0},
+			{"SIP/2.0 487 Request Terminated", "INVITE", "b2", 0},
+		}, Confirmed, ReasonNone},
 		{"busy", []step{{"SIP/2.0 486 Busy Here", "INVITE", "b2", time.Second}}, Closed, ReasonRejected},
 		{"bye without answer stays terminating", []step{
 			{"SIP/2.0 200 OK", "INVITE", "b2", 0},

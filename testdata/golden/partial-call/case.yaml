@@ -1,0 +1,8 @@
+id: partial-call
+description: "A HEP source starts sending in the middle of a call: a re-INVITE and a BYE for a Call-ID whose INVITE was not seen make a partial call, uncorrected."
+tags: [hep]
+origin: synthetic
+requirements: [002/FR-005]
+profiles: []
+reviewed: false
+reviewed_by: ""

@@ -1,0 +1,9 @@
+id: hep-node-estimated
+description: "Three calls through an agent node and a HEP-only node whose clock is 30 ms ahead; the HEP node's offset is estimated from messages seen on both."
+tags: [multi-node, clock-skew, hep]
+origin: synthetic
+requirements: [002/FR-007, 002/FR-009]
+profiles: []
+clock_skews: {hep-b: 30000}
+reviewed: false
+reviewed_by: ""

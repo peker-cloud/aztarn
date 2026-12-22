@@ -1,0 +1,164 @@
+calls:
+  - call_key: c1
+    call_ids:
+      - "rtx1@example.com"
+    state: terminating
+    hops:
+      - seq: 1
+        t_us: 0
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "INVITE sip:5550002@example.org"
+        cseq: 1 INVITE
+        branch: z9hG4bKrtx11invite0
+      - seq: 2
+        t_us: 1000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 203.0.113.20:5060
+        transport: udp
+        message: "INVITE sip:5550002@example.org"
+        cseq: 1 INVITE
+        branch: z9hG4bKrtx11invite1
+        merged_duplicates: 1
+      - seq: 3
+        t_us: 500000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "INVITE sip:5550002@example.org"
+        cseq: 1 INVITE
+        branch: z9hG4bKrtx11invite0
+        retransmission: true
+      - seq: 4
+        t_us: 501000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 203.0.113.20:5060
+        transport: udp
+        message: "INVITE sip:5550002@example.org"
+        cseq: 1 INVITE
+        branch: z9hG4bKrtx11invite1
+        merged_duplicates: 1
+        retransmission: true
+      - seq: 5
+        t_us: 504000
+        node: node-b
+        src: 203.0.113.20:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:5550002@example.org"
+        cseq: 1 INVITE
+        branch: z9hG4bKrtx11invite2
+      - seq: 6
+        t_us: 1509000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 203.0.113.20:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKrtx11invite2
+      - seq: 7
+        t_us: 1510000
+        node: node-b
+        src: 203.0.113.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKrtx11invite1
+        merged_duplicates: 1
+      - seq: 8
+        t_us: 1513000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKrtx11invite0
+      - seq: 9
+        t_us: 1523000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "ACK sip:5550002@example.org"
+        cseq: 1 ACK
+        branch: z9hG4bKrtx11ack0
+      - seq: 10
+        t_us: 1524000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 203.0.113.20:5060
+        transport: udp
+        message: "ACK sip:5550002@example.org"
+        cseq: 1 ACK
+        branch: z9hG4bKrtx11ack1
+        merged_duplicates: 1
+      - seq: 11
+        t_us: 1527000
+        node: node-b
+        src: 203.0.113.20:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:5550002@example.org"
+        cseq: 1 ACK
+        branch: z9hG4bKrtx11ack2
+      - seq: 12
+        t_us: 3518000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "BYE sip:5550002@example.org"
+        cseq: 2 BYE
+        branch: z9hG4bKrtx12bye0
+      - seq: 13
+        t_us: 3519000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 203.0.113.20:5060
+        transport: udp
+        message: "BYE sip:5550002@example.org"
+        cseq: 2 BYE
+        branch: z9hG4bKrtx12bye1
+        merged_duplicates: 1
+      - seq: 14
+        t_us: 3522000
+        node: node-b
+        src: 203.0.113.20:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "BYE sip:5550002@example.org"
+        cseq: 2 BYE
+        branch: z9hG4bKrtx12bye2
+      - seq: 15
+        t_us: 3527000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 203.0.113.20:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKrtx12bye2
+      - seq: 16
+        t_us: 3530000
+        node: node-a
+        src: 203.0.113.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKrtx12bye1
+corrections:
+  - node: node-a
+    offset_us: 0
+    source: measured
+  - node: node-b
+    offset_us: 0
+    source: measured

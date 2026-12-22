@@ -47,18 +47,47 @@ type Anonymized struct {
 	Verified    bool              `yaml:"verified"`
 }
 
+// ClockPoint is one measured offset of a node clock, at a time relative
+// to the start of the capture (Golden case.clock_offsets).
+type ClockPoint struct {
+	TUS      int64 `yaml:"t_us"`
+	OffsetUS int64 `yaml:"offset_us"`
+}
+
+// OffsetAt returns a node's injected offset in microseconds at t_us after
+// the capture start: the clock_offsets series when the node has one
+// (linear between points, constant outside them), else its clock_skews
+// value, else 0.
+func (c *Case) OffsetAt(node string, tUS int64) int64 {
+	pts := c.ClockOffsets[node]
+	switch {
+	case len(pts) == 0:
+		return c.ClockSkews[node]
+	case tUS <= pts[0].TUS:
+		return pts[0].OffsetUS
+	}
+	for i := 1; i < len(pts); i++ {
+		a, b := pts[i-1], pts[i]
+		if tUS < b.TUS {
+			return a.OffsetUS + (b.OffsetUS-a.OffsetUS)*(tUS-a.TUS)/(b.TUS-a.TUS)
+		}
+	}
+	return pts[len(pts)-1].OffsetUS
+}
+
 // Case is one golden case: case.yaml plus its directory.
 type Case struct {
-	ID           string           `yaml:"id"`
-	Description  string           `yaml:"description"`
-	Tags         []string         `yaml:"tags"`
-	Origin       string           `yaml:"origin"`
-	Anonymized   *Anonymized      `yaml:"anonymized"`
-	Requirements []string         `yaml:"requirements"`
-	Profiles     []string         `yaml:"profiles"`
-	ClockSkews   map[string]int64 `yaml:"clock_skews"`
-	Reviewed     bool             `yaml:"reviewed"`
-	ReviewedBy   string           `yaml:"reviewed_by"`
+	ID           string                  `yaml:"id"`
+	Description  string                  `yaml:"description"`
+	Tags         []string                `yaml:"tags"`
+	Origin       string                  `yaml:"origin"`
+	Anonymized   *Anonymized             `yaml:"anonymized"`
+	Requirements []string                `yaml:"requirements"`
+	Profiles     []string                `yaml:"profiles"`
+	ClockSkews   map[string]int64        `yaml:"clock_skews"`
+	ClockOffsets map[string][]ClockPoint `yaml:"clock_offsets"`
+	Reviewed     bool                    `yaml:"reviewed"`
+	ReviewedBy   string                  `yaml:"reviewed_by"`
 
 	Dir string `yaml:"-"` // case directory
 }
@@ -185,6 +214,14 @@ func (c *Case) Validate(opts ValidateOptions) []error {
 	for _, p := range c.Profiles {
 		if !slices.Contains(Profiles, p) {
 			bad("profile %q is not one of %v", p, Profiles)
+		}
+	}
+	for node, pts := range c.ClockOffsets {
+		for i := 1; i < len(pts); i++ {
+			if pts[i].TUS <= pts[i-1].TUS {
+				bad("clock_offsets of %s must have increasing t_us", node)
+				break
+			}
 		}
 	}
 	if emailRe.MatchString(c.ReviewedBy) {

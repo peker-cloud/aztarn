@@ -44,3 +44,26 @@ Every metric Aztarn exports, generated from the metric registry.
 | `aztarn_agent_rtcp_parse_errors_total` | counter | `reason` | RTCP packets that could not be parsed, by reason. |
 | `aztarn_agent_sip_parse_errors_total` | counter | `reason` | SIP messages that could not be parsed, by reason; tls_record counts TLS on SIP ports, never decrypted. |
 | `aztarn_agent_tcp_resync_total` | counter | - | TCP streams resynchronized on a SIP start line after a gap. |
+| `collector_active_calls` | gauge | - | Calls in progress. |
+| `collector_agent_drops_total` | counter | `reason` | Drops reported by agents, by reason. |
+| `collector_agent_handshake_refused_total` | counter | `reason` | Agent sessions refused at the handshake, by reason. |
+| `collector_agent_ignored_frames_total` | counter | `kind` | Agent frames counted and ignored: unknown frames, and instruction results and media chunks while no instruction handler exists, by kind. |
+| `collector_agents_connected` | gauge | - | Agents with an open session. |
+| `collector_calls_closed_total` | counter | `reason` | Calls closed, by close reason. |
+| `collector_drops_total` | counter | `reason` | Items, hops or records dropped by the collector, by reason. |
+| `collector_enrollments_total` | counter | `result` | Enrollment attempts, by result. |
+| `collector_events_total` | counter | `type` | Collector events, by type. |
+| `collector_evicted_total` | counter | `stored` | Calls evicted at the active-call cap; stored tells whether the call was written. |
+| `collector_go_heap_bytes` | gauge | - | Bytes allocated on the Go heap. |
+| `collector_hep_refused_total` | counter | `reason` | HEP packets refused, by reason. |
+| `collector_ingest_items_total` | counter | `kind`, `source` | Input items routed to the assembly shards, by kind and source. |
+| `collector_live_event_delay_seconds` | histogram | - | Time from capture to live event emission. |
+| `collector_live_subscribers` | gauge | - | Live event subscribers. |
+| `collector_node_clock_confidence` | gauge | `node` | Confidence, 0 to 1, of estimated node offsets. |
+| `collector_node_clock_offset_seconds` | gauge | `node`, `source` | Clock offset of each node to the collector's clock, by correction source. |
+| `collector_process_cpu_seconds_total` | counter | - | CPU time used by the collector process. |
+| `collector_process_resident_bytes` | gauge | - | Resident memory of the collector process. |
+| `collector_shard_inbox_items` | gauge | `shard` | Items waiting in each shard's inbox. |
+| `collector_write_batch_records` | histogram | - | Records per write to the storage sink. |
+| `collector_write_queue_bytes` | gauge | - | Bytes of closed calls waiting to be written. |
+| `collector_write_seconds` | histogram | `result` | Duration of writes to the storage sink, by result. |

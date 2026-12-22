@@ -14,3 +14,6 @@
 *.zst binary
 *.parquet binary
 *.woff2 binary
+
+.specify/** linguist-vendored
+.claude/** linguist-vendored

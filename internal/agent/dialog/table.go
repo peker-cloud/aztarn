@@ -381,8 +381,13 @@ func (t *Table) OnMessage(d *Dialog, now int64, m *sip.Message, onClose func(*Di
 		}
 		switch {
 		case m.Status >= 200 && m.Status < 300:
-			if d.State == Early {
+			switch {
+			case d.State == Early:
 				d.State, d.AnsweredAt = Confirmed, now
+			case d.State == Terminating && d.pendingReason == ReasonCancel:
+				// The 2xx crossed the CANCEL: the call is answered and the
+				// CANCEL has no effect (RFC 3261 section 9.1).
+				d.State, d.AnsweredAt, d.terminatingAt, d.pendingReason = Confirmed, now, 0, ReasonNone
 			}
 			t.sessionTimer(d, now, m)
 		case final && d.State == Early:

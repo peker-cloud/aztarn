@@ -1,0 +1,154 @@
+calls:
+  - call_key: c1
+    call_ids:
+      - "racx@example.com"
+    state: terminating
+    hops:
+      - seq: 1
+        t_us: 0
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "INVITE sip:5550002@example.org"
+        cseq: 1 INVITE
+        branch: z9hG4bKracx1invite0
+      - seq: 2
+        t_us: 1000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 100 Trying
+        cseq: 1 INVITE
+        branch: z9hG4bKracx1invite0
+      - seq: 3
+        t_us: 1000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:5550002@example.org"
+        cseq: 1 INVITE
+        branch: z9hG4bKracx1invite1
+      - seq: 4
+        t_us: 106000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bKracx1invite1
+      - seq: 5
+        t_us: 107000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bKracx1invite0
+      - seq: 6
+        t_us: 3006000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "CANCEL sip:5550002@example.org"
+        cseq: 1 CANCEL
+        branch: z9hG4bKracx1invite0
+      - seq: 7
+        t_us: 3007000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "CANCEL sip:5550002@example.org"
+        cseq: 1 CANCEL
+        branch: z9hG4bKracx1invite1
+      - seq: 8
+        t_us: 3007000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKracx1invite1
+      - seq: 9
+        t_us: 3008000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKracx1invite0
+      - seq: 10
+        t_us: 3010000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 CANCEL
+        branch: z9hG4bKracx1cancel1
+      - seq: 11
+        t_us: 3011000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 CANCEL
+        branch: z9hG4bKracx1cancel0
+      - seq: 12
+        t_us: 3018000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "ACK sip:5550002@example.org"
+        cseq: 1 ACK
+        branch: z9hG4bKracx1ack0
+      - seq: 13
+        t_us: 3019000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:5550002@example.org"
+        cseq: 1 ACK
+        branch: z9hG4bKracx1ack1
+      - seq: 14
+        t_us: 3063000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "BYE sip:5550002@example.org"
+        cseq: 2 BYE
+        branch: z9hG4bKracx2bye0
+      - seq: 15
+        t_us: 3064000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "BYE sip:5550002@example.org"
+        cseq: 2 BYE
+        branch: z9hG4bKracx2bye1
+      - seq: 16
+        t_us: 3069000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKracx2bye1
+corrections:
+  - node: node-a
+    offset_us: 0
+    source: measured

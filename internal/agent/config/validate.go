@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/peker-cloud/aztarn/internal/conf"
 )
 
 // System answers the checks that need the host. Validate skips them when
@@ -254,16 +256,7 @@ func Validate(c *Config, sys System) Errors {
 	return errs
 }
 
-func hostPort(a string) error {
-	host, port, err := net.SplitHostPort(a)
-	if err != nil || host == "" {
-		return fmt.Errorf("%q is not host:port", a)
-	}
-	if p, err := strconv.Atoi(port); err != nil || p < 1 || p > 65535 {
-		return fmt.Errorf("%q has no valid port", a)
-	}
-	return nil
-}
+func hostPort(a string) error { return conf.HostPort(a, false) }
 
 // HostSystem checks interfaces on the running host.
 type HostSystem struct{}

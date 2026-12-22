@@ -4,16 +4,10 @@
 package config
 
 import (
-	"bytes"
-	"errors"
-	"fmt"
 	"os"
-	"reflect"
-	"strconv"
 	"strings"
-	"time"
 
-	"go.yaml.in/yaml/v3"
+	"github.com/peker-cloud/aztarn/internal/conf"
 )
 
 // DefaultPath is the configuration file of a packaged agent.
@@ -23,71 +17,21 @@ const DefaultPath = "/etc/aztarn/agent.yaml"
 // AZTARN_AGENT_<PATH>, upper case, dots to underscores.
 const EnvPrefix = "AZTARN_AGENT_"
 
-// Duration is a time.Duration written as "5m", "32s" or "24h".
-type Duration time.Duration
+// Duration, Bytes, Field, Error and Errors are the shared types of
+// internal/conf (spec 002 R-17).
+type (
+	Duration = conf.Duration
+	Bytes    = conf.Bytes
+	Field    = conf.Field
+	Error    = conf.Error
+	Errors   = conf.Errors
+)
 
-// D returns the value as a time.Duration.
-func (d Duration) D() time.Duration { return time.Duration(d) }
+// ParseBytes parses a size such as 65536, 64KiB or 8MiB.
+func ParseBytes(s string) (Bytes, error) { return conf.ParseBytes(s) }
 
-func (d Duration) String() string { return time.Duration(d).String() }
-
-// MarshalYAML writes a Go duration string, the form UnmarshalYAML reads.
-func (d Duration) MarshalYAML() (any, error) { return time.Duration(d).String(), nil }
-
-// UnmarshalYAML accepts a Go duration string.
-func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
-	v, err := time.ParseDuration(strings.TrimSpace(n.Value))
-	if err != nil {
-		return fmt.Errorf("line %d: %q is not a duration such as 5m or 32s", n.Line, n.Value)
-	}
-	*d = Duration(v)
-	return nil
-}
-
-// Bytes is a size written as an integer number of bytes or with a binary
-// unit: "64KiB", "20MiB", "1GiB".
-type Bytes int64
-
-var byteUnits = []struct {
-	suffix string
-	mult   int64
-}{{"GiB", 1 << 30}, {"MiB", 1 << 20}, {"KiB", 1 << 10}, {"B", 1}}
-
-// ParseBytes parses a size.
-func ParseBytes(s string) (Bytes, error) {
-	s = strings.TrimSpace(s)
-	mult := int64(1)
-	for _, u := range byteUnits {
-		if rest, ok := strings.CutSuffix(s, u.suffix); ok {
-			mult, s = u.mult, strings.TrimSpace(rest)
-			break
-		}
-	}
-	n, err := strconv.ParseInt(s, 10, 64)
-	if err != nil || n < 0 || n > (1<<62)/mult {
-		return 0, fmt.Errorf("%q is not a size such as 65536, 64KiB or 8MiB", s)
-	}
-	return Bytes(n * mult), nil
-}
-
-// UnmarshalYAML accepts an integer or a size with a unit.
-func (b *Bytes) UnmarshalYAML(n *yaml.Node) error {
-	v, err := ParseBytes(n.Value)
-	if err != nil {
-		return fmt.Errorf("line %d: %w", n.Line, err)
-	}
-	*b = v
-	return nil
-}
-
-func (b Bytes) String() string {
-	for _, u := range byteUnits[:3] {
-		if b != 0 && int64(b)%u.mult == 0 {
-			return strconv.FormatInt(int64(b)/u.mult, 10) + u.suffix
-		}
-	}
-	return strconv.FormatInt(int64(b), 10)
-}
+// Schema is the agent's configuration schema.
+var Schema = conf.Schema{EnvPrefix: EnvPrefix, InvalidCode: "AZ-1040"}
 
 // Rule selects traffic for capture.include and capture.exclude. Every
 // field is optional; 0 or empty means any.
@@ -224,146 +168,25 @@ const (
 	DefaultHEPTransport  = "udp"
 )
 
-// Field is one leaf key of the configuration.
-type Field struct {
-	Key    string // dotted path, e.g. capture.ring.blocks
-	Env    string // AZTARN_AGENT_CAPTURE_RING_BLOCKS
-	Reload string // sighup or restart
-	Secret bool
-	Value  reflect.Value
-	Tag    reflect.StructTag
-}
-
 // Fields walks every leaf key of c in declaration order.
-func Fields(c *Config) []Field {
-	var out []Field
-	walk("", reflect.ValueOf(c).Elem(), &out)
-	return out
-}
-
-func walk(prefix string, v reflect.Value, out *[]Field) {
-	t := v.Type()
-	for i := range t.NumField() {
-		f := t.Field(i)
-		name, _, _ := strings.Cut(f.Tag.Get("yaml"), ",")
-		key := name
-		if prefix != "" {
-			key = prefix + "." + name
-		}
-		fv := v.Field(i)
-		if f.Type.Kind() == reflect.Struct && f.Tag.Get("doc") == "" {
-			walk(key, fv, out)
-			continue
-		}
-		*out = append(*out, Field{
-			Key: key, Env: EnvName(key), Reload: f.Tag.Get("reload"),
-			Secret: f.Tag.Get("secret") == "true", Value: fv, Tag: f.Tag,
-		})
-	}
-}
+func Fields(c *Config) []Field { return Schema.Fields(c) }
 
 // EnvName returns the environment variable of a key.
-func EnvName(key string) string {
-	return EnvPrefix + strings.ToUpper(strings.NewReplacer(".", "_", "-", "_").Replace(key))
-}
-
-var (
-	durationType = reflect.TypeFor[Duration]()
-	bytesType    = reflect.TypeFor[Bytes]()
-)
-
-// setText sets a leaf from its text form: the default tag or an
-// environment variable. Lists are comma-separated.
-func setText(v reflect.Value, s string) error {
-	switch {
-	case v.Type() == durationType:
-		d, err := time.ParseDuration(s)
-		if err != nil {
-			return fmt.Errorf("%q is not a duration such as 5m or 32s", s)
-		}
-		v.SetInt(int64(d))
-	case v.Type() == bytesType:
-		b, err := ParseBytes(s)
-		if err != nil {
-			return err
-		}
-		v.SetInt(int64(b))
-	case v.Kind() == reflect.String:
-		v.SetString(s)
-	case v.Kind() == reflect.Bool:
-		b, err := strconv.ParseBool(s)
-		if err != nil {
-			return fmt.Errorf("%q is not true or false", s)
-		}
-		v.SetBool(b)
-	case v.Kind() == reflect.Int:
-		n, err := strconv.Atoi(strings.TrimSpace(s))
-		if err != nil {
-			return fmt.Errorf("%q is not an integer", s)
-		}
-		v.SetInt(int64(n))
-	case v.Kind() == reflect.Slice && (v.Type().Elem().Kind() == reflect.String || v.Type().Elem().Kind() == reflect.Int):
-		s = strings.TrimSpace(s)
-		items := []string{}
-		if s != "" && s != "[]" {
-			items = strings.Split(s, ",")
-		}
-		sl := reflect.MakeSlice(v.Type(), len(items), len(items))
-		for i, it := range items {
-			if err := setText(sl.Index(i), strings.TrimSpace(it)); err != nil {
-				return err
-			}
-		}
-		v.Set(sl)
-	default:
-		return fmt.Errorf("cannot be set from text")
-	}
-	return nil
-}
+func EnvName(key string) string { return Schema.EnvName(key) }
 
 // Defaults returns a configuration with every default applied.
 func Defaults() *Config {
 	c := &Config{}
-	for _, f := range Fields(c) {
-		if d, ok := f.Tag.Lookup("default"); ok {
-			if err := setText(f.Value, d); err != nil {
-				panic(fmt.Sprintf("config: default of %s: %v", f.Key, err))
-			}
-		}
-	}
+	Schema.ApplyDefaults(c)
 	return c
-}
-
-// Error is a configuration problem with its key path and error code.
-type Error struct {
-	Key  string
-	Code string // AZ-1040 invalid, AZ-1041 out of range
-	Msg  string
-}
-
-func (e Error) Error() string { return e.Code + " " + e.Key + ": " + e.Msg }
-
-// Errors is a list of problems.
-type Errors []Error
-
-func (e Errors) Error() string {
-	s := make([]string, len(e))
-	for i, x := range e {
-		s[i] = x.Error()
-	}
-	return strings.Join(s, "\n")
 }
 
 // Parse decodes YAML over the defaults, then applies environment
 // overrides from getenv. Unknown keys are errors.
 func Parse(data []byte, getenv func(string) string) (*Config, error) {
 	c := Defaults()
-	if len(bytes.TrimSpace(data)) > 0 {
-		dec := yaml.NewDecoder(bytes.NewReader(data))
-		dec.KnownFields(true)
-		if err := dec.Decode(c); err != nil {
-			return nil, Errors{{Key: "(file)", Code: "AZ-1040", Msg: yamlMessage(err)}}
-		}
+	if err := Schema.Decode(data, c); err != nil {
+		return nil, err
 	}
 	for i := range c.HEP.Destinations {
 		d := &c.HEP.Destinations[i]
@@ -377,24 +200,16 @@ func Parse(data []byte, getenv func(string) string) (*Config, error) {
 			d.Send = []string{"sip", "rtcp"}
 		}
 	}
-	var errs Errors
+	if errs := Schema.ApplyEnv(c, getenv); len(errs) > 0 {
+		return nil, errs
+	}
 	if getenv != nil {
-		for _, f := range Fields(c) {
-			if s := getenv(f.Env); s != "" {
-				if err := setText(f.Value, s); err != nil {
-					errs = append(errs, Error{Key: f.Key, Code: "AZ-1040", Msg: f.Env + ": " + err.Error()})
-				}
-			}
-		}
 		for i := range c.HEP.Destinations {
 			d := &c.HEP.Destinations[i]
 			if s := getenv(HEPPasswordEnv(d.Name)); s != "" {
 				d.Password = s
 			}
 		}
-	}
-	if len(errs) > 0 {
-		return nil, errs
 	}
 	return c, nil
 }
@@ -404,34 +219,18 @@ func HEPPasswordEnv(name string) string {
 	return EnvPrefix + "HEP_DESTINATIONS_" + strings.ToUpper(strings.NewReplacer("-", "_", ".", "_").Replace(name)) + "_PASSWORD"
 }
 
-func yamlMessage(err error) string {
-	if te, ok := errors.AsType[*yaml.TypeError](err); ok {
-		return strings.Join(te.Errors, "; ")
-	}
-	return err.Error()
-}
-
 // Load reads and parses a configuration file.
 func Load(path string) (*Config, error) {
-	b, err := os.ReadFile(path)
+	b, err := Schema.ReadFile(path)
 	if err != nil {
-		return nil, Errors{{Key: "(file)", Code: "AZ-1040", Msg: err.Error()}}
+		return nil, err
 	}
 	return Parse(b, os.Getenv)
 }
 
 // RestartChanges lists the keys marked restart whose value differs
 // between old and new (logged with AZ-1042 on reload).
-func RestartChanges(old, new *Config) []string {
-	a, b := Fields(old), Fields(new)
-	var out []string
-	for i := range a {
-		if a[i].Reload == "restart" && !reflect.DeepEqual(a[i].Value.Interface(), b[i].Value.Interface()) {
-			out = append(out, a[i].Key)
-		}
-	}
-	return out
-}
+func RestartChanges(old, new *Config) []string { return Schema.RestartChanges(old, new) }
 
 // Redacted returns a copy without secrets, for the diag bundle.
 func Redacted(c *Config) *Config {

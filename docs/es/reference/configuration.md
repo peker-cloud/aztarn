@@ -4,7 +4,7 @@ title: Referencia de configuración
 section: 5
 status: complete
 generated: docgen:config
-source_sha256: 66448f7cdd9e9e8226323cf369800b66444c094be6591e66d4bea82bedaf1b79
+source_sha256: 775e84f38479c42c1492ead98890cdb789207d535241882da3726167485ba0f3
 ---
 
 # Referencia de configuración
@@ -70,3 +70,52 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `status.group` | `AZTARN_AGENT_STATUS_GROUP` | string | `aztarn` | restart | Grupo autorizado a leer el socket de estado. |
 | `run.user` | `AZTARN_AGENT_RUN_USER` | string | `aztarn` | restart | Usuario al que cambia el agente cuando se inicia como root. |
 | `log.level` | `AZTARN_AGENT_LOG_LEVEL` | string | `info` | `SIGHUP` | Nivel de registro: debug, info, warn o error. |
+
+## Modo: collector
+
+| Clave | Variable de entorno | Tipo | Valor por defecto | Recarga | Descripción |
+|---|---|---|---|---|---|
+| `agents.listen` | `AZTARN_COLLECTOR_AGENTS_LISTEN` | string | `:9060` | restart | Dirección y puerto para las sesiones y el enrolamiento de agentes, por ejemplo :9060. |
+| `agents.server_names` | `AZTARN_COLLECTOR_AGENTS_SERVER_NAMES` | list of string | - | restart | Nombres del certificado de servidor al que se conectan los agentes; por defecto, el nombre del equipo. |
+| `agents.cert_validity` | `AZTARN_COLLECTOR_AGENTS_CERT_VALIDITY` | duration | `90d` | `SIGHUP` | Vigencia de los certificados de agente emitidos, de 7d a 365d. |
+| `agents.token_ttl` | `AZTARN_COLLECTOR_AGENTS_TOKEN_TTL` | duration | `24h` | `SIGHUP` | Vigencia de un token de enrolamiento, de 1m a 30d. |
+| `agents.max_connections` | `AZTARN_COLLECTOR_AGENTS_MAX_CONNECTIONS` | integer | `2000` | `SIGHUP` | Máximo de conexiones de agentes simultáneas. |
+| `state.dir` | `AZTARN_COLLECTOR_STATE_DIR` | string | `/var/lib/aztarn/collector` | restart | Directorio de la CA, los nodos, los tokens y los archivos de auditoría; modo 0700. |
+| `assembly.shards` | `AZTARN_COLLECTOR_ASSEMBLY_SHARDS` | integer | `4` | restart | Cantidad de particiones de ensamblado, de 1 a la cantidad de CPU. |
+| `assembly.inbox` | `AZTARN_COLLECTOR_ASSEMBLY_INBOX` | integer | `16384` | restart | Elementos que cada partición puede encolar. |
+| `assembly.dedup_window` | `AZTARN_COLLECTOR_ASSEMBLY_DEDUP_WINDOW` | duration | `2s` | `SIGHUP` | Ventana en la que el mismo mensaje de distintos nodos es un único salto, de 100ms a 10s. |
+| `assembly.late_window` | `AZTARN_COLLECTOR_ASSEMBLY_LATE_WINDOW` | duration | `5m` | `SIGHUP` | Durante cuánto tiempo después de guardar una llamada se agregan mensajes tardíos, de 0 a 1h; 0 lo desactiva. |
+| `timeouts.close_grace` | `AZTARN_COLLECTOR_TIMEOUTS_CLOSE_GRACE` | duration | `32s` | `SIGHUP` | Espera después del mensaje final antes de cerrar una llamada. |
+| `timeouts.no_media` | `AZTARN_COLLECTOR_TIMEOUTS_NO_MEDIA` | duration | `5m` | `SIGHUP` | Cerrar una llamada contestada después de este tiempo sin medios ni señalización. |
+| `timeouts.session_timer_extra` | `AZTARN_COLLECTOR_TIMEOUTS_SESSION_TIMER_EXTRA` | duration | `32s` | `SIGHUP` | Tiempo agregado a Session-Expires antes de cerrar una llamada sin renovación. |
+| `timeouts.max_duration` | `AZTARN_COLLECTOR_TIMEOUTS_MAX_DURATION` | duration | `24h` | `SIGHUP` | Duración máxima de una llamada abierta. |
+| `timeouts.unanswered` | `AZTARN_COLLECTOR_TIMEOUTS_UNANSWERED` | duration | `3m` | `SIGHUP` | Cerrar una llamada sin respuesta después de este tiempo. |
+| `limits.active_calls` | `AZTARN_COLLECTOR_LIMITS_ACTIVE_CALLS` | integer | `20000` | `SIGHUP` | Máximo de llamadas en curso; por encima se desalojan y cuentan las más antiguas. |
+| `limits.hops_per_call` | `AZTARN_COLLECTOR_LIMITS_HOPS_PER_CALL` | integer | `1000` | `SIGHUP` | Máximo de saltos guardados por llamada; los demás se cuentan. |
+| `limits.raw_bytes_per_call` | `AZTARN_COLLECTOR_LIMITS_RAW_BYTES_PER_CALL` | size | `1MiB` | `SIGHUP` | Máximo de bytes de SIP sin procesar guardados por llamada. |
+| `limits.flows_per_call` | `AZTARN_COLLECTOR_LIMITS_FLOWS_PER_CALL` | integer | `32` | `SIGHUP` | Máximo de flujos de medios por llamada. |
+| `limits.rtcp_per_call` | `AZTARN_COLLECTOR_LIMITS_RTCP_PER_CALL` | integer | `2000` | `SIGHUP` | Máximo de informes RTCP por llamada. |
+| `limits.dialogs_per_call` | `AZTARN_COLLECTOR_LIMITS_DIALOGS_PER_CALL` | integer | `16` | `SIGHUP` | Máximo de diálogos (bifurcaciones) por llamada. |
+| `limits.late_index` | `AZTARN_COLLECTOR_LIMITS_LATE_INDEX` | integer | `200000` | `SIGHUP` | Entradas del índice usado para agregar mensajes tardíos a llamadas guardadas. |
+| `limits.aggregate_keys` | `AZTARN_COLLECTOR_LIMITS_AGGREGATE_KEYS` | integer | `100000` | `SIGHUP` | Máximo de claves de agregados por minuto en memoria. |
+| `clock.offset_threshold` | `AZTARN_COLLECTOR_CLOCK_OFFSET_THRESHOLD` | duration | `50ms` | `SIGHUP` | Desfase de reloj de un nodo por encima del cual se genera un evento clock_offset. |
+| `clock.step_threshold` | `AZTARN_COLLECTOR_CLOCK_STEP_THRESHOLD` | duration | `50ms` | `SIGHUP` | Cambio del desfase de un nodo por encima del cual se genera un evento clock_step. |
+| `clock.min_confidence` | `AZTARN_COLLECTOR_CLOCK_MIN_CONFIDENCE` | number | `0.3` | `SIGHUP` | Confianza mínima, de 0 a 1, para usar un desfase estimado de un nodo HEP. |
+| `hep.listen.udp` | `AZTARN_COLLECTOR_HEP_LISTEN_UDP` | string | - | restart | Dirección para HEP v2 y v3 sobre UDP; vacía lo mantiene cerrado. |
+| `hep.listen.tcp` | `AZTARN_COLLECTOR_HEP_LISTEN_TCP` | string | - | restart | Dirección para HEP v3 sobre TCP; vacía lo mantiene cerrado. |
+| `hep.listen.tls` | `AZTARN_COLLECTOR_HEP_LISTEN_TLS` | string | - | restart | Dirección para HEP v3 sobre TLS; vacía lo mantiene cerrado. |
+| `hep.tls.cert_file` | `AZTARN_COLLECTOR_HEP_TLS_CERT_FILE` | string | - | restart | Certificado de servidor del receptor HEP TLS; el certificado de la CA interna si está vacío. |
+| `hep.tls.key_file` | `AZTARN_COLLECTOR_HEP_TLS_KEY_FILE` | string | - | restart | Clave privada de hep.tls.cert_file. |
+| `hep.queue` | `AZTARN_COLLECTOR_HEP_QUEUE` | integer | `65536` | restart | Paquetes que contiene la cola HEP UDP. |
+| `hep.sources` | `AZTARN_COLLECTOR_HEP_SOURCES` | list of objects | - | `SIGHUP` | Emisores HEP permitidos: name, addresses (CIDR), node_ids y exactamente uno de key_env, key_file o no_key. |
+| `non_invite.store_full` | `AZTARN_COLLECTOR_NON_INVITE_STORE_FULL` | bool | `false` | `SIGHUP` | Guardar completas las transacciones que no son INVITE en lugar de contarlas. Se acepta, pero no tiene efecto hasta que exista el almacenamiento. |
+| `writeq.max_bytes` | `AZTARN_COLLECTOR_WRITEQ_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Memoria para llamadas cerradas en espera de escritura. |
+| `writeq.batch` | `AZTARN_COLLECTOR_WRITEQ_BATCH` | integer | `500` | `SIGHUP` | Registros por escritura en el destino de almacenamiento. |
+| `live.max_subscribers` | `AZTARN_COLLECTOR_LIVE_MAX_SUBSCRIBERS` | integer | `256` | `SIGHUP` | Máximo de suscriptores de eventos en vivo. |
+| `live.ring` | `AZTARN_COLLECTOR_LIVE_RING` | integer | `1024` | `SIGHUP` | Eventos en vivo que puede retener cada suscriptor. |
+| `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Dirección de /healthz, /readyz y /metrics. |
+| `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Ocupación de la cola de escritura, en porcentaje, por encima de la cual /readyz informa que no está listo. |
+| `admin.socket` | `AZTARN_COLLECTOR_ADMIN_SOCKET` | string | `/run/aztarn/collector.sock` | restart | Ruta del socket de administración local. |
+| `admin.group` | `AZTARN_COLLECTOR_ADMIN_GROUP` | string | `aztarn` | restart | Grupo autorizado a leer el estado a través del socket de administración. |
+| `shutdown.timeout` | `AZTARN_COLLECTOR_SHUTDOWN_TIMEOUT` | duration | `30s` | `SIGHUP` | Tiempo para cerrar llamadas y vaciar la cola de escritura al detenerse. |
+| `log.level` | `AZTARN_COLLECTOR_LOG_LEVEL` | string | `info` | `SIGHUP` | Nivel de registro: debug, info, warn o error. |

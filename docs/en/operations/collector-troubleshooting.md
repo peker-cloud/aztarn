@@ -1,0 +1,93 @@
+---
+title: Collector troubleshooting
+section: 8
+status: complete
+---
+
+# Collector troubleshooting
+
+Start with the collector's own view, its log and its counters:
+
+```bash
+aztarn collector status
+journalctl -u aztarn-collector --since "1 hour ago"
+curl -s http://127.0.0.1:9062/metrics
+```
+
+Every error carries an AZ code, explained in the [error code reference](../reference/error-codes.md).
+
+## The collector does not start
+
+- **AZ-1140, AZ-1141**: the configuration is not valid; every key is listed.
+- **AZ-1101**: `state.dir` is missing, or its mode is wider than 0700.
+- **AZ-1102**: the CA or the server certificate in `state.dir` is unreadable or inconsistent. Restore the directory from a backup instead of deleting files: with a new CA, every agent has to enroll again.
+- **An address in use**: another process has the port of `agents.listen`, `observe.listen` or `hep.listen`; `ss -lntup` shows it.
+
+## An agent does not appear
+
+`sudo aztarn collector agent list` shows whether it is enrolled and connected.
+
+- Not listed: it never enrolled. Its token may have expired or been used; `collector_enrollments_total` counts attempts by result.
+- Disconnected: look at the agent's view, as described in [Agent troubleshooting](agent-troubleshooting.md). `collector_agent_handshake_refused_total` counts refused connections by reason.
+- Its log shows AZ-1020: the shards did not take its data within 5 seconds. The agent keeps the data and sends it again. Look at `collector_shard_inbox_items` and at the CPU of the collector.
+
+## HEP does not arrive
+
+`collector_hep_refused_total` counts refused packets by reason. No packet is logged.
+
+| Reason | What to check |
+|---|---|
+| Nothing is counted | The packets do not reach the port: address, firewall, and that `hep.sources` has an entry, since no port opens without one |
+| `hep_unknown_source` | The sender's address is in no `addresses`; look for address translation on the path |
+| `hep_wrong_key` | The key differs, or the sender does not send one |
+| `hep_v2_needs_no_key` | The sender uses HEP v2 and the source has a key: change the sender to version 3 |
+| `hep_unknown_node_id` | The capture ID is not in `node_ids` |
+| `hep_unsupported_type` | The payload is neither SIP nor RTCP; logs and other types are not used |
+| `hep_queue_full` | Packets arrive faster than they are processed |
+| `hep_malformed`, `hep_rtcp_malformed`, `hep_stream_malformed` | The packet or the stream could not be decoded |
+
+## Messages in an unexpected order
+
+The collector orders by the rules of SIP first and by corrected time second; see [Ordering](../overview/collector.md#ordering). Look at the corrections of the nodes in the call:
+
+- **Not corrected**: a HEP node without enough messages in common with an agent. Its messages are ordered against other nodes by its own clock. Synchronize that clock, or capture the same traffic with an agent.
+- **Estimated with a low confidence**: few common messages, only one direction, or variable transit.
+- **Order conflict**: the rules contradict each other, for example when two calls reuse a Call-ID and its tags. `collector_drops_total{reason="order_conflicts"}` counts them.
+
+## Messages are missing
+
+1. **A part of the path was not captured.** Compare the nodes listed in the call with the nodes on its path.
+2. **The call is partial.** Its start came before the capture, or its INVITE was dropped.
+3. **The agent dropped them.** `collector_agent_drops_total` sums what agents report; `aztarn agent status` shows it for one node.
+4. **The collector dropped them.** `collector_drops_total` has the reason; see [Collector limits](collector-limits.md). A call over its limits shows how many messages of each method were not kept.
+5. **They arrived late.** Messages after `assembly.late_window` are counted as `late_dropped`. An agent that was disconnected sends its queue when it returns: a longer window accepts more of it.
+
+## The same message appears twice
+
+- On **one** node it is a retransmission and is marked as such.
+- On **two** nodes, the copies are not joined when their corrected times are more than `assembly.dedup_window` apart, which points to a node without correction, or when a proxy changed the message. A forwarded message has another Via branch and is a hop of its own.
+
+If one host is captured twice, by an agent and by HEP, it counts as two nodes and its messages show two observations.
+
+## Offsets and clock events
+
+- **AZ-1170**: the measured or estimated offset of a node is above `clock.offset_threshold`. The times are corrected; the event says that the node's clock differs from the collector's. If every node shows a similar offset, look at the clock of the collector.
+- **AZ-1171**: the offset changed by more than `clock.step_threshold` at once, for example when a time service corrected the clock.
+
+`collector_node_clock_offset_seconds` has the current offset of each node.
+
+## Not ready
+
+`/readyz` and the status name the condition:
+
+- `sink`: storage does not accept writes (AZ-1160). Calls are still assembled and live events still arrive; closed calls wait in the write queue.
+- `write_queue`: the queue is above `observe.ready_queue_pct`. When it is full, the oldest records are dropped (AZ-1161).
+- `agent_listener`: the agent port is not open.
+
+## Collecting a diagnostic bundle
+
+```bash
+aztarn collector status --diag > collector-diag.json
+```
+
+The bundle holds the status, the effective configuration, the nodes, the metrics, the last 200 events, the verification of the audit files, and build and runtime information. HEP keys appear as `<redacted>`; tokens, private keys and passwords are never in it. It does contain node names and the addresses of your configuration: read it before you share it.

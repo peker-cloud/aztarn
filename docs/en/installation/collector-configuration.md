@@ -1,0 +1,108 @@
+---
+title: Collector configuration
+section: 4
+status: complete
+---
+
+# Collector configuration
+
+The collector reads one YAML file, by default `/etc/aztarn/collector.yaml`. Unknown keys are refused, so a typing mistake is reported instead of ignored. The full list of keys, with types, defaults and reload behavior, is generated from the code in the [configuration reference](../reference/configuration.md).
+
+## A first configuration
+
+```yaml
+agents:
+  listen: ":9060"
+  server_names: [collector.example.com]
+state:
+  dir: /var/lib/aztarn/collector
+hep:
+  listen:
+    udp: 192.0.2.5:9064
+  sources:
+    - name: edge-proxy
+      addresses: [192.0.2.10/32]
+      node_ids: [2001]
+      key_file: /etc/aztarn/hep-edge-proxy.key
+```
+
+- **`agents.server_names`** are the names in the certificate the collector presents to agents. Each agent's `collector.server_name` must be one of them. The default is the host name.
+- **`state.dir`** holds the internal CA, the enrolled nodes, the tokens and the audit files. It must exist, belong to the service user and have mode 0700; otherwise the collector does not start (AZ-1101). Back it up: without its CA, every agent has to enroll again.
+- **`hep`** is optional. No HEP port opens without an address and at least one source; see [HEP sources](hep-sources.md).
+
+```bash
+sudo install -d -m 0700 -o aztarn -g aztarn /var/lib/aztarn/collector
+```
+
+## Environment variables
+
+Every key can be set with an environment variable: `AZTARN_COLLECTOR_` followed by the key path in upper case, with dots replaced by underscores. The environment has priority over the file.
+
+```bash
+AZTARN_COLLECTOR_LIMITS_ACTIVE_CALLS=30000
+```
+
+HEP keys never go in the file: `key_env` names a variable and `key_file` names a file with mode 0600.
+
+## Check a file
+
+```bash
+aztarn collector --check-config --config /etc/aztarn/collector.yaml
+```
+
+The command exits with 0 when the file is valid and with 2 otherwise, listing every error with its key path (AZ-1140 invalid, AZ-1141 out of range).
+
+## Ports
+
+| Port | Key | Purpose |
+|---|---|---|
+| TCP 9060 | `agents.listen` | Agents and enrollment, TLS 1.3 |
+| 127.0.0.1:9062 | `observe.listen` | `/healthz`, `/readyz` and `/metrics`, without authentication: keep it on an internal address |
+| None | `hep.listen.udp`, `.tcp`, `.tls` | HEP, closed by default |
+| Unix socket | `admin.socket` | `aztarn collector status`, `token` and `agent` |
+
+## Run as a service
+
+```ini
+[Unit]
+Description=Aztarn collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=aztarn
+Group=aztarn
+EnvironmentFile=-/etc/aztarn/collector.env
+ExecStart=/usr/local/bin/aztarn collector run --config /etc/aztarn/collector.yaml
+ExecReload=/bin/kill -HUP $MAINPID
+RuntimeDirectory=aztarn
+StateDirectory=aztarn/collector
+StateDirectoryMode=0700
+NoNewPrivileges=true
+MemoryMax=4G
+TimeoutStopSec=45
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`TimeoutStopSec` must be longer than `shutdown.timeout` (30 s): on stop, the collector closes the calls in progress and writes what is queued.
+
+## What to configure
+
+- **Shards**: `assembly.shards` is 4, or the number of CPUs on smaller hosts. A larger value than the number of CPUs is refused.
+- **Timeouts**: `timeouts.*` close calls; see [How the collector works](../overview/collector.md#assembly).
+- **Limits**: `limits.*` and the queue sizes are described in [Collector limits](../operations/collector-limits.md).
+- **Clocks**: `clock.offset_threshold` and `clock.step_threshold` set when an event is recorded. They do not change how times are corrected.
+- **SIP outside calls**: `non_invite.store_full` is accepted, but has no effect until the storage feature is available. These messages are counted per minute.
+
+## Reloading
+
+`systemctl reload aztarn-collector` (or `SIGHUP`) reads the file again. Calls in progress and connections stay. Keys marked `SIGHUP` in the reference apply at once, also to open calls:
+
+- lowering `limits.active_calls` evicts calls down to the new value, established calls last;
+- new `timeouts.*` replace the deadlines of open calls;
+- `hep.sources` is replaced as a whole, and each `key_file` is read again. A key from `key_env` needs a restart, because the environment of a running process does not change.
+
+Keys marked `restart` keep their running value; each one that changed is logged with AZ-1142 on every reload until the restart. An invalid file changes nothing and is logged. Each reload is written to the audit file.

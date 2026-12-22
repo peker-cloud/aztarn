@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/peker-cloud/aztarn/internal/agent/config"
-	"github.com/peker-cloud/aztarn/internal/agent/ratelog"
 	"github.com/peker-cloud/aztarn/internal/clock"
+	"github.com/peker-cloud/aztarn/internal/ratelog"
 )
 
 const procStatus = `Name:	aztarn

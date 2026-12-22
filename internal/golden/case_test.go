@@ -104,3 +104,33 @@ func TestFieldAnonymizedCaptureNeedsTheComment(t *testing.T) {
 		t.Errorf("missing comment not reported:\n%s", got)
 	}
 }
+
+// Requirements: 012/FR-002
+func TestClockOffsets(t *testing.T) {
+	c := &Case{
+		ClockSkews:   map[string]int64{"node-b": 40000},
+		ClockOffsets: map[string][]ClockPoint{"node-c": {{TUS: 0, OffsetUS: 0}, {TUS: 1000, OffsetUS: 100}, {TUS: 2000, OffsetUS: 5000}}},
+	}
+	for _, tc := range []struct {
+		node string
+		t    int64
+		want int64
+	}{
+		{"node-a", 5, 0}, {"node-b", 5, 40000}, {"node-c", -1, 0}, {"node-c", 500, 50}, {"node-c", 1000, 100}, {"node-c", 9000, 5000},
+	} {
+		if got := c.OffsetAt(tc.node, tc.t); got != tc.want {
+			t.Errorf("%s at %d: %d, want %d", tc.node, tc.t, got, tc.want)
+		}
+	}
+	c.ClockOffsets["node-d"] = []ClockPoint{{TUS: 5}, {TUS: 5}}
+	c.Dir, c.ID = t.TempDir(), "x"
+	found := false
+	for _, err := range c.Validate(ValidateOptions{}) {
+		if strings.Contains(err.Error(), "increasing t_us") {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("non-increasing series accepted")
+	}
+}

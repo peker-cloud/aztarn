@@ -37,9 +37,13 @@ anonymized:                  # required when origin is field-anonymized
 requirements: [002/FR-004, 002/FR-006]
 profiles: [conservative, standard]
 clock_skews: {node-b: 40000}
+clock_offsets:               # optional: offsets that change during the capture
+  node-c: [{t_us: 0, offset_us: 0}, {t_us: 30000000, offset_us: 20000}]
 reviewed: false
 reviewed_by: ""
 ```
+
+Multi-node captures have one pcapng interface per observation point, named with the node ID; a capture with a single interface is one node, `node-a`. The assembly stage replays each node's packets through the capture agent pipeline. Each node reports the offset from `clock_offsets` or `clock_skews` (0 when absent) as its measured offset. The exception is a node whose name starts with `hep-`: it is replayed as a HEP source without a measured offset, so its offset is estimated.
 
 ## `expected/assembly.yaml`
 

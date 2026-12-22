@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: 25f12e08daab670a4cf465ff29016ed13bda88b424eb4d3e029fe31ff7540812
+source_sha256: 4afa364a57bbd023af9c7a81c7dd2b585b5564af1b91686e486d51f47e0c1dab
 ---
 
 # Códigos de error
@@ -40,6 +40,24 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1052` | solicitud de estado mal formada | El socket de estado acepta una línea de JSON: {"v":1,"cmd":"status"} o {"v":1,"cmd":"diag"}, de 4 KiB como máximo. | Use aztarn agent status, o envíe una de las dos solicitudes seguida de un salto de línea. |
 | `AZ-1060` | el reloj del equipo no está sincronizado | El kernel informa que el reloj no está sincronizado, por lo que las marcas de tiempo pueden desviarse respecto de otros nodos. El colector corrige con el desfase medido. | Revise el servicio de hora del equipo, por ejemplo `chronyc tracking` o `timedatectl`. |
 | `AZ-1061` | el reloj del equipo saltó … | El reloj de pared saltó. Las marcas de tiempo antes y después del salto no son comparables. | Revise la configuración del servicio de hora; el ajuste gradual evita los saltos. |
+| `AZ-1101` | el directorio de estado … no existe o tiene permisos más amplios que 0700 | El colector guarda allí la clave de su CA, la lista de nodos y los hashes de los tokens de enrolamiento, por eso debe ser privado del usuario del servicio. | Cree el directorio con modo 0700, propiedad del usuario del colector, o corrija state.dir. |
+| `AZ-1102` | el certificado de la CA o del servidor en … no se puede usar: … | Un archivo de la autoridad de certificación interna no se puede leer, está mal formado o no coincide con su clave. | Restaure el directorio de estado desde una copia de respaldo; reemplazar la CA obliga a enrolar de nuevo todos los agentes. |
+| `AZ-1111` | nodo desconocido … | Ningún agente enrolado tiene este ID de nodo. | Liste los nodos con `aztarn collector agent list`. |
+| `AZ-1112` | demasiados tokens de enrolamiento sin usar (…) | Como máximo 1.000 tokens pueden esperar su uso al mismo tiempo. | Use o deje vencer los tokens existentes antes de crear más. |
+| `AZ-1140` | configuración inválida en …: … | Una clave de configuración es desconocida, falta o tiene un formato inválido, o dos claves se contradicen. | Corrija la clave indicada en el mensaje y ejecute `aztarn collector --check-config`. |
+| `AZ-1141` | valor de configuración fuera de rango en …: … | El valor está fuera del rango que el colector acepta para esta clave. | Use un valor dentro del rango indicado en el mensaje. |
+| `AZ-1142` | … cambió pero solo se aplica después de reiniciar | La clave está marcada como restart; la recarga mantuvo el valor anterior. | Reinicie el colector para aplicar el valor nuevo. |
+| `AZ-1150` | el socket de administración … no está disponible | El colector no se está ejecutando, o usa otra ruta de socket. | Verifique que el colector se ejecute, y admin.socket en su configuración. |
+| `AZ-1151` | permiso denegado en el socket de administración o para esta acción | El estado está disponible para root y los miembros de admin.group; los tokens y la revocación, solo para root. | Ejecute el comando como root, o agregue su usuario al grupo de admin.group para el estado. |
+| `AZ-1152` | no se pudo escribir el registro de auditoría (…); la acción no se realizó | Las acciones sobre tokens y revocaciones se rechazan cuando su registro de auditoría no se puede guardar, o cuando se alcanza el límite del almacenamiento de auditoría. | Revise el espacio y los permisos de state.dir/audit, y archive los archivos de auditoría completos como se describe en la documentación del colector. |
+| `AZ-1153` | la solicitud de administración no es válida: … | El socket de administración recibió una solicitud que no entiende, o un valor fuera de rango, como una vigencia de token fuera de 1 minuto a 30 días. | Revise las opciones del comando, y que la CLI y el colector sean de la misma versión. |
+| `AZ-1160` | el destino de almacenamiento está fallando: … | Las llamadas cerradas no se pueden escribir; esperan en la cola de escritura acotada y el colector informa que no está listo. | Revise la base de datos y la conexión del colector con ella. |
+| `AZ-1161` | cola de escritura llena: se descartaron los … registros más antiguos | El destino de almacenamiento fue más lento que las llamadas cerradas durante el tiempo suficiente para llenar writeq.max_bytes. | Revise el destino de almacenamiento; aumente writeq.max_bytes si el equipo tiene memoria disponible. |
+| `AZ-1162` | se alcanzó el límite … (valor …, límite …) | Se alcanzó un límite configurado; el colector descartó o desalojó datos y los contó. | Revise los contadores de descarte por motivo; aumente el límite solo si la memoria lo permite. |
+| `AZ-1163` | se alcanzó el límite de suscriptores en vivo (…) | No se aceptan más suscriptores en vivo hasta que uno se desconecte. | Aumente live.max_subscribers si el equipo tiene memoria disponible. |
+| `AZ-1170` | desfase de reloj del nodo …: … (umbral …) | El desfase del nodo respecto del reloj del colector supera clock.offset_threshold; sus marcas de tiempo se corrigen. | Revise la sincronización horaria del nodo. |
+| `AZ-1171` | salto de reloj del nodo …: … (umbral …) | El desfase del nodo cambió más que clock.step_threshold entre dos valores. | Revise el servicio de hora del nodo; el ajuste gradual evita saltos. |
+| `AZ-1180` | el nodo … se conectó de nuevo; se cerró la sesión anterior | Una segunda sesión con el mismo ID de nodo reemplazó a la primera, por ejemplo después de un reinicio o desde un equipo clonado. | Si se repite, verifique que dos equipos no compartan la misma identidad de agente. |
 | `AZ-2100` | argumentos no válidos para … | Falta una opción o un argumento, o tiene un formato incorrecto. Ejecute el comando con -h para ver sus opciones. | Ejecute el comando con -h y compare las opciones y argumentos que pasó. |
 | `AZ-2101` | comando desconocido … | El primer argumento debe ser el nombre de un comando. Ejecute 'aztarn --help' para ver la lista de comandos. | Ejecute 'aztarn --help' y revise cómo escribió el comando. |
 | `AZ-2110` | no se puede interpretar la captura … | La entrada no es un archivo pcap o pcapng válido, o usa un tipo de enlace no admitido (Ethernet, 802.1Q, Linux SLL y SLL2, IPv4 e IPv6 sin encapsulado). | Abra el archivo en un visor de capturas para confirmar que es pcap o pcapng, y revise su tipo de enlace. |

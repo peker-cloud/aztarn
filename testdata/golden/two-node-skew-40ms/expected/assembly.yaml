@@ -1,0 +1,217 @@
+calls:
+  - call_key: c1
+    call_ids:
+      - "2n40@example.com"
+    state: terminating
+    hops:
+      - seq: 1
+        t_us: 0
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "INVITE sip:5550002@example.org"
+        cseq: 1 INVITE
+        branch: z9hG4bK2n401invite0
+      - seq: 2
+        t_us: 1000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 100 Trying
+        cseq: 1 INVITE
+        branch: z9hG4bK2n401invite0
+      - seq: 3
+        t_us: 1000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 203.0.113.20:5060
+        transport: udp
+        message: "INVITE sip:5550002@example.org"
+        cseq: 1 INVITE
+        branch: z9hG4bK2n401invite1
+        merged_duplicates: 1
+      - seq: 4
+        t_us: 4000
+        node: node-b
+        src: 203.0.113.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 100 Trying
+        cseq: 1 INVITE
+        branch: z9hG4bK2n401invite1
+        merged_duplicates: 1
+        correction:
+          offset_us: -40000
+          source: measured
+      - seq: 5
+        t_us: 4000
+        node: node-b
+        src: 203.0.113.20:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:5550002@example.org"
+        cseq: 1 INVITE
+        branch: z9hG4bK2n401invite2
+        correction:
+          offset_us: -40000
+          source: measured
+      - seq: 6
+        t_us: 109000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 203.0.113.20:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bK2n401invite2
+        correction:
+          offset_us: -40000
+          source: measured
+      - seq: 7
+        t_us: 110000
+        node: node-b
+        src: 203.0.113.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bK2n401invite1
+        merged_duplicates: 1
+        correction:
+          offset_us: -40000
+          source: measured
+      - seq: 8
+        t_us: 113000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bK2n401invite0
+      - seq: 9
+        t_us: 2009000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 203.0.113.20:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bK2n401invite2
+        correction:
+          offset_us: -40000
+          source: measured
+      - seq: 10
+        t_us: 2010000
+        node: node-b
+        src: 203.0.113.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bK2n401invite1
+        merged_duplicates: 1
+        correction:
+          offset_us: -40000
+          source: measured
+      - seq: 11
+        t_us: 2013000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bK2n401invite0
+      - seq: 12
+        t_us: 2023000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "ACK sip:5550002@example.org"
+        cseq: 1 ACK
+        branch: z9hG4bK2n401ack0
+      - seq: 13
+        t_us: 2024000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 203.0.113.20:5060
+        transport: udp
+        message: "ACK sip:5550002@example.org"
+        cseq: 1 ACK
+        branch: z9hG4bK2n401ack1
+        merged_duplicates: 1
+      - seq: 14
+        t_us: 2027000
+        node: node-b
+        src: 203.0.113.20:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:5550002@example.org"
+        cseq: 1 ACK
+        branch: z9hG4bK2n401ack2
+        correction:
+          offset_us: -40000
+          source: measured
+      - seq: 15
+        t_us: 7018000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "BYE sip:5550002@example.org"
+        cseq: 2 BYE
+        branch: z9hG4bK2n402bye0
+      - seq: 16
+        t_us: 7019000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 203.0.113.20:5060
+        transport: udp
+        message: "BYE sip:5550002@example.org"
+        cseq: 2 BYE
+        branch: z9hG4bK2n402bye1
+        merged_duplicates: 1
+      - seq: 17
+        t_us: 7022000
+        node: node-b
+        src: 203.0.113.20:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "BYE sip:5550002@example.org"
+        cseq: 2 BYE
+        branch: z9hG4bK2n402bye2
+        correction:
+          offset_us: -40000
+          source: measured
+      - seq: 18
+        t_us: 7032000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 203.0.113.20:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bK2n402bye2
+        correction:
+          offset_us: -40000
+          source: measured
+      - seq: 19
+        t_us: 7035000
+        node: node-a
+        src: 203.0.113.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bK2n402bye1
+corrections:
+  - node: node-a
+    offset_us: 0
+    source: measured
+  - node: node-b
+    offset_us: -40000
+    source: measured

@@ -35,3 +35,6 @@ testdata/**/fuzz/**/corpus-local/
 .vscode/
 *.swp
 .DS_Store
+
+# Compiled exe binaries
+*.exe
