@@ -176,7 +176,13 @@ func (s *Server) serve(c net.Conn) {
 }
 
 func writeLine(c net.Conn, v any) {
-	b, err := json.Marshal(v)
+	// Replies are for people and scripts, not for HTML: "<redacted>" stays
+	// readable.
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode(v)
+	b := bytes.TrimSuffix(buf.Bytes(), []byte("\n"))
 	if err != nil {
 		return
 	}

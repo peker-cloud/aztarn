@@ -91,6 +91,7 @@ func RenderStatus(loc i18n.Localizer, s *Status) string {
 	}
 	line("status.agents", s.Agents.Connected, s.Agents.Enrolled, s.Agents.Revoked)
 	line("status.calls", s.Calls.Active, s.Calls.Cap)
+	line("status.write_queue", s.WriteQ.Bytes>>10, s.WriteQ.MaxBytes>>10, yesNo(loc, s.WriteQ.SinkReady))
 	if len(s.HEP) > 0 {
 		line("status.hep")
 		for _, h := range s.HEP {

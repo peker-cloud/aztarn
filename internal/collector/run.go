@@ -8,7 +8,6 @@ package collector
 import (
 	"context"
 	"crypto/tls"
-	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -136,7 +135,7 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	}
 	rt.Tokens = state.NewTokens(st, clk.Now)
 	rt.loadNodes()
-	rt.Router = ingest.NewRouter(ingest.LocalOwner{N: cfg.Assembly.Shards}, cfg.Assembly.Shards, cfg.Assembly.Inbox, 4*cfg.Limits.ActiveCalls)
+	rt.Router = ingest.NewRouter(ingest.LocalOwner{N: cfg.Assembly.Shards}, cfg.Assembly.Shards, cfg.Assembly.Inbox, FlowCap(cfg))
 	rt.Corrector = clockcorr.New(ClockConfig(cfg), rt.Events.Add, rt.Metrics)
 	rt.Sink = writeq.NewMemSink(MemSinkRecords)
 	rt.Queue = writeq.New(rt.Sink, writeq.Options{MaxBytes: int64(cfg.WriteQ.MaxBytes), Batch: cfg.WriteQ.Batch, Clock: clk, Metrics: rt.Metrics, Events: rt.Events.Add})
@@ -417,67 +416,4 @@ func (rt *Runtime) hepClocks() {
 		c := &nodes.Clock{OffsetNS: rec.OffsetNS, Source: string(rec.Source), Confidence: rec.Confidence, EstimatedAgainst: rec.EstimatedAgainst}
 		rt.Nodes.Update(n.ID, nodes.KindHEP, n.Auth, func(s *nodes.Status) { s.Clock = c })
 	}
-}
-
-// ErrReload wraps the errors of a reload that was refused; the running
-// configuration stays in effect.
-var ErrReload = errors.New("configuration not reloaded")
-
-// Reload re-reads the configuration file. Restart keys keep their
-// running value (AZ-1142, one log line per key); the new configuration
-// is returned when it applied.
-func (rt *Runtime) Reload() (*config.Config, error) {
-	next, err := config.Load(rt.path)
-	if err == nil {
-		if errs := config.Check(next, config.HostEnv(), 0); len(errs) > 0 {
-			err = errs
-		}
-	}
-	if err != nil {
-		rt.auditReload(errcode.CollectorConfigInvalid)
-		return nil, errors.Join(ErrReload, err)
-	}
-	old := rt.Config()
-	for _, key := range config.KeepRestartKeys(old, next) {
-		rt.Log.Warn("key needs a restart; running value kept", "code", errcode.CollectorConfigRestart.ID(), "key", key)
-	}
-	rt.level.Set(LogLevel(next.Log.Level))
-	rt.Corrector.SetConfig(ClockConfig(next))
-	rt.Hub.SetLimits(next.Live.MaxSubscribers, next.Live.Ring)
-	rt.Agents.SetMaxConnections(next.Agents.MaxConnections)
-	if err := rt.HEP.SetSources(next.HEP.Sources); err != nil {
-		rt.Log.Error("HEP sources not reloaded", "error", err)
-	}
-	rt.Authority.SetValidity(next.Agents.CertValidity.D())
-	for _, sh := range rt.Shards {
-		sh.SetConfig(AssemblyConfig(next))
-	}
-	rt.lateLimits.Set(next.Assembly.LateWindow.D(), next.Limits.LateIndex, old.Assembly.Shards)
-	rt.Queue.SetLimits(int64(next.WriteQ.MaxBytes), next.WriteQ.Batch)
-	rt.Aggregates.SetKeyCap(next.Limits.AggregateKeys)
-	rt.cfg.Store(next)
-	rt.auditReload(errcode.Code{})
-	rt.Log.Info("configuration reloaded")
-	return next, nil
-}
-
-// auditReload records a reload in the audit file; the zero code is a
-// reload that applied. The signal's sender is not known: the actor is the
-// collector process.
-func (rt *Runtime) auditReload(code errcode.Code) {
-	rec := admin.Record{At: rt.Clock.Now(), Actor: processActor(), Action: admin.ActionConfigReload, Target: rt.path, Result: admin.ResultOK}
-	if code.Number != 0 {
-		rec.Result, rec.Code = admin.ResultRefused, code.ID()
-	}
-	if err := rt.Audit.Write(rec); err != nil {
-		rt.Log.Error("audit record not written", "code", errcode.CollectorAuditUnwritable.ID(), "action", admin.ActionConfigReload, "error", err)
-	}
-}
-
-func processActor() state.Actor {
-	a := state.Actor{User: "collector"}
-	if uid := os.Getuid(); uid >= 0 {
-		a.UID = uint32(uid)
-	}
-	return a
 }

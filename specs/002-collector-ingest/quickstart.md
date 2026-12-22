@@ -13,7 +13,7 @@ How to prove the collector works, scenario by scenario. Commands use the Makefil
 ## 1. Unit, golden and fuzz (any OS)
 
 ```sh
-make test SUITES=unit,golden RUN='collector|assembly|order|clockcorr|conf'
+make test SUITES=unit,golden
 make fuzz FUZZ='HEPStream|HEPRTCPJSON|CollectorFrame|EnrollRequest|AdminRequest'
 ```
 
@@ -38,7 +38,8 @@ Expected:
 ## 3. Calls live and in order (User Story 1, SC-002, SC-004)
 
 ```sh
-make test SUITES=integration RUN='CollectorLive|CollectorMultiNode'
+make test SUITES=unit RUN='CollectorLive|CollectorMultiNode'   # any OS, golden cases on a fake clock
+unshare -rn make test SUITES=integration RUN='RealAgents'       # two real agents
 ```
 
 Expected:
@@ -51,7 +52,7 @@ Expected:
 ## 4. HEP sources (User Story 2, SC-008)
 
 ```sh
-make test SUITES=integration RUN='CollectorHEP'
+unshare -rn make test SUITES=integration RUN='CollectorHEP'
 ```
 
 Expected:
@@ -64,7 +65,7 @@ Expected:
 ## 5. Close, persistence and memory (User Story 3, SC-003, SC-005)
 
 ```sh
-make test SUITES=integration RUN='CollectorClose|CollectorSinkDown|CollectorBurst|CollectorStop'
+unshare -rn make test SUITES=integration RUN='CollectorClose|CollectorSinkDown|CollectorBurst|CollectorStop'
 ```
 
 Expected:
@@ -76,7 +77,7 @@ Expected:
 ## 6. Floods (User Story 4, SC-006)
 
 ```sh
-make test SUITES=integration RUN='CollectorFlood'
+unshare -rn make test SUITES=integration RUN='CollectorFlood'
 ```
 
 Expected:
@@ -88,14 +89,15 @@ Expected:
 ## 7. Agents enroll and stay trusted (User Story 5)
 
 ```sh
-make test SUITES=integration RUN='CollectorEnroll|CollectorSession|CollectorRevoke|CollectorRenew'
+make test SUITES=unit RUN='Enroll|Hello|Batches|SecondSession|RenewalAndRevocation|Overload'
+unshare -rn make test SUITES=integration RUN='RealAgents'
 ```
 
 Manual check on a test host:
 
 ```sh
 sudo aztarn collector token create --node edge-1
-sudo aztarn agent enroll --collector collector.example.com:9060 --token "$TOKEN"
+sudo -u aztarn aztarn agent enroll --collector collector.example.com:9060 --token "$TOKEN"
 sudo aztarn collector agent list
 sudo aztarn collector agent revoke edge-1
 ```

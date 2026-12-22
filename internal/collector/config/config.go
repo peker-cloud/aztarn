@@ -5,7 +5,10 @@ package config
 
 import (
 	"os"
+	"runtime"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/peker-cloud/aztarn/internal/conf"
 )
@@ -134,6 +137,15 @@ type Env struct {
 	Getenv   func(string) string
 	ReadFile func(string) ([]byte, error)
 	Hostname func() (string, error)
+	// CPUs is the number of CPUs; 0 is the host's.
+	CPUs int
+}
+
+func (e Env) cpus() int {
+	if e.CPUs > 0 {
+		return e.CPUs
+	}
+	return runtime.NumCPU()
 }
 
 // HostEnv reads the running host.
@@ -143,6 +155,9 @@ func HostEnv() Env { return Env{Getenv: os.Getenv, ReadFile: os.ReadFile, Hostna
 // fills the host-name default. Check validates it and resolves keys.
 func Parse(data []byte, env Env) (*Config, error) {
 	c := Defaults()
+	// The default shard count fits hosts with fewer CPUs; a configured
+	// value is checked as written.
+	c.Assembly.Shards = min(c.Assembly.Shards, env.cpus())
 	if err := Schema.Decode(data, c); err != nil {
 		return nil, err
 	}
@@ -217,7 +232,31 @@ func RestartChanges(old, new *Config) []string { return Schema.RestartChanges(ol
 // value in old and returns the reverted keys (logged with AZ-1142).
 func KeepRestartKeys(old, new *Config) []string { return Schema.KeepRestartKeys(old, new) }
 
-// Redacted returns a copy without key material, for the diag bundle.
+// RedactedValue stands for a secret in the diag bundle.
+const RedactedValue = "<redacted>"
+
+// RedactedMap returns the configuration keyed as in the file, for the
+// diag bundle: a resolved key shows as RedactedValue, never its content.
+func RedactedMap(c *Config) map[string]any {
+	b, err := yaml.Marshal(Redacted(c))
+	if err != nil {
+		return nil
+	}
+	var m map[string]any
+	if yaml.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	hep, _ := m["hep"].(map[string]any)
+	list, _ := hep["sources"].([]any)
+	for i, s := range list {
+		if src, ok := s.(map[string]any); ok && len(c.HEP.Sources[i].Key) > 0 {
+			src["key"] = RedactedValue
+		}
+	}
+	return m
+}
+
+// Redacted returns a copy without key material.
 func Redacted(c *Config) *Config {
 	r := *c
 	r.HEP.Sources = make([]HEPSource, len(c.HEP.Sources))

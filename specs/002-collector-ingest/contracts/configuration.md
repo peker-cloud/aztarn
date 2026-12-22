@@ -10,7 +10,7 @@ File: `/etc/aztarn/collector.yaml` (`--config` to change). Every key can be over
 | `agents.token_ttl` | `24h` | sighup | 1 min to 30 d |
 | `agents.max_connections` | 2000 | sighup | |
 | `state.dir` | `/var/lib/aztarn/collector` | restart | Mode 0700, owned by the service user |
-| `assembly.shards` | 4 | restart | 1 to number of CPUs |
+| `assembly.shards` | 4, or the number of CPUs when lower | restart | 1 to number of CPUs |
 | `assembly.inbox` | 16384 | restart | Items per shard |
 | `assembly.dedup_window` | `2s` | sighup | 100 ms to 10 s |
 | `assembly.late_window` | `5m` | sighup | 0 to 1 h; 0 disables |
@@ -34,7 +34,7 @@ File: `/etc/aztarn/collector.yaml` (`--config` to change). Every key can be over
 | `hep.tls.cert_file`, `hep.tls.key_file` | empty | restart | |
 | `hep.queue` | 65536 | restart | |
 | `hep.sources` | empty | sighup | Each key from `key_env` (read at start; a new value needs a restart) or `key_file` (mode 0600, read again on `SIGHUP`) |
-| `non_invite.store_full` | false | sighup | |
+| `non_invite.store_full` | false | sighup | Accepted, without effect until storage (003): the call sink has no record for a non-INVITE message yet |
 | `writeq.max_bytes` | `256MiB` | sighup | |
 | `writeq.batch` | 500 | sighup | |
 | `live.max_subscribers` | 256 | sighup | |

@@ -107,7 +107,7 @@ Every configuration key, generated from the configuration structs. Every key can
 | `hep.tls.key_file` | `AZTARN_COLLECTOR_HEP_TLS_KEY_FILE` | string | - | restart | Private key of hep.tls.cert_file. |
 | `hep.queue` | `AZTARN_COLLECTOR_HEP_QUEUE` | integer | `65536` | restart | Packets the HEP UDP queue holds. |
 | `hep.sources` | `AZTARN_COLLECTOR_HEP_SOURCES` | list of objects | - | `SIGHUP` | Allowed HEP senders: name, addresses (CIDRs), node_ids, and exactly one of key_env, key_file or no_key. |
-| `non_invite.store_full` | `AZTARN_COLLECTOR_NON_INVITE_STORE_FULL` | bool | `false` | `SIGHUP` | Store non-INVITE transactions in full instead of counting them. |
+| `non_invite.store_full` | `AZTARN_COLLECTOR_NON_INVITE_STORE_FULL` | bool | `false` | `SIGHUP` | Store non-INVITE transactions in full instead of counting them. Accepted, but without effect until the storage feature is available. |
 | `writeq.max_bytes` | `AZTARN_COLLECTOR_WRITEQ_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Memory for closed calls waiting to be written. |
 | `writeq.batch` | `AZTARN_COLLECTOR_WRITEQ_BATCH` | integer | `500` | `SIGHUP` | Records per write to the storage sink. |
 | `live.max_subscribers` | `AZTARN_COLLECTOR_LIVE_MAX_SUBSCRIBERS` | integer | `256` | `SIGHUP` | Maximum live event subscribers. |

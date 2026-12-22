@@ -14,6 +14,7 @@ sections:
       - overview/architecture.md
       - overview/data-flow.md
       - overview/agent.md
+      - overview/collector.md
   - id: 2
     slug: concepts
     title: {en: Concepts, es: Conceptos}
@@ -36,6 +37,8 @@ sections:
       - installation/server.md
       - installation/agent.md
       - installation/agent-configuration.md
+      - installation/collector-configuration.md
+      - installation/hep-sources.md
       - installation/heplify.md
       - installation/standalone.md
   - id: 5
@@ -78,6 +81,9 @@ sections:
       - operations/backup-and-restore.md
       - operations/upgrade.md
       - operations/troubleshooting.md
+      - operations/collector-agents.md
+      - operations/collector-limits.md
+      - operations/collector-troubleshooting.md
       - operations/agent-status.md
       - operations/agent-limits.md
       - operations/agent-troubleshooting.md

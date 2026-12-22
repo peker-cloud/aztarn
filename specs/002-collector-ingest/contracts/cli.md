@@ -21,7 +21,7 @@ All human-readable output goes through the en and es catalogs. JSON field names 
  "hep_sources": [{"name": "edge-proxy", "auth": "hep_key", "state": "receiving"}],
  "calls": {"active": 812, "cap": 20000},
  "write_queue": {"bytes": 0, "max_bytes": 268435456, "sink_ready": true},
- "events": [{"type": "clock_offset", "subject": "pbx-1", "value_ms": 62, "threshold_ms": 50}]}
+ "events": [{"type": "clock_offset", "subject": "pbx-1", "value": 62, "threshold": 50, "unit": "ms", "at": "2026-12-22T10:00:00Z"}]}
 ```
 
 ## Error codes

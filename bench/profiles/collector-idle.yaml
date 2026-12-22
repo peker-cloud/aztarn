@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Idle collector (spec 002 SC-007): resident memory of `aztarn collector
+# run` after 60 s without input, on the reference hardware class (see
+# reference.yaml).
+schema: 1
+name: collector-idle
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+collector_limits: {cpus: 2, memory_gb: 4}
+systems: [collector-idle]

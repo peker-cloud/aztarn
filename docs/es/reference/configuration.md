@@ -4,7 +4,7 @@ title: Referencia de configuración
 section: 5
 status: complete
 generated: docgen:config
-source_sha256: e3919f525e7ac22e9f50ebfa60cad57816ce5d7edb052bcbccb4228aaef8c1cf
+source_sha256: 775e84f38479c42c1492ead98890cdb789207d535241882da3726167485ba0f3
 ---
 
 # Referencia de configuración
@@ -108,7 +108,7 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `hep.tls.key_file` | `AZTARN_COLLECTOR_HEP_TLS_KEY_FILE` | string | - | restart | Clave privada de hep.tls.cert_file. |
 | `hep.queue` | `AZTARN_COLLECTOR_HEP_QUEUE` | integer | `65536` | restart | Paquetes que contiene la cola HEP UDP. |
 | `hep.sources` | `AZTARN_COLLECTOR_HEP_SOURCES` | list of objects | - | `SIGHUP` | Emisores HEP permitidos: name, addresses (CIDR), node_ids y exactamente uno de key_env, key_file o no_key. |
-| `non_invite.store_full` | `AZTARN_COLLECTOR_NON_INVITE_STORE_FULL` | bool | `false` | `SIGHUP` | Guardar completas las transacciones que no son INVITE en lugar de contarlas. |
+| `non_invite.store_full` | `AZTARN_COLLECTOR_NON_INVITE_STORE_FULL` | bool | `false` | `SIGHUP` | Guardar completas las transacciones que no son INVITE en lugar de contarlas. Se acepta, pero no tiene efecto hasta que exista el almacenamiento. |
 | `writeq.max_bytes` | `AZTARN_COLLECTOR_WRITEQ_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Memoria para llamadas cerradas en espera de escritura. |
 | `writeq.batch` | `AZTARN_COLLECTOR_WRITEQ_BATCH` | integer | `500` | `SIGHUP` | Registros por escritura en el destino de almacenamiento. |
 | `live.max_subscribers` | `AZTARN_COLLECTOR_LIVE_MAX_SUBSCRIBERS` | integer | `256` | `SIGHUP` | Máximo de suscriptores de eventos en vivo. |

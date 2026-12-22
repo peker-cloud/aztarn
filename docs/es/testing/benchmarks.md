@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: e6355f3fb5e1e81b4f7567d8f88a447f45b21e90f4b808d26583c5bad9c65a07
+source_sha256: 479ac51e8a46d4fabef5a01fe4071977d12c57fdc755df8d79443883e55be38d
 ---
 
 # Benchmarks y hardware de referencia
@@ -37,6 +37,18 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 
 - Los benchmarks **micro** son funciones `Benchmark` de Go sobre las rutas críticas (decodificación de paquetes, analizadores). Cada uno se ejecuta seis veces y se compara la mediana.
 - Los benchmarks **de sistema** inician procesos reales con las tasas de tráfico del perfil y leen de `/proc` la CPU, la memoria máxima y las escrituras en disco durante una ventana estable. El colector se ejecuta dentro de un cgroup de 2 vCPU y 4 GB. Cada funcionalidad agrega los benchmarks de sistema de sus presupuestos; mientras tanto, el presupuesto figura como todavía no medido.
+
+Un perfil puede nombrar sus propios benchmarks de sistema. El colector tiene dos, en Linux:
+
+```bash
+unshare -rn make bench-system BENCH_PROFILE=collector-sustain
+unshare -rn make bench-system BENCH_PROFILE=collector-idle
+```
+
+- `collector-sustain` mantiene 5.000 llamadas simultáneas a 50 llamadas nuevas por segundo, enviadas por agentes sintéticos con el protocolo del agente, durante diez minutos. `AZTARN_BENCH_COLLECTOR_WINDOW_S` cambia el tiempo medido. La ejecución falla en lugar de informar un resultado cuando no se alcanzó la carga. Hasta que exista el almacenamiento, las llamadas cerradas van a memoria con una latencia de escritura simulada.
+- `collector-idle` lee la memoria residente del colector tras 60 segundos sin entrada.
+
+Sin un gestor de usuario de systemd, el colector se fija a 2 CPU y su pico de memoria se compara con el límite.
 
 ## Regresiones
 

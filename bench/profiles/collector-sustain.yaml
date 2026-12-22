@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Sustained collector load (spec 002 SC-001, SC-004): synthetic agents hold
+# 5,000 concurrent calls at 50 new calls per second, each call seen by two
+# nodes, on the reference hardware class (see reference.yaml). The sink is
+# in memory behind a simulated write latency until storage (003) exists;
+# SC-001's one-hour run with the database is measured with 003.
+# AZTARN_BENCH_COLLECTOR_WINDOW_S changes the measured window.
+schema: 1
+name: collector-sustain
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+collector_limits: {cpus: 2, memory_gb: 4}
+rates: {collector_concurrent_calls: 5000, collector_new_cps: 50, duration_s: 600}
+systems: [collector-sustain]

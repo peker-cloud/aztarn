@@ -260,6 +260,9 @@ func (q *Queue) write(ctx context.Context, batch []entry) bool {
 	err := q.sink.Load().Write(actx, recs)
 	cancel()
 	elapsed := q.clk.Now().Sub(start).Seconds()
+	if err != nil && ctx.Err() != nil {
+		return false // stopped during the write: Drain writes the batch again
+	}
 	if err != nil {
 		q.reg.Histogram("collector_write_seconds", "error").Observe(elapsed)
 		if !q.failing.Swap(true) && q.evs != nil {

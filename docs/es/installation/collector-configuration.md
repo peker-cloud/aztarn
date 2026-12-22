@@ -1,0 +1,109 @@
+---
+title: Configuración del colector
+section: 4
+status: complete
+source_sha256: b17076267f896124cf2543efeafb9729da2be1333581e5bb3730e38356e5c5ff
+---
+
+# Configuración del colector
+
+El colector lee un archivo YAML, por defecto `/etc/aztarn/collector.yaml`. Las claves desconocidas se rechazan, así un error de tipeo se reporta en lugar de ignorarse. La lista completa de claves, con tipos, valores por defecto y comportamiento de recarga, se genera desde el código en la [referencia de configuración](../reference/configuration.md).
+
+## Una primera configuración
+
+```yaml
+agents:
+  listen: ":9060"
+  server_names: [collector.example.com]
+state:
+  dir: /var/lib/aztarn/collector
+hep:
+  listen:
+    udp: 192.0.2.5:9064
+  sources:
+    - name: edge-proxy
+      addresses: [192.0.2.10/32]
+      node_ids: [2001]
+      key_file: /etc/aztarn/hep-edge-proxy.key
+```
+
+- **`agents.server_names`** son los nombres del certificado que el colector presenta a los agentes. El `collector.server_name` de cada agente debe ser uno de ellos. Por defecto es el nombre del host.
+- **`state.dir`** guarda la CA interna, los nodos enrolados, los tokens y los archivos de auditoría. Debe existir, pertenecer al usuario del servicio y tener modo 0700; de lo contrario el colector no inicia (AZ-1101). Haga copias de respaldo: sin su CA, todos los agentes tienen que enrolarse de nuevo.
+- **`hep`** es opcional. Ningún puerto HEP se abre sin una dirección y al menos una fuente; vea [Fuentes HEP](hep-sources.md).
+
+```bash
+sudo install -d -m 0700 -o aztarn -g aztarn /var/lib/aztarn/collector
+```
+
+## Variables de entorno
+
+Cada clave puede definirse con una variable de entorno: `AZTARN_COLLECTOR_` seguido de la ruta de la clave en mayúsculas, con los puntos reemplazados por guiones bajos. El entorno tiene prioridad sobre el archivo.
+
+```bash
+AZTARN_COLLECTOR_LIMITS_ACTIVE_CALLS=30000
+```
+
+Las claves HEP nunca van en el archivo: `key_env` nombra una variable y `key_file` nombra un archivo con modo 0600.
+
+## Verificar un archivo
+
+```bash
+aztarn collector --check-config --config /etc/aztarn/collector.yaml
+```
+
+El comando termina con 0 cuando el archivo es válido y con 2 en caso contrario, listando cada error con la ruta de su clave (AZ-1140 inválido, AZ-1141 fuera de rango).
+
+## Puertos
+
+| Puerto | Clave | Uso |
+|---|---|---|
+| TCP 9060 | `agents.listen` | Agentes y enrolamiento, TLS 1.3 |
+| 127.0.0.1:9062 | `observe.listen` | `/healthz`, `/readyz` y `/metrics`, sin autenticación: manténgalo en una dirección interna |
+| Ninguno | `hep.listen.udp`, `.tcp`, `.tls` | HEP, cerrado por defecto |
+| Socket Unix | `admin.socket` | `aztarn collector status`, `token` y `agent` |
+
+## Ejecutar como servicio
+
+```ini
+[Unit]
+Description=Aztarn collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=aztarn
+Group=aztarn
+EnvironmentFile=-/etc/aztarn/collector.env
+ExecStart=/usr/local/bin/aztarn collector run --config /etc/aztarn/collector.yaml
+ExecReload=/bin/kill -HUP $MAINPID
+RuntimeDirectory=aztarn
+StateDirectory=aztarn/collector
+StateDirectoryMode=0700
+NoNewPrivileges=true
+MemoryMax=4G
+TimeoutStopSec=45
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`TimeoutStopSec` debe ser mayor que `shutdown.timeout` (30 s): al detenerse, el colector cierra las llamadas en curso y escribe lo que está en cola.
+
+## Qué configurar
+
+- **Shards**: `assembly.shards` es 4, o la cantidad de CPU en hosts más chicos. Un valor mayor que la cantidad de CPU se rechaza.
+- **Timeouts**: `timeouts.*` cierran llamadas; vea [Cómo funciona el colector](../overview/collector.md#ensamblado).
+- **Límites**: `limits.*` y los tamaños de cola se describen en [Límites del colector](../operations/collector-limits.md).
+- **Relojes**: `clock.offset_threshold` y `clock.step_threshold` definen cuándo se registra un evento. No cambian cómo se corrigen los tiempos.
+- **SIP fuera de llamadas**: `non_invite.store_full` se acepta, pero no tiene efecto hasta que exista el almacenamiento. Estos mensajes se cuentan por minuto.
+
+## Recargar
+
+`systemctl reload aztarn-collector` (o `SIGHUP`) vuelve a leer el archivo. Las llamadas en curso y las conexiones permanecen. Las claves marcadas `SIGHUP` en la referencia se aplican de inmediato, también a las llamadas abiertas:
+
+- bajar `limits.active_calls` desaloja llamadas hasta el nuevo valor, las establecidas al final;
+- los nuevos `timeouts.*` reemplazan los plazos de las llamadas abiertas;
+- `hep.sources` se reemplaza por completo y cada `key_file` se lee de nuevo. Una clave de `key_env` necesita un reinicio, porque el entorno de un proceso en ejecución no cambia.
+
+Las claves marcadas `restart` conservan su valor en ejecución; cada una que cambió se registra con AZ-1142 en cada recarga hasta el reinicio. Un archivo inválido no cambia nada y se registra. Cada recarga se escribe en el archivo de auditoría.

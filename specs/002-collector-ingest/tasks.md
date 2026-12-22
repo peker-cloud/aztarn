@@ -215,15 +215,30 @@ description: "Task list for collector ingest and call assembly (002)"
 
 **Purpose**: Reload, diag bundle, benchmarks, documentation and the release gates.
 
-- [ ] T081 [P] Reload tests and implementation: `SIGHUP` applies `sighup` keys (caps, timeouts, windows, thresholds, HEP sources and keys, log level) without dropping calls; `restart` keys keep their running value with AZ-1142, in `internal/collector/reload.go` and `reload_test.go` (FR-031)
-- [ ] T082 [P] Diag bundle tests and implementation in `internal/collector/observe/diag.go` and `diag_test.go`: configuration with secrets replaced by `"<redacted>"`, node status, counters, recent events, build and runtime info; a test scans the bundle for the CA key, tokens, HEP keys and database passwords (FR-029)
-- [ ] T083 [P] Add the `collector-sustain` (synthetic agents with `internal/synth`, 5,000 concurrent calls, 50 new calls/s, duration configurable, `memsink` with `slowsink` latency; `BENCH_SINK=postgres` reserved for 003) and `collector-idle` system profiles in `tools/bench/collector_linux.go`, `bench/profiles/collector-sustain.yaml` and `bench/profiles/collector-idle.yaml`, measuring `collector_drops_total`, `live_latency_p99` and `collector_idle_rss` (SC-001, SC-004, SC-007; the budget checks p99, stricter than SC-004's p95)
-- [ ] T084 [P] Write `docs/en/overview/collector.md` and `docs/es/overview/collector.md`: how assembly, ordering, deduplication and clock correction work, with examples
-- [ ] T085 [P] Write `docs/en/installation/collector-configuration.md` and `docs/es/installation/collector-configuration.md`, and `docs/en/installation/hep-sources.md` and `docs/es/installation/hep-sources.md` (heplify, PBX HEP modules, SIP proxy trace modules, key and `no_key`)
-- [ ] T086 [P] Write `docs/en/operations/collector-agents.md` and `docs/es/operations/collector-agents.md` (tokens, enrollment, revocation, node status), `docs/en/operations/collector-limits.md` and `docs/es/operations/collector-limits.md` (every bound of data-model.md "Bounds"), and `docs/en/operations/collector-troubleshooting.md` and `docs/es/operations/collector-troubleshooting.md` (misordered or missing messages, offsets, drops)
-- [ ] T087 Add the new pages to `docs/map.yaml`, record the Spanish hashes with `go run ./tools/check translated <page>`, extend docgen for the collector configuration, metrics and error codes, run `go run ./tools/docgen`, and fix every docs check finding
-- [ ] T088 Run the gates: `gofumpt`, `go vet ./...` (also with `GOOS=linux` and the `integration` tag), `make test` with the golden suite, `make fuzz` for the new targets at the release time, `make check`, and `make bench` for the collector micro benchmarks and the two profiles; record the results; mark the full SC-001 one-hour run with the database as blocked on 003 rather than done
-- [ ] T089 Run [quickstart.md](./quickstart.md) sections 1–9 on Linux and fix every command that does not work as written
+- [X] T081 [P] Reload tests and implementation: `SIGHUP` applies `sighup` keys (caps, timeouts, windows, thresholds, HEP sources and keys, log level) without dropping calls; `restart` keys keep their running value with AZ-1142, in `internal/collector/reload.go` and `reload_test.go` (FR-031)
+- [X] T082 [P] Diag bundle tests and implementation in `internal/collector/observe/diag.go` and `diag_test.go`: configuration with secrets replaced by `"<redacted>"`, node status, counters, recent events, build and runtime info; a test scans the bundle for the CA key, tokens, HEP keys and database passwords (FR-029)
+- [X] T083 [P] Add the `collector-sustain` (synthetic agents with `internal/synth`, 5,000 concurrent calls, 50 new calls/s, duration configurable, `memsink` with `slowsink` latency; `BENCH_SINK=postgres` reserved for 003) and `collector-idle` system profiles in `tools/bench/collector_linux.go`, `bench/profiles/collector-sustain.yaml` and `bench/profiles/collector-idle.yaml`, measuring `collector_drops_total`, `live_latency_p99` and `collector_idle_rss` (SC-001, SC-004, SC-007; the budget checks p99, stricter than SC-004's p95)
+- [X] T084 [P] Write `docs/en/overview/collector.md` and `docs/es/overview/collector.md`: how assembly, ordering, deduplication and clock correction work, with examples
+- [X] T085 [P] Write `docs/en/installation/collector-configuration.md` and `docs/es/installation/collector-configuration.md`, and `docs/en/installation/hep-sources.md` and `docs/es/installation/hep-sources.md` (heplify, PBX HEP modules, SIP proxy trace modules, key and `no_key`)
+- [X] T086 [P] Write `docs/en/operations/collector-agents.md` and `docs/es/operations/collector-agents.md` (tokens, enrollment, revocation, node status), `docs/en/operations/collector-limits.md` and `docs/es/operations/collector-limits.md` (every bound of data-model.md "Bounds"), and `docs/en/operations/collector-troubleshooting.md` and `docs/es/operations/collector-troubleshooting.md` (misordered or missing messages, offsets, drops)
+- [X] T087 Add the new pages to `docs/map.yaml`, record the Spanish hashes with `go run ./tools/check translated <page>`, extend docgen for the collector configuration, metrics and error codes, run `go run ./tools/docgen`, and fix every docs check finding
+- [X] T088 Run the gates: `gofumpt`, `go vet ./...` (also with `GOOS=linux` and the `integration` tag), `make test` with the golden suite, `make fuzz` for the new targets at the release time, `make check`, and `make bench` for the collector micro benchmarks and the two profiles; record the results; mark the full SC-001 one-hour run with the database as blocked on 003 rather than done
+- [X] T089 Run [quickstart.md](./quickstart.md) sections 1–9 on Linux and fix every command that does not work as written
+
+**Results (2026-12-22, development machine: 8 cores, Linux 6.18 under WSL2, not the reference hardware)**
+
+| Check | Result |
+|---|---|
+| `collector-sustain`, 60 s window (default 600 s) | 0 drops, at least 5,323 active calls, p99 live delay 1,001 ms (p95 450 ms), 18 % of one core, 251 MiB peak |
+| `collector-idle` | 15.4 MiB resident after 60 s |
+| Micro benchmarks | `BenchmarkAssembleMessage` 2.8 µs/op, `BenchmarkOrder1000` 0.34 ms/op, `BenchmarkRoute` 117 ns/op |
+| Fuzzing, 60 s per target | `HEPStream`, `HEPRTCPJSON`, `CollectorFrame`, `EnrollRequest`, `AdminRequest`: no findings |
+
+**Still open, outside this feature's tasks:**
+
+- SC-001's one-hour run with the database is blocked on 003, and the budgets still have to be measured on the reference hardware.
+- `non_invite.store_full` is accepted but has no effect: the call sink has no record for a non-INVITE message until 003 defines one (the optional part of FR-013).
+- The golden cases wait for their human review.
 
 ---
 

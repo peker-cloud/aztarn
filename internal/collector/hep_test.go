@@ -95,15 +95,18 @@ func TestHEPJoinsCalls(t *testing.T) {
 		SrcPort: 40001, DstPort: 50001, Time: now.Add(time.Second), Type: hep.TypeRTCP, NodeID: 2001, AuthKey: "s3cret-hep-key",
 		Payload: []byte(`{"type":201,"ssrc":1,"report_blocks":[{"source_ssrc":2,"fraction_lost":3}]}`),
 	})
+	// The report has no Call-ID: it finds its call once the INVITE has
+	// announced the media.
+	waitUntil(t, func() bool { return rt.Router.Flows().Len() > 0 })
 	u.Write(rtcp)
 
 	items := func(kind string) uint64 {
 		return rt.Metrics.Counter("collector_ingest_items_total", kind, "hep").Value()
 	}
 	waitUntil(t, func() bool { return items("sip") == 2 && items("rtcp") == 1 })
-	if n := rt.Metrics.Counter("collector_hep_refused_total", hepsrv.ReasonWrongKey).Value(); n != 1 {
-		t.Errorf("wrong key refusals %d", n)
-	}
+	waitUntil(t, func() bool {
+		return rt.Metrics.Counter("collector_hep_refused_total", hepsrv.ReasonWrongKey).Value() == 1
+	})
 	if n := rt.Metrics.Counter("collector_drops_total", "unmatched_flow").Value(); n != 0 {
 		t.Errorf("RTCP not matched: %d", n)
 	}

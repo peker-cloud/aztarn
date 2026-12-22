@@ -4,12 +4,11 @@
 package collector
 
 import (
-	"bytes"
 	"math"
+	"slices"
 
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
-	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 )
@@ -28,6 +27,7 @@ type Status struct {
 	Agents  AgentCounts     `json:"agents"`
 	HEP     []HEPSource     `json:"hep_sources"`
 	Calls   CallCounts      `json:"calls"`
+	WriteQ  WriteQueue      `json:"write_queue"`
 	Events  []observe.Event `json:"events"`
 }
 
@@ -49,6 +49,13 @@ type HEPSource struct {
 type CallCounts struct {
 	Active int `json:"active"`
 	Cap    int `json:"cap"`
+}
+
+// WriteQueue is the queue in front of storage.
+type WriteQueue struct {
+	Bytes     int64 `json:"bytes"`
+	MaxBytes  int64 `json:"max_bytes"`
+	SinkReady bool  `json:"sink_ready"`
 }
 
 // StatusEvents is the number of recent events in the status view.
@@ -77,6 +84,10 @@ func (rt *Runtime) StatusView() Status {
 	}
 	s.Failing = rt.failing()
 	s.Ready = len(s.Failing) == 0
+	s.WriteQ = WriteQueue{
+		Bytes:    int64(math.Round(rt.Metrics.Gauge("collector_write_queue_bytes").Value())),
+		MaxBytes: int64(cfg.WriteQ.MaxBytes), SinkReady: !slices.Contains(s.Failing, observe.ReadySink),
+	}
 	for _, r := range rt.NodeStore.List() {
 		if r.Revoked != nil {
 			s.Agents.Revoked++
@@ -98,28 +109,11 @@ func (rt *Runtime) StatusView() Status {
 	return s
 }
 
-// Diag is the diagnostic bundle of `status --diag` (FR-029): the
-// configuration without secrets, node status, counters, recent events
-// and the audit chain verification. It holds no token, key or password.
-type Diag struct {
-	V       int                `json:"v"`
-	Status  Status             `json:"status"`
-	Config  *config.Config     `json:"config"`
-	Nodes   []nodes.Status     `json:"nodes"`
-	Metrics string             `json:"metrics"`
-	Events  []observe.Event    `json:"events"`
-	Audit   admin.Verification `json:"audit"`
-}
-
-// DiagEvents is the number of recent events in the diagnostic bundle.
-const DiagEvents = 200
-
-// DiagView builds the diagnostic bundle.
-func (rt *Runtime) DiagView() Diag {
-	var m bytes.Buffer
-	_ = rt.Metrics.WriteText(&m)
-	return Diag{
-		V: StatusVersion, Status: rt.StatusView(), Config: config.Redacted(rt.Config()), Nodes: rt.Nodes.List(),
-		Metrics: m.String(), Events: rt.Events.Recent(DiagEvents), Audit: admin.VerifyAudit(rt.Config().State.Dir),
-	}
+// DiagView builds the diagnostic bundle of `status --diag`.
+func (rt *Runtime) DiagView() observe.Diag {
+	st := rt.StatusView()
+	return observe.BuildDiag(observe.DiagSource{
+		V: StatusVersion, Version: st.Version, UptimeS: st.UptimeS, Status: st, Config: rt.Config(), Nodes: rt.Nodes.List(),
+		Metrics: rt.Metrics, Events: rt.Events, Audit: admin.VerifyAudit(rt.Config().State.Dir),
+	})
 }

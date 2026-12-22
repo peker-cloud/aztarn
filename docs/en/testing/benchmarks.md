@@ -37,6 +37,18 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 - **Micro** benchmarks are Go `Benchmark` functions on hot paths (packet decoding, parsers). They run six times each, and the median is compared.
 - **System** benchmarks start real processes at the profile's traffic rates and read CPU, peak memory and disk writes from `/proc` over a steady window. The collector runs inside a cgroup of 2 vCPU and 4 GB. Each feature adds the system benchmarks for its budgets; until then a budget is reported as not measured yet.
 
+A profile can name its own system benchmarks. The collector has two, on Linux:
+
+```bash
+unshare -rn make bench-system BENCH_PROFILE=collector-sustain
+unshare -rn make bench-system BENCH_PROFILE=collector-idle
+```
+
+- `collector-sustain` holds 5,000 concurrent calls at 50 new calls per second, sent by synthetic agents over the agent protocol, for ten minutes. `AZTARN_BENCH_COLLECTOR_WINDOW_S` changes the time measured. The run fails instead of reporting a result when the load was not reached. Until storage exists, closed calls go to memory with a simulated write latency.
+- `collector-idle` reads the resident memory of the collector after 60 seconds without input.
+
+Without a systemd user manager, the collector is pinned to 2 CPUs and its peak memory is checked against the limit.
+
 ## Regressions
 
 The baseline is the newest `bench/reports/vX.Y.Z.json` measured with the same profile, or the report named in `BENCH_BASELINE` (`none` turns the comparison off). A result is a regression when it is more than `BENCH_REGRESSION` percent (default 10) above the baseline and the difference is statistically significant (Mann-Whitney U test, 0.05). A regression is reported even when the budget is met.

@@ -6,10 +6,15 @@ package collector
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
@@ -81,11 +86,34 @@ func TestEnrollThroughAdminSocket(t *testing.T) {
 		t.Errorf("audit file:\n%s", b)
 	}
 	d := rt.DiagView()
-	if !d.Audit.Verified || d.Audit.Records != 2 || len(d.Nodes) != 1 {
+	if a := d.Audit.(admin.Verification); !a.Verified || a.Records != 2 || len(d.Nodes) != 1 {
 		t.Errorf("diag audit %+v, %d nodes", d.Audit, len(d.Nodes))
 	}
-	raw, _ := json.Marshal(d)
-	if bytes.Contains(raw, []byte(tr.Token)) {
-		t.Error("token in the diagnostic bundle")
+	raw, err := cli.CollectorAdmin(ctx, cfg.Admin.Socket, cli.AdminRequest{Cmd: "diag"})
+	if err != nil || !json.Valid(raw) || !bytes.Contains(raw, []byte(`"build":{`)) {
+		t.Fatalf("diag: %v\n%s", err, raw)
+	}
+	secrets := map[string]string{"token": tr.Token, "token secret": base64.StdEncoding.EncodeToString(tok.Secret), "token secret (hex)": hex.EncodeToString(tok.Secret)}
+	// Every private key in the state directory, line by line.
+	_ = filepath.WalkDir(cfg.State.Dir, func(p string, e fs.DirEntry, _ error) error {
+		if b, err := os.ReadFile(p); err == nil && bytes.Contains(b, []byte("PRIVATE KEY-----")) {
+			for i, l := range strings.Split(string(b), "\n") {
+				if len(l) > 30 && !strings.HasPrefix(l, "-----") {
+					secrets[e.Name()+":"+strconv.Itoa(i)] = l
+				}
+			}
+		}
+		return nil
+	})
+	if len(secrets) < 5 {
+		t.Errorf("only %d secrets to look for", len(secrets))
+	}
+	for name, v := range secrets {
+		if bytes.Contains(raw, []byte(v)) {
+			t.Errorf("%s in the diagnostic bundle", name)
+		}
+	}
+	if bytes.Contains(raw, []byte("PRIVATE KEY")) {
+		t.Error("key material in the diagnostic bundle")
 	}
 }

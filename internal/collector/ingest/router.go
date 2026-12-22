@@ -149,6 +149,14 @@ func (f *FlowIndex) Add(ep netip.AddrPort, shard int) bool {
 	return true
 }
 
+// SetCap changes the capacity (reload). Endpoints beyond a lowered one
+// stay until their calls close.
+func (f *FlowIndex) SetCap(capacity int) {
+	f.mu.Lock()
+	f.cap = capacity
+	f.mu.Unlock()
+}
+
 // Remove drops an endpoint when it still belongs to shard.
 func (f *FlowIndex) Remove(ep netip.AddrPort, shard int) {
 	f.mu.Lock()

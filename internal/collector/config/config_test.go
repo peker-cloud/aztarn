@@ -101,6 +101,29 @@ func TestDefaults(t *testing.T) {
 	}
 }
 
+// The default shard count validates on hosts with fewer than four CPUs; a
+// configured count above the CPUs does not.
+//
+// Requirements: 002/FR-031
+func TestDefaultShardsFitCPUs(t *testing.T) {
+	env := testEnv(nil, nil)
+	for cpus, want := range map[int]int{1: 1, 2: 2, 4: 4, 16: 4} {
+		env.CPUs = cpus
+		c, err := Parse(nil, env)
+		if err != nil || c.Assembly.Shards != want {
+			t.Fatalf("%d CPUs: %d shards, %v", cpus, c.Assembly.Shards, err)
+		}
+		if errs := Check(c, env, cpus); len(errs) > 0 {
+			t.Errorf("%d CPUs: %v", cpus, errs)
+		}
+	}
+	env.CPUs = 2
+	c, _ := Parse([]byte("assembly: {shards: 4}\n"), env)
+	if errs := Validate(c, 2); len(errs) != 1 || errs[0].Key != "assembly.shards" {
+		t.Errorf("4 configured shards on 2 CPUs: %v", errs)
+	}
+}
+
 // Requirements: 002/FR-031
 func TestReloadClasses(t *testing.T) {
 	restart := map[string]bool{

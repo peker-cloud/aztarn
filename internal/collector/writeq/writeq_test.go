@@ -280,3 +280,44 @@ func TestSinks(t *testing.T) {
 		t.Errorf("slow sink: %v", err)
 	}
 }
+
+// stopSink blocks its first write until the writer is stopped.
+type stopSink struct {
+	*MemSink
+	entered chan struct{}
+	once    sync.Once
+}
+
+func (s *stopSink) Write(ctx context.Context, batch []Record) error {
+	first := false
+	s.once.Do(func() { first = true })
+	if first {
+		close(s.entered)
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	return s.MemSink.Write(ctx, batch)
+}
+
+// A write interrupted by the stop is no sink failure; the drain writes the
+// batch once.
+//
+// Requirements: 002/FR-030
+func TestStopDuringWrite(t *testing.T) {
+	sink := &stopSink{MemSink: NewMemSink(0), entered: make(chan struct{})}
+	var events []observe.Event
+	q := New(sink, Options{MaxBytes: 1 << 30, Batch: 1, Clock: clock.Real(), Metrics: metrics.New(), Events: func(e observe.Event) { events = append(events, e) }})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); q.Run(ctx) }()
+	q.Push(call(1))
+	<-sink.entered
+	cancel()
+	<-done
+	if len(events) != 0 || q.Failing() {
+		t.Errorf("stop reported as a sink failure: %+v", events)
+	}
+	if n := q.Drain(context.Background()); n != 0 || len(sink.Records()) != 1 {
+		t.Errorf("%d dropped, %d written", n, len(sink.Records()))
+	}
+}
