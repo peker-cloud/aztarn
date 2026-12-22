@@ -187,7 +187,12 @@ func TestTransports(t *testing.T) {
 			ps := readStream(t, c, 2)
 			checkPacket(t, ps[0], sipRecord(), 2001, "hep-secret")
 			checkPacket(t, ps[1], rtcpRecord(), 2001, "hep-secret")
-			if k := d.Counters(); k.State != StateConnected || k.Sent != 2 {
+			// The sender counts a message after its write returns.
+			k := d.Counters()
+			for start := time.Now(); k.Sent != 2 && time.Since(start) < 10*time.Second; k = d.Counters() {
+				time.Sleep(time.Millisecond) //aztarn:allow-sleep polls a counter
+			}
+			if k.State != StateConnected || k.Sent != 2 {
 				t.Errorf("counters %+v", k)
 			}
 		})

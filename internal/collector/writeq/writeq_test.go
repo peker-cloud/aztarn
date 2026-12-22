@@ -321,3 +321,18 @@ func TestStopDuringWrite(t *testing.T) {
 		t.Errorf("%d dropped, %d written", n, len(sink.Records()))
 	}
 }
+
+// The queue bound covers the summary fields and the new record types.
+//
+// Requirements: 003/FR-002, 003/FR-026
+func TestRecordSizes(t *testing.T) {
+	long := string(make([]byte, 1000))
+	small, big := &CallRecord{CallID: "c"}, &CallRecord{CallID: "c", FromURI: &long, UserAgents: []string{long}, Overflow: map[string]uint64{"X": 1}}
+	if small.Size() < 500 || big.Size()-small.Size() < 2000 {
+		t.Errorf("sizes %d and %d", small.Size(), big.Size())
+	}
+	tx := &NonInviteTx{UUID: UUID{1}, FromURI: &long, Detail: make([]byte, 100)}
+	if tx.Size() < 1100 || len(tx.Keys()) != 1 || tx.Keys()[0] != "tx:"+tx.UUID.String() {
+		t.Errorf("transaction: %d %v", tx.Size(), tx.Keys())
+	}
+}

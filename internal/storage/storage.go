@@ -1,0 +1,232 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package storage
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
+)
+
+// Errors of a backend. Backends wrap them; test with errors.Is.
+var (
+	// ErrPaused: the free-space or size limit is reached; nothing was
+	// stored and the batch can be written later.
+	ErrPaused = errors.New("storage: writes are paused")
+	// ErrUnavailable: the storage does not answer; try again.
+	ErrUnavailable = errors.New("storage: not available")
+	// ErrTimeout: a read exceeded storage.read_timeout.
+	ErrTimeout = errors.New("storage: read time limit exceeded")
+	// ErrInvalid: the request is not valid, such as a limit out of range.
+	ErrInvalid = errors.New("storage: request not valid")
+)
+
+// MaxList is the largest page of a list.
+const MaxList = 1000
+
+// Writer stores closed calls. It is the collector's writeq.CallSink.
+type Writer interface {
+	// Write stores a batch completely or not at all, and returns once it
+	// is committed. A record that is already stored is skipped without
+	// error. ErrPaused: the free-space limit was reached; try again later.
+	Write(ctx context.Context, batch []writeq.Record) error
+	Ready(ctx context.Context) error
+}
+
+// Reader reads stored calls. Every read ends within storage.read_timeout.
+type Reader interface {
+	// ReadCall reads one row, its detail block and its late additions. A
+	// call that is not stored is a result with StateNotFound, not an error.
+	ReadCall(ctx context.Context, ref CallRef) (*StoredCall, error)
+	// ListCalls returns rows ordered by start time and UUID.
+	ListCalls(ctx context.Context, q CallRange) (*CallPage, error)
+	// ReadAggregates returns the values per minute, corrections included.
+	ReadAggregates(ctx context.Context, q AggregateRange) (*AggregatePage, error)
+	Days(ctx context.Context) ([]Day, error)
+}
+
+// Maintainer changes what days are stored. Only internal/storage and the
+// aztarn storage commands use it: it decides nothing, the caller does.
+type Maintainer interface {
+	// Version returns the schema version that is stored and the one this
+	// binary knows.
+	Version(ctx context.Context) (stored, known int, err error)
+	// Migrate applies the pending migrations and returns their number.
+	Migrate(ctx context.Context) (int, error)
+	// Prepare makes days ready to be written for every data type. A day
+	// that exists is left as it is.
+	Prepare(ctx context.Context, days ...Date) error
+	// Freeze gives a complete day its final form and measures it.
+	Freeze(ctx context.Context, t DayType, d Date) error
+	// MarkArchived records a confirmed upload.
+	MarkArchived(ctx context.Context, t DayType, d Date, checksum [32]byte) error
+	// Drop removes exactly one type of one day.
+	Drop(ctx context.Context, t DayType, d Date, reason DropReason) error
+	// Measure returns the stored bytes, with indexes, per data type.
+	Measure(ctx context.Context) (map[DayType]int64, error)
+	Days(ctx context.Context) ([]Day, error)
+}
+
+// CallRef names a call. Day may be zero when it is not known.
+type CallRef struct {
+	UUID writeq.UUID
+	Day  Date
+}
+
+// Cursor is a position in a list of calls: after this one.
+type Cursor struct {
+	Start time.Time
+	UUID  writeq.UUID
+}
+
+// CallRange selects calls with From <= start < To.
+type CallRange struct {
+	From, To time.Time
+	After    *Cursor // nil for the first page
+	Limit    int     // 1–MaxList
+}
+
+// Validate returns ErrInvalid for a range that no backend accepts.
+func (q CallRange) Validate() error { return validRange(q.From, q.To, q.Limit) }
+
+func validRange(from, to time.Time, limit int) error {
+	if limit < 1 || limit > MaxList || !from.Before(to) {
+		return ErrInvalid
+	}
+	return nil
+}
+
+// CallRow is the summary row of a call. Detail is always nil in it; times
+// have microseconds.
+type CallRow = writeq.CallRecord
+
+// CallPage is one page of a list.
+type CallPage struct {
+	Rows []CallRow
+	Next *Cursor // nil when the range has no more calls
+}
+
+// State is the result of reading a call.
+type State string
+
+// States of a read.
+const (
+	StateFound            State = "found"
+	StateDetailExpired    State = "detail_expired"    // the row is stored, its detail day was dropped
+	StateDetailUnreadable State = "detail_unreadable" // damaged or written by a newer version (AZ-1220)
+	StateDetailTooLarge   State = "detail_too_large"  // the block was over the limit and not stored
+	StateNotFound         State = "not_found"
+)
+
+// StoredCall is a call as it was stored.
+type StoredCall struct {
+	State      State
+	Row        CallRow            // zero when not found
+	Detail     *callv1.CallDetail // nil unless found
+	Additions  []*callv1.LateAddition
+	Rehydrated bool
+	Archived   bool   // the archive holds this day
+	Version    string // schema and dictionary of an unreadable block
+}
+
+// AggregateRange selects minutes with From <= minute < To.
+type AggregateRange struct {
+	Type     DayType // TypeMinute or TypeNonInvite
+	From, To time.Time
+	After    *AggregateValue // the last value of the previous page
+	Limit    int             // 1–MaxList
+}
+
+// Validate returns ErrInvalid for a range that no backend accepts.
+func (q AggregateRange) Validate() error {
+	if q.Type != TypeMinute && q.Type != TypeNonInvite {
+		return ErrInvalid
+	}
+	return validRange(q.From, q.To, q.Limit)
+}
+
+// AggregateValue is the count of one minute: the sum of its row and its
+// corrections.
+type AggregateValue struct {
+	Minute     time.Time
+	Node       string
+	SourceAddr string
+	Name       string
+	Count      uint64
+}
+
+// AggregatePage is one page of aggregates, ordered by minute, node, source
+// address and name.
+type AggregatePage struct {
+	Values []AggregateValue
+	Next   *AggregateValue // nil when the range has no more values
+}
+
+// DayType is a kind of data with its own days and retention.
+type DayType string
+
+// Data types.
+const (
+	TypeCall        DayType = "call"
+	TypeDetail      DayType = "detail" // with late additions
+	TypeMinute      DayType = "minute"
+	TypeNonInvite   DayType = "non_invite"
+	TypeNonInviteTx DayType = "non_invite_tx"
+)
+
+// DayTypes lists every data type.
+var DayTypes = []DayType{TypeCall, TypeDetail, TypeMinute, TypeNonInvite, TypeNonInviteTx}
+
+// DayState is the state of a stored day.
+type DayState string
+
+// Day states. Open and complete follow from the clock and are not stored;
+// DayRule.State computes them.
+const (
+	DayPrepared DayState = "prepared"
+	DayOpen     DayState = "open"
+	DayComplete DayState = "complete"
+	DayFrozen   DayState = "frozen"
+	DayArchived DayState = "archived"
+	DayDropped  DayState = "dropped"
+)
+
+// Origins of a day.
+const (
+	OriginLive       = "live"
+	OriginRehydrated = "rehydrated"
+)
+
+// DropReason tells why a day was dropped.
+type DropReason string
+
+// Drop reasons.
+const (
+	DropRetention DropReason = "retention"
+	DropEarly     DropReason = "early"
+	DropExpired   DropReason = "expired_rehydration"
+)
+
+// Day is one data type of one day (data-model.md Storage day). Values that
+// are not known are nil.
+type Day struct {
+	Type       DayType
+	Day        Date
+	State      DayState
+	Origin     string
+	MinStart   *time.Time // calls only: the start times stored in this day
+	MaxStart   *time.Time
+	Rows       *int64 // measured when frozen
+	Bytes      *int64
+	PreparedAt *time.Time
+	FrozenAt   *time.Time
+	ArchivedAt *time.Time
+	DroppedAt  *time.Time
+	ExpiresAt  *time.Time // rehydrated days only
+	Checksum   []byte     // of the archive manifest
+	DropReason DropReason // empty unless dropped
+}

@@ -249,6 +249,13 @@ func run(in golden.Input) (golden.Node, error) {
 	if err != nil {
 		return nil, err
 	}
+	closed, corr := Assemble(r)
+	return Render(closed, r.Nodes, corr), nil
+}
+
+// Assemble feeds a replay to one collector shard and returns its calls,
+// all closed after the last input.
+func Assemble(r *Replay) ([]*assembly.Call, *clockcorr.Corrector) {
 	clk := clock.NewFake(time.Unix(0, r.Start))
 	reg := metrics.New()
 	corr := clockcorr.New(ClockConfig, nil, reg)
@@ -276,7 +283,7 @@ func run(in golden.Input) (golden.Node, error) {
 	for _, c := range calls {
 		sh.CloseCall(c, "shutdown", clk.Now())
 	}
-	return Render(closed, r.Nodes, corr), nil
+	return closed, corr
 }
 
 // Render turns closed calls into expected/assembly.yaml

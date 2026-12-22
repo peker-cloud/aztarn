@@ -96,6 +96,7 @@ func TestDefaults(t *testing.T) {
 			t.Errorf("default of %s is wrong", ch.name)
 		}
 	}
+	c.Storage.Backend = BackendMemory // the default needs credentials (003)
 	if errs := Check(c, testEnv(nil, nil), 4); len(errs) > 0 {
 		t.Errorf("defaults do not validate:\n%s", keys(errs))
 	}
@@ -109,7 +110,7 @@ func TestDefaultShardsFitCPUs(t *testing.T) {
 	env := testEnv(nil, nil)
 	for cpus, want := range map[int]int{1: 1, 2: 2, 4: 4, 16: 4} {
 		env.CPUs = cpus
-		c, err := Parse(nil, env)
+		c, err := Parse([]byte("storage: {backend: memory}\n"), env)
 		if err != nil || c.Assembly.Shards != want {
 			t.Fatalf("%d CPUs: %d shards, %v", cpus, c.Assembly.Shards, err)
 		}
@@ -118,23 +119,30 @@ func TestDefaultShardsFitCPUs(t *testing.T) {
 		}
 	}
 	env.CPUs = 2
-	c, _ := Parse([]byte("assembly: {shards: 4}\n"), env)
+	c, _ := Parse([]byte("storage: {backend: memory}\nassembly: {shards: 4}\n"), env)
 	if errs := Validate(c, 2); len(errs) != 1 || errs[0].Key != "assembly.shards" {
 		t.Errorf("4 configured shards on 2 CPUs: %v", errs)
 	}
 }
 
-// Requirements: 002/FR-031
+// Requirements: 002/FR-031, 003/FR-031
 func TestReloadClasses(t *testing.T) {
 	restart := map[string]bool{
 		"agents.listen": true, "agents.server_names": true, "state.dir": true, "assembly.shards": true,
 		"assembly.inbox": true, "hep.listen.udp": true, "hep.listen.tcp": true, "hep.listen.tls": true,
 		"hep.tls.cert_file": true, "hep.tls.key_file": true, "hep.queue": true, "observe.listen": true,
 		"admin.socket": true, "admin.group": true,
+
+		"storage.backend": true, "storage.postgres.writer.dsn_env": true, "storage.postgres.writer.dsn_file": true,
+		"storage.postgres.reader.dsn_env": true, "storage.postgres.reader.dsn_file": true,
+		"storage.postgres.maintenance.dsn_env": true, "storage.postgres.maintenance.dsn_file": true,
+		"storage.postgres.roles.writer": true, "storage.postgres.roles.reader": true,
+		"storage.postgres.reader_connections": true, "storage.postgres.allow_insecure_tls": true,
+		"storage.sqlite.dir": true, "storage.disk.path": true,
 	}
 	fields := Schema.Fields(Defaults())
-	if len(fields) != 44 {
-		t.Errorf("%d keys, want the 44 of contracts/configuration.md", len(fields))
+	if len(fields) != 44+49 {
+		t.Errorf("%d keys, want 44 of 002 and 49 of 003 contracts/configuration.md", len(fields))
 	}
 	for _, f := range fields {
 		want := "sighup"
@@ -224,6 +232,7 @@ hep:
 	// Key resolution: a missing variable or file is an error with its key.
 	env := testEnv(map[string]string{"AZTARN_HEP_KEY_EDGE": " s3cret\n"}, map[string]string{"/etc/aztarn/pbx.key": "k1\n"})
 	ok := mustParse(t, `
+storage: {backend: memory}
 hep:
   sources:
     - {name: edge-proxy, addresses: [192.0.2.0/25], key_env: AZTARN_HEP_KEY_EDGE}
@@ -278,7 +287,7 @@ func TestTestdataFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	c = mustParse(t, string(b), testEnv(nil, nil))
-	if errs := Check(c, testEnv(nil, nil), runtime.NumCPU()); len(errs) != 7 {
-		t.Errorf("invalid.yaml: %d errors, want 7:\n%s", len(errs), keys(errs))
+	if errs := Check(c, testEnv(nil, nil), runtime.NumCPU()); len(errs) != 12 {
+		t.Errorf("invalid.yaml: %d errors, want 12:\n%s", len(errs), keys(errs))
 	}
 }

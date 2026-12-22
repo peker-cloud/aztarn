@@ -21,9 +21,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
-	"github.com/peker-cloud/aztarn/internal/collector/closer"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 )
 
@@ -158,7 +158,7 @@ func TestCollectorClose(t *testing.T) {
 		if r == nil || r.CloseReason != assembly.CloseBye || r.Hops != 5 || r.Outcome == nil || *r.Outcome != "answered" {
 			t.Fatalf("record of %s: %+v", id, r)
 		}
-		d, err := closer.Decode(r.Detail)
+		d, err := calldetail.DecodeDetail(calldetail.Block{DictID: r.DetailDictID, Data: r.Detail})
 		if err != nil {
 			t.Fatal(err)
 		}

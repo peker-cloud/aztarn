@@ -39,6 +39,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ratelog"
+	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
 func init() { cli.CollectorRun = Run }
@@ -137,11 +138,16 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	rt.loadNodes()
 	rt.Router = ingest.NewRouter(ingest.LocalOwner{N: cfg.Assembly.Shards}, cfg.Assembly.Shards, cfg.Assembly.Inbox, FlowCap(cfg))
 	rt.Corrector = clockcorr.New(ClockConfig(cfg), rt.Events.Add, rt.Metrics)
+	if cfg.Storage.Backend != config.BackendMemory {
+		// Never accept calls for a backend and then keep them in memory.
+		return nil, errcode.New(errcode.StorageUnreachable, "storage.backend "+cfg.Storage.Backend+" is not available in this version; memory is")
+	}
 	rt.Sink = writeq.NewMemSink(MemSinkRecords)
 	rt.Queue = writeq.New(rt.Sink, writeq.Options{MaxBytes: int64(cfg.WriteQ.MaxBytes), Batch: cfg.WriteQ.Batch, Clock: clk, Metrics: rt.Metrics, Events: rt.Events.Add})
-	if rt.Closer, err = closer.New(rt.Queue.Push, nil); err != nil {
+	if rt.Closer, err = closer.New(rt.Queue.Push, nil, rt.Metrics); err != nil {
 		return nil, err
 	}
+	rt.Closer.SetDayRule(DayRule(cfg))
 	rt.Aggregates = aggregate.New(rt.Queue.Push, cfg.Limits.AggregateKeys, clk, rt.Metrics)
 	rt.lateLimits = closer.NewLateLimits(cfg.Assembly.LateWindow.D(), cfg.Limits.LateIndex, cfg.Assembly.Shards)
 	rt.Index = live.NewIndex(cfg.Assembly.Shards)
@@ -209,6 +215,11 @@ func (rt *Runtime) tokenDefaults() (time.Duration, string) {
 // ClockConfig is the clock correction part of the configuration.
 func ClockConfig(cfg *config.Config) clockcorr.Config {
 	return clockcorr.Config{OffsetThreshold: cfg.Clock.OffsetThreshold.D(), StepThreshold: cfg.Clock.StepThreshold.D(), MinConfidence: cfg.Clock.MinConfidence}
+}
+
+// DayRule returns when a storage day is complete.
+func DayRule(cfg *config.Config) storage.DayRule {
+	return storage.DayRule{MaxDuration: cfg.Timeouts.MaxDuration.D(), CloseGrace: cfg.Timeouts.CloseGrace.D(), LateWindow: cfg.Assembly.LateWindow.D()}
 }
 
 // AssemblyConfig is the shard part of the configuration.

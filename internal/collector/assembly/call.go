@@ -184,7 +184,8 @@ type Call struct {
 	Closes        []*agentv1.DialogClose
 	Fingerprints  []*agentv1.Fingerprint
 	CloseReason   string
-	Outcome       State // the state when the call closed
+	Outcome       State     // the state when the call closed
+	ClosedAt      time.Time // when the shard closed it, collector clock
 
 	// Caller and callee as the first INVITE gave them.
 	FromURI, ToURI string

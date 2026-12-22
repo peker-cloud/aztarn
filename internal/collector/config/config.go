@@ -4,6 +4,7 @@
 package config
 
 import (
+	"io/fs"
 	"os"
 	"runtime"
 	"strings"
@@ -96,6 +97,7 @@ type Config struct {
 		Queue   int         `yaml:"queue" default:"65536" reload:"restart" doc:"cfg.collector.hep.queue"`
 		Sources []HEPSource `yaml:"sources" reload:"sighup" doc:"cfg.collector.hep.sources"`
 	} `yaml:"hep"`
+	Storage   Storage `yaml:"storage"`
 	NonInvite struct {
 		StoreFull bool `yaml:"store_full" default:"false" reload:"sighup" doc:"cfg.collector.non_invite.store_full"`
 	} `yaml:"non_invite"`
@@ -137,6 +139,9 @@ type Env struct {
 	Getenv   func(string) string
 	ReadFile func(string) ([]byte, error)
 	Hostname func() (string, error)
+	// FileMode returns the permissions of a credential file; nil skips the
+	// check.
+	FileMode func(string) (fs.FileMode, error)
 	// CPUs is the number of CPUs; 0 is the host's.
 	CPUs int
 }
@@ -149,7 +154,19 @@ func (e Env) cpus() int {
 }
 
 // HostEnv reads the running host.
-func HostEnv() Env { return Env{Getenv: os.Getenv, ReadFile: os.ReadFile, Hostname: os.Hostname} }
+func HostEnv() Env {
+	e := Env{Getenv: os.Getenv, ReadFile: os.ReadFile, Hostname: os.Hostname}
+	if runtime.GOOS != "windows" { // no permission bits there
+		e.FileMode = func(p string) (fs.FileMode, error) {
+			st, err := os.Stat(p)
+			if err != nil {
+				return 0, err
+			}
+			return st.Mode(), nil
+		}
+	}
+	return e
+}
 
 // Parse decodes YAML over the defaults, applies environment overrides and
 // fills the host-name default. Check validates it and resolves keys.
@@ -209,11 +226,12 @@ func ResolveKeys(c *Config, env Env) Errors {
 	return errs
 }
 
-// Check validates c and resolves its HEP source keys, returning every
-// error found.
+// Check validates c, resolves its HEP source keys and tries the storage
+// credentials, returning every error found.
 func Check(c *Config, env Env, cpus int) Errors {
 	errs := Validate(c, cpus)
-	return append(errs, ResolveKeys(c, env)...)
+	errs = append(errs, ResolveKeys(c, env)...)
+	return append(errs, checkSecrets(c, env)...)
 }
 
 // Load reads and parses a configuration file from the host.

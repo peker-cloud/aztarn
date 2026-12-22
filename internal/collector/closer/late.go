@@ -8,8 +8,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"google.golang.org/protobuf/proto"
-
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
@@ -45,6 +43,7 @@ func (l *LateLimits) Set(window time.Duration, total, shards int) {
 type lateEntry struct {
 	callID   string
 	uuid     assembly.UUID
+	day      writeq.Date
 	closedAt int64 // collector clock
 	gone     bool  // replaced or evicted; skipped in the FIFO
 }
@@ -81,7 +80,8 @@ func (l *Late) Closed(c *assembly.Call, now time.Time) {
 	if old := l.idx[c.CallID]; old != nil {
 		old.gone = true
 	}
-	e := &lateEntry{callID: c.CallID, uuid: c.UUID, closedAt: nowNS}
+	day, _ := l.enc.day(c)
+	e := &lateEntry{callID: c.CallID, uuid: c.UUID, day: day, closedAt: nowNS}
 	l.idx[c.CallID] = e
 	l.fifo = append(l.fifo, e)
 	for limit := int(l.lim.entries.Load()); len(l.idx) > limit; {
@@ -150,24 +150,11 @@ func (l *Late) Message(it *ingest.Item, correctedNS int64, corr clockcorr.Record
 	_, _ = rand.Read(id[:])
 	id[6], id[8] = id[6]&0x0f|0x40, id[8]&0x3f|0x80
 	add := &callv1.LateAddition{Schema: callv1.Schema_SCHEMA_V1, Uuid: id[:], CallUuid: e.uuid[:], Hops: []*callv1.Hop{hop}}
-	b, err := proto.MarshalOptions{Deterministic: true}.Marshal(add)
+	b, err := l.enc.enc.Late(add)
 	if err != nil {
 		l.drop.Inc()
 		return true
 	}
-	l.push(&writeq.LateAddition{UUID: id, CallUUID: writeq.UUID(e.uuid), Detail: l.enc.enc.EncodeAll(b, nil)})
+	l.push(&writeq.LateAddition{UUID: id, CallUUID: writeq.UUID(e.uuid), Day: e.day, Detail: b.Data, DetailDictID: b.DictID})
 	return true
-}
-
-// DecodeLate decompresses and decodes a late addition.
-func DecodeLate(detail []byte) (*callv1.LateAddition, error) {
-	b, err := decoder.DecodeAll(detail, nil)
-	if err != nil {
-		return nil, err
-	}
-	d := &callv1.LateAddition{}
-	if err := proto.Unmarshal(b, d); err != nil {
-		return nil, err
-	}
-	return d, nil
 }

@@ -191,7 +191,7 @@ func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(c
 		return nil, err
 	}
 	path := filepath.Join(dir, "collector.yaml")
-	y := fmt.Sprintf("agents: {listen: %q, server_names: [collector.example.com]}\nstate: {dir: %q}\nobserve: {listen: %q}\nadmin: {socket: %q}\n",
+	y := fmt.Sprintf("storage: {backend: memory}\nagents: {listen: %q, server_names: [collector.example.com]}\nstate: {dir: %q}\nobserve: {listen: %q}\nadmin: {socket: %q}\n",
 		c.agents, state, c.observe, c.sock)
 	if err := os.WriteFile(path, []byte(y), 0o600); err != nil {
 		return nil, err

@@ -115,7 +115,8 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
   - `tools/dicttrain` builds one with `github.com/klauspost/compress/dict`, only from `internal/synth` traffic, 64 KiB, from a fixed seed. A test checks that no golden or captured text is in it.
   - Decoding is limited: 64 MiB output, and an unknown dictionary or schema gives "unreadable" with the version (AZ-1220).
 - **Rationale**: Most calls are short, and a short text compresses poorly without a dictionary. The library is already a dependency.
-- **To measure**: the size of a typical call with and without the dictionary, before the format is fixed. The result is documented; the dictionary is used whatever it saves, because FR-003 and the constitution require it. The measurement serves to choose its size and training set.
+- **Measured** (`go run ./tools/dicttrain -measure`, 600 synthetic calls that were not used for training): a typical detail block has 3,304 bytes uncompressed (median), 917 without the dictionary and 512 with it, 44 % less; on average 941 and 536 bytes. Dictionary 1 has 49 KB, from 1,200 synthetic calls. It is used whatever it saves, because FR-003 and the constitution require it. Synthetic calls have few headers, so real traffic compresses differently: a later dictionary can add header variety to `internal/synth` and take the next number.
+- **Dictionary IDs in the frames**: zstd reserves low numbers for public dictionaries, so dictionary *n* carries the ID 32768 + *n* inside its frames; the stored `dict_id` is *n*.
 - **Alternatives considered**: Training on each installation (blocks would be unreadable elsewhere, and the dictionary would contain customer data).
 
 ## R-12. Summary fields (FR-002)

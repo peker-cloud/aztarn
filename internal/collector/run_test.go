@@ -44,7 +44,7 @@ func testConfig(t *testing.T, extra string) (*config.Config, string) {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	y := "state: {dir: " + filepath.ToSlash(dir) + "}\nassembly: {shards: 1}\nobserve: {listen: '127.0.0.1:19062'}\n" + extra
+	y := "storage: {backend: memory}\nstate: {dir: " + filepath.ToSlash(dir) + "}\nassembly: {shards: 1}\nobserve: {listen: '127.0.0.1:19062'}\n" + extra
 	path := filepath.Join(t.TempDir(), "collector.yaml")
 	if err := os.WriteFile(path, []byte(y), 0o600); err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestStartReloadStop(t *testing.T) {
 		t.Errorf("no AZ-1142 line:\n%s", logs.String())
 	}
 	// An invalid file is refused and the running configuration kept.
-	if err := os.WriteFile(path, []byte("limits: {active_calls: 0}\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("storage: {backend: memory}\nlimits: {active_calls: 0}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := rt.Reload(); !errors.Is(err, ErrReload) || rt.Config() != next {
@@ -127,5 +127,17 @@ func TestStateDirRequired(t *testing.T) {
 	_, err := New(cfg, path, io.Discard, clock.Real())
 	if e, ok := errors.AsType[*errcode.Error](err); !ok || e.Code != errcode.CollectorStateDir {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// A backend that this version cannot write to is refused at start instead
+// of keeping its calls in memory.
+//
+// Requirements: 003/FR-008
+func TestUnavailableBackendIsRefused(t *testing.T) {
+	cfg, path := testConfig(t, "")
+	cfg.Storage.Backend = config.BackendSQLite
+	if _, err := New(cfg, path, io.Discard, clock.Real()); !errcode.Is(err, errcode.StorageUnreachable) {
+		t.Errorf("started with %v", err)
 	}
 }

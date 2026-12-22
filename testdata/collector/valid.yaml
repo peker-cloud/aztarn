@@ -23,6 +23,16 @@ hep:
       addresses: [198.51.100.0/28]
       node_ids: [2001]
       no_key: true
+storage:
+  # PostgreSQL, the default, reads its connection strings from variables or
+  # files (storage.postgres.writer.dsn_env, .dsn_file); SQLite needs none, so
+  # this example validates anywhere.
+  backend: sqlite
+  sqlite:
+    dir: /var/lib/aztarn/data
+  retention:
+    calls: 90d
+    details: 30d
 observe:
   listen: 127.0.0.1:9062
 log:

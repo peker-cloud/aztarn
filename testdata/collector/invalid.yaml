@@ -20,5 +20,10 @@ hep:
       addresses: [192.0.2.10/32]    # AZ-1140: overlaps edge-proxy
       key_file: /etc/aztarn/hep.key # AZ-1140: also no_key below
       no_key: true
+storage:                            # AZ-1140 ×3: postgres without credentials and disk limit
+  retention:
+    calls: 10d                      # AZ-1141: details (15d) are kept longer
+  archive:
+    endpoint: http://s3.example.com  # AZ-1140: not HTTPS
 log:
   level: verbose                    # AZ-1140: unknown level

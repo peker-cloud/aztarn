@@ -4,7 +4,7 @@ title: Referencia de métricas
 section: 5
 status: complete
 generated: docgen:metrics
-source_sha256: 40fc6c830c0fc6b4daf1db9024c4b49b93ace990d844107647ed2f54ebf7305b
+source_sha256: 999c392e8720398b7ff5966015e953498a17f555993fabf21286dde2f112e2e4
 ---
 
 # Referencia de métricas
@@ -50,6 +50,8 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_agent_handshake_refused_total` | counter | `reason` | Sesiones de agentes rechazadas en el inicio, por motivo. |
 | `collector_agent_ignored_frames_total` | counter | `kind` | Tramas de agentes contadas e ignoradas: tramas desconocidas, y resultados de instrucciones y fragmentos de medios mientras no existe un manejador de instrucciones, por tipo. |
 | `collector_agents_connected` | gauge | - | Agentes con una sesión abierta. |
+| `collector_archive_bytes_total` | counter | - | Bytes subidos al archivo. |
+| `collector_archive_pending_age_seconds` | gauge | - | Antigüedad del día completo más antiguo sin archivar; ausente con el archivado desactivado. |
 | `collector_calls_closed_total` | counter | `reason` | Llamadas cerradas, por motivo de cierre. |
 | `collector_drops_total` | counter | `reason` | Elementos, saltos o registros descartados por el colector, por motivo. |
 | `collector_enrollments_total` | counter | `result` | Intentos de enrolamiento, por resultado. |
@@ -65,6 +67,18 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_process_cpu_seconds_total` | counter | - | Tiempo de CPU usado por el proceso del colector. |
 | `collector_process_resident_bytes` | gauge | - | Memoria residente del proceso del colector. |
 | `collector_shard_inbox_items` | gauge | `shard` | Elementos en espera en la bandeja de entrada de cada partición. |
+| `collector_storage_bytes` | gauge | `type` | Tamaño de los datos guardados con sus índices, por tipo de dato. |
+| `collector_storage_bytes_per_call` | gauge | - | Tamaño codificado de la fila y del bloque de detalle de una llamada, promedio de las últimas 10.000 llamadas. |
+| `collector_storage_free_ratio` | gauge | - | Espacio libre del volumen de almacenamiento, de 0 a 1; ausente cuando no se mide. |
+| `collector_storage_job_seconds` | histogram | `kind`, `result` | Duración de los pasos de mantenimiento, por clase y resultado. |
+| `collector_storage_last_success_timestamp_seconds` | gauge | `kind` | Hora del último paso de mantenimiento exitoso, por clase. |
+| `collector_storage_partitions` | gauge | `type`, `state` | Días guardados, por tipo de dato y estado. |
+| `collector_storage_paused` | gauge | - | 1 mientras la escritura está en pausa por el límite de espacio libre o de tamaño. |
+| `collector_storage_prepared_days` | gauge | - | Días preparados después de hoy. |
+| `collector_storage_read_seconds` | histogram | `op`, `result` | Duración de las lecturas del almacenamiento, por operación y resultado. |
+| `collector_storage_redirected_total` | counter | `reason` | Registros guardados en un día distinto al de su inicio, por motivo. |
+| `collector_storage_retries_total` | counter | `reason` | Lotes escritos de nuevo, por motivo. |
+| `collector_storage_rows_total` | counter | `type` | Filas guardadas, por tipo de dato. |
 | `collector_write_batch_records` | histogram | - | Registros por escritura en el destino de almacenamiento. |
 | `collector_write_queue_bytes` | gauge | - | Bytes de llamadas cerradas en espera de escritura. |
 | `collector_write_seconds` | histogram | `result` | Duración de las escrituras en el destino de almacenamiento, por resultado. |
