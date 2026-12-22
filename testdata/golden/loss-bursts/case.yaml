@@ -1,0 +1,8 @@
+id: loss-bursts
+description: A call whose caller stream loses one burst of 15 packets and four single packets.
+tags: []
+origin: synthetic
+requirements: [001/FR-011]
+profiles: []
+reviewed: false
+reviewed_by: ""

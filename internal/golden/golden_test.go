@@ -8,6 +8,7 @@ package golden_test
 import (
 	"testing"
 
+	_ "github.com/peker-cloud/aztarn/internal/agent/pipeline/goldenstage"
 	"github.com/peker-cloud/aztarn/internal/golden"
 	// Features that register golden stages are imported here, so the
 	// suite runs every stage on every case.

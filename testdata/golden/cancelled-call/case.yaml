@@ -1,0 +1,8 @@
+id: cancelled-call
+description: "An INVITE cancelled by the caller while ringing: CANCEL, 200 for the CANCEL, 487 and ACK."
+tags: []
+origin: synthetic
+requirements: [001/FR-009, 001/FR-010]
+profiles: []
+reviewed: false
+reviewed_by: ""

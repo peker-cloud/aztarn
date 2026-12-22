@@ -1,0 +1,31 @@
+flows:
+  - transport: udp
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    packets: 3
+    payload_bytes: 999
+    first_t_us: 0
+    last_t_us: 3350000
+  - transport: udp
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    packets: 4
+    payload_bytes: 1402
+    first_t_us: 20000
+    last_t_us: 3380000
+  - transport: udp
+    src: 198.51.100.20:20000
+    dst: 192.0.2.10:10000
+    packets: 150
+    payload_bytes: 25800
+    first_t_us: 250000
+    last_t_us: 3275000
+  - transport: udp
+    src: 192.0.2.10:10000
+    dst: 198.51.100.20:20000
+    packets: 50
+    payload_bytes: 8600
+    first_t_us: 2290000
+    last_t_us: 3270000
+undecoded: 0
+incomplete_fragments: 0

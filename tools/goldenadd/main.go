@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 
+	_ "github.com/peker-cloud/aztarn/internal/agent/pipeline/goldenstage" // registers the 001 stages
 	"github.com/peker-cloud/aztarn/internal/golden"
 	"github.com/peker-cloud/aztarn/tools/reqcov"
 )

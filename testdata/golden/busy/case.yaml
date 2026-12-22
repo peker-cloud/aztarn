@@ -1,0 +1,8 @@
+id: busy
+description: An INVITE rejected with 486 Busy Here.
+tags: []
+origin: synthetic
+requirements: [001/FR-010]
+profiles: []
+reviewed: false
+reviewed_by: ""

@@ -1,0 +1,8 @@
+id: calls-without-bye
+description: "An answered call whose capture ends without a BYE: the dialog stays open until the agent closes it at shutdown."
+tags: []
+origin: synthetic
+requirements: [001/FR-010]
+profiles: []
+reviewed: false
+reviewed_by: ""

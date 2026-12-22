@@ -1,0 +1,8 @@
+id: rtcp-mux
+description: Both sides announce a=rtcp-mux; RTCP shares the RTP ports.
+tags: []
+origin: synthetic
+requirements: [001/FR-008, 001/FR-013]
+profiles: []
+reviewed: false
+reviewed_by: ""

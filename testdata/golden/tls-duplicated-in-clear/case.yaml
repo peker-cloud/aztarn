@@ -1,0 +1,8 @@
+id: tls-duplicated-in-clear
+description: SIP over TLS on the SIP port is counted and not parsed; the same dialog is also seen in clear over UDP.
+tags: []
+origin: synthetic
+requirements: [001/FR-006]
+profiles: []
+reviewed: false
+reviewed_by: ""

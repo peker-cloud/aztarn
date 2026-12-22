@@ -1,0 +1,8 @@
+id: early-media
+description: The callee sends 183 with SDP and early media before the 200 OK.
+tags: []
+origin: synthetic
+requirements: [001/FR-008]
+profiles: []
+reviewed: false
+reviewed_by: ""

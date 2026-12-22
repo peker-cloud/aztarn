@@ -1,0 +1,17 @@
+dialogs:
+  - call_id: "c4a1e0f2@example.com"
+    to_tag: bc4a1
+    close_reason: CLOSE_REASON_CANCEL
+    created_at_us: 0
+    answered_at_us: null
+    closed_at_us: 3020000
+    flows: 0
+non_invite:
+  - source: 198.51.100.20
+    method_or_class: 4xx
+    transport: udp
+    count: 1
+  - source: 192.0.2.10
+    method_or_class: ACK
+    transport: udp
+    count: 1

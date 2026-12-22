@@ -1,0 +1,105 @@
+messages:
+  - at_us: 0
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: INVITE
+    call_id: "e7f3a2b4@example.com"
+    cseq: 1 INVITE
+    bytes: 470
+  - at_us: 20000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "100"
+    call_id: "e7f3a2b4@example.com"
+    cseq: 1 INVITE
+    bytes: 267
+  - at_us: 100000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "180"
+    call_id: "e7f3a2b4@example.com"
+    cseq: 1 INVITE
+    bytes: 278
+  - at_us: 2000000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "e7f3a2b4@example.com"
+    cseq: 1 INVITE
+    bytes: 466
+  - at_us: 2030000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: ACK
+    call_id: "e7f3a2b4@example.com"
+    cseq: 1 ACK
+    bytes: 284
+  - at_us: 4040000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: INVITE
+    call_id: "e7f3a2b4@example.com"
+    cseq: 2 INVITE
+    bytes: 492
+  - at_us: 4090000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "e7f3a2b4@example.com"
+    cseq: 2 INVITE
+    bytes: 478
+  - at_us: 4100000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: ACK
+    call_id: "e7f3a2b4@example.com"
+    cseq: 2 ACK
+    bytes: 284
+  - at_us: 5140000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: INVITE
+    call_id: "e7f3a2b4@example.com"
+    cseq: 3 INVITE
+    bytes: 492
+  - at_us: 5190000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "e7f3a2b4@example.com"
+    cseq: 3 INVITE
+    bytes: 478
+  - at_us: 5200000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: ACK
+    call_id: "e7f3a2b4@example.com"
+    cseq: 3 ACK
+    bytes: 284
+  - at_us: 5340000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: BYE
+    call_id: "e7f3a2b4@example.com"
+    cseq: 2 BYE
+    bytes: 284
+  - at_us: 5370000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "e7f3a2b4@example.com"
+    cseq: 2 BYE
+    bytes: 267

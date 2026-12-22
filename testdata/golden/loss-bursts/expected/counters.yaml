@@ -1,0 +1,48 @@
+calls:
+  - call_id: "b8d4e3f5@example.com"
+    flows:
+      - src: 192.0.2.10:10000
+        dst: 198.51.100.20:20000
+        direction: DIRECTION_OFFERER_TO_ANSWERER
+        media_index: 0
+        sdp_origin: SDP_ORIGIN_ANSWER
+        packets: 181
+        expected: 199
+        lost: 19
+        duplicates: 0
+        out_of_order: 0
+        max_burst_loss: 15
+        ssrc_count: 1
+        payload_type: 0
+        payload_type_changes: 0
+        clock_rate: 8000
+        jitter_ms: 0.000
+        silences: 0
+        rtcp: "sr=1 rr=0 sdes=0 bye=0 xr=0"
+      - src: 198.51.100.20:20000
+        dst: 192.0.2.10:10000
+        direction: DIRECTION_ANSWERER_TO_OFFERER
+        media_index: 0
+        sdp_origin: SDP_ORIGIN_ANSWER
+        packets: 200
+        expected: 199
+        lost: 0
+        duplicates: 0
+        out_of_order: 0
+        max_burst_loss: 0
+        ssrc_count: 1
+        payload_type: 0
+        payload_type_changes: 0
+        clock_rate: 8000
+        jitter_ms: 0.000
+        silences: 0
+        rtcp: "sr=1 rr=0 sdes=0 bye=0 xr=0"
+fingerprints:
+  - src: 198.51.100.20:20000
+    dst: 192.0.2.10:10000
+    hashes: 20
+    complete: true
+  - src: 192.0.2.10:10000
+    dst: 198.51.100.20:20000
+    hashes: 20
+    complete: true

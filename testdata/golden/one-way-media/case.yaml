@@ -1,0 +1,8 @@
+id: one-way-media
+description: An answered call where only the caller sends RTP.
+tags: []
+origin: synthetic
+requirements: [001/FR-011]
+profiles: []
+reviewed: false
+reviewed_by: ""

@@ -1,0 +1,466 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package agent
+
+import (
+	"context"
+	crand "crypto/rand"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math/rand/v2"
+	"net/netip"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"golang.org/x/net/bpf"
+
+	"github.com/peker-cloud/aztarn/internal/agent/clocksync"
+	"github.com/peker-cloud/aztarn/internal/agent/config"
+	"github.com/peker-cloud/aztarn/internal/agent/dialog"
+	"github.com/peker-cloud/aztarn/internal/agent/metrics"
+	"github.com/peker-cloud/aztarn/internal/agent/pipeline"
+	"github.com/peker-cloud/aztarn/internal/agent/summary"
+	"github.com/peker-cloud/aztarn/internal/agent/transport"
+	"github.com/peker-cloud/aztarn/internal/capture"
+	"github.com/peker-cloud/aztarn/internal/capture/filter"
+	"github.com/peker-cloud/aztarn/internal/errcode"
+	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
+)
+
+// Runtime constants (R-04, R-10, R-18).
+const (
+	MetricsInterval = 60 * time.Second
+	StatusInterval  = 60 * time.Second
+	ShutdownFlush   = 2 * time.Second
+	blockQueue      = 8
+	backoffBase     = time.Second
+	backoffCap      = 60 * time.Second
+)
+
+// Source is a capture source whose kernel filter can be replaced.
+type Source interface {
+	capture.Source
+	SetFilter([]bpf.RawInstruction) error
+}
+
+// NewBootID returns a random UUID (version 4), new on every start.
+func NewBootID() string {
+	var b [16]byte
+	_, _ = crand.Read(b[:])
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
+
+// Reload reads the configuration again after SIGHUP, applies the sighup
+// keys this runtime supports (limits) and logs restart keys that changed
+// (AZ-1042). It returns the configuration now in effect.
+func Reload(path string, log *slog.Logger, old *config.Config) (*config.Config, error) {
+	c, err := config.Load(path)
+	if err != nil {
+		return old, err
+	}
+	if errs := config.Validate(c, nil); len(errs) > 0 {
+		return old, errs
+	}
+	if log != nil && old != nil {
+		oldF, newF := config.Fields(old), config.Fields(c)
+		for i := range oldF {
+			if i < len(newF) && oldF[i].Reload == "restart" && fmt.Sprint(oldF[i].Value) != fmt.Sprint(newF[i].Value) {
+				log.Warn(errcode.New(errcode.AgentConfigRestart, oldF[i].Key).Error(), "key", oldF[i].Key)
+			}
+		}
+	}
+	ApplyLimits(c)
+	return c, nil
+}
+
+func ports(ps []int) []uint16 {
+	out := make([]uint16, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, uint16(p))
+	}
+	return out
+}
+
+func rtpRanges(c *config.Config) []filter.PortRange {
+	var out []filter.PortRange
+	for _, s := range c.Capture.RTP.PortRanges {
+		if r, err := config.ParsePortRange(s); err == nil {
+			out = append(out, filter.PortRange{Lo: uint16(r.Lo), Hi: uint16(r.Hi)})
+		}
+	}
+	return out
+}
+
+func rules(rs []config.Rule) []filter.Rule {
+	var out []filter.Rule
+	for _, r := range rs {
+		var p netip.Prefix
+		if r.CIDR != "" {
+			p, _ = netip.ParsePrefix(r.CIDR)
+		}
+		out = append(out, filter.Rule{Prefix: p, Port: uint16(r.Port), VLAN: uint16(r.VLAN)})
+	}
+	return out
+}
+
+// FilterConfig builds the kernel filter configuration.
+func FilterConfig(c *config.Config, link filter.Link, full []filter.Endpoint) *filter.Config {
+	return &filter.Config{
+		Link: link, SIPPorts: ports(c.Capture.SIP.Ports), WSPorts: ports(c.Capture.SIP.WSPorts),
+		RTPRanges: rtpRanges(c), MaxRTPHeader: c.Capture.RTP.MaxHeaderBytes, Fragments: c.Capture.Fragments,
+		Include: rules(c.Capture.Include), Exclude: rules(c.Capture.Exclude), FullLength: full, VLANMetadata: true,
+	}
+}
+
+// PipelineConfig maps agent.yaml to the pipeline.
+func PipelineConfig(c *config.Config, agentID, bootID string) pipeline.Config {
+	t := c.Dialog.Timeouts
+	return pipeline.Config{
+		AgentID: agentID, BootID: bootID, Interfaces: c.Capture.Interfaces,
+		SIPPorts: ports(c.Capture.SIP.Ports), WSPorts: ports(c.Capture.SIP.WSPorts), RTPRanges: rtpRanges(c),
+		Fragments: c.Capture.Fragments, FragmentTable: c.Capture.FragmentTable,
+		MaxMessageBytes: c.SIP.MaxMessageBytes, CustomHeaders: c.SIP.CustomHeaders,
+		NonInvite: summary.ParseMode(c.SIP.NonInvite.Mode), SampleEvery: c.SIP.NonInvite.SampleEvery, MaxRows: c.SIP.NonInvite.MaxRows,
+		TCPStreams: c.SIP.TCP.MaxStreams, TCPBuffer: int(c.SIP.TCP.MaxBufferBytes),
+		SilenceThreshold: c.RTP.SilenceThreshold.D(), FingerprintPackets: c.RTP.FingerprintPackets,
+		Timeouts: dialog.Timeouts{
+			NoMedia: t.NoMedia.D(), SessionTimerGrace: t.SessionTimerGrace.D(),
+			MaxDuration: t.MaxDuration.D(), Unanswered: t.Unanswered.D(),
+		},
+		Dialogs: c.Limits.Dialogs, Flows: c.Limits.Flows, Candidates: c.Limits.Candidates,
+		FullLength: c.Limits.FullLength, FullLengthFP: c.Limits.FullLengthFingerprint,
+		BatchInterval: c.Batch.Interval.D(), BatchMaxBytes: int(c.Batch.MaxBytes),
+	}
+}
+
+// Deps are the platform parts of the runtime.
+type Deps struct {
+	Log        *slog.Logger
+	Registry   *metrics.Registry
+	Sources    []Source
+	Link       filter.Link
+	TLS        transport.Config // Address is filled per attempt
+	ReadKernel func() (clocksync.Status, error)
+	Now        func() time.Time
+	Mono       func() int64
+}
+
+// Runtime is a running agent.
+type Runtime struct {
+	cfg   *config.Config
+	deps  Deps
+	pipe  *pipeline.Pipeline
+	queue *transport.Queue
+
+	mu        sync.Mutex
+	kernel    clocksync.Status
+	offset    clocksync.Offset
+	steps     clocksync.StepDetector
+	lastMetr  int64
+	connected atomic.Bool
+	active    atomic.Pointer[string]
+}
+
+// NewRuntime builds the pipeline and queue.
+func NewRuntime(cfg *config.Config, d Deps, agentID, bootID string) (*Runtime, error) {
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	if d.Registry == nil {
+		d.Registry = metrics.New()
+	}
+	if d.Log == nil {
+		d.Log = slog.Default()
+	}
+	q := transport.NewQueue(int(cfg.Queue.MaxBytes))
+	p, err := pipeline.New(PipelineConfig(cfg, agentID, bootID), q, d.Registry, d.Now().UnixNano())
+	if err != nil {
+		return nil, err
+	}
+	r := &Runtime{cfg: cfg, deps: d, pipe: p, queue: q}
+	p.Clock = r.clockStatus
+	p.Metrics = r.selfMetrics
+	d.Registry.Gauge("queue_max_bytes").Set(float64(cfg.Queue.MaxBytes))
+	return r, nil
+}
+
+// Pipeline returns the pipeline, for status and tests.
+func (r *Runtime) Pipeline() *pipeline.Pipeline { return r.pipe }
+
+// Queue returns the batch queue.
+func (r *Runtime) Queue() *transport.Queue { return r.queue }
+
+func (r *Runtime) clockStatus() *agentv1.ClockStatus {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return clocksync.Proto(r.kernel, r.offset, r.steps.Take())
+}
+
+func (r *Runtime) selfMetrics(now int64) *agentv1.AgentMetrics {
+	if now-r.lastMetr < int64(MetricsInterval) {
+		return nil
+	}
+	r.lastMetr = now
+	out := &agentv1.AgentMetrics{AtNs: now}
+	for _, s := range r.deps.Registry.Snapshot() {
+		m := &agentv1.Metric{Name: s.Name, Value: s.Value}
+		for _, l := range s.Labels {
+			m.Labels = append(m.Labels, &agentv1.Label{Name: l.Name, Value: l.Value})
+		}
+		if s.Kind == metrics.KindCounter {
+			out.Counters = append(out.Counters, m)
+		} else {
+			out.Gauges = append(out.Gauges, m)
+		}
+	}
+	return out
+}
+
+type taggedBlock struct {
+	b capture.Block
+}
+
+// Run starts the readers, the pipeline, the sender and the clock, and
+// returns after ctx ends and the final flush (at most ShutdownFlush).
+func (r *Runtime) Run(ctx context.Context) error {
+	blocks := make(chan taggedBlock, blockQueue)
+	readCtx, stopReaders := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	for _, src := range r.deps.Sources {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			r.reader(readCtx, src, blocks)
+		}()
+	}
+	sendCtx, stopSender := context.WithCancel(context.Background())
+	senderDone := make(chan struct{})
+	go func() {
+		defer close(senderDone)
+		r.sender(sendCtx)
+	}()
+	go r.clock(readCtx)
+
+	r.attachFilter() // the full-length set starts empty
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	var pk capture.Packet
+loop:
+	for {
+		select {
+		case <-ctx.Done():
+			break loop
+		case tb := <-blocks:
+			for tb.b.Next(&pk) {
+				r.pipe.Packet(&pk)
+			}
+			tb.b.Release()
+		case <-tick.C:
+		}
+		now := r.deps.Now()
+		r.pipe.Tick(now.UnixNano())
+		if r.pipe.FullLength().Due(now) {
+			r.attachFilter()
+		}
+	}
+	stopReaders()
+	wg.Wait()
+	// Release blocks still queued, then the final flush.
+	for {
+		select {
+		case tb := <-blocks:
+			tb.b.Release()
+			continue
+		default:
+		}
+		break
+	}
+	r.pipe.Shutdown(r.deps.Now().UnixNano())
+	deadline := time.Now().Add(ShutdownFlush)
+	for time.Now().Before(deadline) {
+		if n, _ := r.queue.Len(); n == 0 || !r.connected.Load() {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	stopSender()
+	<-senderDone
+	for _, s := range r.deps.Sources {
+		s.Close()
+	}
+	return nil
+}
+
+func (r *Runtime) reader(ctx context.Context, src Source, out chan<- taggedBlock) {
+	for ctx.Err() == nil {
+		b, err := src.Wait(ctx)
+		if err != nil {
+			if ctx.Err() == nil {
+				r.deps.Log.Warn("capture", "interface", src.Name(), "error", err)
+				time.Sleep(100 * time.Millisecond)
+			}
+			continue
+		}
+		if b == nil {
+			continue
+		}
+		select {
+		case out <- taggedBlock{b}:
+		case <-ctx.Done():
+			b.Release()
+			return
+		}
+	}
+}
+
+// attachFilter compiles the filter with the current full-length set and
+// replaces it on every socket. It runs on the pipeline goroutine.
+func (r *Runtime) attachFilter() {
+	full := r.pipe.FullLength()
+	prog, err := filter.Compile(FilterConfig(r.cfg, r.deps.Link, full.Endpoints()))
+	if err == nil {
+		var raw []bpf.RawInstruction
+		if raw, err = filter.Assemble(prog); err == nil {
+			for _, s := range r.deps.Sources {
+				if e := s.SetFilter(raw); e != nil {
+					err = e
+				}
+			}
+		}
+	}
+	if err != nil {
+		r.deps.Log.Error("filter", "error", err)
+	}
+	full.Attached(r.deps.Now())
+}
+
+// sender keeps one session open, walking collector.addresses in order with
+// exponential backoff (base 1 s, factor 2, cap 60 s, ±20 %) once the whole
+// list has failed.
+func (r *Runtime) sender(ctx context.Context) {
+	reg := r.deps.Registry
+	backoff := time.Duration(0)
+	for ctx.Err() == nil {
+		for _, addr := range r.cfg.Collector.Addresses {
+			cfg := r.deps.TLS
+			cfg.Address, cfg.Queue = addr, r.queue
+			cfg.OffsetInterval = r.cfg.Clock.OffsetInterval.D()
+			cfg.OnClock = func(o clocksync.Offset) {
+				r.mu.Lock()
+				r.offset = o
+				r.mu.Unlock()
+				reg.Gauge("clock_offset_seconds").Set(float64(o.OffsetNs) / 1e9)
+				reg.Gauge("clock_round_trip_seconds").Set(float64(o.RoundTripNs) / 1e9)
+			}
+			s := transport.NewSession(cfg)
+			r.active.Store(&addr)
+			done := make(chan error, 1)
+			go func() { done <- s.Run(ctx) }()
+			// Connected once Hello completes; the session runs until it fails.
+			var err error
+		wait:
+			for {
+				select {
+				case err = <-done:
+					break wait
+				case <-time.After(50 * time.Millisecond):
+					if s.Connected() && !r.connected.Swap(true) {
+						backoff = 0
+						reg.Gauge("connection_state", "connected").Set(1)
+						r.deps.Log.Info("connected", "collector", addr)
+					}
+				}
+			}
+			if r.connected.Swap(false) {
+				reg.Gauge("connection_state", "connected").Set(0)
+				reg.Counter("reconnects_total").Inc()
+			}
+			reg.Counter("batches_sent_total").Add(s.SentBatches.Load())
+			if ctx.Err() != nil {
+				return
+			}
+			r.deps.Log.Warn("collector", "address", addr, "error", err)
+			if errcode.Is(err, errcode.AgentCertRevoked) || errcode.Is(err, errcode.AgentNoCommonVersion) {
+				break // idle with backoff: the other addresses share the CA
+			}
+		}
+		backoff = min(max(2*backoff, backoffBase), backoffCap)
+		jitter := time.Duration((rand.Float64()*0.4 - 0.2) * float64(backoff))
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(backoff + jitter):
+		}
+	}
+}
+
+// clock reads the kernel clock status every 60 s and checks for steps
+// every second.
+func (r *Runtime) clock(ctx context.Context) {
+	read := func() {
+		if r.deps.ReadKernel == nil {
+			return
+		}
+		st, err := r.deps.ReadKernel()
+		if err != nil {
+			return
+		}
+		r.mu.Lock()
+		r.kernel = st
+		r.mu.Unlock()
+		v := 0.0
+		if st.Synchronized {
+			v = 1
+		}
+		r.deps.Registry.Gauge("clock_synchronized").Set(v)
+	}
+	read()
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	last := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		wall, mono := time.Now(), r.mono()
+		r.mu.Lock()
+		_, step := r.steps.Observe(wall.UnixNano(), mono)
+		r.mu.Unlock()
+		if step {
+			r.deps.Registry.Counter("clock_steps_total").Inc()
+		}
+		if wall.Sub(last) >= StatusInterval {
+			last = wall
+			read()
+		}
+	}
+}
+
+var monoStart = time.Now()
+
+func (r *Runtime) mono() int64 {
+	if r.deps.Mono != nil {
+		return r.deps.Mono()
+	}
+	return int64(time.Since(monoStart)) // the monotonic reading of time.Now
+}
+
+// ErrNoCollector means collector.addresses is empty.
+var ErrNoCollector = errors.New("agent: collector.addresses is empty")
+
+// KernelAtLeast reports whether a kernel release string such as
+// "6.1.0-18-amd64" is at least major.minor (TPACKET_V3 needs 3.2).
+func KernelAtLeast(release string, major, minor int) bool {
+	var ma, mi int
+	if _, err := fmt.Sscanf(release, "%d.%d", &ma, &mi); err != nil {
+		return false
+	}
+	return ma > major || ma == major && mi >= minor
+}

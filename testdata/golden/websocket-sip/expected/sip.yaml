@@ -1,0 +1,49 @@
+messages:
+  - at_us: 10000
+    src: 192.0.2.10:40002
+    dst: 198.51.100.20:8080
+    transport: ws
+    message: INVITE
+    call_id: "d4f9a8b1@example.com"
+    cseq: 1 INVITE
+    bytes: 430
+  - at_us: 30000
+    src: 198.51.100.20:8080
+    dst: 192.0.2.10:40002
+    transport: ws
+    message: "180"
+    call_id: "d4f9a8b1@example.com"
+    cseq: 1 INVITE
+    bytes: 277
+  - at_us: 2000000
+    src: 198.51.100.20:8080
+    dst: 192.0.2.10:40002
+    transport: ws
+    message: "200"
+    call_id: "d4f9a8b1@example.com"
+    cseq: 1 INVITE
+    bytes: 426
+  - at_us: 2030000
+    src: 192.0.2.10:40002
+    dst: 198.51.100.20:8080
+    transport: ws
+    message: ACK
+    call_id: "d4f9a8b1@example.com"
+    cseq: 1 ACK
+    bytes: 283
+  - at_us: 3100000
+    src: 192.0.2.10:40002
+    dst: 198.51.100.20:8080
+    transport: ws
+    message: BYE
+    call_id: "d4f9a8b1@example.com"
+    cseq: 2 BYE
+    bytes: 283
+  - at_us: 3130000
+    src: 198.51.100.20:8080
+    dst: 192.0.2.10:40002
+    transport: ws
+    message: "200"
+    call_id: "d4f9a8b1@example.com"
+    cseq: 2 BYE
+    bytes: 266

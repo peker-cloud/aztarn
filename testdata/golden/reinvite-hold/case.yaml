@@ -1,0 +1,8 @@
+id: reinvite-hold
+description: An answered call put on hold by the caller with a re-INVITE (sendonly/recvonly) and resumed with a second re-INVITE.
+tags: []
+origin: synthetic
+requirements: [001/FR-008]
+profiles: []
+reviewed: false
+reviewed_by: ""

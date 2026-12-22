@@ -1,0 +1,8 @@
+id: websocket-sip
+description: "SIP over WebSocket (RFC 7118) on port 8080: HTTP upgrade, masked client frames, unmasked server frames."
+tags: []
+origin: synthetic
+requirements: [001/FR-006]
+profiles: []
+reviewed: false
+reviewed_by: ""
