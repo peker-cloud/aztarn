@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"strconv"
@@ -20,6 +21,8 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/clock"
+	"github.com/peker-cloud/aztarn/internal/collector/admin"
+	"github.com/peker-cloud/aztarn/internal/collector/agentsrv"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -28,6 +31,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
+	"github.com/peker-cloud/aztarn/internal/collector/pki"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ratelog"
@@ -54,6 +58,15 @@ type Runtime struct {
 	Index     *live.Index
 	Hub       *live.Hub
 	Shards    []*assembly.Shard
+
+	// Agents: the internal CA, tokens, persisted nodes, the agent
+	// listener, the admin socket and its audit file.
+	Authority *pki.Authority
+	Tokens    *state.Tokens
+	NodeStore *state.NodeStore
+	Audit     *admin.FileSink
+	Agents    *agentsrv.Server
+	Admin     *admin.Server
 
 	cfg     atomic.Pointer[config.Config]
 	level   *slog.LevelVar
@@ -94,6 +107,17 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
 	}
 	rt.State = st
+	if rt.Authority, err = pki.Load(st, cfg.Agents.ServerNames, cfg.Agents.CertValidity.D(), clk.Now); err != nil {
+		return nil, err
+	}
+	if rt.NodeStore, err = state.OpenNodes(st); err != nil {
+		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
+	}
+	if rt.Audit, err = admin.OpenAudit(cfg.State.Dir); err != nil {
+		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
+	}
+	rt.Tokens = state.NewTokens(st, clk.Now)
+	rt.loadNodes()
 	rt.Router = ingest.NewRouter(ingest.LocalOwner{N: cfg.Assembly.Shards}, cfg.Assembly.Shards, cfg.Assembly.Inbox, 4*cfg.Limits.ActiveCalls)
 	rt.Corrector = clockcorr.New(ClockConfig(cfg), rt.Events.Add, rt.Metrics)
 	rt.Index = live.NewIndex(cfg.Assembly.Shards)
@@ -104,7 +128,44 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 		}))
 	}
 	rt.Shard = assemblyShard
+	rt.Agents = agentsrv.New(agentsrv.Deps{
+		Authority: rt.Authority, Tokens: rt.Tokens, Store: rt.NodeStore, Nodes: rt.Nodes, Corrector: rt.Corrector,
+		Router: rt.Router, Metrics: rt.Metrics, Log: rt.Log, Clock: clk, Events: rt.Events.Add,
+	}, cfg.Agents.MaxConnections)
+	rt.Admin = admin.New(admin.Deps{
+		Status: func() any { return rt.StatusView() }, Diag: func() any { return rt.DiagView() },
+		Tokens: rt.Tokens, Store: rt.NodeStore, Nodes: rt.Nodes, Disconnect: rt.Agents.Disconnect, Pin: rt.Authority.Pin,
+		TokenDefaults: rt.tokenDefaults, Audit: rt.Audit, Clock: clk, Log: rt.Log,
+	})
 	return rt, nil
+}
+
+// loadNodes fills the registry with the enrolled agents of the store.
+func (rt *Runtime) loadNodes() {
+	for _, r := range rt.NodeStore.List() {
+		rt.Nodes.Update(r.ID, nodes.KindAgent, nodes.AuthCertificate, func(s *nodes.Status) {
+			s.Cert = &nodes.Cert{Serial: r.Cert.Serial, NotAfter: r.Cert.NotAfter}
+			s.BootID, s.LastAppliedSeq = r.BootID, r.LastAppliedSeq
+			if r.Revoked != nil {
+				s.Revoked, s.Connection = &nodes.Revocation{At: r.Revoked.At, Actor: r.Revoked.Actor}, nodes.Revoked
+			}
+		})
+	}
+}
+
+// tokenDefaults are agents.token_ttl and the address embedded in tokens:
+// the first server name with the agents.listen port (contracts/cli.md).
+func (rt *Runtime) tokenDefaults() (time.Duration, string) {
+	cfg := rt.Config()
+	_, port, err := net.SplitHostPort(cfg.Agents.Listen)
+	if err != nil || port == "" {
+		port = "9060"
+	}
+	host := ""
+	if len(cfg.Agents.ServerNames) > 0 {
+		host = cfg.Agents.ServerNames[0]
+	}
+	return cfg.Agents.TokenTTL.D(), net.JoinHostPort(host, port)
 }
 
 // ClockConfig is the clock correction part of the configuration.
@@ -144,7 +205,10 @@ func Run(ctx context.Context, env *cli.Env, cfg *config.Config, path string) int
 func (rt *Runtime) Serve(ctx context.Context) error {
 	cfg := rt.Config()
 	rt.Started = rt.Clock.Now()
-	rt.Observe = observe.NewServer(rt.Metrics, nil)
+	if err := rt.Agents.Listen(cfg.Agents.Listen); err != nil {
+		return err
+	}
+	rt.Observe = observe.NewServer(rt.Metrics, rt.failing)
 	if err := rt.Observe.Listen(cfg.Observe.Listen); err != nil {
 		return err
 	}
@@ -159,11 +223,30 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 		shards.Go(func() { rt.Shard(ctx, rt, i) })
 	}
 	go rt.gauges(ctx)
+	agentsDone := make(chan struct{})
+	go func() {
+		defer close(agentsDone)
+		if err := rt.Agents.Serve(ctx); err != nil {
+			rt.Log.Error("agent listener", "error", err)
+		}
+	}()
+	adminDone := make(chan struct{})
+	if ln, err := admin.Listen(cfg.Admin.Socket, cfg.Admin.Group); err != nil {
+		rt.Log.Error("admin socket not available", "code", errcode.CollectorAdminUnavailable.ID(), "socket", cfg.Admin.Socket, "error", err)
+		close(adminDone)
+	} else {
+		go func() {
+			defer close(adminDone)
+			if err := rt.Admin.Serve(ctx, ln); err != nil {
+				rt.Log.Error("admin socket", "error", err)
+			}
+		}()
+	}
 
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	defer signal.Stop(hup)
-	rt.Log.Info("collector started", "observe", rt.Observe.Addr().String(), "shards", rt.Router.Shards(), "state_dir", cfg.State.Dir)
+	rt.Log.Info("collector started", "agents", rt.Agents.Addr().String(), "observe", rt.Observe.Addr().String(), "shards", rt.Router.Shards(), "state_dir", cfg.State.Dir)
 	close(rt.started)
 
 	for {
@@ -176,6 +259,13 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 			rt.Log.Info("collector stopping")
 			shutdown, cancel := context.WithTimeout(context.Background(), rt.Config().Shutdown.Timeout.D())
 			defer cancel()
+			// Sessions end after their current batch is acknowledged; no
+			// item is routed after the router closes.
+			if err := rt.Agents.Shutdown(shutdown); err != nil {
+				rt.Log.Error("agent sessions not stopped in time", "error", err)
+			}
+			<-agentsDone
+			<-adminDone
 			rt.Router.Close()
 			shards.Wait()
 			_ = rt.Observe.Shutdown(shutdown)
@@ -188,10 +278,18 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 func (rt *Runtime) gauges(ctx context.Context) {
 	t := rt.Clock.NewTicker(time.Second)
 	defer t.Stop()
+	cleanup := rt.Clock.NewTicker(time.Hour)
+	defer cleanup.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-cleanup.C():
+			if n, err := rt.Tokens.Cleanup(); err != nil {
+				rt.Log.Error("enrollment token cleanup", "error", err)
+			} else if n > 0 {
+				rt.Log.Info("enrollment tokens removed after retention", "count", n)
+			}
 		case now := <-t.C():
 			for i := range rt.Router.Shards() {
 				rt.Metrics.Gauge("collector_shard_inbox_items", strconv.Itoa(i)).Set(float64(rt.Router.InboxLen(i)))
@@ -216,6 +314,7 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 		}
 	}
 	if err != nil {
+		rt.auditReload(errcode.CollectorConfigInvalid)
 		return nil, errors.Join(ErrReload, err)
 	}
 	old := rt.Config()
@@ -225,10 +324,34 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 	rt.level.Set(LogLevel(next.Log.Level))
 	rt.Corrector.SetConfig(ClockConfig(next))
 	rt.Hub.SetLimits(next.Live.MaxSubscribers, next.Live.Ring)
+	rt.Agents.SetMaxConnections(next.Agents.MaxConnections)
+	rt.Authority.SetValidity(next.Agents.CertValidity.D())
 	for _, sh := range rt.Shards {
 		sh.SetConfig(AssemblyConfig(next))
 	}
 	rt.cfg.Store(next)
+	rt.auditReload(errcode.Code{})
 	rt.Log.Info("configuration reloaded")
 	return next, nil
+}
+
+// auditReload records a reload in the audit file; the zero code is a
+// reload that applied. The signal's sender is not known: the actor is the
+// collector process.
+func (rt *Runtime) auditReload(code errcode.Code) {
+	rec := admin.Record{At: rt.Clock.Now(), Actor: processActor(), Action: admin.ActionConfigReload, Target: rt.path, Result: admin.ResultOK}
+	if code.Number != 0 {
+		rec.Result, rec.Code = admin.ResultRefused, code.ID()
+	}
+	if err := rt.Audit.Write(rec); err != nil {
+		rt.Log.Error("audit record not written", "code", errcode.CollectorAuditUnwritable.ID(), "action", admin.ActionConfigReload, "error", err)
+	}
+}
+
+func processActor() state.Actor {
+	a := state.Actor{User: "collector"}
+	if uid := os.Getuid(); uid >= 0 {
+		a.UID = uint32(uid)
+	}
+	return a
 }

@@ -22,6 +22,7 @@ var (
 	CollectorAdminUnavailable = Register(2, 1150)
 	CollectorAdminDenied      = Register(2, 1151)
 	CollectorAuditUnwritable  = Register(2, 1152)
+	CollectorAdminBadRequest  = Register(2, 1153)
 
 	// Collector events
 	CollectorSinkFailing    = Register(2, 1160)

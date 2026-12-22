@@ -70,6 +70,7 @@ var Families = []Family{
 	{Name: "collector_agents_connected", Kind: KindGauge},
 	{Name: "collector_enrollments_total", Kind: KindCounter, Labels: []string{"result"}},
 	{Name: "collector_agent_handshake_refused_total", Kind: KindCounter, Labels: []string{"reason"}},
+	{Name: "collector_agent_ignored_frames_total", Kind: KindCounter, Labels: []string{"kind"}},
 	{Name: "collector_node_clock_offset_seconds", Kind: KindGauge, Labels: []string{"node", "source"}},
 	{Name: "collector_node_clock_confidence", Kind: KindGauge, Labels: []string{"node"}},
 	{Name: "collector_events_total", Kind: KindCounter, Labels: []string{"type"}},

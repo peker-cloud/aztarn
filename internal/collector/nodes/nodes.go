@@ -94,6 +94,18 @@ type HostClock struct {
 	MaxErrorNS   *int64 `json:"max_error_ns,omitempty"`
 }
 
+// MaxAgentSeries bounds the series kept from one agent metrics snapshot.
+const MaxAgentSeries = 512
+
+// AgentMetrics is the last metrics snapshot an agent sent in a batch;
+// series are keyed `name{label="value",...}`. A snapshot is replaced
+// whole, never changed.
+type AgentMetrics struct {
+	At       time.Time          `json:"at"`
+	Counters map[string]float64 `json:"counters,omitempty"`
+	Gauges   map[string]float64 `json:"gauges,omitempty"`
+}
+
 // Refusal is the last refused HEP packet of a node.
 type Refusal struct {
 	Reason string    `json:"reason"`
@@ -126,6 +138,7 @@ type Status struct {
 	Capabilities     *Capabilities     `json:"capabilities,omitempty"`
 	Clock            *Clock            `json:"clock,omitempty"`
 	HostClock        *HostClock        `json:"host_clock,omitempty"`
+	AgentMetrics     *AgentMetrics     `json:"agent_metrics,omitempty"`
 	Drops            map[string]uint64 `json:"drops,omitempty"`
 	ReplacedSessions uint64            `json:"replaced_sessions,omitempty"`
 	LastRefusal      *Refusal          `json:"last_refusal,omitempty"`

@@ -56,7 +56,9 @@ func testConfig(t *testing.T, extra string) (*config.Config, string) {
 	if errs := config.Check(c, config.HostEnv(), 0); len(errs) > 0 {
 		t.Fatal(errs)
 	}
-	c.Observe.Listen = "127.0.0.1:0" // restart key: a reload keeps it
+	c.Observe.Listen = "127.0.0.1:0" // restart keys: a reload keeps them
+	c.Agents.Listen = "127.0.0.1:0"
+	c.Admin.Socket = filepath.Join(t.TempDir(), "admin.sock")
 	return c, path
 }
 
@@ -92,7 +94,7 @@ func TestStartReloadStop(t *testing.T) {
 		t.Fatal(err)
 	}
 	next, err := rt.Reload()
-	if err != nil || next.Limits.ActiveCalls != 77 || next.Agents.Listen != ":9060" || rt.Config() != next {
+	if err != nil || next.Limits.ActiveCalls != 77 || next.Agents.Listen != "127.0.0.1:0" || rt.Config() != next {
 		t.Fatalf("reload: %v %+v", err, next)
 	}
 	if !strings.Contains(logs.String(), `"code":"AZ-1142","key":"agents.listen"`) {

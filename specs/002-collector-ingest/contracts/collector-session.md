@@ -37,8 +37,8 @@ Steps 2 to 5 run under one lock, so a token used concurrently succeeds once.
 | `BatchEnvelope` | `uncompressed_size` ≤ 16 MiB, else AZ-1022. Decompress, decode `Batch`, check `agent_id`/`boot_id` match the session. `seq ≤ last_applied_seq` → `Ack` again, not applied. `seq > last_applied_seq + 1` (gap after the agent dropped batches): accepted; the gap is visible in the agent's drop records. Route items (R-02), then `Ack{up_to_seq: seq}` |
 | `RenewRequest` | CSR checked as at enrollment; same node ID; revoked → `Reject{AZ-1013}` |
 | `Ping` | `Pong` with the same `sent_ns` |
-| `InstructionResult`, `MediaChunk` | Passed to the 010 instruction interface; with no 010 handler, counted and ignored |
-| Unknown `oneof` | Counted `agent_unknown_frames_total`, ignored |
+| `InstructionResult`, `MediaChunk` | Passed to the 010 instruction interface; with no 010 handler, counted in `collector_agent_ignored_frames_total{kind}` and ignored |
+| Unknown `oneof` | Counted `collector_agent_ignored_frames_total{kind="unknown"}`, ignored |
 | No frame for 45 s | Close |
 
 Revocation while connected: the sweep (every 30 s) sends `Reject{AZ-1013}` and closes.

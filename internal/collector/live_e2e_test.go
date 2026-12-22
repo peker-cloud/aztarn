@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/clock"
+	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly/goldenstage"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
@@ -58,7 +59,7 @@ func liveRun(t *testing.T, caseDir string) (*Runtime, *goldenstage.Replay, []liv
 			}
 		}
 	}
-	nextTick := clk.Now().Add(250 * time.Millisecond)
+	nextTick := clk.Now().Add(assembly.TickEvery)
 	advance := func(to time.Time) {
 		for !nextTick.After(to) {
 			clk.AdvanceTo(nextTick)
@@ -67,7 +68,7 @@ func liveRun(t *testing.T, caseDir string) (*Runtime, *goldenstage.Replay, []liv
 				sh.Tick(nextTick)
 			}
 			drain()
-			nextTick = nextTick.Add(250 * time.Millisecond)
+			nextTick = nextTick.Add(assembly.TickEvery)
 		}
 		if to.After(clk.Now()) {
 			clk.AdvanceTo(to)

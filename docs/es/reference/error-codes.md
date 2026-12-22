@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: b45bae46baa3e76ae9fe943dbff02d0df60d17bad190dd1ae16aa0a008fc3980
+source_sha256: 4afa364a57bbd023af9c7a81c7dd2b585b5564af1b91686e486d51f47e0c1dab
 ---
 
 # Códigos de error
@@ -50,6 +50,7 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1150` | el socket de administración … no está disponible | El colector no se está ejecutando, o usa otra ruta de socket. | Verifique que el colector se ejecute, y admin.socket en su configuración. |
 | `AZ-1151` | permiso denegado en el socket de administración o para esta acción | El estado está disponible para root y los miembros de admin.group; los tokens y la revocación, solo para root. | Ejecute el comando como root, o agregue su usuario al grupo de admin.group para el estado. |
 | `AZ-1152` | no se pudo escribir el registro de auditoría (…); la acción no se realizó | Las acciones sobre tokens y revocaciones se rechazan cuando su registro de auditoría no se puede guardar, o cuando se alcanza el límite del almacenamiento de auditoría. | Revise el espacio y los permisos de state.dir/audit, y archive los archivos de auditoría completos como se describe en la documentación del colector. |
+| `AZ-1153` | la solicitud de administración no es válida: … | El socket de administración recibió una solicitud que no entiende, o un valor fuera de rango, como una vigencia de token fuera de 1 minuto a 30 días. | Revise las opciones del comando, y que la CLI y el colector sean de la misma versión. |
 | `AZ-1160` | el destino de almacenamiento está fallando: … | Las llamadas cerradas no se pueden escribir; esperan en la cola de escritura acotada y el colector informa que no está listo. | Revise la base de datos y la conexión del colector con ella. |
 | `AZ-1161` | cola de escritura llena: se descartaron los … registros más antiguos | El destino de almacenamiento fue más lento que las llamadas cerradas durante el tiempo suficiente para llenar writeq.max_bytes. | Revise el destino de almacenamiento; aumente writeq.max_bytes si el equipo tiene memoria disponible. |
 | `AZ-1162` | se alcanzó el límite … (valor …, límite …) | Se alcanzó un límite configurado; el colector descartó o desalojó datos y los contó. | Revise los contadores de descarte por motivo; aumente el límite solo si la memoria lo permite. |

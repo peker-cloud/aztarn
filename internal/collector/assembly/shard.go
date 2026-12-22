@@ -24,7 +24,7 @@ import (
 // TickEvery is the live emission tick; EmitEvery the coalescing period
 // per call (research R-12).
 const (
-	TickEvery = 250 * time.Millisecond
+	TickEvery = 100 * time.Millisecond
 	EmitEvery = time.Second
 )
 
@@ -114,7 +114,9 @@ func (s *Shard) drop(reason string) {
 	c.Inc()
 }
 
-// Run processes the inbox until it closes, emitting live events every tick.
+// Run processes the inbox until it closes, emitting live events every tick
+// and as soon as the inbox is drained (a batch fully applied), so changes
+// whose call may emit are not held until the next tick.
 func (s *Shard) Run(ctx context.Context, inbox <-chan ingest.Item) {
 	t := s.d.Clock.NewTicker(TickEvery)
 	defer t.Stop()
@@ -126,6 +128,9 @@ func (s *Shard) Run(ctx context.Context, inbox <-chan ingest.Item) {
 				return
 			}
 			s.Handle(it)
+			if len(inbox) == 0 && len(s.dirty) > 0 {
+				s.Tick(s.d.Clock.Now())
+			}
 		case now := <-t.C():
 			s.Tick(now)
 		case c := <-s.cfgCh:
@@ -406,6 +411,12 @@ func (s *Shard) flow(it *ingest.Item) {
 }
 
 func (s *Shard) attachFlow(c *Call, node string, k ingest.FlowKey, snap *agentv1.FlowSnapshot) {
+	if last := snap.GetStats().GetLastAtNs(); last > 0 {
+		// The newest media of the snapshot dates the counters event
+		// (collector_live_event_delay_seconds); call times stay SIP times.
+		corrected, _ := s.d.Corrector.Correct(node, last)
+		c.newestNS = max(c.newestNS, corrected)
+	}
 	for _, f := range c.Flows {
 		if f.Node == node && f.Key == k {
 			if snap != nil {

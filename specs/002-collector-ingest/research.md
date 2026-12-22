@@ -154,11 +154,11 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 ## R-12. Live events and live index (FR-018, FR-019, SC-004)
 
 - **Decision**:
-  - **Coalescing.** Each shard marks a call "dirty" on change and, every 250 ms, emits at most one event per dirty call whose last emission is at least 1 s old. `call started` and `call closed` are always sent at once.
+  - **Coalescing.** Each shard marks a call "dirty" on change and emits at most one event per dirty call whose last emission is at least 1 s old: as soon as its inbox is drained (a batch fully applied), and every 100 ms for calls whose second has not passed yet. `call started` and `call closed` are always sent at once.
   - **Hub.** Events go to a hub with one bounded ring per subscriber (default 1,024 events). A slow subscriber loses the oldest events and receives a `gap` event with the number lost.
   - **Subscribers** register with a filter and scope predicate supplied by the web layer (005 and 008). The collector evaluates them, so out-of-scope calls never leave the hub.
   - **Live index.** Each shard keeps an index entry per active call with the search filter fields: Call-ID, caller and callee user parts, From and To URIs, node IDs, source and destination addresses, state, start time, partial flag, current hop count. A live query fans out to the shards and merges, limited to 1,000 rows.
-- **Rationale**: 250 ms ticks plus the 1 s coalescing keep p95 under 2 s from capture: batches flush every 1 s, plus routing, plus at most 1.25 s of coalescing in the worst case. That worst case is for message-added events only; call-started events are immediate.
+- **Rationale**: Emitting when the inbox drains plus 100 ms ticks keep p95 under 2 s from capture: batches flush every 1 s, plus routing, plus at most 1.1 s of coalescing in the worst case, which needs a change to arrive just after its call's last emission. That worst case is for message-added events only; call-started events are immediate. Measured with two real agents (T046), the 250 ms tick first chosen put about one event in ten above 2 s.
 - **Alternatives considered**: An event per message (thousands per second under load, for nothing). A global index map (lock contention with ingest).
 
 ## R-13. Close, detail block and write queue (FR-016, FR-015, SC-005)

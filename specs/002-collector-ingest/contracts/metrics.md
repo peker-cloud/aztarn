@@ -30,6 +30,7 @@ Served on `observe.listen` (default `127.0.0.1:9062`). Prometheus text format 0.
 | `collector_agents_connected` | gauge | | |
 | `collector_enrollments_total` | counter | `result` (`ok`, `expired`, `used`, `unknown`, `invalid_csr`) | |
 | `collector_agent_handshake_refused_total` | counter | `reason` (`alpn`, `cert`, `revoked`, `version`, `node_mismatch`) | |
+| `collector_agent_ignored_frames_total` | counter | `kind` (`unknown`, `instruction_result`, `media_chunk`) | Frames counted and ignored (contracts/collector-session.md) |
 | `collector_node_clock_offset_seconds` | gauge | `node`, `source` | |
 | `collector_node_clock_confidence` | gauge | `node` | Estimated nodes |
 | `collector_events_total` | counter | `type` | Collector events |

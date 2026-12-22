@@ -47,6 +47,7 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_active_calls` | gauge | - | Calls in progress. |
 | `collector_agent_drops_total` | counter | `reason` | Drops reported by agents, by reason. |
 | `collector_agent_handshake_refused_total` | counter | `reason` | Agent sessions refused at the handshake, by reason. |
+| `collector_agent_ignored_frames_total` | counter | `kind` | Agent frames counted and ignored: unknown frames, and instruction results and media chunks while no instruction handler exists, by kind. |
 | `collector_agents_connected` | gauge | - | Agents with an open session. |
 | `collector_calls_closed_total` | counter | `reason` | Calls closed, by close reason. |
 | `collector_drops_total` | counter | `reason` | Items, hops or records dropped by the collector, by reason. |

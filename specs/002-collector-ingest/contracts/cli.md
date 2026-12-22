@@ -38,6 +38,7 @@ All human-readable output goes through the en and es catalogs. JSON field names 
 | AZ-1150 | Admin socket not available |
 | AZ-1151 | Permission denied on the admin socket or action |
 | AZ-1152 | Audit record could not be written, or audit storage full; action refused |
+| AZ-1153 | Admin request not valid (unknown command, value out of range such as `--ttl`); exit 1 |
 | AZ-1160 | Storage sink failing (event) |
 | AZ-1161 | Write queue full, oldest records dropped (event) |
 | AZ-1162 | A limit was reached (event, with the limit name) |

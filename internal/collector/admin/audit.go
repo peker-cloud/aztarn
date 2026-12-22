@@ -1,0 +1,255 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package admin
+
+import (
+	"bufio"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/peker-cloud/aztarn/internal/collector/state"
+	"github.com/peker-cloud/aztarn/internal/errcode"
+)
+
+// Audit actions and results (data-model.md Audit record).
+const (
+	ActionTokenCreate  = "token_create"
+	ActionAgentRevoke  = "agent_revoke"
+	ActionConfigReload = "config_reload"
+
+	ResultOK      = "ok"
+	ResultRefused = "refused"
+)
+
+// Bounds of the audit files (research R-16).
+const (
+	AuditDir      = "audit"
+	AuditFileMax  = 16 << 20
+	AuditMaxFiles = 16
+	auditPrefix   = "audit-"
+	auditSuffix   = ".jsonl"
+)
+
+// Record is data-model.md Audit record. Target is a token ID or a node
+// ID, never a token secret.
+type Record struct {
+	At     time.Time   `json:"at"`
+	Actor  state.Actor `json:"actor"`
+	Action string      `json:"action"`
+	Target string      `json:"target"`
+	Result string      `json:"result"`
+	Code   string      `json:"code,omitempty"` // with ResultRefused
+	Prev   string      `json:"prev_sha256"`    // hex SHA-256 of the previous line; zeros first
+}
+
+// AuditSink receives every token and revocation action. 008 takes over
+// through the same interface.
+type AuditSink interface {
+	Write(r Record) error
+}
+
+// ErrAuditFull: the audit files reached AuditMaxFiles.
+var ErrAuditFull = errors.New("audit storage full")
+
+// FileSink is the append-only, hash-chained audit file of R-16: one JSON
+// record per line, O_APPEND, mode 0600, fsync after each record, never
+// rewritten; files rotate at AuditFileMax and at most AuditMaxFiles are
+// kept, after which every write is refused.
+type FileSink struct {
+	// MaxFileBytes and MaxFiles default to AuditFileMax and AuditMaxFiles;
+	// tests lower them.
+	MaxFileBytes int64
+	MaxFiles     int
+
+	mu   sync.Mutex
+	dir  string
+	idx  int
+	size int64
+	prev [sha256.Size]byte
+}
+
+// OpenAudit opens the audit directory under the state directory, creating
+// it with mode 0700, and continues the chain of the last file.
+func OpenAudit(stateDir string) (*FileSink, error) {
+	dir := filepath.Join(stateDir, AuditDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	files, err := auditFiles(dir)
+	if err != nil {
+		return nil, err
+	}
+	s := &FileSink{dir: dir, idx: 1, MaxFileBytes: AuditFileMax, MaxFiles: AuditMaxFiles}
+	if len(files) == 0 {
+		return s, nil
+	}
+	last := files[len(files)-1]
+	s.idx = last.n
+	b, err := os.ReadFile(filepath.Join(dir, last.name))
+	if err != nil {
+		return nil, err
+	}
+	s.size = int64(len(b))
+	if line := lastLine(b); line != nil {
+		s.prev = sha256.Sum256(line)
+	} else if len(files) > 1 {
+		pb, err := os.ReadFile(filepath.Join(dir, files[len(files)-2].name))
+		if err != nil {
+			return nil, err
+		}
+		if line := lastLine(pb); line != nil {
+			s.prev = sha256.Sum256(line)
+		}
+	}
+	return s, nil
+}
+
+func lastLine(b []byte) []byte {
+	b = bytes.TrimRight(b, "\n")
+	if len(b) == 0 {
+		return nil
+	}
+	if i := bytes.LastIndexByte(b, '\n'); i >= 0 {
+		return b[i+1:]
+	}
+	return b
+}
+
+type auditFile struct {
+	name string
+	n    int
+}
+
+func auditFiles(dir string) ([]auditFile, error) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []auditFile
+	for _, e := range ents {
+		name := e.Name()
+		if !strings.HasPrefix(name, auditPrefix) || !strings.HasSuffix(name, auditSuffix) {
+			continue
+		}
+		n, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(name, auditPrefix), auditSuffix))
+		if err != nil || n < 1 {
+			continue
+		}
+		out = append(out, auditFile{name: name, n: n})
+	}
+	slices.SortFunc(out, func(a, b auditFile) int { return a.n - b.n })
+	return out, nil
+}
+
+func fileName(n int) string { return fmt.Sprintf("%s%04d%s", auditPrefix, n, auditSuffix) }
+
+// Write appends one record, chained to the previous line. Any failure is
+// AZ-1152: the caller refuses the action.
+func (s *FileSink) Write(r Record) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r.Prev = hex.EncodeToString(s.prev[:])
+	line, err := json.Marshal(r)
+	if err != nil {
+		return errcode.Wrap(errcode.CollectorAuditUnwritable, err, err.Error())
+	}
+	idx := s.idx
+	if s.size > 0 && s.size+int64(len(line))+1 > s.MaxFileBytes {
+		idx++
+	}
+	if idx > s.MaxFiles {
+		return errcode.Wrap(errcode.CollectorAuditUnwritable, ErrAuditFull, ErrAuditFull.Error())
+	}
+	f, err := os.OpenFile(filepath.Join(s.dir, fileName(idx)), os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	if err != nil {
+		return errcode.Wrap(errcode.CollectorAuditUnwritable, err, err.Error())
+	}
+	_, werr := f.Write(append(line, '\n'))
+	serr := f.Sync()
+	cerr := f.Close()
+	if err := errors.Join(werr, serr, cerr); err != nil {
+		return errcode.Wrap(errcode.CollectorAuditUnwritable, err, err.Error())
+	}
+	if idx != s.idx {
+		s.idx, s.size = idx, 0
+	}
+	s.size += int64(len(line)) + 1
+	s.prev = sha256.Sum256(line)
+	return nil
+}
+
+// Verification is the result of checking the audit chain (status --diag).
+type Verification struct {
+	Files    int    `json:"files"`
+	Records  int    `json:"records"`
+	Verified bool   `json:"verified"`
+	Error    string `json:"error,omitempty"` // file and line of the first break
+}
+
+// VerifyAudit checks every record of the audit directory: each line must
+// decode and carry the SHA-256 of the line before it.
+func VerifyAudit(stateDir string) Verification {
+	dir := filepath.Join(stateDir, AuditDir)
+	files, err := auditFiles(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return Verification{Verified: true}
+	}
+	if err != nil {
+		return Verification{Error: err.Error()}
+	}
+	v := Verification{Files: len(files)}
+	var prev [sha256.Size]byte
+	for i, af := range files {
+		if af.n != i+1 {
+			v.Error = fmt.Sprintf("%s: file %s missing", af.name, fileName(i+1))
+			return v
+		}
+		f, err := os.Open(filepath.Join(dir, af.name))
+		if err != nil {
+			v.Error = err.Error()
+			return v
+		}
+		msg := verifyFile(f, af.name, &prev, &v.Records)
+		f.Close()
+		if msg != "" {
+			v.Error = msg
+			return v
+		}
+	}
+	v.Verified = true
+	return v
+}
+
+func verifyFile(r io.Reader, name string, prev *[sha256.Size]byte, records *int) string {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64<<10), AuditFileMax)
+	for n := 1; sc.Scan(); n++ {
+		line := sc.Bytes()
+		var rec Record
+		if err := json.Unmarshal(line, &rec); err != nil {
+			return fmt.Sprintf("%s:%d: record does not decode", name, n)
+		}
+		if rec.Prev != hex.EncodeToString(prev[:]) {
+			return fmt.Sprintf("%s:%d: chain broken (a record was removed or edited)", name, n)
+		}
+		*prev = sha256.Sum256(line)
+		*records++
+	}
+	if err := sc.Err(); err != nil {
+		return fmt.Sprintf("%s: %v", name, err)
+	}
+	return ""
+}

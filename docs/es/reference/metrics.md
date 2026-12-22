@@ -4,7 +4,7 @@ title: Referencia de métricas
 section: 5
 status: complete
 generated: docgen:metrics
-source_sha256: cd8d6b48683cad81212de3ca54342381420209a4841e2d0d32f87b7653cae14c
+source_sha256: 40fc6c830c0fc6b4daf1db9024c4b49b93ace990d844107647ed2f54ebf7305b
 ---
 
 # Referencia de métricas
@@ -48,6 +48,7 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_active_calls` | gauge | - | Llamadas en curso. |
 | `collector_agent_drops_total` | counter | `reason` | Descartes informados por los agentes, por motivo. |
 | `collector_agent_handshake_refused_total` | counter | `reason` | Sesiones de agentes rechazadas en el inicio, por motivo. |
+| `collector_agent_ignored_frames_total` | counter | `kind` | Tramas de agentes contadas e ignoradas: tramas desconocidas, y resultados de instrucciones y fragmentos de medios mientras no existe un manejador de instrucciones, por tipo. |
 | `collector_agents_connected` | gauge | - | Agentes con una sesión abierta. |
 | `collector_calls_closed_total` | counter | `reason` | Llamadas cerradas, por motivo de cierre. |
 | `collector_drops_total` | counter | `reason` | Elementos, saltos o registros descartados por el colector, por motivo. |

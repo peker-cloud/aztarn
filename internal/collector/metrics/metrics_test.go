@@ -17,7 +17,7 @@ var contractNames = []string{
 	"collector_active_calls", "collector_calls_closed_total", "collector_evicted_total", "collector_shard_inbox_items",
 	"collector_write_queue_bytes", "collector_write_batch_records", "collector_write_seconds", "collector_live_subscribers",
 	"collector_live_event_delay_seconds", "collector_agents_connected", "collector_enrollments_total",
-	"collector_agent_handshake_refused_total", "collector_node_clock_offset_seconds", "collector_node_clock_confidence",
+	"collector_agent_handshake_refused_total", "collector_agent_ignored_frames_total", "collector_node_clock_offset_seconds", "collector_node_clock_confidence",
 	"collector_events_total", "collector_process_cpu_seconds_total", "collector_process_resident_bytes", "collector_go_heap_bytes",
 }
 

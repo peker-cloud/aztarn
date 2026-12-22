@@ -17,6 +17,7 @@ Entities kept by the collector, their states and their bounds. Calls in progress
 | `capabilities` | {capture, live} | From `Hello` |
 | `clock` | Clock offset record | Current correction |
 | `host_clock` | {synchronized, est_error_ns, max_error_ns} | Agents: from `ClockStatus`; unknown fields absent |
+| `agent_metrics` | {at, counters, gauges} | Agents: the last `AgentMetrics` of a batch, at most 512 series each |
 | `drops` | map reason → uint64 | Agent-reported drops (cumulative per boot) plus collector-side drops for this node |
 | `replaced_sessions` | uint64 | Second sessions with the same ID (R-06) |
 | `last_refusal` | {reason, at} | HEP: last packet refusal |
@@ -127,9 +128,9 @@ At most 64 segments kept per node (drift interpolation), 512 samples per estimat
 |---|---|---|
 | `at` | time | |
 | `actor` | {uid, user} | From `SO_PEERCRED` |
-| `action` | enum | `token_create`, `agent_revoke` |
+| `action` | enum | `token_create`, `agent_revoke`, `config_reload` (SIGHUP; actor is the collector process, target the configuration file) |
 | `target` | string | Token ID or node ID; never the token secret |
-| `result` | enum | `ok`, `refused` with error code |
+| `result` | enum | `ok`, `refused` with error code (`code`) |
 | `prev_sha256` | 32 bytes, hex | SHA-256 of the previous line; zeros for the first record |
 
 Written to `state.dir/audit/`, append-only (research R-16).
