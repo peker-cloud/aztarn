@@ -20,6 +20,11 @@ Related specifications: 002 (live events and the index of active calls), 003 (st
 ### Session 2026-12-23
 
 - Q: Users, roles and tokens belong to spec 008, which is not built yet. How is the API protected until then? → A: This feature provides basic API tokens, created on the server with a command, each with its permissions, optional node limits and an expiry. Spec 008 later adds users, roles, SSO and sessions on top, and existing tokens keep working (decision D18).
+- Q: What happens to the record of who searched for what when its storage fills up? → A: Searches and readings of calls go to an access record separate from the audit of administrative actions, kept 90 days by default and limited in size. When it is full the oldest entries are deleted and that is reported. A search is refused only if its record cannot be written at all.
+- Q: What is the longest time range someone can choose for a broad search? → A: 7 days by default, configurable. Exact numbers and Call-IDs can be searched over every stored day. Without a range, the last hour is searched.
+- Q: How much of the server may deep searches use while they run? → A: Half of one processor core by default for all of them together, configurable. They still pause when the collector is under pressure.
+- Q: Who provides the encrypted connection when the API is opened to other computers? → A: Either the collector, with a certificate that the operator provides, or a reverse proxy declared in the configuration. Without one of the two, the API does not open to the network. The collector does not create its own certificate.
+- Q: How much of a call does a token limited to one node see, when other nodes observed it too? → A: The whole call, if at least one of its nodes observed it: half a call flow can mislead. Keeping customers apart is the purpose of tenants (008), not of node limits.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -75,6 +80,7 @@ An engineer writes a script that uses an API token to search calls, fetch a call
 4. **Given** a token that exceeds its request rate, **When** it sends another request, **Then** it is refused with the time to wait, and other tokens are not affected.
 5. **Given** an administrator with access to the server, **When** they create a token with a command, **Then** its secret is shown once, and the token has only the permissions, nodes and expiry they chose.
 6. **Given** a token limited to some nodes, **When** it asks for a call that none of them observed, **Then** the answer is the same as for a call that does not exist.
+7. **Given** a token limited to one node, **When** it opens a call that this node and another one observed, **Then** it receives the complete call flow.
 
 ---
 
@@ -137,6 +143,8 @@ An engineer saves the search they run every morning with a name and shares it wi
 - A day dropped by retention while a search or a deep search reads it: the answer is partial and says so.
 - Late messages stored after a call closed: included when the call is opened and in deep searches.
 - Time zones: a request states its time zone or offset; without one, UTC is used. The answer states the range in absolute time. Days with a clock change have 23 or 25 hours.
+- Access record at its size limit, or its disk full: old records give way in the first case; in the second, requests that need a record are refused, and revoking a token from the server still works if its own record can be written.
+- Certificate missing, unreadable or not matching its key: at start, the configuration is refused; on renewal, the previous one stays in use and the condition is reported.
 - Storage unreachable: search answers "temporarily unavailable" with a stable code; live calls keep working.
 - Regular expressions designed to consume CPU: matching time grows linearly with the text.
 - Captured content with invalid text or control characters: returned without altering it, in a form that says how it is encoded.
@@ -160,7 +168,7 @@ Numbers FR-001 to FR-015 are stable, because other specifications refer to them;
 
 - **FR-003**: Every search MUST include a time range (explicit or default), a page size with a maximum (default 50, maximum 500), cursor pagination and a server-side timeout (default 10 seconds); queries exceeding the timeout return partial results flagged as partial, with the range that was completely searched, and can continue from there.
 - **FR-004**: Search MUST read only call summary rows (and their indexes); detail blocks are read only when a call is opened or exported, or by a deep search.
-- **FR-005**: Searches over call rows MUST be limited to a maximum range (configurable, default 7 days), except those by an exact Call-ID or an exact number, which MAY cover every stored day. Questions about longer ranges (counts, rates, trends) MUST be served from the per-minute aggregates, and a search refused for its range MUST say so.
+- **FR-005**: Searches over call rows MUST be limited to a maximum range (configurable, default 7 days), except those by an exact Call-ID or an exact number, which MAY cover every stored day. Questions about longer ranges (counts, rates, trends) MUST be served from the per-minute aggregates, and a search refused for its range MUST state the maximum and point to them.
 - **FR-006**: The `header:` filter MUST be executed as a deep search, combined with the other filters of the query to reduce the calls it reads. A normal search that contains it MUST be refused with that explanation, never turned into a job by itself.
 - **FR-019**: The number of searches running at the same time MUST be bounded, globally and per requester. A search whose requester disconnects MUST stop.
 - **FR-020**: Opening a call MUST return what 003 FR-029 distinguishes (found, or why the detail is absent), its late additions, whether it was brought back from the archive, and the clock corrections with their source and size (Principle I). A call that is still in progress MUST be readable by the same address.
@@ -168,7 +176,7 @@ Numbers FR-001 to FR-015 are stable, because other specifications refer to them;
 
 **Deep search**
 
-- **FR-007**: Deep search MUST run as a background job that decompresses detail blocks within the requested range, matches text or regular expressions with linear-time matching, reports progress and partial results, and respects configurable limits on parallelism, I/O priority, duration, results, range and concurrent jobs per user (per token until 008) and globally. Defaults: 1 job at a time per user and 2 in total, 20 queued, a range of 7 days, 30 minutes, 10,000 results.
+- **FR-007**: Deep search MUST run as a background job that decompresses detail blocks within the requested range, matches text or regular expressions with linear-time matching, reports progress and partial results, and respects configurable limits on processor use, parallelism, I/O priority, duration, results, range and concurrent jobs per user (per token until 008) and globally. Defaults: half of one processor core for all jobs together, 1 job at a time per user and 2 in total, 20 queued, a range of 7 days, 30 minutes, 10,000 results.
 - **FR-008**: Deep search jobs MUST be cancellable, MUST be recorded in the audit log, and their results MUST expire after a configurable time (default 24 hours).
 - **FR-022**: Text matching MUST ignore case by default and MAY be limited to a header, a method or a response code. Each match MUST identify the call and the message.
 - **FR-023**: Deep search MUST yield to ingest: when the collector is under pressure (write queue above its threshold or drops), jobs MUST pause and say so.
@@ -185,20 +193,20 @@ Numbers FR-001 to FR-015 are stable, because other specifications refer to them;
 - **FR-011**: The API MUST be described by an OpenAPI 3 document served by the collector and committed to the repository, kept in sync by a test.
 - **FR-012**: The API MUST authenticate with session cookies (UI) or bearer API tokens, enforce permissions and scopes on every endpoint, and rate limit per token and per IP. This feature implements the tokens (FR-034 to FR-036); session cookies arrive with 008. There MUST be no way to use the API without an identity, also from the local host, except for the version with its source link and the API description, which contain no captured data.
 - **FR-034**: Until 008 exists, tokens MUST be created, listed and revoked only with a command on the server, by those allowed to administer the collector. A token MUST have a name, one or more permissions, optionally a list of nodes, an expiry (default 90 days, maximum 1 year), and its creation and last-used times. Its secret MUST be shown once and stored only as a hash. The number of tokens MUST be bounded.
-- **FR-035**: Permissions MUST use the names of 008 FR-007. This feature uses: view calls, view raw SIP, deep search, manage nodes and enrollment, and manage settings (to read the status, events and storage of the collector). A new token has only "view calls" unless others are asked for. A limit to nodes MUST apply to searches, call detail (only what those nodes observed), live calls, aggregates, traffic outside calls and deep searches.
+- **FR-035**: Permissions MUST use the names of 008 FR-007. This feature uses: view calls, view raw SIP, deep search, manage nodes and enrollment, and manage settings (to read the status, events and storage of the collector). A new token has only "view calls" unless others are asked for. A limit to nodes MUST apply to searches, call detail, live calls, aggregates, traffic outside calls, deep searches and the list of nodes. A call that at least one of the allowed nodes observed is visible whole, with the messages, addresses and measurements of its other nodes; any other call is answered as if it did not exist. Aggregates and traffic outside calls include only the allowed nodes. The command that creates a token with a node limit, and the documentation, MUST state this.
 - **FR-036**: Revoking a token or its expiry MUST take effect on its next request, and MUST end its live subscriptions and cancel its deep searches within 5 seconds. Creating and revoking MUST leave an audit record; if it cannot be written, the action MUST NOT take place.
 - **FR-037**: Tokens created with this feature MUST keep working, with the same permissions and nodes, when 008 is added.
 - **FR-013**: API errors MUST use a consistent JSON structure with a stable error code, an English message and a request ID.
 - **FR-014**: List endpoints MUST paginate with cursors and enforce maximum page sizes. A cursor MUST be valid only for the query that produced it.
 - **FR-015**: The live stream MUST be available as Server-Sent Events with the same filters as search, applied server-side. Fields that a call in progress cannot answer are refused.
 - **FR-026**: The access decision (who, which permission, which data) MUST be made in one place for every endpoint, live stream and job, and an endpoint without a declared permission MUST fail the build's tests. Data outside the requester's scope MUST be answered as if it did not exist.
-- **FR-027**: The API MUST be off the network by default (local host only). Serving it on another address MUST require an encrypted connection, provided by the collector or by a reverse proxy that the operator declares.
+- **FR-027**: The API MUST be off the network by default (local host only). Serving it on another address MUST require an encrypted connection, provided by the collector with a certificate that the operator supplies, or by a reverse proxy that the operator declares; otherwise the configuration MUST be refused with an explanation. A renewed certificate MUST be used without a restart, and one close to its expiry (14 days) or expired MUST be reported as a collector event. The address of the requester MUST be taken from a proxy's headers only when the request comes from a declared proxy.
 - **FR-028**: Sizes of requests and answers, open connections and their duration MUST be bounded. Answers with captured data MUST NOT be stored by browsers or intermediate caches, and MUST be sent as data that a browser does not interpret as a page.
 - **FR-029**: Fields and endpoints of a published version MUST NOT be removed or change meaning; new ones may be added.
 
 **Operation**
 
-- **FR-030**: Searches (query and range, once per search and not per page), deep searches, readings of raw SIP, live subscriptions and access failures MUST leave an audit record with who, what, when, from where and the result. If the record cannot be written, the request MUST be refused.
+- **FR-030**: Searches (query and range, once per search and not per page), deep searches, readings of raw SIP, live subscriptions and access failures MUST leave an audit record with who, what, when, from where and the result. These records MUST be kept apart from those of administrative actions (002, 003 and FR-036), so that many searches never prevent an administrative action. They MUST be append-only, with a configurable retention (default 90 days) and size limit. At the size limit the oldest records are deleted before their retention, which MUST be recorded as a collector event with the period deleted. If a record cannot be written at all, the request MUST be refused with a stable code. Repeated access failures from one source MUST be summarized with their count, so that they cannot displace the other records.
 - **FR-031**: The system MUST expose metrics of searches (count, duration, partial, refused), deep search jobs, API requests by endpoint and result, and subscribers. Queries, numbers and tokens MUST NOT appear in metrics or logs.
 - **FR-032**: Every setting of this feature MUST follow the collector's configuration rules (002 FR-031): one file, environment overrides, validation before start, and reload without restart for limits.
 - **FR-033**: Reading MUST use credentials that cannot change stored calls. Deep search jobs and saved searches are operational data: they MUST be included in backups when they are not temporary.
@@ -218,7 +226,7 @@ Numbers FR-001 to FR-015 are stable, because other specifications refer to them;
 
 - **SC-001**: With 30 days at 2.4 million calls/day on the reference hardware, indexed searches over a 1-day range return the first page in under 500 ms at p95.
 - **SC-002**: Number searches with leading or trailing wildcards (at least 4 digits) return in under 500 ms at p95 for a 1-day range.
-- **SC-003**: A deep search over 24 hours never raises collector CPU above its configured share, never increases indexed-search p95 latency by more than 25% while running, and causes no drop of received messages at the sustained load of 003 SC-007.
+- **SC-003**: A deep search over 24 hours never uses more than its configured processor share (half of one core by default, averaged over 10 seconds), never increases indexed-search p95 latency by more than 25% while running, and causes no drop of received messages at the sustained load of 003 SC-007.
 - **SC-004**: 100% of API endpoints appear in the OpenAPI document; the sync test fails otherwise.
 - **SC-005**: Fuzzing the query parser for the configured duration produces no crash and no unparameterized SQL.
 - **SC-006**: 100% of searches end within the configured timeout plus 1 second, whatever the query, and free their resources.
@@ -246,7 +254,7 @@ Numbers FR-001 to FR-015 are stable, because other specifications refer to them;
 - Users accept that searches over very long ranges are answered from aggregates or deep search jobs rather than instantly from raw rows.
 - Sorting is by start time only; other orders would need more indexes (Principle V).
 - Tokens, saved searches and deep search jobs are few and small; following the decision of 003, they are kept in the collector's state directory and not in the call database.
-- Audit records of this feature use the audit files that 002 and 003 already write; the audit viewer and its retention belong to 008.
+- Creating and revoking tokens uses the audit files that 002 and 003 already write; searches and readings use their own files (FR-030). The audit viewer belongs to 008.
 - A single collector serves the API, as in 002 and 003.
 - The reference hardware and the 30-day data set are those of 012.
 

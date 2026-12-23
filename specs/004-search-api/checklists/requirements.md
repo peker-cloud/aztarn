@@ -40,4 +40,5 @@
   - `header:` never starts a job by itself (FR-006).
   - The API was moved to P1, before deep search: it is how search is reached.
   - Added a story for live calls, and FR-016 to FR-037: field catalog, query limits, opening a call, aggregates, deep search behavior under pressure, one access decision, network exposure, audit, metrics, configuration.
+- Clarified on 2026-12-23: access record apart from the administrative audit (FR-030), maximum range of 7 days (FR-005), processor share of deep searches (FR-007), encrypted connection (FR-027), node limits show whole calls (FR-035).
 - FR-001 to FR-015 and SC-001 to SC-005 keep their numbers.
