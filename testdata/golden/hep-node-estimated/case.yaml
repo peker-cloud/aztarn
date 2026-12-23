@@ -5,5 +5,5 @@ origin: synthetic
 requirements: [002/FR-007, 002/FR-009]
 profiles: []
 clock_skews: {hep-b: 30000}
-reviewed: false
-reviewed_by: ""
+reviewed: true
+reviewed_by: "Benjamin Peker"
