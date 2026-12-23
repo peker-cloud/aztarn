@@ -12,6 +12,7 @@ Every table and buffer of the agent has a bound, so its memory stays fixed whate
 |---|---|---|---|
 | Packet ring per interface | 4 × 1 MiB | `capture.ring.blocks`, `capture.ring.block_bytes` | The kernel drops packets; counted in `kernel_drops_total` |
 | Active dialogs | 5,000 | `limits.dialogs` | The oldest idle dialog is evicted; without one, the new dialog is refused (`table_full`) |
+| Finished dialogs still recognized | 1,024, within `limits.dialogs` | fixed | The one that finished first gives its place; its later messages are counted as traffic outside dialogs |
 | Followed media flows | 20,000 | `limits.flows` | The oldest idle flow is evicted; without one, the new flow is refused |
 | Flow candidates | 1,024, for 2 s | `limits.candidates` | New candidates are dropped and counted |
 | Full-length set | 512 endpoints, 128 for fingerprints | `limits.full_length`, `limits.full_length_fingerprint` | Fingerprints are skipped; capture and live instructions are refused |

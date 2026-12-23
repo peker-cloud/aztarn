@@ -242,6 +242,18 @@ description: "Task list for the capture agent (001)"
 
 ---
 
+## Phase 9: Messages after the end of a call (amendment of 2026-12-23)
+
+**Purpose**: FR-032. The comparison of the golden corpus with an independent decoder showed 11 cases without the last messages of the call.
+
+- [X] T106 Tests in `internal/agent/dialog/dialog_test.go`: a finished dialog is recognized until 5 s after its last message and at most 32 s, its close record is sent once and at once, a 2xx opens a rejected or cancelled dialog again, a new INVITE starts another dialog, 1,024 linger at most, and a full table frees them before it refuses or evicts (FR-032)
+- [X] T107 Lingering dialogs in `internal/agent/dialog/table.go` and `internal/agent/pipeline/sip.go` (FR-032, R-09)
+- [X] T108 Regenerate the 11 golden cases, compare every case with an independent decoder, and leave the review to a person
+- [X] T109 [P] Update `docs/en/overview/agent.md` and `docs/en/operations/agent-limits.md` with their Spanish versions
+- [ ] T110 Run the gates: all suites, the dialog and pipeline benchmarks without new allocations, and memory of the agent within SC-001. Measured on 2026-12-23 on a virtual machine, not on the reference hardware: all suites pass, and the cost per SIP message and the allocations did not change (967 ns against 989 ns before). Open: SC-001 and SC-005 were not met there, with or without this phase. At the reference load the agent used 5 to 7 % of a core and 30 to 31 MiB resident, of which 21 MiB are pages of the program file and under 10 MiB its own memory (it was about 22 MiB in total before specs 002 and 003 were added to the binary); in the flood it used 12 to 18 % of a core. Measure on the reference hardware and reduce the resident pages of the program file
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

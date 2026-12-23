@@ -4,6 +4,8 @@
 package pipeline
 
 import (
+	"bytes"
+	"encoding/binary"
 	"fmt"
 	"testing"
 
@@ -80,6 +82,32 @@ func BenchmarkRTCPPath(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		p.Packet(&pk) // a full batch flushes itself at batch.max_bytes
+	}
+}
+
+// BenchmarkSIPOutsideDialog measures an OPTIONS that belongs to no dialog:
+// what a SIP flood costs per message (001 SC-005).
+func BenchmarkSIPOutsideDialog(b *testing.B) {
+	p, pk, _ := warm(b)
+	msg := "OPTIONS sip:bob@example.com SIP/2.0\r\nVia: SIP/2.0/UDP 192.0.2.66:5060;branch=z9hG4bKflood\r\n" +
+		"From: <sip:probe@example.com>;tag=f1\r\nTo: <sip:bob@example.com>\r\nCall-ID: flood@example.com\r\n" +
+		"CSeq: 1 OPTIONS\r\nMax-Forwards: 70\r\nContent-Length: 0\r\n\r\n"
+	hdr := make([]byte, 42, 42+len(msg))
+	hdr[12], hdr[14], hdr[22], hdr[23] = 0x08, 0x45, 64, 17
+	binary.BigEndian.PutUint16(hdr[16:], uint16(28+len(msg)))
+	copy(hdr[26:], []byte{192, 0, 2, 66, 198, 51, 100, 20})
+	binary.BigEndian.PutUint16(hdr[34:], 5060)
+	binary.BigEndian.PutUint16(hdr[36:], 5060)
+	binary.BigEndian.PutUint16(hdr[38:], uint16(8+len(msg)))
+	pk.Data = append(hdr, msg...)
+	pk.WireLen = len(pk.Data)
+	p.Packet(&pk)
+	if !bytes.Equal(p.msg.Method, []byte("OPTIONS")) {
+		b.Fatal("the OPTIONS was not parsed")
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		p.Packet(&pk)
 	}
 }
 

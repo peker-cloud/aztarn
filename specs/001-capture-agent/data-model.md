@@ -53,9 +53,12 @@ confirmed --5 min no RTP/RTCP either direction--> closed(timeout_no_media)
 confirmed --Session-Expires + 32 s without refresh--> closed(timeout_session_timer)
 any --24 h since created_at--> closed(timeout_max_duration)
 any --table full, oldest idle--> closed(evicted)
+closed(rejected or cancel) --2xx to the INVITE while it lingers--> confirmed
 ```
 
-On `closed`, the dialog's final record (counters of all its flows, close reason) goes into the next batch and the slot returns to the free list.
+On `closed`, the dialog's final record (counters of all its flows, close reason) goes into the next batch and its flows are released.
+
+After `bye`, `cancel` or `rejected` the dialog **lingers** (FR-032): its messages are still recognized and forwarded. It ends 5 s after its last message and at most 32 s after it closed. A new INVITE with the same Call-ID and no To tag ends it at once and starts another dialog. At most 1,024 dialogs linger; the one that closed first gives way to another, and to a new dialog when the table is full. Lingering dialogs are not counted as active. After any other reason, or when it stops lingering, the slot returns to the free list.
 
 ## Expected media
 
@@ -239,6 +242,7 @@ Bound: 8 MiB of `encoded` in total; drop oldest.
 |---|---|---|---|
 | Ring per interface | 4 × 1 MiB | `capture.ring.blocks`, `capture.ring.block_bytes` | Kernel drops, `drops{reason="kernel_ring"}` |
 | Active dialogs | 5,000 | `limits.dialogs` | Evict oldest idle, else refuse |
+| Lingering dialogs | 1,024; 5 s idle, 32 s at most | fixed | The one that closed first gives way; later messages count as outside dialogs |
 | Followed flows | 20,000 | `limits.flows` | Evict oldest idle, else refuse |
 | Flow candidates | 1,024, 2 s | `limits.candidates` | Drop new, count |
 | Full-length set | 512 (128 fingerprint) | `limits.full_length` | Skip fingerprint / refuse instruction |

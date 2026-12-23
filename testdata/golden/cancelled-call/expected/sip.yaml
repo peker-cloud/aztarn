@@ -39,3 +39,19 @@ messages:
     call_id: "c4a1e0f2@example.com"
     cseq: 1 CANCEL
     bytes: 273
+  - at_us: 3030000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "487"
+    call_id: "c4a1e0f2@example.com"
+    cseq: 1 INVITE
+    bytes: 289
+  - at_us: 3040000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: ACK
+    call_id: "c4a1e0f2@example.com"
+    cseq: 1 ACK
+    bytes: 284

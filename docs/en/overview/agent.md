@@ -46,7 +46,7 @@ One goroutine owns every table, so the packet path needs no locks and allocates 
 - **SDP**: offers and answers announce the media endpoints. The agent expects media there and follows the flows it sees, including flows whose address differs from SDP (NAT).
 - **RTP**: per flow and direction, the agent measures packets, loss, jitter, sequence and SSRC changes, and silence periods, and sends cumulative snapshots.
 - **RTCP**: reports are parsed and forwarded with the flow and call they belong to.
-- **Dialogs** end with BYE, CANCEL, a final error response or a timeout, with the reason recorded.
+- **Dialogs** end with BYE, CANCEL, a final error response or a timeout, with the reason recorded. The end is reported at once. After BYE, CANCEL or an error response, the agent still recognizes the dialog until 5 s after its last message (at most 32 s), so the last ACK, 487 or 200 is forwarded with the call.
 
 ## Batches, queue and connection
 

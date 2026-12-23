@@ -6,8 +6,4 @@ dialogs:
     answered_at_us: null
     closed_at_us: 400000
     flows: 0
-non_invite:
-  - source: 192.0.2.10
-    method_or_class: ACK
-    transport: udp
-    count: 1
+non_invite: []

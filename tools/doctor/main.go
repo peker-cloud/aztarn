@@ -60,7 +60,7 @@ func Diagnose(env Env, root string) []Item {
 	var items []Item
 
 	// Go toolchain.
-	want := "go1.27.1"
+	want := "go1.27.5"
 	if b, err := env.ReadFile(filepath.Join(root, "go.mod")); err == nil {
 		if m := toolchainRe.FindSubmatch(b); m != nil {
 			want = string(m[1])

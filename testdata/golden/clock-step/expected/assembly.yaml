@@ -179,14 +179,27 @@ calls:
           offset_us: -200000
           source: measured
       - seq: 19
-        t_us: 10035000
-        node: node-a
+        t_us: 10033000
+        node: node-b
         src: 203.0.113.20:5060
         dst: 203.0.113.10:5060
         transport: udp
         message: 200 OK
         cseq: 2 BYE
         branch: z9hG4bKstep2bye1
+        merged_duplicates: 1
+        correction:
+          offset_us: -200000
+          source: measured
+      - seq: 20
+        t_us: 10036000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKstep2bye0
 corrections:
   - node: node-a
     offset_us: 0

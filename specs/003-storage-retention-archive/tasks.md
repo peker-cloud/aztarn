@@ -282,7 +282,7 @@ The profiles `storage-size`, `storage-open`, `storage-retention` and `storage-ou
 
 Suites: unit passes on Windows; on Linux one test fails and one is skipped for lack of Chromium (`TestRepositorySite`, `TestMermaidInBrowser`), and one is skipped for lack of DuckDB. Storage passes with `STRICT=1`. The three checks that failed before 003 still do: `emails` (an old commit), `golden` (cases without review) and `govulncheck` (fixed in Go 1.27.5).
 
-Not verified: reading an archived day with DuckDB (`TestIndependentReader` is skipped without the program, and so is the query in `docs/en/administration/archive.md`).
+After 003 was merged: `govulncheck` passes with Go 1.27.5, `emails` passes with the address that GitHub uses for commits made on its website, and DuckDB 2.0.1 reads the archive (`TestIndependentReader`, and the query in `docs/en/administration/archive.md` on local files).
 
 ---
 

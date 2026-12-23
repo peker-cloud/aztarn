@@ -17,6 +17,9 @@ const (
 	MaxTag         = 128
 	chunk          = 1024
 	TerminateGrace = 32 * time.Second // BYE or CANCEL without a final response
+	LingerIdle     = 5 * time.Second  // after the last message: SIP retransmits at least every 4 s
+	LingerMax      = 32 * time.Second // after the close, whatever still arrives
+	MaxLingering   = 1024
 	IdleForEvict   = 30 * time.Second
 )
 
@@ -113,6 +116,7 @@ type Dialog struct {
 	wheelNext uint32
 	inWheel   bool
 	inUse     bool
+	lingering bool // closed, but its messages are still recognized (FR-032)
 }
 
 // CallID returns the Call-ID (at most 256 bytes).
@@ -139,11 +143,22 @@ type Table struct {
 	byHash map[uint64]uint32 // hash → index+1 of the first dialog
 	active int
 
+	lingering int      // closed dialogs that still have their slot
+	fifo      []linger // by close time, at most 2 × MaxLingering; some are stale
+	fifoHead  int
+
 	wheel     [wheelSlots]uint32 // index+1 of the first dialog per slot
 	wheelBase int64              // second processed last
 
 	Evicted uint64
 	Refused uint64
+}
+
+// linger is the entry of a lingering dialog. It is stale when the dialog
+// opened again or its slot was released.
+type linger struct {
+	ref      Ref
+	closedAt int64
 }
 
 const wheelSlots = 64
@@ -153,19 +168,24 @@ func NewTable(max int, to Timeouts) *Table {
 	return &Table{Max: max, Timeouts: to, byHash: map[uint64]uint32{}}
 }
 
-// Len returns the number of active dialogs.
+// Len returns the number of active dialogs, without the lingering ones.
 func (t *Table) Len() int { return t.active }
+
+// Lingering returns the number of closed dialogs whose messages are still
+// recognized.
+func (t *Table) Lingering() int { return t.lingering }
 
 // At returns the dialog of a slot index.
 func (t *Table) At(i uint32) *Dialog { return &t.chunks[i/chunk][i%chunk] }
 
-// Get returns the dialog of a reference, or nil when the slot moved on.
+// Get returns the dialog of a reference, or nil when it closed or the slot
+// moved on.
 func (t *Table) Get(r Ref) *Dialog {
 	if int(r.Index) >= t.n {
 		return nil
 	}
 	d := t.At(r.Index)
-	if !d.inUse || d.Ref.Gen != r.Gen {
+	if !d.inUse || d.lingering || d.Ref.Gen != r.Gen {
 		return nil
 	}
 	return d
@@ -187,7 +207,8 @@ func clip(b []byte, n int) ([]byte, bool) {
 	return b, false
 }
 
-// Lookup finds the dialog of a Call-ID without allocating.
+// Lookup finds the dialog of a Call-ID without allocating. It can be a
+// lingering one: its state is Closed.
 func (t *Table) Lookup(callID []byte) *Dialog {
 	callID, _ = clip(callID, MaxCallID)
 	h := hashCallID(callID)
@@ -206,7 +227,7 @@ func (t *Table) Lookup(callID []byte) *Dialog {
 // with reason evicted and passed to onClose; when none is idle, ErrFull
 // is returned.
 func (t *Table) Create(now int64, m *sip.Message, onClose func(*Dialog)) (*Dialog, error) {
-	if t.active >= t.Max {
+	if t.active+t.lingering >= t.Max && !t.releaseOldest() {
 		if !t.evict(now, onClose) {
 			t.Refused++
 			return nil, ErrFull
@@ -225,7 +246,7 @@ func (t *Table) Create(now int64, m *sip.Message, onClose func(*Dialog)) (*Dialo
 	d := t.At(idx)
 	gen := d.Ref.Gen + 1
 	media := d.Media[:0]
-	cid, fromTag := d.callID[:0], d.fromTag[:0]
+	cid, fromTag, toTag := d.callID[:0], d.fromTag[:0], d.toTag[:0]
 	*d = Dialog{Ref: Ref{idx, gen}, inUse: true, Media: media, pending: partyNone}
 	var trunc bool
 	var c []byte
@@ -234,7 +255,7 @@ func (t *Table) Create(now int64, m *sip.Message, onClose func(*Dialog)) (*Dialo
 	d.CallIDTruncated = trunc
 	ft, _ := clip(m.FromTag, MaxTag)
 	d.fromTag = append(fromTag, ft...)
-	d.toTag = d.toTag[:0]
+	d.toTag = toTag
 	d.State = Early
 	d.CreatedAt, d.LastMessageAt = now, now
 	d.hash = hashCallID(d.callID)
@@ -250,7 +271,7 @@ func (t *Table) evict(now int64, onClose func(*Dialog)) bool {
 	var victimAt int64
 	for i := range t.n {
 		d := t.At(uint32(i))
-		if !d.inUse {
+		if !d.inUse || d.lingering {
 			continue
 		}
 		last := max(d.LastMessageAt, d.LastMediaAt)
@@ -269,15 +290,77 @@ func (t *Table) evict(now int64, onClose func(*Dialog)) bool {
 	return true
 }
 
-// Close closes a dialog with a reason, calls onClose and frees the slot.
-// The slot is reused afterwards: onClose must copy what it keeps.
+// Close closes a dialog with a reason and calls onClose. A dialog that SIP
+// ended lingers, so that its last messages are recognized; any other slot
+// is free. It is reused afterwards: onClose must copy what it keeps.
 func (t *Table) Close(d *Dialog, now int64, r CloseReason, onClose func(*Dialog)) {
-	if !d.inUse {
+	if !d.inUse || d.lingering {
 		return
 	}
 	d.State, d.CloseReason, d.ClosedAt = Closed, r, now
 	if onClose != nil {
 		onClose(d)
+	}
+	t.active--
+	t.unschedule(d)
+	if r != ReasonBye && r != ReasonCancel && r != ReasonRejected {
+		t.release(d)
+		return
+	}
+	if t.lingering >= MaxLingering {
+		t.releaseOldest()
+	}
+	d.lingering = true
+	t.lingering++
+	if len(t.fifo) >= 2*MaxLingering {
+		live := t.fifo[:0]
+		for _, e := range t.fifo[t.fifoHead:] {
+			if t.lingerer(e) != nil {
+				live = append(live, e)
+			}
+		}
+		t.fifo, t.fifoHead = live, 0
+	}
+	t.fifo = append(t.fifo, linger{d.Ref, now})
+	t.schedule(d, now)
+}
+
+// Release ends a lingering dialog before its time, for a new INVITE with
+// the same Call-ID.
+func (t *Table) Release(d *Dialog) {
+	if d.inUse && d.lingering {
+		t.release(d)
+	}
+}
+
+// lingerer returns the dialog of an entry, or nil when the entry is stale.
+func (t *Table) lingerer(e linger) *Dialog {
+	d := t.At(e.ref.Index)
+	if d.inUse && d.lingering && d.Ref.Gen == e.ref.Gen && d.ClosedAt == e.closedAt {
+		return d
+	}
+	return nil
+}
+
+// releaseOldest frees the lingering dialog that closed first.
+func (t *Table) releaseOldest() bool {
+	for t.fifoHead < len(t.fifo) {
+		e := t.fifo[t.fifoHead]
+		t.fifoHead++
+		if d := t.lingerer(e); d != nil {
+			t.release(d)
+			return true
+		}
+	}
+	t.fifo, t.fifoHead = t.fifo[:0], 0
+	return false
+}
+
+// release frees the slot of a closed dialog.
+func (t *Table) release(d *Dialog) {
+	if d.lingering {
+		d.lingering = false
+		t.lingering--
 	}
 	t.unschedule(d)
 	// Unlink from the hash chain.
@@ -299,7 +382,6 @@ func (t *Table) Close(d *Dialog, now int64, r CloseReason, onClose func(*Dialog)
 		}
 	}
 	d.inUse = false
-	t.active--
 	t.free = append(t.free, d.Ref.Index)
 }
 
@@ -308,6 +390,7 @@ func (t *Table) CloseAll(now int64, r CloseReason, onClose func(*Dialog)) {
 	for i := range t.n {
 		if d := t.At(uint32(i)); d.inUse {
 			t.Close(d, now, r, onClose)
+			t.Release(d)
 		}
 	}
 }
@@ -348,10 +431,28 @@ var (
 
 // OnMessage applies a SIP message of the dialog to the state machine and
 // reports whether the dialog closed. The SDP body is applied separately
-// with ApplySDP.
+// with ApplySDP. A lingering dialog stays closed, except for a 2xx to an
+// INVITE that was rejected or cancelled: another branch answered, or the
+// 2xx crossed the CANCEL.
 func (t *Table) OnMessage(d *Dialog, now int64, m *sip.Message, onClose func(*Dialog)) bool {
 	if now > d.LastMessageAt {
 		d.LastMessageAt = now
+	}
+	if d.lingering {
+		if m.IsRequest || m.Status < 200 || m.Status >= 300 || d.CloseReason == ReasonBye || !bytes.Equal(m.CSeqMethod, methodInvite) {
+			return false
+		}
+		d.lingering = false
+		t.lingering--
+		t.active++
+		t.unschedule(d)
+		d.State, d.AnsweredAt = Confirmed, now
+		d.CloseReason, d.ClosedAt, d.pendingReason, d.terminatingAt = ReasonNone, 0, ReasonNone, 0
+		tt, _ := clip(m.ToTag, MaxTag)
+		d.toTag = append(d.toTag[:0], tt...)
+		t.sessionTimer(d, now, m)
+		t.schedule(d, now)
+		return false
 	}
 	if m.IsRequest {
 		switch {
@@ -424,8 +525,11 @@ func (t *Table) sessionTimer(d *Dialog, now int64, m *sip.Message) {
 }
 
 // deadline returns when the dialog must next be checked, and the reason
-// it would close then.
+// it would close then. For a lingering dialog it is when its slot is free.
 func (t *Table) deadline(d *Dialog) (int64, CloseReason) {
+	if d.lingering {
+		return min(max(d.LastMessageAt, d.ClosedAt)+int64(LingerIdle), d.ClosedAt+int64(LingerMax)), d.CloseReason
+	}
 	at := d.CreatedAt + int64(t.Timeouts.MaxDuration)
 	r := ReasonTimeoutMaxDuration
 	consider := func(x int64, why CloseReason) {
@@ -464,7 +568,11 @@ func (t *Table) Tick(now int64, onClose func(*Dialog)) {
 			d.inWheel, d.wheelPrev, d.wheelNext = false, 0, 0
 			at, r := t.deadline(d)
 			if at <= now {
-				t.Close(d, now, r, onClose)
+				if d.lingering {
+					t.release(d)
+				} else {
+					t.Close(d, now, r, onClose)
+				}
 				continue
 			}
 			t.insert(d, at)
