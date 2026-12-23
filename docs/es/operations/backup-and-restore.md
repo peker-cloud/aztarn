@@ -2,7 +2,7 @@
 title: Respaldo y restauración
 section: 8
 status: complete
-source_sha256: a196b7b1b8cd017f7fcbbcf46fd6b806b6fa9e61a9627be21c1476918a4ef4f4
+source_sha256: 13587becd5b3de75806ded0e77d2756cc3e6621482cddbd83bdd0be0712a384b
 ---
 
 # Respaldo y restauración
@@ -14,7 +14,7 @@ source_sha256: a196b7b1b8cd017f7fcbbcf46fd6b806b6fa9e61a9627be21c1476918a4ef4f4
 | Contenido | Incluido |
 |---|---|
 | El archivo de configuración | Siempre |
-| El directorio de estado: autoridad interna, nodos enrolados, tokens, archivos de auditoría | Siempre. Sin él, todos los agentes tienen que enrolarse de nuevo |
+| El directorio de estado: autoridad interna, nodos enrolados, tokens, archivos de auditoría, registro de acceso | Siempre. Sin él, todos los agentes tienen que enrolarse de nuevo |
 | Datos operativos de la base | Siempre |
 | Llamadas guardadas | Con `--with-calls` |
 | Archivos de credenciales que nombra la configuración | Con `--with-secrets`; sin esa opción, el comando los lista |
@@ -36,7 +36,7 @@ Para un respaldo diario, ejecútelo desde un timer, copie el archivo a otro equi
 
 ### Cifrado
 
-Todo respaldo contiene la clave privada de la autoridad interna, y hashes de los tokens de enrolamiento. Sin cifrado, el comando muestra una advertencia con lo que hay adentro. Hay dos formas de cifrar:
+Todo respaldo contiene la clave privada de la autoridad interna, y hashes de los tokens de enrolamiento y de la API. El registro de acceso tiene las consultas de las búsquedas, con sus números. Sin cifrado, el comando muestra una advertencia con lo que hay adentro. Hay dos formas de cifrar:
 
 - **Una clave pública** (recomendado): este equipo puede hacer respaldos y no puede leerlos. Cree el par en otra máquina con `age-keygen -pq -o backup-key.txt`, conserve ahí ese archivo, y use el valor `age1pq1…` que se muestra con `--recipient`.
 - **Una frase de contraseña** en un archivo con modo 0600: `--passphrase-file /etc/aztarn/backup-passphrase`. Guarde una copia en otro lugar: sin ella nadie puede abrir el respaldo.
@@ -86,6 +86,12 @@ Lee el archivo completo, compara cada parte con el manifiesto y no cambia nada. 
 
 6. Los agentes se reconectan solos si el equipo nuevo tiene el nombre o la dirección que usan. Conservan sus certificados.
 
+7. Mire los tokens de la API que listó el comando. Un equipo nuevo no puede saber qué se revocó después del respaldo: esos tokens vuelven a ser válidos. Revóquelos:
+
+   ```bash
+   sudo aztarn collector api-token revoke ID
+   ```
+
 ## Restaurar sobre datos existentes
 
 Sin `--replace`, una restauración en un sistema que tiene datos no cambia nada y termina con 12. Con esa opción, se reemplazan el estado y todo lo guardado:
@@ -99,7 +105,8 @@ sudo systemctl start aztarn-collector
 - Pide el nombre del equipo; `--yes` es para scripts.
 - Las llamadas guardadas ahora se eliminan, también cuando el respaldo no tiene ninguna.
 - El archivo de configuración del equipo queda. Si el del respaldo es distinto, se escribe al lado como `collector.yaml.from-backup`.
-- Los archivos de auditoría que había se conservan; vea [Registro de auditoría](../security/audit-log.md#después-de-una-restauración).
+- Los archivos de auditoría y el registro de acceso que había se conservan; vea [Registro de auditoría](../security/audit-log.md#después-de-una-restauración).
+- Los tokens de la API que se revocaron aquí siguen revocados, también cuando el respaldo los tiene como válidos. Los tokens creados después del respaldo desaparecen.
 
 ## Versiones e interrupciones
 

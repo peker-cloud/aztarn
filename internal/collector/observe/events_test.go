@@ -32,7 +32,7 @@ func TestEventTypes(t *testing.T) {
 
 // Requirements: 002/FR-022
 func TestRingKeepsLast1000(t *testing.T) {
-	clk := clock.NewFake(time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC))
+	clk := clock.NewFake(time.Date(2026, 12, 22, 10, 0, 0, 0, time.FixedZone("", -3*3600)))
 	l := NewEventLog(nil, clk, nil)
 	if len(l.Recent(10)) != 0 {
 		t.Fatal("not empty")
@@ -43,6 +43,9 @@ func TestRingKeepsLast1000(t *testing.T) {
 	got := l.Recent(0)
 	if len(got) != RingSize || got[0].Value != RingSize+49 || got[RingSize-1].Value != 50 {
 		t.Errorf("len %d, newest %v, oldest %v", len(got), got[0].Value, got[len(got)-1].Value)
+	}
+	if at := got[0].At; at.Location() != time.UTC || at.Hour() != 13 {
+		t.Errorf("at %v, want it in UTC", at)
 	}
 	if r := l.Recent(3); len(r) != 3 || r[2].Value != RingSize+47 {
 		t.Errorf("recent 3: %+v", r)

@@ -158,6 +158,13 @@ func answer[T any](r *rig, a asked) (out T) {
 	if w.Code/100 != 2 {
 		r.t.Fatalf("%s: %d %s", a.path, w.Code, w.Body)
 	}
+	method := a.method
+	if method == "" {
+		method = http.MethodGet
+	}
+	if err := parsed(r.t).Check(method, a.path, w.Code, w.Body.Bytes()); err != nil {
+		r.t.Error(err)
+	}
 	d := json.NewDecoder(strings.NewReader(w.Body.String()))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&out); err != nil {

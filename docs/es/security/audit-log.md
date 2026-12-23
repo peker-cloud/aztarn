@@ -2,7 +2,7 @@
 title: Registro de auditoría
 section: 9
 status: complete
-source_sha256: 41fbe89a0cabb39e67918c64c4dca98b22f61ea581be011ba6e95dfb7deaa80b
+source_sha256: ab8e210dbf1c682ba9471431ff6cf01a0af328b521dae76549ac347f70df6d92
 ---
 
 # Registro de auditoría
@@ -58,3 +58,5 @@ Si mueve solo los archivos más antiguos, la verificación informa que falta un 
 ## Después de una restauración
 
 Una restauración trae los archivos de auditoría del respaldo y continúa su cadena con un registro `storage_restore`. Con `--replace`, los archivos que había en el equipo quedan al lado como `audit-replaced-TIME`, y también terminan con un registro de la restauración.
+
+El registro de acceso de la API, que dice quién buscó y leyó llamadas, se conserva de la misma forma como `access-replaced-TIME`. Nada borra estos directorios: elimínelos cuando sus propias reglas lo permitan, porque el registro de acceso contiene números.

@@ -37,10 +37,10 @@ type Node struct {
 	Auth                 nodes.Auth        `json:"auth"`
 	SourceName           *string           `json:"source_name"` // of a HEP source
 	Connection           nodes.Connection  `json:"connection"`
-	ProtocolVersion      *uint32           `json:"protocol_version"`
+	ProtocolVersion      *uint32           `json:"protocol_version"` // of the session of an agent
 	LastDataAt           *time.Time        `json:"last_data_at"`
 	Clock                *Correction       `json:"clock"`
-	Drops                map[string]uint64 `json:"drops"`
+	Drops                map[string]uint64 `json:"drops"` // packets and records that the node dropped, by reason
 	CertificateExpiresAt *time.Time        `json:"certificate_expires_at"`
 	RevokedAt            *time.Time        `json:"revoked_at"`
 }
@@ -54,9 +54,9 @@ type EnrollmentRequest struct {
 
 // EnrollmentToken is its answer. The token is shown this once.
 type EnrollmentToken struct {
-	Token     string    `json:"token"`
-	TokenID   string    `json:"token_id"`
-	Node      *string   `json:"node"`
+	Token     string    `json:"token"`    // for `aztarn agent enroll`; shown this once
+	TokenID   string    `json:"token_id"` // names the token in the audit
+	Node      *string   `json:"node"`     // the only name that can use it; null when any can
 	Address   string    `json:"address"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
@@ -86,7 +86,7 @@ func nodeEndpoints(o *Options) []endpoint {
 		},
 		{
 			method: http.MethodPost, path: "/enrollment-tokens", doc: "Creates a token with which one agent can enroll. It leaves an audit record.",
-			rule: manage, body: EnrollmentRequest{}, answer: EnrollmentToken{},
+			rule: manage, body: EnrollmentRequest{}, answer: EnrollmentToken{}, status: http.StatusCreated,
 			serve: func(c *call) error {
 				var r EnrollmentRequest
 				if err := c.body(&r); err != nil {

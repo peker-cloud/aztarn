@@ -32,7 +32,7 @@ func collectorEndpoints(o *Options) []endpoint {
 		},
 		{
 			method: http.MethodGet, path: "/collector/events", doc: "The latest events of the collector, the newest first.", rule: rule, answer: Events{},
-			params: []param{{name: "limit", doc: "How many, 1 to 1,000. 100 by default."}},
+			params: []param{{name: "limit", doc: "How many, 1 to 1,000. 100 by default.", kind: "integer"}},
 			serve: func(c *call) error {
 				n, err := c.number("limit", 100, 1, observe.RingSize)
 				if err != nil {

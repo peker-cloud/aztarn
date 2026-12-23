@@ -19,12 +19,17 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/i18n"
+	"github.com/peker-cloud/aztarn/internal/testkit/openapi"
 )
 
 // asker asks a running collector with a new token.
 func asker(t *testing.T, rt *Runtime) func(method, path string, status int, into any) {
 	t.Helper()
 	_, token, err := rt.APITokens.Create(access.NewToken{Name: "test", Permissions: access.Permissions, By: state.Actor{User: "root"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := openapi.Parse(api.Document())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,6 +48,9 @@ func asker(t *testing.T, rt *Runtime) func(method, path string, status int, into
 		b, err := io.ReadAll(resp.Body)
 		if err != nil || resp.StatusCode != status {
 			t.Fatalf("%s: %v %d, want %d\n%s", path, err, resp.StatusCode, status, b)
+		}
+		if err := document.Check(method, path, status, b); err != nil {
+			t.Error(err)
 		}
 		if err := json.Unmarshal(b, into); err != nil {
 			t.Fatalf("%s: %v\n%s", path, err, b)
@@ -63,8 +71,12 @@ func TestAPIOfARunningCollector(t *testing.T) {
 		return len(found.Calls) == 1
 	})
 	var call api.CallDetail
-	ask("GET", "/calls/"+found.Calls[0].CallUUID, 200, &call)
-	if call.State != "stored" || len(call.Messages) == 0 || call.Messages[0].Observations[0].Raw == nil {
+	// It is in the write queue until the batch that has it is complete.
+	eventually(t, "the call is stored", func() bool {
+		ask("GET", "/calls/"+found.Calls[0].CallUUID, 200, &call)
+		return call.State == "stored"
+	})
+	if len(call.Messages) == 0 || call.Messages[0].Observations[0].Raw == nil {
 		t.Errorf("%+v", call)
 	}
 	var st Status

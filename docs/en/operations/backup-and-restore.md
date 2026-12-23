@@ -13,7 +13,7 @@ status: complete
 | Content | Included |
 |---|---|
 | The configuration file | Always |
-| The state directory: internal authority, enrolled nodes, tokens, audit files | Always. Without it every agent has to enroll again |
+| The state directory: internal authority, enrolled nodes, tokens, audit files, access record | Always. Without it every agent has to enroll again |
 | Operational data in the database | Always |
 | Stored calls | With `--with-calls` |
 | Credential files that the configuration names | With `--with-secrets`; without it, the command lists them |
@@ -35,7 +35,7 @@ For a daily backup, run it from a timer, copy the file to another host, and dele
 
 ### Encryption
 
-Every backup holds the private key of the internal authority, and hashes of the enrollment tokens. Without encryption the command prints a warning with what is inside. There are two ways to encrypt:
+Every backup holds the private key of the internal authority, and hashes of the enrollment and API tokens. The access record has the queries of the searches, with their numbers. Without encryption the command prints a warning with what is inside. There are two ways to encrypt:
 
 - **A public key** (recommended): this host can make backups and cannot read them. Create the pair on another machine with `age-keygen -pq -o backup-key.txt`, keep that file there, and use the printed `age1pq1…` value with `--recipient`.
 - **A passphrase** in a file with mode 0600: `--passphrase-file /etc/aztarn/backup-passphrase`. Keep a copy elsewhere: without it nobody can open the backup.
@@ -85,6 +85,12 @@ It reads the whole file, compares every part with the manifest and changes nothi
 
 6. Agents reconnect by themselves if the new host has the name or address that they use. They keep their certificates.
 
+7. Look at the API tokens that the command listed. A new host cannot know what was revoked after the backup: those tokens are valid again. Revoke them:
+
+   ```bash
+   sudo aztarn collector api-token revoke ID
+   ```
+
 ## Restore over existing data
 
 Without `--replace`, a restore into a system that holds data changes nothing and exits with 12. With it, the state and everything stored are replaced:
@@ -98,7 +104,8 @@ sudo systemctl start aztarn-collector
 - It asks for the name of the host; `--yes` is for scripts.
 - Call data that is stored now is removed, also when the backup has none.
 - The configuration file of the host stays. If the one of the backup differs, it is written beside it as `collector.yaml.from-backup`.
-- The audit files that were there are kept; see [Audit log](../security/audit-log.md#after-a-restore).
+- The audit files and the access record that were there are kept; see [Audit log](../security/audit-log.md#after-a-restore).
+- API tokens that were revoked here stay revoked, also when the backup has them as valid. Tokens created after the backup are gone.
 
 ## Versions and interruptions
 

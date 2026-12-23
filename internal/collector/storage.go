@@ -186,7 +186,7 @@ func (rt *Runtime) storageStatus(sinkReady bool) *StorageStatus {
 		}
 	}
 	if j, err := rt.store.LastJobs(ctx); err == nil && j != nil {
-		s.LastMaintenance = &MaintenanceDone{At: j.At, Result: storage.JobOK}
+		s.LastMaintenance = &MaintenanceDone{At: j.At.UTC(), Result: storage.JobOK}
 		if j.Failed > 0 {
 			s.LastMaintenance.Result = storage.JobFailed
 		}

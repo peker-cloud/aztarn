@@ -32,35 +32,35 @@ import (
 
 // Call is the row of a call. What is not known is null.
 type Call struct {
-	CallUUID        string            `json:"call_uuid"`
-	CallID          string            `json:"call_id"`
-	Partial         bool              `json:"partial"` // seen from the middle on
-	CloseReason     *string           `json:"close_reason"`
-	FirstAt         time.Time         `json:"first_at"`
-	AnsweredAt      *time.Time        `json:"answered_at"`
-	EndedAt         *time.Time        `json:"ended_at"`
-	Caller          *string           `json:"caller"`
-	Callee          *string           `json:"callee"`
+	CallUUID        string            `json:"call_uuid"`    // identifies the call in Aztarn
+	CallID          string            `json:"call_id"`      // Call-ID of its first dialog
+	Partial         bool              `json:"partial"`      // seen from the middle on
+	CloseReason     *string           `json:"close_reason"` // `bye`, `cancel`, `failure_response`, `no_media`, `session_timer`, `max_duration`, `unanswered`, `evicted` or `collector_shutdown`; null while it goes on
+	FirstAt         time.Time         `json:"first_at"`     // first message
+	AnsweredAt      *time.Time        `json:"answered_at"`  // first 2xx to the INVITE
+	EndedAt         *time.Time        `json:"ended_at"`     // last message or packet; null while it goes on
+	Caller          *string           `json:"caller"`       // user part of the From header
+	Callee          *string           `json:"callee"`       // user part of the To header
 	FromURI         *string           `json:"from_uri"`
 	ToURI           *string           `json:"to_uri"`
-	Src             *string           `json:"src"`
-	Dst             *string           `json:"dst"`
-	NodeIDs         []string          `json:"node_ids"`
-	Outcome         *string           `json:"outcome"`
-	FinalStatus     *int              `json:"final_status"`
-	ReleasedBy      *string           `json:"released_by"`
-	ReleaseStatus   *int              `json:"release_status"`
-	ReleaseReason   *string           `json:"release_reason"`
-	Q850Cause       *int              `json:"q850_cause"`
-	SRDMS           *int64            `json:"srd_ms"`
-	DurationMS      *int64            `json:"duration_ms"`
-	UserAgents      []string          `json:"user_agents"`
-	Codecs          []string          `json:"codecs"`
+	Src             *string           `json:"src"`            // first sender, as address:port
+	Dst             *string           `json:"dst"`            // last receiver, as address:port
+	NodeIDs         []string          `json:"node_ids"`       // every node that observed it
+	Outcome         *string           `json:"outcome"`        // `answered`, or the final status
+	FinalStatus     *int              `json:"final_status"`   // final response to the INVITE
+	ReleasedBy      *string           `json:"released_by"`    // `caller`, `callee` or `network`
+	ReleaseStatus   *int              `json:"release_status"` // the final status, from 300 on
+	ReleaseReason   *string           `json:"release_reason"` // Reason header, as captured
+	Q850Cause       *int              `json:"q850_cause"`     // Q.850 cause in the Reason header
+	SRDMS           *int64            `json:"srd_ms"`         // milliseconds from the INVITE to 180, 183 or 200
+	DurationMS      *int64            `json:"duration_ms"`    // milliseconds from the answer to the end
+	UserAgents      []string          `json:"user_agents"`    // at most 8
+	Codecs          []string          `json:"codecs"`         // the negotiated ones
 	RTPFromCaller   *RTPTotals        `json:"rtp_from_caller"`
 	RTPFromCallee   *RTPTotals        `json:"rtp_from_callee"`
-	Messages        int               `json:"messages"`
+	Messages        int               `json:"messages"` // how many messages, retransmissions included
 	Retransmissions int               `json:"retransmissions"`
-	Flows           int               `json:"flows"`
+	Flows           int               `json:"flows"`    // how many media flows
 	Overflow        map[string]uint64 `json:"overflow"` // messages beyond the limits of a call, by method
 }
 
@@ -69,34 +69,34 @@ type Call struct {
 type RTPTotals struct {
 	Packets     uint64   `json:"packets"`
 	Bytes       uint64   `json:"bytes"`
-	Lost        uint64   `json:"lost"`
-	LossPercent *float64 `json:"loss_percent"`
+	Lost        uint64   `json:"lost"`         // expected packets that did not arrive
+	LossPercent *float64 `json:"loss_percent"` // of the expected packets
 	JitterMS    *float64 `json:"jitter_ms"`
 }
 
 // FoundCall is a call of a search.
 type FoundCall struct {
 	Call
-	Detail     string `json:"detail"` // stored or expired
-	Rehydrated bool   `json:"rehydrated"`
+	Detail     string `json:"detail"`     // `stored`, or `expired` when only this row is left
+	Rehydrated bool   `json:"rehydrated"` // brought back from the archive
 }
 
 // Range is the absolute range of an answer.
 type Range struct {
-	From    time.Time `json:"from"`
-	To      time.Time `json:"to"`
-	Default bool      `json:"default"` // the request had none
+	From    time.Time `json:"from"`    // included
+	To      time.Time `json:"to"`      // not included
+	Default bool      `json:"default"` // whether the request had none
 }
 
 // PageInfo says what a page covers.
 type PageInfo struct {
 	Range        Range      `json:"range"`
-	Partial      bool       `json:"partial"`
-	Reason       *string    `json:"reason"` // of a partial page: timeout or day_dropped
-	CompleteFrom time.Time  `json:"complete_from"`
-	OldestStored *time.Time `json:"oldest_stored"` // when the range starts before it
-	NotMeasured  []string   `json:"not_measured"`
-	Next         *string    `json:"next"`
+	Partial      bool       `json:"partial"`       // the search ended before it covered the range
+	Reason       *string    `json:"reason"`        // of a partial page: `timeout` or `day_dropped`
+	CompleteFrom time.Time  `json:"complete_from"` // every match from here on was returned
+	OldestStored *time.Time `json:"oldest_stored"` // start of the oldest stored day, when the range starts before it
+	NotMeasured  []string   `json:"not_measured"`  // fields of the query that this version does not measure
+	Next         *string    `json:"next"`          // cursor of the next page; null after the last one
 	TookMS       int64      `json:"took_ms"`
 }
 
@@ -114,14 +114,14 @@ type CallDetail struct {
 
 // CallHead is a CallDetail without its messages.
 type CallHead struct {
-	State         string            `json:"state"` // live, closing or stored
+	State         string            `json:"state"` // `live`, `closing` (waiting to be stored) or `stored`
 	Call          Call              `json:"call"`
-	DetailState   string            `json:"detail_state"`
-	Archived      bool              `json:"archived"`
-	Rehydrated    bool              `json:"rehydrated"`
-	OrderConflict bool              `json:"order_conflict"`
-	Overflow      map[string]uint64 `json:"overflow"`
-	RawWithheld   *string           `json:"raw_withheld"` // permission or request
+	DetailState   string            `json:"detail_state"`   // `found`, `detail_expired`, `detail_unreadable` or `detail_too_large`
+	Archived      bool              `json:"archived"`       // its day is in the archive
+	Rehydrated    bool              `json:"rehydrated"`     // brought back from the archive
+	OrderConflict bool              `json:"order_conflict"` // the corrected times contradict the order that SIP requires
+	Overflow      map[string]uint64 `json:"overflow"`       // messages beyond the limits of a call, by method
+	RawWithheld   *string           `json:"raw_withheld"`   // why there is no captured text: `permission` or `request`
 	Corrections   []Correction      `json:"corrections"`
 	Flows         []Flow            `json:"flows"`
 	RTCP          []RTCP            `json:"rtcp"`
@@ -129,11 +129,11 @@ type CallHead struct {
 
 // Message is a SIP message, once for every node that captured it.
 type Message struct {
-	Seq            int           `json:"seq"` // position in the answer, from 1
-	Method         *string       `json:"method"`
-	Status         *int          `json:"status"`
-	CSeq           uint32        `json:"cseq"`
-	CSeqMethod     string        `json:"cseq_method"`
+	Seq            int           `json:"seq"`         // position in the answer, from 1
+	Method         *string       `json:"method"`      // of a request
+	Status         *int          `json:"status"`      // of an answer
+	CSeq           uint32        `json:"cseq"`        // number of the CSeq header
+	CSeqMethod     string        `json:"cseq_method"` // method of the CSeq header
 	Retransmission bool          `json:"retransmission"`
 	Late           bool          `json:"late"` // it arrived after the call was stored
 	Observations   []Observation `json:"observations"`
@@ -144,35 +144,35 @@ type Observation struct {
 	Node        string    `json:"node"`
 	CapturedAt  time.Time `json:"captured_at"`  // by the clock of the node
 	CorrectedAt time.Time `json:"corrected_at"` // by that of the collector
-	Src         *string   `json:"src"`
-	Dst         *string   `json:"dst"`
-	Transport   *string   `json:"transport"`
-	Raw         *string   `json:"raw"`
-	RawEncoding *string   `json:"raw_encoding"` // utf8 or base64
+	Src         *string   `json:"src"`          // address:port
+	Dst         *string   `json:"dst"`          // address:port
+	Transport   *string   `json:"transport"`    // `udp`, `tcp` or `ws`
+	Raw         *string   `json:"raw"`          // the message as captured
+	RawEncoding *string   `json:"raw_encoding"` // `utf8` or `base64`
 }
 
 // Correction is the clock correction of a node.
 type Correction struct {
 	Node             string  `json:"node"`
-	OffsetNS         int64   `json:"offset_ns"` // clock of the node minus that of the collector
-	Source           *string `json:"source"`    // measured, estimated or none
-	Confidence       float64 `json:"confidence"`
-	EstimatedAgainst *string `json:"estimated_against"`
+	OffsetNS         int64   `json:"offset_ns"`         // clock of the node minus that of the collector
+	Source           *string `json:"source"`            // `measured`, `estimated` or `none`
+	Confidence       float64 `json:"confidence"`        // from 0 to 1
+	EstimatedAgainst *string `json:"estimated_against"` // node with which it was estimated
 }
 
 // Flow is a media flow as one node measured it.
 type Flow struct {
 	Node               string           `json:"node"`
-	Src                *string          `json:"src"`
-	Dst                *string          `json:"dst"`
-	Direction          *string          `json:"direction"`
-	SDPOrigin          *string          `json:"sdp_origin"`
-	AddressMismatch    *AddressMismatch `json:"address_mismatch"`
-	MediaIndex         uint32           `json:"media_index"`
+	Src                *string          `json:"src"`              // address:port
+	Dst                *string          `json:"dst"`              // address:port
+	Direction          *string          `json:"direction"`        // `offerer_to_answerer` or `answerer_to_offerer`
+	SDPOrigin          *string          `json:"sdp_origin"`       // the SDP that announced it: `offer`, `answer`, `reinvite`, `update` or `candidate_promoted`
+	AddressMismatch    *AddressMismatch `json:"address_mismatch"` // when the media used another address than announced
+	MediaIndex         uint32           `json:"media_index"`      // position of its media line in the SDP, from 0
 	SSRC               uint32           `json:"ssrc"`
 	PayloadType        uint32           `json:"payload_type"`
-	PayloadTypeChanges uint32           `json:"payload_type_changes"`
-	ClockRate          *uint32          `json:"clock_rate"`
+	PayloadTypeChanges uint32           `json:"payload_type_changes"` // how many times the payload type changed
+	ClockRate          *uint32          `json:"clock_rate"`           // in Hz
 	FirstAt            *time.Time       `json:"first_at"`
 	LastAt             *time.Time       `json:"last_at"`
 	Packets            uint64           `json:"packets"`
@@ -181,9 +181,9 @@ type Flow struct {
 	Lost               uint64           `json:"lost"`
 	Duplicates         uint64           `json:"duplicates"`
 	OutOfOrder         uint64           `json:"out_of_order"`
-	MaxBurstLoss       uint64           `json:"max_burst_loss"`
-	JitterMS           *float64         `json:"jitter_ms"`
-	Silences           uint64           `json:"silences"`
+	MaxBurstLoss       uint64           `json:"max_burst_loss"` // the most packets lost in a row
+	JitterMS           *float64         `json:"jitter_ms"`      // as RFC 3550 defines it
+	Silences           uint64           `json:"silences"`       // periods without packets
 	SilenceTotalMS     float64          `json:"silence_total_ms"`
 	SilenceLongestMS   float64          `json:"silence_longest_ms"`
 	SSRCs              []SSRC           `json:"ssrcs"`
@@ -209,7 +209,7 @@ type RTCP struct {
 	At        *time.Time   `json:"at"`
 	Src       *string      `json:"src"`
 	Dst       *string      `json:"dst"`
-	Encrypted bool         `json:"encrypted"`
+	Encrypted bool         `json:"encrypted"` // SRTCP: only its header can be read
 	Packets   []RTCPPacket `json:"packets"`
 }
 
@@ -232,10 +232,10 @@ type RTCPSender struct {
 // RTCPReport is a report block.
 type RTCPReport struct {
 	SSRC           uint32 `json:"ssrc"`
-	FractionLost   uint32 `json:"fraction_lost"`
+	FractionLost   uint32 `json:"fraction_lost"` // in 256ths
 	CumulativeLost int32  `json:"cumulative_lost"`
 	HighestSeq     uint32 `json:"highest_seq"`
-	Jitter         uint32 `json:"jitter"`
+	Jitter         uint32 `json:"jitter"` // in timestamp units
 	LastSR         uint32 `json:"last_sr"`
 	DelayLastSR    uint32 `json:"delay_since_last_sr"`
 }
@@ -265,12 +265,12 @@ var rangeParams = []param{
 
 func searchParams(more ...param) []param {
 	return append(append([]param{{name: "q", doc: "The query, in the search language."}}, rangeParams...), append([]param{
-		{name: "limit", doc: "Rows per page, 1 to 500. 100 by default."},
+		{name: "limit", doc: "Rows per page, 1 to 500. 100 by default.", kind: "integer"},
 		{name: "cursor", doc: "The value of next of the page before, with the same query and range."},
 	}, more...)...)
 }
 
-var rawParam = []param{{name: "raw", doc: "false leaves the captured text out, and with it the access record. true by default."}}
+var rawParam = []param{{name: "raw", doc: "false leaves the captured text out, and with it the access record. true by default.", kind: "boolean"}}
 
 func callEndpoints(o *Options) []endpoint {
 	view := access.Rule{Permission: access.ViewCalls}

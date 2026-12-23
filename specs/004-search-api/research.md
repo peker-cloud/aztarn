@@ -162,9 +162,10 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 
 ## R-17. OpenAPI (FR-011, SC-004)
 
-- **Decision**: Generated from the endpoint table and the Go types, committed as `internal/api/openapi.json`, embedded and served. `make check` fails when it differs. Version 3.0.3, which client generators support best. The reference page is generated from it (`docgen:api`, already foreseen in `docs/map.yaml`).
-- Integration tests check every real answer against its schema with a small checker of our own.
-- **Compatibility** (FR-029): a test compares the document with the one of the last release and refuses removed or changed fields.
+- **Decision**: Generated from the endpoint table (`api.Describe`), the Go types and their comments, committed as `internal/api/openapi.json`, embedded and served. The generator is `tools/docgen/gen/api.go`, not a part of the binary, because it reads the source. A field comment is therefore a public description. `make check` fails when the document differs. Version 3.0.3, which client generators support best. The reference page is generated from it (`docgen:api`, already foreseen in `docs/map.yaml`).
+- Tests check every real answer against its schema with a small checker of our own (`internal/testkit/openapi`). An answer field that the document does not name is an error there.
+- **Known values** of a text are in its description and not an `enum`: a later version can add some, and generated clients refuse what an `enum` does not list.
+- **Compatibility** (FR-029): a test compares the document with `internal/api/testdata/openapi-baseline.json`, the one of the last release, and refuses removed or changed fields, a value that can newly be null or absent, and a parameter or body field that is newly required. Texts may change. The baseline is replaced by the new document in the commit of a release, never to make the test pass. Until the first release it is the document of 004.
 - **Rejected**: A handwritten document with a test (the test would need the same table); a framework (dependencies for what 200 lines do).
 
 ## R-18. Tokens (FR-034 to FR-037)
@@ -175,7 +176,7 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **The ID in `revoke`** can be the whole token by mistake. The audit then has no target, so that no secret reaches it.
 - **Revocation** is immediate, because the running collector applies it and holds the list in memory. Streams and jobs of the token end through the same call; a sweep every second covers expiry.
 - **Last use** is kept in memory and written every 5 minutes to a file of its own, so that reading never rewrites the file with the hashes. After a crash it can be 5 minutes old.
-- **A restore over an installation** (`--replace`) reads its token file first and marks as revoked every restored token that was revoked there.
+- **A restore over an installation** (`--replace`) reads its token file first and marks as revoked every restored token that was revoked there. Revocations of tokens that the backup does not have are kept too, because a later restore of another backup could bring those back. The joined file replaces the previous one before anything else of the state directory changes. A token file that cannot be read stops the restore while nothing has changed.
 - **A restore on a new server** cannot know what was revoked since the backup: those tokens are valid again. `aztarn restore` names how many valid API tokens came back and how to revoke them; the page on backups repeats it.
 
 ## R-19. One access decision (FR-026, FR-035)
@@ -202,7 +203,8 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **A clock that goes back** does not open a file of an earlier day: the order of the files is that of the chain.
 - The record is written before the answer. It is forced to disk once per second and not per record: a synchronous write per search costs more than the search. A power failure can lose the last second; a crash of the collector loses nothing. Administrative actions keep their immediate write.
 - **Which reads**: also `GET /live/calls`, which is a search, and the matches of a deep search, which contain raw SIP. Each first page is one record.
-- **A restore over an installation** sets the access record aside under another name, as 003 does with the audit. Without this it would be deleted with the rest of the state directory.
+- **A restore over an installation** sets the access record aside as `access-replaced-TIME`, as 003 does with the audit. Without this it would be deleted with the rest of the state directory. Later restores and backups keep it; the retention does not apply to it.
+- **A backup** reads each file up to the last whole record at its size when the state directory was listed, and leaves out a file that the retention deleted in between. It does not wait for a pause, because every search writes.
 - **Access failures**: the first of an address in a minute is recorded, the others are counted and written as one record when the minute ends. At most 10,000 addresses at a time, the rest under one entry. IPv6 addresses count by their block of 64 bits, because one host can use all of them. A stop of the collector writes what was counted.
 - **Rejected**: The audit files (they refuse when full, and many searches would block revoking a node); the call database (its reader cannot write, FR-033).
 

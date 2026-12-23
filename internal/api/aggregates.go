@@ -24,26 +24,26 @@ type Aggregates struct {
 // AggregatesHead is Aggregates without its points.
 type AggregatesHead struct {
 	Range Range    `json:"range"`
-	Step  string   `json:"step"`
-	By    []string `json:"by"`
+	Step  string   `json:"step"` // `1m`, `5m`, `15m`, `1h` or `1d`
+	By    []string `json:"by"`   // as in the request
 	// Groups are the largest ones, by the names in by. Without by there is
 	// one, which is everything.
 	Groups []map[string]string `json:"groups"`
 	Other  bool                `json:"other"` // points with the group null add the groups that are not listed
-	// CountedBy: first_node counts a call once, under the node that observed
-	// it first; every_node counts a message under each node that did.
+	// CountedBy: `first_node` counts a call once, under the node that observed
+	// it first; `every_node` counts a message under each node that did.
 	CountedBy    string     `json:"counted_by"`
 	Partial      bool       `json:"partial"`
-	Reason       *string    `json:"reason"` // of a partial answer: timeout or day_dropped
-	CompleteFrom time.Time  `json:"complete_from"`
-	OldestStored *time.Time `json:"oldest_stored"` // when the range starts before it
+	Reason       *string    `json:"reason"`        // of a partial answer: `timeout` or `day_dropped`
+	CompleteFrom time.Time  `json:"complete_from"` // before it, a missing point is unknown and not zero
+	OldestStored *time.Time `json:"oldest_stored"` // start of the oldest stored day, when the range starts before it
 	TookMS       int64      `json:"took_ms"`
 }
 
 // Point is a count of a group in a time step.
 type Point struct {
-	At    time.Time `json:"at"`
-	Group *int      `json:"group"` // position in groups, from 0
+	At    time.Time `json:"at"`    // start of the time step
+	Group *int      `json:"group"` // position in groups, from 0; null for the groups that are not listed
 	Count uint64    `json:"count"`
 }
 

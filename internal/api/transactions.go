@@ -16,17 +16,17 @@ import (
 
 // Transaction is a request outside calls with its answers.
 type Transaction struct {
-	TransactionUUID string     `json:"transaction_uuid"`
+	TransactionUUID string     `json:"transaction_uuid"` // identifies it in Aztarn
 	Method          string     `json:"method"`
 	StartAt         time.Time  `json:"start_at"`
-	EndAt           *time.Time `json:"end_at"` // null without a final answer
-	Node            string     `json:"node"`
+	EndAt           *time.Time `json:"end_at"` // null without a final response
+	Node            string     `json:"node"`   // the node that observed it
 	FinalStatus     *int       `json:"final_status"`
 	FromURI         *string    `json:"from_uri"`
 	ToURI           *string    `json:"to_uri"`
-	Src             *string    `json:"src"`
-	Dst             *string    `json:"dst"`
-	Messages        int        `json:"messages"`
+	Src             *string    `json:"src"`      // address:port of the requester
+	Dst             *string    `json:"dst"`      // address:port
+	Messages        int        `json:"messages"` // how many messages
 }
 
 // Transactions is the answer of GET /transactions.
@@ -38,14 +38,14 @@ type Transactions struct {
 // TransactionDetail is the answer of GET /transactions/{uuid}.
 type TransactionDetail struct {
 	TransactionHead
-	Messages []Message `json:"messages"`
+	Messages []Message `json:"messages"` // in causal order
 }
 
 // TransactionHead is a TransactionDetail without its messages.
 type TransactionHead struct {
 	Transaction Transaction  `json:"transaction"`
-	DetailState string       `json:"detail_state"`
-	RawWithheld *string      `json:"raw_withheld"` // permission or request
+	DetailState string       `json:"detail_state"` // `found`, `detail_expired`, `detail_unreadable` or `detail_too_large`
+	RawWithheld *string      `json:"raw_withheld"` // why there is no captured text: `permission` or `request`
 	Corrections []Correction `json:"corrections"`
 }
 

@@ -57,3 +57,5 @@ Moving only the oldest files is reported as a missing file by the verification.
 ## After a restore
 
 A restore brings back the audit files of the backup and continues their chain with a `storage_restore` record. With `--replace`, the files that were on the host are kept beside them as `audit-replaced-TIME`, and also end with a record of the restore.
+
+The access record of the API, which tells who searched and read calls, is kept in the same way as `access-replaced-TIME`. Nothing deletes these directories: remove them when your own rules allow it, because the access record holds numbers.

@@ -4,6 +4,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"runtime/debug"
 	"slices"
@@ -21,6 +22,17 @@ func table(o *Options) []endpoint {
 			method: http.MethodGet, path: "/version", doc: "The version of the collector and where its source code is.",
 			rule: access.Rule{Public: true}, answer: Version{},
 			serve: func(c *call) error { return c.answer(http.StatusOK, version(o.SourceURL)) },
+		},
+		{
+			method: http.MethodGet, path: "/openapi.json", doc: "This document, which describes the API.",
+			rule: access.Rule{Public: true}, answer: json.RawMessage{},
+			serve: func(c *call) error {
+				w, err := c.begin(http.StatusOK)
+				if err == nil {
+					_, err = w.Write(document)
+				}
+				return err
+			},
 		},
 		{
 			method: http.MethodGet, path: "/fields", doc: "The fields of the search language.",
@@ -45,7 +57,7 @@ type Fields struct {
 // Field is an entry of the catalog of fields.
 type Field struct {
 	query.Field
-	Unit        *string `json:"unit"`
+	Unit        *string `json:"unit"` // of a number without one
 	Description string  `json:"description"`
 }
 
@@ -53,7 +65,7 @@ type Field struct {
 // of the source code.
 type Version struct {
 	Version   string  `json:"version"`
-	Commit    *string `json:"commit"`
+	Commit    *string `json:"commit"` // of the source code that was built
 	License   string  `json:"license"`
 	SourceURL string  `json:"source_url"`
 }

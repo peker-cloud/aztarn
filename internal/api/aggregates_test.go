@@ -31,6 +31,11 @@ func testAggregates(t *testing.T, open opener) {
 	if a = answer[Aggregates](r, asked{path: "/aggregates/calls?outcome=none", token: "all"}); len(a.Points) != 0 || a.Partial {
 		t.Errorf("nothing counted: %+v", a)
 	}
+	// The steps follow the zone of the request; answer() refuses times that
+	// are not in UTC.
+	if a = answer[Aggregates](r, asked{path: "/aggregates/calls?last=7d&step=1d&tz=America/Argentina/Buenos_Aires", token: "all"}); len(a.Points) == 0 || a.Points[0].At.Hour() != 3 {
+		t.Errorf("days of a zone: %+v", a)
+	}
 	for _, q := range []string{"?by=method", "?by=node&by=node", "?by=node&by=source&by=outcome", "?step=2m", "?step=60m", "?last=7d&step=1m", "?by=", "?method=OPTIONS"} {
 		r.failed(r.do(asked{path: "/aggregates/calls" + q, token: "all"}), 400, errcode.APIRequestInvalid)
 	}

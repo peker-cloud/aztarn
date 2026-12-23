@@ -6,19 +6,30 @@ package backup
 import (
 	"archive/tar"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
+	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/klauspost/compress/zstd"
 
+	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
+	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/observe"
+	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/storage/contracttest"
 )
@@ -433,4 +444,227 @@ func TestBackupAndRestoreAreJobs(t *testing.T) {
 			t.Errorf("jobs %q and %q", f, r)
 		}
 	})
+}
+
+// tokens opens the API tokens of a host.
+func (h *host) tokens(t *testing.T) *access.Tokens {
+	t.Helper()
+	st, err := state.Open(filepath.Join(h.dir, "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, err := access.OpenTokens(st, func() int { return 200 }, clock.Real(), metrics.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tok
+}
+
+func (h *host) token(t *testing.T, name string) (id, text string) {
+	t.Helper()
+	tok, text, err := h.tokens(t).Create(access.NewToken{Name: name}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tok.ID, text
+}
+
+// search leaves an access record.
+func (h *host) search(t *testing.T, query string) {
+	t.Helper()
+	l, err := accesslog.Open(accesslog.Options{
+		StateDir: filepath.Join(h.dir, "state"), Retention: func() time.Duration { return 24 * time.Hour }, MaxBytes: func() int64 { return 1 << 30 },
+		Clock: clock.Real(), Metrics: metrics.New(), Event: func(observe.Event) {},
+	})
+	if err == nil {
+		err = l.Write(accesslog.Record{Action: accesslog.Search, Object: &accesslog.Object{Query: &query}, Result: accesslog.OK})
+		ended, cancel := context.WithCancel(t.Context())
+		cancel()
+		l.Run(ended) // closes the file
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// under returns the content of every file below a directory.
+func under(t *testing.T, dir string) string {
+	t.Helper()
+	var b strings.Builder
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		c, err := os.ReadFile(p)
+		b.Write(c)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}
+
+func verified(t *testing.T, h *host) {
+	t.Helper()
+	if v := accesslog.Verify(filepath.Join(h.dir, "state")); !v.Verified || v.Records == 0 {
+		t.Errorf("chain of the access record: %+v", v)
+	}
+}
+
+// Requirements: 004/FR-030, 004/FR-033, 004/FR-036
+func TestRestoreTokensAndAccessRecord(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e engine) {
+		h, other := newHost(t, e), newHost(t, e)
+		h.fill(t, 1)
+		lost, lostText := h.token(t, "lost")
+		_, keptText := h.token(t, "kept")
+		h.search(t, "to:5551000")
+		b, _ := h.backup(t, nil)
+		if _, _, err := h.tokens(t).Revoke(lost, state.Actor{User: "operator"}, nil); err != nil {
+			t.Fatal(err)
+		}
+		h.search(t, "to:5552000")
+
+		res, err := h.restore(t, b, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.TokensValid) != 1 || res.TokensValid[0].Name != "kept" || len(res.TokensRevoked) != 1 || res.TokensRevoked[0].ID != lost {
+			t.Errorf("valid %+v, revoked %+v", res.TokensValid, res.TokensRevoked)
+		}
+		if _, ok := h.tokens(t).Authenticate(lostText); ok {
+			t.Error("the restore brought a revoked token back")
+		}
+		if _, ok := h.tokens(t).Authenticate(keptText); !ok {
+			t.Error("the other token is not valid")
+		}
+		if now := under(t, filepath.Join(h.dir, "state", accesslog.Dir)); !strings.Contains(now, "to:5551000") || strings.Contains(now, "to:5552000") {
+			t.Errorf("access record: %s", now)
+		}
+		if old := under(t, res.AccessKept); !strings.HasPrefix(filepath.Base(res.AccessKept), "access-replaced-") || !strings.Contains(old, "to:5552000") {
+			t.Errorf("%s: %s", res.AccessKept, old)
+		}
+		verified(t, h)
+		h.search(t, "to:5553000") // the chain goes on
+		verified(t, h)
+
+		// Once more at once: what was set aside before stays, also in backups.
+		again, err := h.restore(t, b, true)
+		if err != nil || again.AccessKept == res.AccessKept || again.AuditKept == res.AuditKept {
+			t.Fatalf("%+v %v", again, err)
+		}
+		if !strings.Contains(under(t, res.AccessKept), "to:5552000") || !strings.Contains(under(t, again.AccessKept), "to:5553000") {
+			t.Error("a record that was set aside is gone")
+		}
+		if _, ok := h.tokens(t).Authenticate(lostText); ok {
+			t.Error("the second restore brought a revoked token back")
+		}
+		b2, _ := h.backup(t, nil)
+		a, err := Verify(t.Context(), bytes.NewReader(b2), nil)
+		if err != nil || len(hashes(a, "state/access-replaced-")) != 4 { // each opening began a file
+			t.Errorf("%v %v", hashes(a, "state/access-replaced-"), err)
+		}
+
+		// A new server cannot know of the revocation: the caller is told.
+		res, err = other.restore(t, b, false)
+		if err != nil || len(res.TokensValid) != 2 || len(res.TokensRevoked) != 0 || res.AccessKept != "" {
+			t.Errorf("on a new server: %+v %v", res, err)
+		}
+		verified(t, other)
+	})
+}
+
+// Requirements: 004/FR-030
+func TestAsideNeverReplaces(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	at := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	for _, want := range []string{"access-replaced-20261223-120000", "access-replaced-20261223-120000-2", "access-replaced-20261223-120000-3"} {
+		if err := os.Mkdir(filepath.Join(dir, accesslog.Dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := aside(dir, accesslog.Dir, keptAccess, at); err != nil || got != filepath.Join(dir, want) || !fileExists(got) {
+			t.Errorf("%s, want %s: %v", got, want, err)
+		}
+	}
+}
+
+// Without the revocations that this host knows, nothing is restored.
+//
+// Requirements: 004/FR-036
+func TestRestoreNeedsTheRevocations(t *testing.T) {
+	t.Parallel()
+	h := newHost(t, engines["sqlite"])
+	h.fill(t, 1)
+	h.token(t, "one")
+	b, _ := h.backup(t, nil)
+	h.put(t, "state/api-tokens.json", "[")
+	before := h.tree(t)
+	if _, err := h.restore(t, b, true); err == nil || !strings.Contains(err.Error(), "api-tokens.json") {
+		t.Errorf("restored: %v", err)
+	}
+	if after := h.tree(t); !maps.Equal(before, after) {
+		t.Error("the target changed")
+	}
+}
+
+// Every search adds to the access record, and the oldest files go away: a
+// backup in the meantime has whole records and does not wait for a pause.
+//
+// Requirements: 004/FR-030
+func TestBackupWhileTheAccessRecordGrows(t *testing.T) {
+	t.Parallel()
+	h := newHost(t, engines["sqlite"])
+	h.fill(t, 1)
+	h.search(t, "to:5551000")
+	state := filepath.Join(h.dir, "state")
+	list, err := readState(t.Context(), &h.Options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(list, func(f stateFile) bool { return isAccess(f.name) })
+	if i < 0 || list[i].data != nil {
+		t.Fatalf("list %+v", list)
+	}
+	path := filepath.Join(state, filepath.FromSlash(list[i].name))
+	whole := under(t, path)
+	for name, c := range map[string]struct{ add, want string }{
+		"a record that is being written": {`{"at":"2026`, whole},
+		"another record":                 {"{}\n", whole},
+	} {
+		if err := os.WriteFile(path, []byte(whole+c.add), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		f := list[i]
+		if !strings.HasSuffix(c.add, "\n") {
+			f.size += int64(len(c.add))
+		}
+		r, n, err := wholeRecords(path, f.size)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := io.ReadAll(r)
+		if err = errors.Join(err, r.Close()); err != nil || string(got) != c.want || n != int64(len(c.want)) {
+			t.Errorf("%s: %d bytes %q %v", name, n, got, err)
+		}
+	}
+	long := strings.Repeat("x", 200<<10)
+	h.put(t, "state/access/long", "{}\n"+long)
+	if r, n, err := wholeRecords(filepath.Join(state, "access", "long"), 3+200<<10); err != nil || n != 3 || r.Close() != nil {
+		t.Errorf("after a long line: %d %v", n, err)
+	}
+	h.put(t, "state/access/none", long)
+	if r, n, err := wholeRecords(filepath.Join(state, "access", "none"), 200<<10); err != nil || n != 0 || r.Close() != nil {
+		t.Errorf("without a whole record: %d %v", n, err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := wholeRecords(path, 10); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a file that the retention deleted: %v", err)
+	}
+	if !sameState(list, slices.Delete(slices.Clone(list), i, i+1)) {
+		t.Error("a deleted access file counts as a change")
+	}
 }

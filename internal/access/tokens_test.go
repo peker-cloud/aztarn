@@ -413,3 +413,65 @@ func TestTokenFiles(t *testing.T) {
 		}
 	}
 }
+
+// Requirements: 004/FR-036
+func TestMergeRestored(t *testing.T) {
+	here := newTokens(t)
+	file := func() []byte {
+		b, err := os.ReadFile(filepath.Join(here.dir, state.FileAPITokens))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	first, text := here.make(NewToken{Name: "first"})
+	second, _ := here.make(NewToken{Name: "second"})
+	backup := file()
+	here.clk.Advance(time.Hour)
+	third, _ := here.make(NewToken{Name: "third"})
+	here.make(NewToken{Name: "fourth"})
+	here.revoke(first.ID)
+	here.revoke(third.ID)
+	now := file()
+
+	names := func(l []Token) (out []string) {
+		for _, x := range l {
+			out = append(out, x.Name)
+		}
+		return out
+	}
+	m, err := MergeRestored(now, backup, here.clk.Now())
+	if err != nil || !slices.Equal(names(m.Valid), []string{"second"}) || !slices.Equal(names(m.StillRevoked), []string{"first"}) {
+		t.Fatalf("valid %v, still revoked %v: %v", names(m.Valid), names(m.StillRevoked), err)
+	}
+	here.clk.Advance(time.Hour)
+	if err := os.WriteFile(filepath.Join(here.dir, state.FileAPITokens), m.File, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	here.reopen()
+	// The third one was created after the backup: only its revocation is kept.
+	if l := here.List(true); !slices.Equal(names(l), []string{"first", "second", "third"}) || l[0].Revoked == nil || !l[0].Revoked.At.Equal(t0.Add(time.Hour)) || l[0].Revoked.Actor != "root" || l[2].Revoked == nil {
+		t.Errorf("records %+v", l)
+	}
+	if _, ok := here.Authenticate(text); ok {
+		t.Error("a revoked token is valid after the restore")
+	}
+	// A second restore, of a backup without tokens, forgets nothing.
+	if m, err := MergeRestored(m.File, nil, here.clk.Now()); err != nil || len(m.Valid)+len(m.StillRevoked) != 0 || !strings.Contains(string(m.File), first.ID) || strings.Contains(string(m.File), second.ID) {
+		t.Errorf("without tokens in the backup: %+v %v", m, err)
+	}
+	if m, err := MergeRestored(nil, backup, here.clk.Now()); err != nil || !slices.Equal(names(m.Valid), []string{"first", "second"}) || len(m.StillRevoked) != 0 {
+		t.Errorf("on a new server: %+v %v", m, err)
+	}
+	if m, err := MergeRestored(nil, nil, here.clk.Now()); err != nil || m.File != nil {
+		t.Errorf("without tokens: %+v %v", m, err)
+	}
+	if m, err := MergeRestored(nil, backup, here.clk.Now().Add(DefaultTokenTTL)); err != nil || len(m.Valid) != 0 {
+		t.Errorf("expired ones: %+v %v", m, err)
+	}
+	for _, x := range [][2]string{{"{", string(backup)}, {string(now), "[null]"}} {
+		if _, err := MergeRestored([]byte(x[0]), []byte(x[1]), here.clk.Now()); err == nil || !strings.Contains(err.Error(), state.FileAPITokens) {
+			t.Errorf("%.20q: %v", x, err)
+		}
+	}
+}

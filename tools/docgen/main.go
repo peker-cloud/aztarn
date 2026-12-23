@@ -3,7 +3,7 @@
 
 // Command docgen regenerates the reference pages under docs/{en,es}
 // (`make docs-gen`, spec 012 FR-011, R-13): configuration, metrics, error
-// codes and glossary. The API reference is added with feature 004.
+// codes, glossary, and the API reference with its OpenAPI document.
 package main
 
 import (

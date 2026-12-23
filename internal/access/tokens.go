@@ -164,22 +164,12 @@ func OpenTokens(st state.State, max func() int, clk clock.Clock, reg *metrics.Re
 		return nil, err
 	}
 	if err == nil {
-		if err := json.Unmarshal(b, &t.all); err != nil {
-			return nil, fmt.Errorf("%s: %w", state.FileAPITokens, err)
+		if t.all, err = parseTokens(b); err != nil {
+			return nil, err
 		}
 	}
-	seen := map[string]bool{}
-	for i, r := range t.all {
-		if r == nil {
-			return nil, fmt.Errorf("%s: record %d is empty", state.FileAPITokens, i+1)
-		}
-		if err := r.check(); err != nil {
-			return nil, fmt.Errorf("%s: record %d: %w", state.FileAPITokens, i+1, err)
-		}
-		if seen[r.ID] {
-			return nil, fmt.Errorf("%s: record %d: the ID is repeated", state.FileAPITokens, i+1)
-		}
-		seen[r.ID], r.ended = true, r.State(clk.Now()) != TokenValid
+	for _, r := range t.all {
+		r.ended = r.State(clk.Now()) != TokenValid
 	}
 	// The times of use only inform: without the file they are unknown.
 	use := map[string]time.Time{}
@@ -192,6 +182,86 @@ func OpenTokens(st state.State, max func() int, clk clock.Clock, reg *metrics.Re
 	}
 	t.count()
 	return t, nil
+}
+
+// parseTokens reads the content of the token file.
+func parseTokens(b []byte) (all []*Token, err error) {
+	if err := json.Unmarshal(b, &all); err != nil {
+		return nil, fmt.Errorf("%s: %w", state.FileAPITokens, err)
+	}
+	seen := map[string]bool{}
+	for i, r := range all {
+		if r == nil {
+			return nil, fmt.Errorf("%s: record %d is empty", state.FileAPITokens, i+1)
+		}
+		if err := r.check(); err != nil {
+			return nil, fmt.Errorf("%s: record %d: %w", state.FileAPITokens, i+1, err)
+		}
+		if seen[r.ID] {
+			return nil, fmt.Errorf("%s: record %d: the ID is repeated", state.FileAPITokens, i+1)
+		}
+		seen[r.ID] = true
+	}
+	return all, nil
+}
+
+func formatTokens(all []*Token) ([]byte, error) {
+	b, err := json.MarshalIndent(all, "", "  ")
+	return append(b, '\n'), err
+}
+
+// Restored is the token file after a restore.
+type Restored struct {
+	File         []byte  // nil when there are no records
+	Valid        []Token // of the backup, which can be used from now on
+	StillRevoked []Token // valid in the backup and revoked here since
+}
+
+// MergeRestored joins the token file of a backup with the one of the
+// installation that it replaces; nil is a file that does not exist. What was
+// revoked here stays revoked, also what the backup does not know: a later
+// restore of another one could bring it back otherwise (research R-18).
+func MergeRestored(here, backup []byte, now time.Time) (*Restored, error) {
+	var known, all []*Token
+	var err error
+	if here != nil {
+		if known, err = parseTokens(here); err != nil {
+			return nil, fmt.Errorf("of this host: %w", err)
+		}
+	}
+	if backup != nil {
+		if all, err = parseTokens(backup); err != nil {
+			return nil, fmt.Errorf("of the backup: %w", err)
+		}
+	}
+	r := &Restored{}
+	for _, k := range known {
+		if k.Revoked == nil {
+			continue
+		}
+		i := slices.IndexFunc(all, func(t *Token) bool { return t.ID == k.ID })
+		if i < 0 {
+			all = append(all, k)
+			continue
+		}
+		if all[i].State(now) == TokenValid {
+			r.StillRevoked = append(r.StillRevoked, k.copy())
+		}
+		if all[i].Revoked == nil {
+			all[i].Revoked = k.Revoked
+		}
+	}
+	all = keep(all, now, MaxTokenRecords)
+	slices.SortStableFunc(all, func(a, b *Token) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	for _, t := range all {
+		if t.State(now) == TokenValid {
+			r.Valid = append(r.Valid, t.copy())
+		}
+	}
+	if len(all) > 0 {
+		r.File, err = formatTokens(all)
+	}
+	return r, err
 }
 
 // Kinds of what a token leaves running.
@@ -337,9 +407,9 @@ func end(fns []ending, id string, why TokenState) map[string]int {
 
 // save writes the records and uses them from then on.
 func (t *Tokens) save(all []*Token) error {
-	b, err := json.MarshalIndent(all, "", "  ")
+	b, err := formatTokens(all)
 	if err == nil {
-		err = t.st.WriteSecret(state.FileAPITokens, append(b, '\n'))
+		err = t.st.WriteSecret(state.FileAPITokens, b)
 	}
 	if err != nil {
 		return err

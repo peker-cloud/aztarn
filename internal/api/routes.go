@@ -33,6 +33,7 @@ type endpoint struct {
 	params []param // of the query; every other one is refused
 	body   any     // zero value of its type; nil when it takes none
 	answer any     // zero value of its type
+	status int     // of an answer that is not an error; 200 when 0
 	// records are the actions that it writes to the access record. Others
 	// are refused.
 	records []accesslog.Action
@@ -43,7 +44,8 @@ type endpoint struct {
 type param struct {
 	name string
 	doc  string
-	many bool // may be repeated; the others are refused twice
+	many bool   // may be repeated; the others are refused twice
+	kind string // of its value in the document; string when empty
 }
 
 // routes finds the endpoint of a request.

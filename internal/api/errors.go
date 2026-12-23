@@ -22,17 +22,17 @@ type Error struct {
 
 // ErrorBody says what happened.
 type ErrorBody struct {
-	Code      string        `json:"code"`
-	Message   string        `json:"message"` // in English
-	RequestID string        `json:"request_id"`
+	Code      string        `json:"code"`       // AZ code; the error reference explains it
+	Message   string        `json:"message"`    // in English
+	RequestID string        `json:"request_id"` // also in X-Request-Id and in the log
 	Details   *ErrorDetails `json:"details,omitempty"`
 }
 
 // ErrorDetails point at the part of a query that is not valid.
 type ErrorDetails struct {
-	Position int      `json:"position"`
-	Length   int      `json:"length"`
-	Accepted []string `json:"accepted,omitempty"`
+	Position int      `json:"position"`           // characters before it
+	Length   int      `json:"length"`             // in characters
+	Accepted []string `json:"accepted,omitempty"` // what would be valid there
 }
 
 // statuses of the codes; every other error is one of the server.

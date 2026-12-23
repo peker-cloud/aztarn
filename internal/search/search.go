@@ -357,7 +357,7 @@ func (w *walk) begin() (from time.Time, gap bool) {
 }
 
 // move sets the position to t: every match from there on was returned.
-func (w *walk) move(t time.Time) { w.pos.Upper, w.pos.After = t, nil }
+func (w *walk) move(t time.Time) { w.pos.Upper, w.pos.After = t.UTC(), nil }
 
 // run searches step by step until the page is full, the range ends or the
 // time is over.

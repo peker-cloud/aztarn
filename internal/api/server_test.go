@@ -94,7 +94,8 @@ func limitedTo(t *testing.T, names ...string) access.Scope {
 
 func newRig(t *testing.T, extra ...endpoint) *rig {
 	t.Helper()
-	r := &rig{t: t, clk: clock.NewFake(t0), reg: metrics.New(), log: &bytes.Buffer{}, cfg: config.Defaults().API, who: map[string]*access.Identity{
+	// The clock of a server is seldom in UTC, and every answer is.
+	r := &rig{t: t, clk: clock.NewFake(t0.In(time.FixedZone("", -3*3600))), reg: metrics.New(), log: &bytes.Buffer{}, cfg: config.Defaults().API, who: map[string]*access.Identity{
 		"all":   {Kind: access.KindToken, ID: "all", Name: "everything", Permissions: access.Permissions, Scope: access.Everything()},
 		"other": {Kind: access.KindToken, ID: "other", Permissions: access.Permissions, Scope: access.Everything()},
 		"calls": {Kind: access.KindToken, ID: "calls", Permissions: []access.Permission{access.ViewCalls}, Scope: limitedTo(t, "edge-a")},
@@ -188,6 +189,9 @@ func (r *rig) do(a asked) *httptest.ResponseRecorder {
 func (r *rig) failed(w *httptest.ResponseRecorder, status int, code errcode.Code) ErrorBody {
 	r.t.Helper()
 	var e Error
+	if err := parsed(r.t).Check(http.MethodGet, "/not/documented", w.Code, w.Body.Bytes()); err != nil {
+		r.t.Error(err)
+	}
 	d := json.NewDecoder(w.Body)
 	d.DisallowUnknownFields()
 	if err := d.Decode(&e); err != nil || w.Code != status || e.Error.Code != code.ID() || e.Error.Message == "" || len(e.Error.RequestID) != 26 || e.Error.RequestID != w.Header().Get("X-Request-Id") {
