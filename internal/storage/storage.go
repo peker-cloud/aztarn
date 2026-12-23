@@ -47,6 +47,8 @@ type Writer interface {
 // Reader reads stored calls. Every read ends within storage.read_timeout.
 type Reader interface {
 	Searcher
+	Summer
+	TransactionReader
 	// ReadCall reads one row, its detail block and its late additions. A
 	// call that is not stored, or that s does not allow, is a result with
 	// StateNotFound, not an error.

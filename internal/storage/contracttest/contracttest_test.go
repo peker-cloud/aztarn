@@ -234,6 +234,60 @@ func (r *reference) ReadAggregates(ctx context.Context, q storage.AggregateRange
 	return p, nil
 }
 
+// dropped runs the function of AfterDays once.
+func (r *reference) dropped() error {
+	if fn := r.chosen; fn != nil {
+		r.chosen = nil
+		fn()
+		return storage.ErrDayDropped
+	}
+	return nil
+}
+
+func (r *reference) SumAggregates(ctx context.Context, q storage.SumStep) ([]storage.Sum, error) {
+	if err := cmp.Or(q.Validate(), r.wait(ctx), r.dropped()); err != nil {
+		return nil, err
+	}
+	return ExpectedSums(slices.Collect(maps.Values(r.rows)), q), nil
+}
+
+func (r *reference) LargestGroups(_ context.Context, q storage.SumStep, limit int) ([][]string, error) {
+	return ExpectedGroups(slices.Collect(maps.Values(r.rows)), q, limit), nil
+}
+
+func (r *reference) Transactions(_ context.Context, q storage.SearchStep) (*storage.TransactionResult, error) {
+	if err := cmp.Or(q.ValidateTransactions(), r.dropped()); err != nil {
+		return nil, err
+	}
+	var recs []*writeq.NonInviteTx
+	for _, rec := range r.recs {
+		if t, ok := rec.(*writeq.NonInviteTx); ok {
+			recs = append(recs, t)
+		}
+	}
+	found, more := ExpectedTransactions(recs, q)
+	out := &storage.TransactionResult{More: more}
+	for _, t := range found {
+		c := *t
+		c.Detail, c.DetailDictID = nil, 0
+		out.Rows = append(out.Rows, c)
+	}
+	return out, nil
+}
+
+func (r *reference) ReadTransaction(_ context.Context, id writeq.UUID, s access.Scope) (*storage.StoredTransaction, error) {
+	out := &storage.StoredTransaction{State: storage.StateNotFound}
+	t, _ := r.recs["tx:"+id.String()].(*writeq.NonInviteTx)
+	if t == nil || !s.AllowsNode(t.Node) {
+		return out, nil
+	}
+	c, block := *t, t.Detail
+	if c.Detail, c.DetailDictID = nil, 0; len(block) > calldetail.MaxBlock {
+		block = nil
+	}
+	return out, out.Decode(&c, t.DetailDictID, block)
+}
+
 func (r *reference) Days(context.Context) ([]storage.Day, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

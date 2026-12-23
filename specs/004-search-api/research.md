@@ -110,6 +110,10 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 ## R-11. Counts per minute (FR-005, FR-021)
 
 - **Decision**: A new read, `SumAggregates`, groups in the database by time step and by the stored dimensions. It goes from newest to oldest by day like a search and can be partial. At most 1,500 time steps and 100 groups; the calls of further groups are added into one marked `other`. Too many steps is refused with the shortest step that fits.
+- **Steps** are counted from the start of each day in the time zone of the request, so a day of 23 or 25 hours has fewer or more steps, and the last one of a day can be shorter. The range is widened to whole minutes, because a minute cannot be divided.
+- **Reads** start with at most a day of steps, double while they are fast, and are cut when they reach their part of the time. What was added is valid, and `complete_from` tells how far it goes. When nothing could be added the answer is AZ-1309.
+- **Groups** are chosen first, as the 100 largest of the whole range. When that takes too long, they are those of its newest part. Choosing them again in each read would mix different groups in one answer.
+- Counts wait for a turn and end in the same time as searches (`search.*`).
 - **One call, one node**: 002 counts a call once, under the node that observed it first. A filter by node, and a token limited to nodes, therefore count fewer calls than a search with the same nodes finds. The answer says `counted_by: first_node`, and the guide explains it. Counting per observing node would add the same call several times to every total.
 - **Rejected**: Adding pages of rows in Go (a month has millions of rows).
 
@@ -150,6 +154,10 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **Decision**: `net/http` with its own listener, `127.0.0.1:9063` by default, apart from health and metrics. JSON is written as a stream.
 - One table declares each endpoint: method, path, permission, whether a token with nodes may use it, rate class, limits, request and answer types, and whether it leaves an access record. Router, access check, metrics, OpenAPI document and authorization tests are derived from it. Nothing else can register a path.
 - **Answers**: `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'`, no CORS headers.
+- An endpoint that does not declare who may use it stops the start of the API, and an action that it does not declare cannot be recorded.
+- **An answer that began** and cannot be finished is cut at the connection, so that no client takes it for a whole one.
+- **Compression** with the fastest level, from 1,400 bytes: less fits in one packet. The writers are used again, because each takes more than 1 MB.
+- What the HTTP layer refuses before there is a request (a header over its size, a line that is not HTTP) has its own short text and not the structure of our errors.
 - **Raw SIP** is a JSON string when it is valid UTF-8, and base64 otherwise; a field says which.
 
 ## R-17. OpenAPI (FR-011, SC-004)
@@ -180,9 +188,11 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 ## R-20. Network exposure and rate limits (FR-012, FR-027)
 
 - **Decision**: A listener that is not on the local host needs `api.tls.cert_file` and `key_file`, or `api.trusted_proxies`. With only proxies declared, connections from any other address are closed, and the proxy must state that its client used HTTPS.
-- The certificate is looked at every minute and on `SIGHUP`. A pair that does not load leaves the previous one in use and raises AZ-1311. TLS 1.2 or newer.
-- The client address is the last one in `X-Forwarded-For` that is not a declared proxy.
-- **Rates**: 20 requests per second and token with bursts of 60, and 100 per address. Failed authentications: 10 per minute and address. A token is checked before the limit of failures applies, which costs one hash, so failures from a shared address do not lock out valid tokens. The limit of the token is checked before that of the address, and a request that it refuses does not count for the address.
+- The certificate is looked at every minute and on `SIGHUP`. A pair that does not load leaves the previous one in use and raises AZ-1311. The two files are not replaced at the same moment, so the event waits for the next look, a minute later, except on `SIGHUP`. At the start such a pair is an error. TLS 1.2 or newer.
+- **Whether the API encrypts** is decided when it starts. A reload that removes the certificate keeps the previous one until a restart. A listener without a certificate accepts only the declared proxies, or only this host when none is declared, whatever a reload brings.
+- AZ-1312 is raised once at 14 days and once after the end, for each certificate.
+- The client address is the last one in `X-Forwarded-For` that is not a declared proxy. The last value of `X-Forwarded-Proto` must be `https`; otherwise the request is refused with AZ-1310.
+- **Rates**: 20 requests per second and token with bursts of 60, and 100 per address. Failed authentications: 10 per minute and address. A token is checked before the limit of failures applies, which costs one hash, and failures do not count for the rate of the address, so failures from a shared address do not lock out valid tokens. The limit of the token is checked before that of the address, and a request that it refuses does not count for the address.
 
 ## R-21. Access record (FR-030)
 
@@ -213,4 +223,4 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 ## R-24. Traffic outside calls and `method` (FR-001, FR-010)
 
 - **Decision**: A stored call has no method of its own: its messages do. The catalog therefore says **where** each field works: stored calls, live calls, transactions outside calls, deep search. `method:` works for transactions, and in a deep search limits the message. In a normal search it is refused with that explanation, as `header:` is.
-- Transactions are listed with the same language and steps, over their own columns.
+- Transactions are listed with the same language, steps and cursors, over their own columns. 003 keeps from when to when the calls of a day start, but not for transactions, and a late one can be stored under another day. Their search therefore goes by the stored days and skips only what was dropped.

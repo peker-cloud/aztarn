@@ -85,6 +85,8 @@ func Run(t *testing.T, f Factory) {
 		{"Search_5_HiddenCalls", searchHidden},
 		{"Search_6_DroppedDay", searchDropped},
 		{"Search_InvalidSteps", searchInvalid},
+		{"Search_Sums", sums},
+		{"Search_Transactions", transactions},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			b := f(t)

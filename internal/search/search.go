@@ -54,6 +54,8 @@ const (
 // Storage is what a search reads.
 type Storage interface {
 	storage.Searcher
+	storage.Summer
+	storage.TransactionReader
 	Days(ctx context.Context) ([]storage.Day, error)
 }
 
@@ -70,7 +72,9 @@ type Request struct {
 
 // Page is one page of a search (data-model.md Search page).
 type Page struct {
-	Calls        []storage.CallRow // newest first by start and UUID
+	// Calls or Transactions, newest first by start and UUID.
+	Calls        []storage.CallRow
+	Transactions []storage.TransactionRow
 	Range        query.Range
 	DefaultRange bool   // the request had none
 	Partial      bool   // it ended before the page was full and the range searched
@@ -112,10 +116,19 @@ func New(o Options) *Searcher {
 // complete. A mistake of the request is a *query.Error or an
 // *errcode.Error.
 func (s *Searcher) Calls(ctx context.Context, r Request) (*Page, error) {
+	return s.search(ctx, r, query.Calls)
+}
+
+// Transactions is Calls over the traffic outside calls.
+func (s *Searcher) Transactions(ctx context.Context, r Request) (*Page, error) {
+	return s.search(ctx, r, query.Transactions)
+}
+
+func (s *Searcher) search(ctx context.Context, r Request, place query.Place) (*Page, error) {
 	start := s.o.Clock.Now()
 	kind := "scan"
 	page, err := func() (*Page, error) {
-		w, err := s.prepare(&r, start)
+		w, err := s.prepare(&r, place, start)
 		if err != nil {
 			return nil, err
 		}
@@ -131,9 +144,23 @@ func (s *Searcher) Calls(ctx context.Context, r Request) (*Page, error) {
 		return w.run(ctx, start.Add(timeout))
 	}()
 	took := s.o.Clock.Now().Sub(start)
+	result, err := s.count(ctx, err, err == nil && page.Partial)
+	if result != resultRefused {
+		s.o.Metrics.Histogram("collector_search_seconds", kind).Observe(took.Seconds())
+	}
+	if err != nil {
+		return nil, err
+	}
+	page.Took = took
+	return page, nil
+}
+
+// count counts a search that ended, and returns its result. The error of a
+// requester that left is that of its context.
+func (s *Searcher) count(ctx context.Context, err error, partial bool) (string, error) {
 	result := resultOK
 	switch {
-	case err == nil && page.Partial:
+	case partial:
 		result = resultPartial
 	case err == nil:
 	case ctx.Err() != nil:
@@ -144,14 +171,7 @@ func (s *Searcher) Calls(ctx context.Context, r Request) (*Page, error) {
 		result = resultError
 	}
 	s.o.Metrics.Counter("collector_search_total", result).Inc()
-	if result != resultRefused {
-		s.o.Metrics.Histogram("collector_search_seconds", kind).Observe(took.Seconds())
-	}
-	if err != nil {
-		return nil, err
-	}
-	page.Took = took
-	return page, nil
+	return result, err
 }
 
 // refused tells whether an error is an answer to the request, and not a
@@ -182,18 +202,21 @@ type walk struct {
 	noRange bool
 
 	calls   []storage.CallRow
+	txs     []storage.TransactionRow
 	covered bool // a step of this page ended
 	cut     bool // a step of this page reached its limit
 	floor   time.Time
 	oldest  *time.Time
-	// spans is where stored calls start or, for a scope of some nodes, the
-	// stored days: when the calls of other nodes start must not show in where
-	// a page ends, nor in whether another one follows.
+	// byDay: spans are the stored days and not where stored calls start. It
+	// is so for a scope of some nodes: when the calls of other nodes start must not show in where
+	// a page ends, nor in whether another one follows. The times of
+	// transactions are not kept by day.
+	byDay bool
 	spans []query.Range
 }
 
-func (s *Searcher) prepare(r *Request, now time.Time) (*walk, error) {
-	q, err := query.Parse(r.Query, query.Calls)
+func (s *Searcher) prepare(r *Request, place query.Place, now time.Time) (*walk, error) {
+	q, err := query.Parse(r.Query, place)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +227,7 @@ func (s *Searcher) prepare(r *Request, now time.Time) (*walk, error) {
 		return nil, errcode.New(errcode.APIRequestInvalid, fmt.Sprintf("limit is not 1–%d", MaxLimit))
 	}
 	w := &walk{
-		s: s, query: q, scope: r.Identity.Scope, limit: r.Limit, indexed: q.Indexed(), noRange: r.Range == query.RangeText{Zone: r.Range.Zone},
+		s: s, byDay: !r.Identity.Scope.All() || place == query.Transactions, query: q, scope: r.Identity.Scope, limit: r.Limit, indexed: q.Indexed(), noRange: r.Range == query.RangeText{Zone: r.Range.Zone},
 		req: &request{endpoint: r.Endpoint, identity: identityOf(r.Identity), query: q.String(), rng: r.Range},
 	}
 	if r.Cursor != "" {
@@ -238,15 +261,19 @@ func (w *walk) look(ctx context.Context) error {
 		return err
 	}
 	w.spans, w.oldest, w.floor = nil, nil, w.pos.Range.To
+	stored := storage.TypeCall
+	if w.query.Place == query.Transactions {
+		stored = storage.TypeNonInviteTx
+	}
 	for _, d := range days {
-		if d.Type != storage.TypeCall || d.State == storage.DayDropped {
+		if d.Type != stored || d.State == storage.DayDropped {
 			continue
 		}
 		// Also of a day without calls, which another scope could have.
 		if at := d.Day.Time(); w.oldest == nil || at.Before(*w.oldest) {
 			w.oldest = &at
 		}
-		if !w.scope.All() {
+		if w.byDay {
 			w.spans = append(w.spans, query.Range{From: d.Day.Time(), To: d.Day.Add(1).Time()})
 			continue
 		}
@@ -262,7 +289,7 @@ func (w *walk) look(ctx context.Context) error {
 	if w.oldest != nil && !w.pos.Range.From.Before(*w.oldest) {
 		w.oldest = nil
 	}
-	if w.floor.Before(w.pos.Range.From) || !w.scope.All() {
+	if w.floor.Before(w.pos.Range.From) || w.byDay {
 		w.floor = w.pos.Range.From
 	}
 	return nil
@@ -270,7 +297,7 @@ func (w *walk) look(ctx context.Context) error {
 
 // skip moves the position over the time in which no stored call starts.
 func (w *walk) skip() {
-	if !w.scope.All() {
+	if w.byDay {
 		return
 	}
 	to := w.floor
@@ -290,7 +317,7 @@ func (w *walk) skip() {
 func (w *walk) begin() (from time.Time, gap bool) {
 	from = w.pos.Upper.Add(-w.pos.Step)
 	low := w.floor
-	if !w.scope.All() {
+	if w.byDay {
 		gap = true
 		for _, s := range w.spans {
 			switch {
@@ -345,8 +372,8 @@ func (w *walk) run(ctx context.Context, deadline time.Time) (*Page, error) {
 		}
 		steps++
 		began := clk.Now()
-		found, err := w.s.o.Storage.Search(ctx, storage.SearchStep{
-			Query: w.query, Scope: w.scope, From: from, To: w.pos.Upper, Before: w.pos.After, Limit: w.limit - len(w.calls), Timeout: limit,
+		more, err := w.step(ctx, storage.SearchStep{
+			Query: w.query, Scope: w.scope, From: from, To: w.pos.Upper, Before: w.pos.After, Limit: w.limit - w.found(), Timeout: limit,
 		})
 		switch {
 		case errors.Is(err, storage.ErrTimeout) && w.covered && limit < share:
@@ -369,21 +396,49 @@ func (w *walk) run(ctx context.Context, deadline time.Time) (*Page, error) {
 			return w.stopped(ctx, err, ReasonTimeout)
 		}
 		w.covered = true
-		w.calls = append(w.calls, found.Rows...)
 		if !gap {
 			w.adapt(length, clk.Now().Sub(began))
 		}
-		if found.More {
-			last := &w.calls[len(w.calls)-1]
-			w.move(last.FirstAt.Add(time.Microsecond))
-			w.pos.After = &storage.Cursor{Start: last.FirstAt, UUID: last.UUID}
+		if more {
+			last := w.last()
+			w.move(last.Start.Add(time.Microsecond))
+			w.pos.After = last
 			return w.page("", true), nil
 		}
 		w.move(from)
-		if len(w.calls) == w.limit && from.After(w.floor) {
+		if w.found() == w.limit && from.After(w.floor) {
 			return w.page("", true), nil
 		}
 	}
+}
+
+// step runs a step and keeps what it found. more tells that the page is
+// full inside it.
+func (w *walk) step(ctx context.Context, q storage.SearchStep) (more bool, err error) {
+	if w.query.Place == query.Transactions {
+		r, err := w.s.o.Storage.Transactions(ctx, q)
+		if err != nil {
+			return false, err
+		}
+		w.txs = append(w.txs, r.Rows...)
+		return r.More, nil
+	}
+	r, err := w.s.o.Storage.Search(ctx, q)
+	if err != nil {
+		return false, err
+	}
+	w.calls = append(w.calls, r.Rows...)
+	return r.More, nil
+}
+
+func (w *walk) found() int { return len(w.calls) + len(w.txs) }
+
+func (w *walk) last() *storage.Cursor {
+	if n := len(w.txs); n > 0 {
+		return &storage.Cursor{Start: w.txs[n-1].StartAt, UUID: w.txs[n-1].UUID}
+	}
+	last := &w.calls[len(w.calls)-1]
+	return &storage.Cursor{Start: last.FirstAt, UUID: last.UUID}
 }
 
 // adapt chooses the next step so that it takes about stepTarget. A search
@@ -406,7 +461,7 @@ func (w *walk) adapt(length, took time.Duration) {
 // stopped ends the page at its position. It is an answer when it covers
 // more than the page before; the same cursor again would never end.
 func (w *walk) stopped(ctx context.Context, err error, reason string) (*Page, error) {
-	if !errors.Is(err, storage.ErrTimeout) && !errors.Is(err, storage.ErrDayDropped) || errors.Is(ctx.Err(), context.Canceled) {
+	if !ended(ctx, err) {
 		return nil, err
 	}
 	if !w.covered {
@@ -415,9 +470,15 @@ func (w *walk) stopped(ctx context.Context, err error, reason string) (*Page, er
 	return w.page(reason, true), nil
 }
 
+// ended tells whether an error ends a read early and leaves what was read
+// valid.
+func ended(ctx context.Context, err error) bool {
+	return (errors.Is(err, storage.ErrTimeout) || errors.Is(err, storage.ErrDayDropped)) && !errors.Is(ctx.Err(), context.Canceled)
+}
+
 func (w *walk) page(reason string, more bool) *Page {
 	p := &Page{
-		Calls: slices.Clip(w.calls), Range: w.pos.Range, DefaultRange: w.noRange, Partial: reason != "", Reason: reason,
+		Calls: slices.Clip(w.calls), Transactions: slices.Clip(w.txs), Range: w.pos.Range, DefaultRange: w.noRange, Partial: reason != "", Reason: reason,
 		CompleteFrom: w.pos.Upper, OldestStored: w.oldest, NotMeasured: w.query.NotMeasured(),
 	}
 	if more {

@@ -11,6 +11,7 @@ Base `/api/v1`. The OpenAPI document generated from the code is authoritative on
 - **Absent values** are `null`, never 0 or an empty text.
 - **Unknown parameters** and JSON fields are refused, so that a misspelled filter never widens a result.
 - **Compression** with gzip when the client asks for it.
+- **Request ID**: in `X-Request-Id` of every answer, and in errors.
 - **Later versions** may add fields, endpoints and enum values. Clients must ignore what they do not know.
 
 ## Errors
@@ -21,10 +22,11 @@ Base `/api/v1`. The OpenAPI document generated from the code is authoritative on
 
 | Status | Used for |
 |---|---|
-| 400 | Request, query, range or cursor not valid |
+| 400 | Request, query, range or cursor not valid; a proxy that does not state HTTPS (AZ-1310) |
 | 401 | No token, or not valid, expired or revoked (AZ-1320, the same answer for all four) |
 | 403 | Permission missing (AZ-1321, names it), or not available to a token limited to nodes (AZ-1322) |
 | 404 | Unknown, or outside the scope of the token (AZ-1323) |
+| 405 | Method not accepted for the path (AZ-1308), with `Allow` |
 | 409 | Changed meanwhile (AZ-1333), or not possible in this state |
 | 413, 431 | Request too large |
 | 429 | Rate or concurrency limit (AZ-1324), with `Retry-After` |

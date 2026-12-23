@@ -11,12 +11,26 @@ type Reader interface {
 	Search(ctx context.Context, q SearchStep) (*SearchResult, error)
 	// SumAggregates adds counts by time step and dimension.
 	SumAggregates(ctx context.Context, q SumStep) ([]Sum, error)
-	// Transactions is Search over the traffic outside calls.
+	// LargestGroups returns the keys with the highest counts between the
+	// first and the last bound of q, the largest first.
+	LargestGroups(ctx context.Context, q SumStep, limit int) ([][]string, error)
+	// Transactions is Search over the traffic outside calls. Their times are
+	// not kept by day, so every stored day is asked.
 	Transactions(ctx context.Context, q SearchStep) (*TransactionResult, error)
 	ReadTransaction(ctx context.Context, uuid writeq.UUID, s access.Scope) (*StoredTransaction, error)
 	// Details streams the blocks of calls of one day, with their late
 	// additions, over the connection reserved for deep searches.
 	Details(ctx context.Context, day Date, calls []writeq.UUID, fn func(*Block) error) error
+}
+
+type SumStep struct {
+	Type    DayType // TypeMinute (calls) or TypeNonInvite (traffic outside calls)
+	Scope   access.Scope
+	Bounds  []time.Time // whole minutes: step i is [Bounds[i], Bounds[i+1])
+	By      []Dimension // node, source, name (outcome or method); at most two
+	Groups  [][]string  // keys counted apart; the rest is OtherGroups (-1)
+	Nodes, Sources, Names []string // any of them; all when empty
+	Timeout time.Duration
 }
 
 type SearchStep struct {

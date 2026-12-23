@@ -35,6 +35,9 @@ type script struct {
 	fail  func(n int) error // result of the nth step
 	steps []storage.SearchStep
 	reads int // of the days
+
+	storage.Summer
+	storage.TransactionReader
 }
 
 func (s *script) Days(context.Context) ([]storage.Day, error) {

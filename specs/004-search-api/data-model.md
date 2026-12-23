@@ -156,6 +156,6 @@ A presented token that is not valid is never written, not even in part.
 | Connections, streams | 512, 128 (4 per token) | `api.max_connections`, `api.max_streams` | Refused |
 | Request header, body | 16 KiB, 64 KiB | fixed | Refused |
 | Request time, answer time, stream time | 30 s until the answer begins, 2 min to send it, 1 h | fixed, `api.stream_max` | Closed; `end` event |
-| Rate per token, per address | 20/s (burst 60), 100/s | `api.rate.*` | Refused with the time to wait |
+| Rate per token, per address | 20/s (burst 60), 100/s (burst 300) | `api.rate.*` | Refused with the time to wait |
 | Addresses remembered by the limits | 10,000 | fixed | Oldest forgotten |
 | Access record | 90 days, 256 MiB | `access_log.*` | Oldest file deleted, event AZ-1340 |
