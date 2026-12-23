@@ -7,7 +7,7 @@ Base `/api/v1`. The OpenAPI document generated from the code is authoritative on
 - **Identity**: `Authorization: Bearer aztapi_…`. Tokens in the address are not accepted.
 - **Times**: RFC 3339 in UTC in every answer. In requests: RFC 3339 with offset; a local time with `tz` (IANA name); or without either, UTC. A local time that happens twice means the first one; one that does not exist is refused.
 - **Range**: `from` and `to`, or `last` (`15m`, `24h`, `7d`). Default: `search.default_range`.
-- **Pages**: `limit` and `cursor`; the answer has `next` when there is more. A cursor belongs to its query, range and token.
+- **Pages**: `limit` and `cursor`; the answer has `next` when there is more. A cursor belongs to its query, range and token, and is signed by the collector.
 - **Absent values** are `null`, never 0 or an empty text.
 - **Unknown parameters** and JSON fields are refused, so that a misspelled filter never widens a result.
 - **Compression** with gzip when the client asks for it.
@@ -28,13 +28,13 @@ Base `/api/v1`. The OpenAPI document generated from the code is authoritative on
 | 409 | Changed meanwhile (AZ-1333), or not possible in this state |
 | 413, 431 | Request too large |
 | 429 | Rate or concurrency limit (AZ-1324), with `Retry-After` |
-| 503 | Storage not available (AZ-1325), access record not writable (AZ-1341), busy; with `Retry-After` |
+| 503 | Storage not available (AZ-1325), access record not writable (AZ-1341), too many searches (AZ-1307), a search that cannot cover even one minute in its time (AZ-1309); with `Retry-After` |
 
 An error of the server is 500 with AZ-1326 and the request ID; the cause is only in the log.
 
 ## Endpoints
 
-*Nodes*: whether a token limited to nodes may use it. *Record*: it leaves an access or audit record.
+`deep_search` is only given together with `calls.view_raw` and `calls.view`. *Nodes*: whether a token limited to nodes may use it. *Record*: it leaves an access or audit record.
 
 | Method and path | Permission | Nodes | Record |
 |---|---|---|---|
@@ -43,7 +43,7 @@ An error of the server is 500 with AZ-1326 and the request ID; the cause is only
 | `GET /fields` | `calls.view` | yes | – |
 | `GET /calls` | `calls.view` | yes | access, first page |
 | `GET /calls/{uuid}` | `calls.view` | yes | access, when raw SIP is included |
-| `GET /live/calls` | `calls.view` | yes | – |
+| `GET /live/calls` | `calls.view` | yes | access |
 | `GET /live/events` | `calls.view` | yes | access, start and end |
 | `GET /aggregates/calls` | `calls.view` | yes | – |
 | `GET /aggregates/outside-calls` | `calls.view` | yes | – |
@@ -51,7 +51,7 @@ An error of the server is 500 with AZ-1326 and the request ID; the cause is only
 | `GET /transactions/{uuid}` | `calls.view` | yes | access, when raw SIP is included |
 | `POST /deep-searches` | `deep_search` | yes | access |
 | `GET /deep-searches`, `GET /deep-searches/{id}` | `deep_search` | yes | – |
-| `GET /deep-searches/{id}/matches` | `deep_search` | yes | – |
+| `GET /deep-searches/{id}/matches` | `deep_search` | yes | access, first page |
 | `POST /deep-searches/{id}/cancel` | `deep_search` | yes | access |
 | `GET`, `POST /saved-searches` | `calls.view` | yes | – |
 | `GET`, `PUT`, `DELETE /saved-searches/{id}` | `calls.view` | yes | – |
@@ -78,7 +78,7 @@ Parameters: `q`, range, `tz`, `limit`, `cursor`, `saved` (ID of a saved search, 
 ```
 
 - Every column of the row is included; the OpenAPI document lists them. `detail` is `stored` or `expired`.
-- When `partial` is true, `reason` is `timeout` or `day_dropped`, and `next` continues at `complete_from`. A partial page can be empty.
+- When `partial` is true, `reason` is `timeout` or `day_dropped`, and `next` continues at `complete_from`. A partial page can be empty, but it always covers more than the one before.
 - `oldest_stored` appears when the range starts before it.
 - There is no total number of matches: counting them would read them all.
 
@@ -113,9 +113,9 @@ At most one `call` event per call and second. A comment line every 15 s keeps th
 
 `POST` body: `query`, range, `text`, `regex`, `case_sensitive`, `header`, `method`, `code`. At least `text`, `header` or a `header:` condition is needed. Answer 202 with the job and `slow: true` when no quick test is possible (R-13). A job shows its state, reason, position in the queue, progress, matches and calls not looked into.
 
-Matches are read with a cursor, also while the job runs. `calls.view_raw` is needed for the text around a match; without it only the call and the message are named. A call that the reader may no longer see is left out.
+Matches are read with a cursor, also while the job runs. Each has the raw text around it. A call that the reader may no longer see is left out.
 
-`GET /deep-searches` lists the jobs of the token, or all with `settings.manage`.
+`GET /deep-searches` lists the jobs of the token. A token that has `settings.manage` besides `deep_search` sees and cancels the jobs of every owner. `settings.manage` alone gives no access to jobs.
 
 ## Source code
 

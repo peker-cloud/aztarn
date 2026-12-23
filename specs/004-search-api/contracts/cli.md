@@ -9,9 +9,10 @@ Under the rules of [002](../../002-collector-ingest/contracts/cli.md): text thro
 | `aztarn collector api-token revoke ID` | Confirmation, with the streams and jobs that were ended | 0; 5; 6; 8 unknown (AZ-1350); 9 |
 
 - `--permission`: `calls.view` (default), `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`. They are the names of 008 FR-007 in the form that the API uses.
+- `calls.view_raw` needs `calls.view`, and `deep_search` needs both. The command refuses an incomplete set and names what is missing (AZ-1153).
 - With `--node`, the command prints: "This token sees every call that at least one of these nodes observed, complete, including what other nodes observed. It does not keep customers apart."
 - A node that is not enrolled is accepted with a warning.
 - `aztarn collector status` adds the address of the API, its certificate and expiry, valid tokens, streams, and deep searches by state.
-- `aztarn restore` ends with the number of valid API tokens that came back.
+- `aztarn restore` ends with the number of valid API tokens that came back and, with `--replace`, of those that stay revoked. It says where the previous access record was kept.
 
 Actions of the audit files: `api_token.create`, `api_token.revoke`, with ID, name, permissions, nodes and expiry, never the secret. `enrollment_token.create` and `node.revoke` through the API use the actions of 002, with the API token as who.

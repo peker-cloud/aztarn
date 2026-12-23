@@ -4,7 +4,7 @@ title: Glosario
 section: 13
 status: complete
 generated: docgen:glossary
-source_sha256: c05e33ab91a4d02ee707572b51306c0b7cf0afbd4745ad30372ca226b8ea8108
+source_sha256: 439e7de44509394d8b65fe7e59c6739586df7b89bef84bb0a910bc2cce538bd3
 ---
 
 # Glosario
@@ -88,4 +88,7 @@ Generado a partir de la terminología del proyecto. Estos términos se usan en l
 | Quality heatmap | Mapa de calidad |
 | Baseline comparison (same weekday and time) | Comparación con línea de base |
 | Deep search | Búsqueda profunda |
+| Saved search | Búsqueda guardada |
+| API token | Token de API |
+| Access record (who searched or read what; separate from the audit of administrative actions) | Registro de accesos |
 | Enrollment | Enrolamiento |

@@ -42,12 +42,13 @@ An empty query matches every call of the range.
 | created_at, created_by | time, UID and user | |
 | expires_at | time | 1 hour to 1 year, default 90 days |
 | revoked | time, by | Absent while not revoked |
+| last_used_at | time | Absent until the first use; in memory, written every 5 minutes to `api-token-use.json` |
 
-`calls.view_raw` and `deep_search` include nothing by themselves: both need `calls.view`, and creating a token without it is refused.
+No permission includes another. `calls.view_raw` needs `calls.view`, and `deep_search` needs both; creating a token without them is refused.
 
 - **State**: `valid` → `expired` (time) or `revoked` (command). Neither goes back.
 - **Bound**: 200 valid tokens. Expired and revoked ones are kept 90 days, then removed; at most 1,000 records.
-- **Last use** (`api-token-use.json`): id and time, written every 5 minutes.
+- **Restore over an installation**: a token revoked there stays revoked.
 
 ## Identity and scope *(memory)*
 
@@ -70,8 +71,6 @@ An empty query matches every call of the range.
 | skipped | Calls not looked into, by reason: `detail_expired`, `detail_too_large`, `detail_unreadable`, `day_dropped` |
 | created_at, started_at, ended_at, expires_at | Expiry counts from the end |
 
-A **match**: call UUID, start time, message (hop, node, method or status, capture time), offset and up to 256 bytes around the match. Late additions are searched too and are marked `late`.
-
 ```text
 queued ──► running ◄──► paused
   │           │            │
@@ -83,6 +82,22 @@ queued ──► running ◄──► paused
 ```
 
 The last five are final. Matches already found stay readable until the job expires, except by a token that no longer exists.
+
+## Deep search match (one line of `matches.jsonl`)
+
+| Field | Rules |
+|---|---|
+| call_uuid, first_at | The call |
+| hop | Causal position of the message |
+| late | True for a message of a late addition |
+| node | Node that captured it |
+| message | Method of a request or status of a response |
+| captured_at | Capture time, corrected |
+| offset | Byte offset of the match in the message |
+| context | Raw SIP around the match, at most 256 bytes |
+| encoding | `utf8` or `base64` |
+
+One line per message that matches.
 
 ## Saved search (`saved-searches.json`)
 
@@ -105,7 +120,7 @@ At most 100 per owner and 2,000 in total. When the token of an owner is removed,
 | at, id | UTC time and request ID |
 | who | Token id and name; absent for a failed authentication |
 | from | Client address |
-| action | `search`, `deep_search.create`, `deep_search.cancel`, `call.read_raw`, `live.subscribe`, `live.end`, `transactions.search`, `access.denied` |
+| action | `search`, `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches`, `call.read_raw`, `live.search`, `live.subscribe`, `live.end`, `transactions.search`, `access.denied` |
 | object | Query and absolute range, call UUID or job ID |
 | result | `ok`, `partial`, `refused`, `error`, with the AZ code and the number of calls returned |
 | count, until | Only for summarized failures |
@@ -115,7 +130,11 @@ A presented token that is not valid is never written, not even in part.
 
 ## Certificate *(memory)*
 
-Certificate, key and their modification times; not after. Events: AZ-1311 (new files do not load), AZ-1312 (14 days or less, or expired).
+| Field | Rules |
+|---|---|
+| cert_modified, key_modified | Modification times of the two files; a change of either loads both again |
+| not_after | End of validity. AZ-1312 at 14 days or less, and when expired |
+| load_error | Set when new files do not load; the previous pair stays in use (AZ-1311) |
 
 ## Bounds
 
@@ -123,7 +142,8 @@ Certificate, key and their modification times; not after. Events: AZ-1311 (new f
 |---|---|---|---|
 | Query length, levels, conditions | 2,000 bytes, 10, 50 | fixed | Refused with position |
 | Range of a search | 7 days | `search.max_range` | Refused, except exact number or Call-ID |
-| Search time | 10 s | `search.timeout` | Partial |
+| Search time | 10 s | `search.timeout` | Partial; refused when nothing was covered (AZ-1309) |
+| Time of a step | a fifth of the search time | fixed | Tried again shorter |
 | Calls per page | 500 | fixed | Refused |
 | Searches at a time, per token | 3, 2 | `search.max_concurrent`, `search.max_per_identity` | Wait 2 s, then refused |
 | Time steps, groups of counts | 1,500, 100 | fixed | Refused; added into `other` |
@@ -131,9 +151,9 @@ Certificate, key and their modification times; not after. Events: AZ-1311 (new f
 | Deep search | see [configuration](./contracts/configuration.md) | `deep_search.*` | Queued, refused or stopped |
 | Kept jobs | 100, 256 MiB | fixed | Oldest ended one deleted |
 | Tokens | 200 valid | `api.max_tokens` | Refused |
-| Connections, streams | 512, 64 (4 per token) | `api.max_connections`, `api.max_streams` | Refused |
+| Connections, streams | 512, 128 (4 per token) | `api.max_connections`, `api.max_streams` | Refused |
 | Request header, body | 16 KiB, 64 KiB | fixed | Refused |
-| Request time, stream time | 30 s, 1 h | fixed, `api.stream_max` | Closed; `end` event |
+| Request time, answer time, stream time | 30 s until the answer begins, 2 min to send it, 1 h | fixed, `api.stream_max` | Closed; `end` event |
 | Rate per token, per address | 20/s (burst 60), 100/s | `api.rate.*` | Refused with the time to wait |
 | Addresses remembered by the limits | 10,000 | fixed | Oldest forgotten |
 | Access record | 90 days, 256 MiB | `access_log.*` | Oldest file deleted, event AZ-1340 |

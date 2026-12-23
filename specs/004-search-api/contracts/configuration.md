@@ -9,7 +9,7 @@ Keys of the collector file, under the rules of 002: one file, `AZTARN_COLLECTOR_
 | `api.tls.cert_file`, `api.tls.key_file` | empty | sighup, and on change | Both or none; the key file must not be readable by others |
 | `api.trusted_proxies` | empty | sighup | Addresses or blocks; `0.0.0.0/0` and `::/0` are refused |
 | `api.max_connections` | 512 | sighup | 1 to 10,000 |
-| `api.max_streams` | 64 | sighup | Also bounded by `live.max_subscribers` |
+| `api.max_streams` | 128 | sighup | Also bounded by `live.max_subscribers` |
 | `api.max_streams_per_identity` | 4 | sighup | |
 | `api.stream_max` | `1h` | sighup | 1 min to 24 h |
 | `api.max_tokens` | 200 | sighup | Up to 1,000 |
@@ -19,7 +19,7 @@ Keys of the collector file, under the rules of 002: one file, `AZTARN_COLLECTOR_
 | `search.default_range` | `1h` | sighup | Not above `search.max_range` |
 | `search.max_range` | `7d` | sighup | 1 h to 400 d |
 | `search.timeout` | `10s` | sighup | 1 s to 25 s |
-| `search.max_concurrent` | 3 | sighup | Below `storage.postgres.reader_connections` (1 when that is 1) |
+| `search.max_concurrent` | 3 | sighup | Below `storage.postgres.reader_connections`, which must be at least 2 while the API is enabled; at most 3 in standalone mode |
 | `search.max_per_identity` | 2 | sighup | |
 | `deep_search.enabled` | true | sighup | Off: running jobs stop, new ones are refused |
 | `deep_search.cpu_cores` | 0.5 | sighup | 0.05 to the number of processors; all jobs together |
@@ -42,9 +42,10 @@ Keys of the collector file, under the rules of 002: one file, `AZTARN_COLLECTOR_
 | Code | Meaning |
 |---|---|
 | AZ-1300 to AZ-1305 | Query and range, see [query-language.md](./query-language.md#limits-and-errors) |
-| AZ-1306 | The cursor does not belong to this request |
+| AZ-1306 | The cursor does not belong to this request, or was not issued by this collector |
 | AZ-1307 | Too many searches at the same time |
 | AZ-1308 | Request parameter or body not valid |
+| AZ-1309 | The search cannot cover even one minute within its time; add a condition or raise the timeout |
 | AZ-1310 | The API is not opened to the network without an encrypted connection |
 | AZ-1311 | The certificate cannot be used; the previous one stays (event) |
 | AZ-1312 | The certificate expires within 14 days, or has expired (event) |

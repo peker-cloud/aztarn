@@ -35,7 +35,7 @@ Decisions are in [research.md](./research.md) (R-01 to R-24).
 
 **Constraints**: Collector and PostgreSQL share 2 vCPU and 4 GB; the idle collector stays under 100 MB; searches must not affect ingest. The agent imports none of the new packages.
 
-**Scale/Scope**: 2.4 million calls per day; 30 days of calls; 200 tokens; 3 searches, 64 streams and 2 deep searches at a time by default.
+**Scale/Scope**: 2.4 million calls per day; 30 days of calls; 200 tokens; 3 searches, 128 streams and 2 deep searches at a time by default.
 
 ## Constitution Check
 
@@ -62,6 +62,8 @@ Decisions are in [research.md](./research.md) (R-01 to R-24).
 **Gate result (pre-research)**: PASS. No exception needed.
 
 **Gate result (post-design)**: PASS. Three notes are recorded under Complexity Tracking; none breaks a principle.
+
+**Gate result (after `/speckit-analyze`, 2026-12-23)**: PASS after corrections. Two gaps against Principle IV were closed: cursors are signed, so that no search starts without its record (R-08), and matches of deep searches and queries of live calls are recorded (R-21). A restore over an installation keeps the access record and the known revocations (R-18, R-21).
 
 ## Project Structure
 
@@ -139,9 +141,10 @@ Live calls come before deep search, although both have priority P2, because they
 
 ## Changes to other specifications
 
-- **004 spec**: three clarifications found while planning. The catalog says where each field works, because a stored call has no `method` (R-24). Deep search limits its read rate instead of an I/O priority that no reader can set (R-12). Counts by node follow the node that observed a call first (R-11).
+- **004 spec**: three clarifications found while planning. The catalog says where each field works, because a stored call has no `method` (R-24). Deep search limits its read rate instead of an I/O priority that no reader can set (R-12). Counts by node follow the node that observed a call first (R-11). The analysis added: signed cursors, records of matches and live queries, deep search only together with view raw SIP, and what a restore keeps.
+- **008** FR-007: the dependency between these permissions.
 - **002** `contracts/live-events.md`: filter and event change (R-15). Nothing outside the collector uses them yet.
-- **003** `contracts/storage-interface.md` and `backup-format.md`: new reads; what the backup includes and leaves out.
+- **003** `contracts/storage-interface.md` and `backup-format.md`: new reads; what the backup includes and leaves out, and what a restore keeps.
 
 ## Complexity Tracking
 

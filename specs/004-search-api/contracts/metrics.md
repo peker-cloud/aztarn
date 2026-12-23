@@ -14,6 +14,7 @@ Labels have fixed sets of values. Queries, numbers, addresses, token names and t
 | `collector_search_total` | counter | `result`: `ok`, `partial`, `refused`, `error`, `disconnected` |
 | `collector_search_seconds` | histogram | `kind`: `indexed`, `scan` |
 | `collector_search_steps` | histogram | – |
+| `collector_search_steps_cut_total` | counter | – |
 | `collector_search_active` | gauge | – |
 | `collector_deep_search_jobs` | gauge | `state`: `queued`, `running`, `paused` |
 | `collector_deep_search_ended_total` | counter | `state` |

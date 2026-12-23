@@ -17,7 +17,7 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 
 ## R-03. Text comparison (FR-001, FR-018)
 
-- **Decision**: Text fields ignore case for the letters A to Z only. PostgreSQL uses `lower(column COLLATE "C")`, SQLite `lower()`, Go an ASCII fold. "Contains" uses `position` and `instr`, not `LIKE`, so `%` and `_` need no escaping.
+- **Decision**: Text fields ignore case for the letters A to Z only, except `callid`, `from.raw` and `to.raw`, which compare exactly: a Call-ID distinguishes case, and the raw fields exist to find what was captured. PostgreSQL uses `lower(column COLLATE "C")`, SQLite `lower()`, Go an ASCII fold. "Contains" uses `position` and `instr`, not `LIKE`, so `%` and `_` need no escaping.
 - **Rationale**: Case rules for other letters depend on the locale of the database and on its version, and the two modes would differ. SIP tokens are ASCII.
 
 ## R-04. Numbers (FR-001)
@@ -29,8 +29,11 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 ## R-05. How a search runs: steps from newest to oldest (FR-003, FR-005, FR-019)
 
 - **Decision**: The range is cut into time steps, newest first. Each step is one short read-only statement over the days whose stored start times touch it, with the time that is left as its limit. A step counts only when it ended.
-  - A query with an indexed condition uses steps of one day.
+  - A query with an indexed condition starts with steps of one day.
   - Any other query starts with one hour, and the next step is made longer or shorter to take about 250 ms, between one minute and one day.
+  - **Every** step has a limit of a fifth of the timeout (2 s). One that reaches it is discarded and tried again eight times shorter, down to one minute; the last try gets all the time that is left. From one day that takes four cuts, so a page always reaches the smallest step. The cursor carries the size of the step, so the next page does not begin again with long ones.
+  - If a page covers nothing even so, it is refused with AZ-1309 and not answered with the same cursor.
+- **Why the limit applies to indexed searches too**: `code:200 ua:"zzz"` has an indexed condition that matches most of a day. With fixed steps of one day it would never finish one under load, and continuing would repeat it forever.
 - **Why**: A single statement that is stopped says nothing about what it covered. With steps, a partial answer states exactly the range completely searched, and the cursor continues from there. A requester who leaves frees the database within one step.
 - **Measured** (one day of 2.4 million calls):
 
@@ -63,13 +66,14 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 
 ## R-08. Cursor (FR-014)
 
-- **Decision**: An opaque text with a format version, the absolute range, the position (start time and call UUID, or the end of the last complete step) and a fingerprint of the query, the range, the endpoint and the token. Another query, range or token gets AZ-1306.
-- **No signature**: a changed position only shows calls of the same query, and permissions and nodes are applied again on every page.
+- **Decision**: An opaque text with a format version, the absolute range, the position (start time and call UUID, or the end of the last complete step), the step size and a fingerprint of the query, the range, the endpoint and the token. It ends with an HMAC-SHA-256 over all of it. Another query, range or token, or a cursor that this collector did not issue, gets AZ-1306.
+- **Why signed**: a search is recorded with its first page (FR-030). With a cursor that anybody can compute, a token could start at a second page and search without a record. Permissions and nodes are applied again on every page in any case.
+- **Key**: 32 random bytes in `cursor.key` in the state directory, created at the first start. A restart keeps cursors valid; a restore over the installation can end them.
 - **Relative ranges** become absolute on the first page and stay so, so pages do not move while calls arrive.
 
 ## R-09. Bounds on simultaneous searches (FR-019, SC-006)
 
-- **Decision**: 3 searches at a time and 2 per token. A search waits at most 2 s for its turn and is then refused with the time to wait. The limit must be below `storage.postgres.reader_connections` (4), which leaves one connection to open calls; the configuration is refused otherwise.
+- **Decision**: 3 searches at a time and 2 per token. A search waits at most 2 s for its turn and is then refused with the time to wait. The wait is part of the search timeout, so SC-006 holds from the moment of the request. The limit must be below `storage.postgres.reader_connections` (4), which leaves one connection to open calls; the configuration is refused otherwise, so `reader_connections` must be at least 2 while the API is enabled. SQLite has 4 fixed readers, so the limit there is 3. Deep searches have a reader of their own in both.
 - The search timeout (10 s) replaces `storage.read_timeout` for searches only.
 
 ## R-10. Opening a call, wherever it is (FR-020)
@@ -107,7 +111,8 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **Decision**: One directory per job in the state directory: a small state file and an append-only file of matches. At start, a job that was running or queued becomes `interrupted`. Files are deleted when the job expires. At most 100 jobs and 256 MiB are kept; the oldest finished one goes first.
 - They are temporary, so backups leave them out (FR-033).
 - A match keeps the call, the message and up to 256 bytes around it. Reading matches applies the permissions of the reader at that moment.
-- "Permission to manage jobs" is `manage settings`, because 008 has no separate name for it.
+- "Permission to manage jobs" is `manage settings` together with `deep search`, because 008 has no separate name for it.
+- **Deep search needs `view raw SIP`** (FR-035): without it, trying texts one after another would tell what the messages contain. The built-in roles of 008 already have both or neither.
 
 ## R-15. Live calls (FR-015, SC-009)
 
@@ -135,7 +140,8 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **Decision**: `aztapi_<id>_<secret>`: 8 bytes of public ID and 32 random bytes. The SHA-256 of the secret is stored, which is enough for a random secret of that size, and compared in constant time. `aztarn collector api-token create | list | revoke` works through the admin socket, for root, with the audit written before the action as for enrollment tokens.
 - **Revocation** is immediate, because the running collector applies it and holds the list in memory. Streams and jobs of the token end through the same call; a sweep every second covers expiry.
 - **Last use** is kept in memory and written every 5 minutes to a file of its own, so that reading never rewrites the file with the hashes. After a crash it can be 5 minutes old.
-- **After a restore**, tokens that were revoked since the backup are valid again. `aztarn restore` names how many API tokens came back and how to revoke them; the page on backups repeats it.
+- **A restore over an installation** (`--replace`) reads its token file first and marks as revoked every restored token that was revoked there.
+- **A restore on a new server** cannot know what was revoked since the backup: those tokens are valid again. `aztarn restore` names how many valid API tokens came back and how to revoke them; the page on backups repeats it.
 
 ## R-19. One access decision (FR-026, FR-035)
 
@@ -149,12 +155,14 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **Decision**: A listener that is not on the local host needs `api.tls.cert_file` and `key_file`, or `api.trusted_proxies`. With only proxies declared, connections from any other address are closed, and the proxy must state that its client used HTTPS.
 - The certificate is looked at every minute and on `SIGHUP`. A pair that does not load leaves the previous one in use and raises AZ-1311. TLS 1.2 or newer.
 - The client address is the last one in `X-Forwarded-For` that is not a declared proxy.
-- **Rates**: 20 requests per second and token with bursts of 60, and 100 per address. Failed authentications: 10 per minute and address. A token is checked before the limit of failures applies, which costs one hash, so failures from a shared address do not lock out valid tokens.
+- **Rates**: 20 requests per second and token with bursts of 60, and 100 per address. Failed authentications: 10 per minute and address. A token is checked before the limit of failures applies, which costs one hash, so failures from a shared address do not lock out valid tokens. The limit of the token is checked before that of the address, and a request that it refuses does not count for the address.
 
 ## R-21. Access record (FR-030)
 
 - **Decision**: Files of JSON lines beside the audit, chained like it, one per UTC day and per 16 MiB, 90 days and 256 MiB. Whole files are deleted; the event names the period lost.
 - The record is written before the answer. It is forced to disk once per second and not per record: a synchronous write per search costs more than the search. A power failure can lose the last second; a crash of the collector loses nothing. Administrative actions keep their immediate write.
+- **Which reads**: also `GET /live/calls`, which is a search, and the matches of a deep search, which contain raw SIP. Each first page is one record.
+- **A restore over an installation** sets the access record aside under another name, as 003 does with the audit. Without this it would be deleted with the rest of the state directory.
 - **Access failures**: the first of an address in a minute is recorded, the others are counted and written as one record when the minute ends. At most 10,000 addresses at a time, the rest under one entry.
 - **Rejected**: The audit files (they refuse when full, and many searches would block revoking a node); the call database (its reader cannot write, FR-033).
 
