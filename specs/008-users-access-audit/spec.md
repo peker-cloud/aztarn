@@ -9,7 +9,9 @@
 
 Aztarn exposes call records and, optionally, audio. Access control and auditability are part of Principle IV. Scopes are the base of multi-tenant use: one installation can serve several customers, each seeing only their data.
 
-Related specifications: 003 (tables), 004 (API authorization), 005 (screens), 010 (listen and export permissions).
+Spec 004 is built first and already provides basic API tokens (permissions, node limits, expiry, creation on the server with a command) and the single place where access is decided. This feature extends them and does not replace them (decision D18).
+
+Related specifications: 003 (tables), 004 (API authorization and tokens), 005 (screens), 010 (listen and export permissions).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -130,7 +132,7 @@ An admin reviews who logged in, who searched for a number, who exported a pcap, 
 
 **Tokens**
 
-- **FR-011**: API tokens MUST have a name, owner, permissions (subset of the owner's), scope, expiry and last-used time; secrets MUST be shown once and stored hashed; tokens MUST be revocable.
+- **FR-011**: API tokens MUST have a name, owner, permissions (subset of the owner's), scope, expiry and last-used time; secrets MUST be shown once and stored hashed; tokens MUST be revocable. Tokens created with 004 (FR-034) MUST keep working with the same permissions and nodes, and MUST receive an owner when this feature is installed.
 
 **Audit**
 

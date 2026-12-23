@@ -96,3 +96,12 @@ Short records of the main decisions behind the constitution and specifications. 
 - **Specifications reviewed**: 003 (already one file per day per data family; plan updated), 011 and 012 (unchanged).
 - **Revisit if**: SQLite commits several WAL files atomically.
 
+## D18. Basic API tokens before users and roles
+
+- **Decision**: Spec 004 is built before 008 and brings its own access control: API tokens created on the server with a command, each with permissions (the names of 008), optional node limits and an expiry. The access decision is made in one place. Spec 008 adds users, roles, SSO, sessions and the other scopes on top of it, and the tokens that exist then keep working.
+- **Why**: The API is the first part of Aztarn that people reach over the network to read calls, and Principle IV requires authorization on the server on every endpoint. Building all of 008 first would delay search with nothing to protect yet. An API without identity, even only on the local host, would let every account on the server read every call.
+- **Trade-off**: Until 008 there are no personal accounts: the audit names the token, so each person or script needs its own. Creating one needs access to the server.
+- **Consequences for 008**: It must not add a second access check or a second kind of token. It extends the token with an owner, and gives an owner to the ones that already exist.
+- **Specifications reviewed**: 004 (FR-012, FR-034 to FR-037), 008 (FR-011 and context), 005 (needs 008 for the login screen, unchanged), the implementation order in `specs/README.md`.
+- **Revisit if**: 008 is built before 004 is released.
+
