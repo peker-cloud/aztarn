@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -27,14 +28,14 @@ var dayTables = map[storage.DayType][]string{
 
 var dayColumns = strings.Join([]string{
 	"type", "day", "state", "origin", "min_start", "max_start", "rows", "bytes",
-	"prepared_at", "frozen_at", "archived_at", "dropped_at", "expires_at", "archive_checksum", "coalesce(drop_reason, '')",
+	"prepared_at", "frozen_at", "archived_at", "dropped_at", "expires_at", "archive_checksum", "archive_entry", "coalesce(drop_reason, '')",
 }, ", ")
 
 func scanDay(r scanner) (d storage.Day, err error) {
 	var day string
 	var first, last, prepared, frozen, archived, dropped, expires *int64
 	if err := r.Scan(&d.Type, &day, &d.State, &d.Origin, &first, &last, &d.Rows, &d.Bytes,
-		&prepared, &frozen, &archived, &dropped, &expires, &d.Checksum, &d.DropReason); err != nil {
+		&prepared, &frozen, &archived, &dropped, &expires, &d.Checksum, &d.Entry, &d.DropReason); err != nil {
 		return d, err
 	}
 	d.MinStart, d.MaxStart, d.PreparedAt, d.FrozenAt = optTime(first), optTime(last), optTime(prepared), optTime(frozen)
@@ -205,9 +206,9 @@ func (m *Maintenance) Freeze(ctx context.Context, t storage.DayType, d storage.D
 }
 
 // MarkArchived implements storage.Maintainer.
-func (m *Maintenance) MarkArchived(ctx context.Context, t storage.DayType, d storage.Date, checksum [32]byte) error {
-	n, err := m.exec(ctx, "UPDATE storage_day SET state = 'archived', archived_at = ?, archive_checksum = ? WHERE type = ? AND day = ? AND state IN ('frozen', 'archived')",
-		micros(m.s.o.Clock.Now()), checksum[:], string(t), d.String())
+func (m *Maintenance) MarkArchived(ctx context.Context, t storage.DayType, d storage.Date, checksum [32]byte, entry []byte) error {
+	n, err := m.exec(ctx, "UPDATE storage_day SET state = 'archived', archived_at = ?, archive_checksum = ?, archive_entry = ? WHERE type = ? AND day = ? AND state IN ('frozen', 'archived')",
+		micros(m.s.o.Clock.Now()), checksum[:], string(entry), string(t), d.String())
 	if err == nil && n == 0 {
 		return fmt.Errorf("%w: %s of %s is not frozen", storage.ErrInvalid, t, d)
 	}
@@ -300,6 +301,29 @@ func (m *Maintenance) RecordJob(ctx context.Context, j storage.Job) error {
 
 // TrimHistory implements storage.Maintainer.
 func (m *Maintenance) TrimHistory(ctx context.Context, before time.Time) error {
+	if err := m.clean(ctx); err != nil {
+		return err
+	}
 	_, err := m.exec(ctx, "DELETE FROM storage_day WHERE state = 'dropped' AND dropped_at < ?", micros(before))
 	return err
+}
+
+// clean deletes what an interrupted rehydration left: its directory, and
+// files of days that are dropped.
+func (m *Maintenance) clean(ctx context.Context) error {
+	err := os.RemoveAll(filepath.Join(m.s.files.dir, loadingName))
+	sizes, serr := m.s.files.sizes()
+	days, derr := m.Days(ctx)
+	if err := errors.Join(err, serr, derr); err != nil {
+		return classify(err)
+	}
+	for _, d := range days {
+		k := storage.TypeDay{Type: d.Type, Day: d.Day}
+		if _, exists := sizes[k]; exists && d.State == storage.DayDropped {
+			if err := m.s.files.remove(ctx, k); err != nil {
+				return classify(err)
+			}
+		}
+	}
+	return nil
 }

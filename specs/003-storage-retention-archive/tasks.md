@@ -223,20 +223,20 @@ Still open: SC-002 with a day of 2.4 million calls, and SC-004 late in such a da
 
 ### Tests for User Story 5
 
-- [ ] T068 [P] [US5] Implement the in-process S3 server in `internal/testkit/s3/s3.go`: checks signatures and part hashes, write-only and read-only credentials, injected failures, a changed part; `AZTARN_TEST_S3_*` selects a real server (R-17)
-- [ ] T069 [P] [US5] Client tests in `internal/storage/s3/s3_test.go`: published Signature Version 4 vectors, multipart, retries with backoff, abort, checksum answer compared, no listing or delete request ever sent, no credentials in errors (FR-019)
-- [ ] T070 [P] [US5] Archive tests in `internal/storage/archive/archive_test.go`: disabled by default and nothing sent; layout and manifest of [contracts/archive-layout.md](./contracts/archive-layout.md), manifest last; a failed upload leaves the day not archived (AZ-1213) and it is tried again; expired days wait with before-drop on; memory within the bound; files readable by an independent Parquet reader when one is installed, otherwise reported as skipped (US5 scenarios 1, 2, 3 and 5, FR-015, FR-017, FR-018)
-- [ ] T071 [P] [US5] Rehydration tests in `internal/storage/archive/rehydrate_test.go` on both engines: equal rows and content checksum, marked as rehydrated until its expiry, only missing types loaded, on SQLite beside a running writer, altered file (AZ-1231), not archived or no read credentials (AZ-1230), no space (AZ-1232), audit record first (US5 scenario 4, FR-020, FR-033, SC-005)
-- [ ] T072 [P] [US5] `FuzzManifest` and `FuzzParquet` in `internal/storage/archive/fuzz_test.go`: keys outside `v1/`, more than 4 MiB, unknown versions and altered files refused, within a memory limit
+- [X] T068 [P] [US5] Implement the in-process S3 server in `internal/testkit/s3/s3.go`: checks signatures and part hashes, write-only and read-only credentials, injected failures, a changed part; `AZTARN_TEST_S3_*` selects a real server (R-17)
+- [X] T069 [P] [US5] Client tests in `internal/storage/s3/s3_test.go`: published Signature Version 4 vectors, multipart, retries with backoff, abort, checksum answer compared, no listing or delete request ever sent, no credentials in errors (FR-019)
+- [X] T070 [P] [US5] Archive tests in `internal/storage/archive/archive_test.go`: disabled by default and nothing sent; layout and manifest of [contracts/archive-layout.md](./contracts/archive-layout.md), manifest last; a failed upload leaves the day not archived (AZ-1213) and it is tried again; expired days wait with before-drop on; memory within the bound; files readable by an independent Parquet reader when one is installed, otherwise reported as skipped (US5 scenarios 1, 2, 3 and 5, FR-015, FR-017, FR-018)
+- [X] T071 [P] [US5] Rehydration tests in `internal/storage/archive/rehydrate_test.go` on both engines: equal rows and content checksum, marked as rehydrated until its expiry, only missing types loaded, on SQLite beside a running writer, altered file (AZ-1231), not archived or no read credentials (AZ-1230), no space (AZ-1232), audit record first (US5 scenario 4, FR-020, FR-033, SC-005)
+- [X] T072 [P] [US5] `FuzzManifest` and `FuzzParquet` in `internal/storage/archive/fuzz_test.go`: keys outside `v1/`, more than 4 MiB, unknown versions and altered files refused, within a memory limit
 
 ### Implementation for User Story 5
 
-- [ ] T073 [US5] Add `github.com/parquet-go/parquet-go` to `go.mod` and its modules to `tools/check/licenses.yaml` (R-24)
-- [ ] T074 [US5] Implement the client in `internal/storage/s3/{sign,client,multipart}.go` with the memory and spool limits of R-17
-- [ ] T075 [US5] Implement Parquet rows, content checksum and manifest in `internal/storage/archive/{rows,manifest}.go` (R-16) (depends on T073)
-- [ ] T076 [US5] Implement the archive job in `internal/storage/archive/archive.go`, call it from `internal/storage/maintain/maintain.go` as the last step, set `data-model.md` `Storage day.archived_at` and `Storage day.archive_checksum` after the manifest is stored, and add the archive metrics and the status count of waiting days (FR-015, FR-018, FR-024) (depends on T074, T075)
-- [ ] T077 [US5] Implement rehydration in `internal/storage/archive/rehydrate.go` with `data-model.md` `Storage day.origin` and `Storage day.expires_at`, attaching after every check passed (R-18) (depends on T076, T064)
-- [ ] T078 [US5] Implement `aztarn storage rehydrate` in `internal/cli/storage.go`, with its exit codes and tests (depends on T077)
+- [X] T073 [US5] Add `github.com/parquet-go/parquet-go` to `go.mod` and its modules to `tools/check/licenses.yaml` (R-24)
+- [X] T074 [US5] Implement the client in `internal/storage/s3/{sign,client,multipart}.go` with the memory and spool limits of R-17
+- [X] T075 [US5] Implement Parquet rows, content checksum and manifest in `internal/storage/archive/{rows,manifest}.go` (R-16) (depends on T073)
+- [X] T076 [US5] Implement the archive job in `internal/storage/archive/archive.go`, call it from `internal/storage/maintain/maintain.go` as the last step, set `data-model.md` `Storage day.archived_at` and `Storage day.archive_checksum` after the manifest is stored, and add the archive metrics and the status count of waiting days (FR-015, FR-018, FR-024) (depends on T074, T075)
+- [X] T077 [US5] Implement rehydration in `internal/storage/archive/rehydrate.go` with `data-model.md` `Storage day.origin` and `Storage day.expires_at`, attaching after every check passed (R-18) (depends on T076, T064)
+- [X] T078 [US5] Implement `aztarn storage rehydrate` in `internal/cli/storage.go`, with its exit codes and tests (depends on T077)
 
 **Checkpoint**: an archived day comes back with equal rows and checksum.
 

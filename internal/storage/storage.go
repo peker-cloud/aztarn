@@ -70,7 +70,11 @@ type Maintainer interface {
 	// that is already frozen is only reported.
 	Freeze(ctx context.Context, t DayType, d Date) (DaySize, error)
 	// MarkArchived records a confirmed upload.
-	MarkArchived(ctx context.Context, t DayType, d Date, checksum [32]byte) error
+	// entry is the part of the manifest about this type.
+	MarkArchived(ctx context.Context, t DayType, d Date, checksum [32]byte, entry []byte) error
+	// ReadDay reads one table of a stored day, in the order of the archive
+	// or else of the key. fn must not keep the row.
+	ReadDay(ctx context.Context, t *DayTable, d Date, sorted bool, fn func(row []any) error) error
 	// Drop removes exactly one type of one day and returns the size it had.
 	// It never deletes rows, and a drop that was interrupted is finished by
 	// the next one.
@@ -244,7 +248,8 @@ type Day struct {
 	ArchivedAt *time.Time
 	DroppedAt  *time.Time
 	ExpiresAt  *time.Time // rehydrated days only
-	Checksum   []byte     // of the archive manifest
+	Checksum   []byte     // of the content in the archive
+	Entry      []byte     // of the archive manifest
 	DropReason DropReason // empty unless dropped
 }
 

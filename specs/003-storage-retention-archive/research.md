@@ -162,8 +162,11 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 - **Decision**: Parquet through `github.com/parquet-go/parquet-go` (Apache-2.0).
   - Layout: `<prefix>/v1/<type>/day=YYYY-MM-DD/part-0000.parquet` and `<prefix>/v1/manifest/day=YYYY-MM-DD.json`, written last.
   - **Detail** is archived as the plain, uncompressed `CallDetail` Protobuf in a binary column, compressed by Parquet's own zstd. An archive must be readable without our dictionaries years later, and compressing many calls together is also smaller. Rehydration compresses with the current dictionary.
-  - The manifest holds, per type: rows, files with size and SHA-256, a content checksum (SHA-256 over the rows in key order in a canonical encoding), and the schema version. SC-005 compares the content checksum, which does not depend on compression.
+  - The manifest holds, per table: rows, files with size and SHA-256, a content checksum (SHA-256 over the rows in key order in a canonical encoding), and the schema version. SC-005 compares the content checksum, which does not depend on compression.
   - Row groups of at most 64 MiB, files of at most 1 GiB, so memory stays bounded.
+  - No page statistics for text and messages: the library writes the smallest and largest value of a page four times in its header, in full, which doubled a file of large messages.
+  - The write credentials cannot read the manifest that is already there. The entry of each uploaded type is therefore kept in `storage_day.archive_entry`, and a type that is uploaded later is added to the others.
+  - A day is read twice where the files are not in key order: once for the file, once for the content checksum. The number of rows of both and of the frozen day must be equal.
 - **Measured**: a program using this library is 10.0 MiB larger (3.9 to 13.9 MiB, stripped, linux/amd64). It is accepted: writing and reading Parquet correctly for other engines is not something to reimplement.
 - **Alternatives considered**: `apache/arrow-go` (larger, more dependencies). Archiving the stored blocks as they are (external engines could not read them). Our own Parquet writer (about 1,000 lines plus a reader, and interoperability at our own risk).
 
@@ -181,6 +184,8 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 
 - **Decision**: `aztarn storage rehydrate DAY [--types …] [--ttl D]` runs in its own process, so its memory and time are not the collector's. It reads the manifest with the read credentials, checks free space for the size it states, downloads and verifies every file, loads the rows into standalone tables, and attaches them only after all checks passed.
   - A rehydrated day replaces an expired one. If rows of that day are still stored, only the missing types are loaded.
+  - The files come from outside. Before the library reads a page, its header is checked, because the library takes the memory that a header claims. After loading, the rows are read back from the storage and their content checksum is compared with the manifest, and with the one that was kept when the day was uploaded here.
+  - Space: a type that was stored here needs the size it had; otherwise 6 times its files (details and transactions 1.5 times, they stay compressed), plus the largest file for the download.
   - With SQLite it works beside the running service: it writes new day files under a temporary name, renames them after every check, and registers the day in `ops.db` in one short transaction. It does not need the lock of the writer, because it never touches a file that the service writes.
   - `storage_day` marks it as `rehydrated` with its expiry; maintenance drops it like any other day and never archives it again.
 - **Alternatives considered**: Inside the collector (a day of 2.4 million calls would compete with ingest on 2 CPUs).
@@ -231,7 +236,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 | `github.com/jackc/pgx/v5` | MIT | already present (tests), now in the product |
 | `modernc.org/sqlite` | BSD-3-Clause | already present (tests), now in the product |
 | `github.com/klauspost/compress` | BSD-3-Clause, Apache-2.0, MIT | already present |
-| `github.com/parquet-go/parquet-go` | Apache-2.0 | new; brings `parquet-go/bitpack` (Apache-2.0), `parquet-go/jsonlite` (MIT), `pierrec/lz4` (BSD-3-Clause), `andybalholm/brotli` (MIT), `twpayne/go-geom` (BSD-2-Clause) |
+| `github.com/parquet-go/parquet-go` | Apache-2.0 | new; brings `parquet-go/bitpack` (Apache-2.0), `parquet-go/jsonlite` (MIT), `pierrec/lz4` (BSD-3-Clause, BSD-2-Clause), `andybalholm/brotli` (MIT), `twpayne/go-geom` (BSD-2-Clause) |
 | `filippo.io/age` | BSD-3-Clause | new; brings `filippo.io/hpke` and `golang.org/x/crypto` (BSD-3-Clause) |
 
 All are on the constitution's accepted list and pure Go. `tools/check/licenses.yaml` gets the exact expressions when the modules are added.

@@ -388,10 +388,15 @@ func checkSecrets(c *Config, env Env, maintenanceOnly bool) Errors {
 		const k = "storage.archive"
 		read(k, "access_key", a.AccessKeyEnv, a.AccessKeyFile, true)
 		read(k, "secret_key", a.SecretKeyEnv, a.SecretKeyFile, true)
-		// Reading back is optional, but needs both parts.
-		some := a.ReadAccessKeyEnv+a.ReadAccessKeyFile+a.ReadSecretKeyEnv+a.ReadSecretKeyFile != ""
-		read(k, "read_access_key", a.ReadAccessKeyEnv, a.ReadAccessKeyFile, some)
-		read(k, "read_secret_key", a.ReadSecretKeyEnv, a.ReadSecretKeyFile, some)
+	}
+	// Reading back is optional, but needs both parts. They are only named
+	// here: just `aztarn storage rehydrate` needs their values (FR-020).
+	if a := &c.Storage.Archive; a.ReadAccessKeyEnv+a.ReadAccessKeyFile+a.ReadSecretKeyEnv+a.ReadSecretKeyFile != "" {
+		for _, x := range [][3]string{{"read_access_key", a.ReadAccessKeyEnv, a.ReadAccessKeyFile}, {"read_secret_key", a.ReadSecretKeyEnv, a.ReadSecretKeyFile}} {
+			if (x[1] == "") == (x[2] == "") {
+				bad("storage.archive", fmt.Sprintf("set exactly one of %s_env and %s_file", x[0], x[0]))
+			}
+		}
 	}
 	return errs
 }

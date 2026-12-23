@@ -65,7 +65,8 @@ func runStorageMaintain(ctx context.Context, env *Env, args []string) int {
 	r := maintain.Runner{
 		Policy: func() storage.Policy { return maintain.PolicyOf(c) }, Clock: clock.Real(), Log: log, Metrics: reg,
 		// Every event is logged: the service's log keeps one per minute.
-		Events: func(e observe.Event) { observe.NewEventLog(log, clock.Real(), reg).Add(e) },
+		Events:  func(e observe.Event) { observe.NewEventLog(log, clock.Real(), reg).Add(e) },
+		Archive: maintain.UploaderOf(func() *config.Config { return c }, config.HostEnv(), clock.Real(), reg),
 	}
 	if c.Storage.Disk.EarlyDrop {
 		r.Disk = diskGuard(c, m, log, reg)
@@ -120,7 +121,11 @@ func renderMaintenance(loc i18n.Localizer, res *maintain.Result, done bool) stri
 			if j.Day != 0 {
 				day = j.Day.String()
 			}
-			b.WriteString(errcode.New(errcode.StorageStepFailed, step, day).Localized(loc) + "\n")
+			e := errcode.New(errcode.StorageStepFailed, step, day)
+			if j.Kind == storage.JobArchive {
+				e = errcode.New(errcode.StorageArchiveFailed, day)
+			}
+			b.WriteString(e.Localized(loc) + "\n")
 		case j.Kind == storage.JobMigrate:
 			line("migrate")
 		case j.Kind == storage.JobPrepare:
@@ -129,6 +134,8 @@ func renderMaintenance(loc i18n.Localizer, res *maintain.Result, done bool) stri
 			line("drop", j.Type, j.Day, num(j.Bytes)>>10)
 		case j.Kind == storage.JobFreeze:
 			line("freeze", j.Type, j.Day, num(j.Rows), num(j.Bytes)>>10)
+		case j.Kind == storage.JobArchive:
+			line("archive", j.Day, num(j.Rows), num(j.Bytes)>>10)
 		}
 	}
 	if len(res.Jobs) == 0 && done {

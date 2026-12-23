@@ -22,6 +22,9 @@ func lockFile(f *os.File) (bool, error) {
 	return err == nil, err
 }
 
+// unlockFile releases the lock for every copy of the file.
+func unlockFile(f *os.File) error { return unix.Flock(int(f.Fd()), unix.LOCK_UN) }
+
 // MatchOwner gives a file that root created to the owner of its directory,
 // so that the service, which has its own user, can use it.
 func MatchOwner(path string) error {

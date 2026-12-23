@@ -18,5 +18,8 @@ func lockFile(f *os.File) (bool, error) {
 	return err == nil, err
 }
 
+// unlockFile has nothing to do: closing the file releases the lock.
+func unlockFile(*os.File) error { return nil }
+
 // MatchOwner does nothing: new files get the rights of their directory.
 func MatchOwner(string) error { return nil }

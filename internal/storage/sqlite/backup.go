@@ -38,7 +38,7 @@ type Snapshot struct {
 	r       *Reader
 	calls   bool
 	schema  int
-	lock    *os.File // of maintenance: no day is closed or dropped
+	lock    *filelock.Lock // of maintenance: no day is closed or dropped
 	ops     *sql.Tx
 	files   []dayFile
 	open    []*sql.DB
@@ -327,7 +327,7 @@ func (s *Snapshot) RecordJob(ctx context.Context, j storage.Job) error {
 // Restorer replaces the files of a data directory.
 type Restorer struct {
 	o     Options
-	locks []*os.File
+	locks []*filelock.Lock
 }
 
 var _ storage.Restorer = (*Restorer)(nil)

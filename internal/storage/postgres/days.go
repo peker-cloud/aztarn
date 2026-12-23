@@ -80,11 +80,14 @@ func createPartition(ctx context.Context, tx pgx.Tx, table string, d storage.Dat
 	p := partition(table, d)
 	// Autovacuum would freeze a growing day again and again; a complete
 	// day is frozen once. Statistics are still collected.
-	_, err := tx.Exec(ctx, fmt.Sprintf(
-		"CREATE TABLE %[1]s (LIKE calls.%[2]s INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING STORAGE)"+
-			" WITH (autovacuum_vacuum_insert_threshold = -1, toast.autovacuum_vacuum_insert_threshold = -1);\n"+
-			"ALTER TABLE calls.%[2]s ATTACH PARTITION %[1]s FOR VALUES IN ('%[3]s')", p, table, d))
+	_, err := tx.Exec(ctx, dayTableSQL(table, d)+fmt.Sprintf("ALTER TABLE calls.%s ATTACH PARTITION %s FOR VALUES IN ('%s')", table, p, d))
 	return err
+}
+
+// dayTableSQL creates the table of a day, not attached yet.
+func dayTableSQL(table string, d storage.Date) string {
+	return fmt.Sprintf("CREATE TABLE %s (LIKE calls.%s INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING STORAGE)"+
+		" WITH (autovacuum_vacuum_insert_threshold = -1, toast.autovacuum_vacuum_insert_threshold = -1);\n", partition(table, d), table)
 }
 
 // Freeze implements storage.Maintainer. The day is vacuumed once, when
@@ -123,9 +126,9 @@ func (m *Maintenance) Freeze(ctx context.Context, t storage.DayType, d storage.D
 }
 
 // MarkArchived implements storage.Maintainer.
-func (m *Maintenance) MarkArchived(ctx context.Context, t storage.DayType, d storage.Date, checksum [32]byte) error {
-	tag, err := m.conn.Exec(ctx, "UPDATE ops.storage_day SET state = 'archived', archived_at = $3, archive_checksum = $4 WHERE type = $1 AND day = $2 AND state IN ('frozen', 'archived')",
-		string(t), pgDate(d), m.o.Clock.Now(), checksum[:])
+func (m *Maintenance) MarkArchived(ctx context.Context, t storage.DayType, d storage.Date, checksum [32]byte, entry []byte) error {
+	tag, err := m.conn.Exec(ctx, "UPDATE ops.storage_day SET state = 'archived', archived_at = $3, archive_checksum = $4, archive_entry = $5 WHERE type = $1 AND day = $2 AND state IN ('frozen', 'archived')",
+		string(t), pgDate(d), m.o.Clock.Now(), checksum[:], string(entry))
 	if err == nil && tag.RowsAffected() == 0 {
 		return fmt.Errorf("%w: %s of %s is not frozen", storage.ErrInvalid, t, d)
 	}
@@ -246,17 +249,49 @@ func (m *Maintenance) RecordJob(ctx context.Context, j storage.Job) error {
 
 // TrimHistory implements storage.Maintainer.
 func (m *Maintenance) TrimHistory(ctx context.Context, before time.Time) error {
+	if err := m.clean(ctx); err != nil {
+		return classify(err)
+	}
 	_, err := m.conn.Exec(ctx, "DELETE FROM ops.storage_day WHERE state = 'dropped' AND dropped_at < $1", before)
 	return classify(err)
 }
 
-// LastJobs summarizes the newest maintenance; nil without any. Backups and
-// restores are not maintenance.
+// clean drops the tables of days that belong to no partitioned table: an
+// interrupted rehydration or drop left them.
+func (m *Maintenance) clean(ctx context.Context) error {
+	rows, err := m.conn.Query(ctx, "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"+
+		" WHERE n.nspname = 'calls' AND c.relkind = 'r' AND NOT c.relispartition AND NOT EXISTS (SELECT FROM pg_inherits i WHERE i.inhrelid = c.oid)")
+	if err != nil {
+		return err
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	for _, tables := range dayTables {
+		for _, table := range tables {
+			for _, name := range names {
+				if day, ok := strings.CutPrefix(name, table+"_"); !ok {
+					continue
+				} else if _, err := time.Parse("20060102", day); err != nil {
+					continue
+				}
+				if _, err := m.conn.Exec(ctx, "DROP TABLE calls."+name); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// LastJobs summarizes the newest maintenance; nil without any. Backups,
+// restores and rehydrations are not maintenance.
 func (r *Reader) LastJobs(ctx context.Context) (out *storage.JobSummary, err error) {
 	err = r.read(ctx, "", func(ctx context.Context, tx pgx.Tx) error {
 		var at *time.Time
 		var failed int
-		err := tx.QueryRow(ctx, "WITH m AS (SELECT * FROM ops.storage_job WHERE kind NOT IN ('backup', 'restore')), last AS (SELECT max(ended_at) AS at FROM m), j AS ("+
+		err := tx.QueryRow(ctx, "WITH m AS (SELECT * FROM ops.storage_job WHERE kind NOT IN ('backup', 'restore', 'rehydrate')), last AS (SELECT max(ended_at) AS at FROM m), j AS ("+
 			"SELECT DISTINCT ON (kind, type, day) result FROM m, last WHERE ended_at > last.at - interval '1 day' ORDER BY kind, type, day, id DESC)"+
 			" SELECT (SELECT at FROM last), (SELECT count(*) FROM j WHERE result = 'failed')").Scan(&at, &failed)
 		if err == nil && at != nil {
@@ -329,7 +364,7 @@ func (m *Maintenance) Days(ctx context.Context) ([]storage.Day, error) { return 
 
 var dayColumns = strings.Join([]string{
 	"type", "day", "state", "origin", "min_start", "max_start", "rows", "bytes",
-	"prepared_at", "frozen_at", "archived_at", "dropped_at", "expires_at", "archive_checksum", "coalesce(drop_reason, '')",
+	"prepared_at", "frozen_at", "archived_at", "dropped_at", "expires_at", "archive_checksum", "archive_entry", "coalesce(drop_reason, '')",
 }, ", ")
 
 func listDays(ctx context.Context, q querier) ([]storage.Day, error) {
@@ -340,7 +375,7 @@ func listDays(ctx context.Context, q querier) ([]storage.Day, error) {
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (d storage.Day, err error) {
 		var day time.Time
 		err = r.Scan(&d.Type, &day, &d.State, &d.Origin, &d.MinStart, &d.MaxStart, &d.Rows, &d.Bytes,
-			&d.PreparedAt, &d.FrozenAt, &d.ArchivedAt, &d.DroppedAt, &d.ExpiresAt, &d.Checksum, &d.DropReason)
+			&d.PreparedAt, &d.FrozenAt, &d.ArchivedAt, &d.DroppedAt, &d.ExpiresAt, &d.Checksum, &d.Entry, &d.DropReason)
 		d.Day = storage.DateOf(day)
 		return d, err
 	})

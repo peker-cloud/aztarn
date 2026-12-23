@@ -216,7 +216,11 @@ func (r *reference) Freeze(context.Context, storage.DayType, storage.Date) (stor
 	return storage.DaySize{}, nil
 }
 
-func (r *reference) MarkArchived(context.Context, storage.DayType, storage.Date, [32]byte) error {
+func (r *reference) MarkArchived(context.Context, storage.DayType, storage.Date, [32]byte, []byte) error {
+	return nil
+}
+
+func (r *reference) ReadDay(context.Context, *storage.DayTable, storage.Date, bool, func([]any) error) error {
 	return nil
 }
 func (r *reference) Measure(context.Context) (map[storage.DayType]int64, error) { return nil, nil }

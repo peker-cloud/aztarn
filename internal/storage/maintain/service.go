@@ -93,7 +93,7 @@ func (s *Service) Loop(ctx context.Context) {
 }
 
 // Check prepares and drops the days that are due, and daily also freezes
-// them. It connects with the maintenance role only when there is work, and
+// and archives them. It connects with the maintenance role only when there is work, and
 // records the conditions that need attention.
 func (s *Service) Check(ctx context.Context, daily bool) {
 	days, err := s.Days(ctx)
@@ -152,7 +152,13 @@ func (s *Service) work(ctx context.Context, daily bool) error {
 // watch sets the gauges and compares the stored days with their limits.
 func (s *Service) watch(ctx context.Context, days []storage.Day) {
 	now, p := s.Clock.Now(), s.Policy()
-	s.waiting.Store(int64(len(storage.MakePlan(days, p, now).Waiting)))
+	plan := storage.MakePlan(days, p, now)
+	s.waiting.Store(int64(len(plan.Waiting)))
+	age := 0.0
+	if len(plan.Archive) > 0 {
+		age = now.Sub(plan.Archive[0].Day.Add(1).Time()).Seconds()
+	}
+	s.Metrics.Gauge("collector_archive_pending_age_seconds").Set(age)
 	ahead := storage.PreparedAhead(days, now)
 	s.Metrics.Gauge("collector_storage_prepared_days").Set(float64(ahead))
 	type key struct {

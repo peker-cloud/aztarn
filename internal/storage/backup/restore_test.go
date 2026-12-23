@@ -267,6 +267,30 @@ func header(t *testing.T, b []byte, edit func(*Header)) []byte {
 	})
 }
 
+// flip changes one bit near the middle of a backup. The compressed format
+// has a few bits without a meaning: it takes one that changes the content.
+func flip(t *testing.T, b []byte) []byte {
+	t.Helper()
+	d, err := zstd.NewReader(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	content, err := d.DecodeAll(b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := len(b) / 2; i < len(b); i++ {
+		out := bytes.Clone(b)
+		out[i] ^= 0x10
+		if got, err := d.DecodeAll(out, nil); err != nil || !bytes.Equal(got, content) {
+			return out
+		}
+	}
+	t.Fatal("no bit changes the content")
+	return nil
+}
+
 // Requirements: 003/FR-023
 func TestRestoreRefused(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e engine) {
@@ -274,8 +298,7 @@ func TestRestoreRefused(t *testing.T) {
 		from.fill(t, 1)
 		to.fill(t, 2)
 		b, _ := from.backup(t, nil)
-		flipped := bytes.Clone(b)
-		flipped[len(flipped)/2] ^= 0x10
+		flipped := flip(t, b)
 		drop := func(prefix string) []byte {
 			return repack(t, b, func(name string, data []byte) (string, []byte, bool) {
 				return name, data, !strings.HasPrefix(name, prefix)

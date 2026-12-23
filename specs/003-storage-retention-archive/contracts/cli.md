@@ -10,7 +10,7 @@ Output for people goes through the en and es catalogs; JSON names are stable. Al
 | `aztarn storage days [--json]` | Root or service user | Days per type: state, rows, size, archive | 0; 1 |
 | `aztarn storage call UUID [--json]` | Root or service user | One stored call, as summary and ladder text | 0; 8 not found; 1 |
 | `aztarn storage maintain` | Maintenance credential | One maintenance run; with SQLite only while the service is stopped | 0; 1 a step failed; 10 already running, or the SQLite service is running |
-| `aztarn storage rehydrate DAY [--types T,…] [--ttl D]` | Root or service user | Loads an archived day, also while the service runs | 0; 1; 8 not archived; 9 audit; 11 no space |
+| `aztarn storage rehydrate DAY [--types T,…] [--ttl D]` | Read credentials of the archive and maintenance credential | Loads an archived day, also while the service runs; types that are still stored stay as they are | 0; 1; 8 not archived; 9 audit; 11 no space |
 | `aztarn backup --out F [--with-calls] [--with-secrets] [--recipient KEY \| --passphrase-file F]` | Root or service user | Writes a backup; `--out -` for a pipe | 0; 1 |
 | `aztarn restore --in F [--identity-file F \| --passphrase-file F] [--replace [--yes]] [--verify-only]` | Root | Restores with the collector stopped | 0; 1; 9 audit; 12 target not empty; 13 damaged file or wrong key |
 

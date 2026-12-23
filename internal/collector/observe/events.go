@@ -34,12 +34,13 @@ const (
 	EventStoragePaused      EventType = "storage_paused"              // AZ-1210
 	EventEarlyDrop          EventType = "storage_early_drop"          // AZ-1214
 	EventMaintenanceOverdue EventType = "storage_maintenance_overdue" // AZ-1216
+	EventArchiveFailed      EventType = "storage_archive_failed"      // AZ-1213
 )
 
 // EventTypes lists every type.
 var EventTypes = []EventType{
 	EventClockOffset, EventClockStep, EventWriteQueueFull, EventCapReached, EventNodeReplaced, EventSinkFailing,
-	EventDaysNotPrepared, EventStorageStepFailed, EventDropUnarchived, EventMaintenanceOverdue, EventStoragePaused, EventEarlyDrop,
+	EventDaysNotPrepared, EventStorageStepFailed, EventDropUnarchived, EventMaintenanceOverdue, EventStoragePaused, EventEarlyDrop, EventArchiveFailed,
 }
 
 // Code returns the error code of the type.
@@ -65,6 +66,8 @@ func (t EventType) Code() errcode.Code {
 		return errcode.StoragePaused
 	case EventEarlyDrop:
 		return errcode.StorageEarlyDrop
+	case EventArchiveFailed:
+		return errcode.StorageArchiveFailed
 	case EventMaintenanceOverdue:
 		return errcode.StorageMaintenanceOverdue
 	}

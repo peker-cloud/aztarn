@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/clock"
@@ -20,6 +21,8 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/storage"
+	"github.com/peker-cloud/aztarn/internal/storage/archive"
+	"github.com/peker-cloud/aztarn/internal/storage/s3"
 )
 
 // ErrRunning tells that another maintenance run is in progress.
@@ -30,8 +33,8 @@ func DayRule(cfg *config.Config) storage.DayRule {
 	return storage.DayRule{MaxDuration: cfg.Timeouts.MaxDuration.D(), CloseGrace: cfg.Timeouts.CloseGrace.D(), LateWindow: cfg.Assembly.LateWindow.D()}
 }
 
-// archiveTypes are the day types of storage.archive.types.
-var archiveTypes = map[string]storage.DayType{
+// ArchiveTypes are the day types of storage.archive.types.
+var ArchiveTypes = map[string]storage.DayType{
 	"calls": storage.TypeCall, "details": storage.TypeDetail, "minute_aggregates": storage.TypeMinute,
 	"non_invite_aggregates": storage.TypeNonInvite, "non_invite_tx": storage.TypeNonInviteTx,
 }
@@ -53,7 +56,7 @@ func PolicyOf(cfg *config.Config) storage.Policy {
 	if a := &cfg.Storage.Archive; a.Enabled {
 		p.Archive, p.BeforeDrop = map[storage.DayType]bool{}, a.BeforeDrop
 		for _, t := range a.Types {
-			p.Archive[archiveTypes[t]] = true
+			p.Archive[ArchiveTypes[t]] = true
 		}
 	}
 	return p
@@ -75,6 +78,26 @@ type Runner struct {
 	// Disk measures the storage limits; nil without them. Each run measures
 	// after its drops, so that writes resume at once.
 	Disk *storage.DiskGuard
+	// Archive makes the uploader of a run. It is called only while the
+	// policy has types to archive; nil archives nothing.
+	Archive func() (Archiver, error)
+}
+
+// UploaderOf makes the Archive function of a runner for a configuration.
+func UploaderOf(cfg func() *config.Config, env config.Env, clk clock.Clock, reg *metrics.Registry) func() (Archiver, error) {
+	return func() (Archiver, error) {
+		u, err := archive.NewUploader(cfg(), env, clk)
+		if err != nil {
+			return nil, err
+		}
+		u.Uploaded = func(n int64) { reg.Counter("collector_archive_bytes_total").Add(uint64(n)) }
+		return u, nil
+	}
+}
+
+// Archiver uploads types of a frozen day and marks them (archive.Uploader).
+type Archiver interface {
+	Day(ctx context.Context, m storage.Maintainer, d storage.Date, types []storage.DayType) (storage.DaySize, error)
 }
 
 // Result is what one run did.
@@ -86,7 +109,7 @@ type Result struct {
 
 // Run does one complete run (R-09): migrate, prepare the coming days, drop
 // what has expired, drop early when the disk limit is reached and that is
-// allowed, freeze complete days. A failed step does not stop the
+// allowed, freeze complete days and archive them. A failed step does not stop the
 // others, except a migration or a lost connection. It returns an error
 // when no step could be tried.
 func (r *Runner) Run(ctx context.Context, m storage.Maintainer) (Result, error) {
@@ -137,7 +160,88 @@ func (r *Runner) run(ctx context.Context, m storage.Maintainer, daily bool) (Res
 	if err := m.TrimHistory(ctx, r.Clock.Now().Add(-storage.DroppedHistory)); err != nil {
 		r.Log.Warn("history of dropped days not trimmed", "error", err)
 	}
-	return res, nil
+	return res, r.archive(ctx, m, &res)
+}
+
+// archive uploads the complete days, oldest first. A backlog can take hours:
+// between two days it does what became due meanwhile, and also drops an
+// expired day that waited for its upload.
+func (r *Runner) archive(ctx context.Context, m storage.Maintainer, res *Result) error {
+	if r.Archive == nil || len(r.Policy().Archive) == 0 {
+		return nil
+	}
+	var up Archiver
+	tried := map[storage.TypeDay]bool{}
+	for {
+		days, err := m.Days(ctx)
+		if err != nil {
+			return err
+		}
+		plan := storage.MakePlan(days, r.Policy(), r.Clock.Now())
+		res.Waiting = len(plan.Waiting)
+		for _, d := range plan.Prepare {
+			if k := (storage.TypeDay{Day: d}); !tried[k] {
+				tried[k] = true
+				if errors.Is(r.prepare(ctx, m, res, d), storage.ErrUnavailable) {
+					return nil
+				}
+			}
+		}
+		for _, d := range plan.Drop {
+			if !tried[d.TypeDay] {
+				tried[d.TypeDay] = true
+				if errors.Is(r.drop(ctx, m, res, d), storage.ErrUnavailable) {
+					return nil
+				}
+			}
+		}
+		if up != nil && r.early(ctx, m, res) {
+			return nil
+		}
+		d, types := nextUpload(days, plan.Archive, tried)
+		if len(types) == 0 || ctx.Err() != nil {
+			return nil
+		}
+		if up == nil {
+			if up, err = r.Archive(); err != nil {
+				return r.archiveFailed(ctx, m, res, d, err)
+			}
+		}
+		err = r.step(ctx, m, res, storage.JobArchive, storage.TypeDay{Day: d}, func() (storage.DaySize, error) { return up.Day(ctx, m, d, types) })
+		if errors.Is(err, storage.ErrUnavailable) {
+			return nil
+		}
+		if e, ok := errors.AsType[*s3.Error](err); ok && !e.Refused() {
+			return nil // the service does not answer: the next days would only wait for it
+		}
+	}
+}
+
+// archiveFailed records that no upload could begin. It is one failed step.
+func (r *Runner) archiveFailed(ctx context.Context, m storage.Maintainer, res *Result, d storage.Date, err error) error {
+	_ = r.step(ctx, m, res, storage.JobArchive, storage.TypeDay{Day: d}, func() (storage.DaySize, error) { // step reports it
+		return storage.DaySize{}, errcode.Wrap(errcode.StorageArchiveFailed, err, d)
+	})
+	return nil
+}
+
+// nextUpload returns the oldest day that was not tried, with its types. A
+// day that could not be frozen waits for the next run.
+func nextUpload(days []storage.Day, plan []storage.TypeDay, tried map[storage.TypeDay]bool) (d storage.Date, types []storage.DayType) {
+	for _, k := range plan {
+		if len(types) > 0 && k.Day != d {
+			break
+		}
+		frozen := slices.ContainsFunc(days, func(x storage.Day) bool {
+			return x.Type == k.Type && x.Day == k.Day && x.State == storage.DayFrozen
+		})
+		key := storage.TypeDay{Type: "archive " + k.Type, Day: k.Day}
+		if frozen && !tried[key] {
+			tried[key] = true
+			d, types = k.Day, append(types, k.Type)
+		}
+	}
+	return d, types
 }
 
 // early drops the oldest days, one at a time, while the disk limit is
@@ -260,7 +364,11 @@ func (r *Runner) finish(ctx context.Context, m storage.Maintainer, res *Result, 
 			j.Code = e.Code.ID()
 		}
 		res.Failed++
-		r.Events(StepFailed(string(j.Kind), storage.TypeDay{Type: j.Type, Day: j.Day}, err))
+		e := StepFailed(string(j.Kind), storage.TypeDay{Type: j.Type, Day: j.Day}, err)
+		if j.Kind == storage.JobArchive {
+			e.Type = observe.EventArchiveFailed
+		}
+		r.Events(e)
 	} else {
 		r.Metrics.Gauge("collector_storage_last_success_timestamp_seconds", string(j.Kind)).Set(float64(j.EndedAt.Unix()))
 	}

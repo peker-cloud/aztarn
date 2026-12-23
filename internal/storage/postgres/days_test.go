@@ -70,7 +70,7 @@ func TestDropDay(t *testing.T) {
 		t.Errorf("the day was vacuumed %d times, want 1", n)
 	}
 
-	if err := m.MarkArchived(t.Context(), storage.TypeDetail, old, [32]byte{1}); err != nil {
+	if err := m.MarkArchived(t.Context(), storage.TypeDetail, old, [32]byte{1}, []byte("{}")); err != nil {
 		t.Fatal(err)
 	}
 	state(storage.StateDetailUnreadable, true) // the test's block is not a detail block

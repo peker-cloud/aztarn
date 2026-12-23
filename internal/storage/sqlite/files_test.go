@@ -251,10 +251,10 @@ func TestDropDeletesFiles(t *testing.T) {
 	if _, err := m.Freeze(ctx, k.Type, old.Add(-1)); !errors.Is(err, storage.ErrInvalid) {
 		t.Errorf("a day that was never stored: %v", err)
 	}
-	if err := m.MarkArchived(ctx, storage.TypeCall, old, [32]byte{1}); !errors.Is(err, storage.ErrInvalid) {
+	if err := m.MarkArchived(ctx, storage.TypeCall, old, [32]byte{1}, []byte("{}")); !errors.Is(err, storage.ErrInvalid) {
 		t.Errorf("archived before it was frozen: %v", err)
 	}
-	if err := m.MarkArchived(ctx, k.Type, old, [32]byte{1}); err != nil {
+	if err := m.MarkArchived(ctx, k.Type, old, [32]byte{1}, []byte("{}")); err != nil {
 		t.Error(err)
 	}
 
@@ -497,13 +497,13 @@ func TestMigrateFiles(t *testing.T) {
 	for k, l := range base {
 		next.migrations[k] = slices.Clone(l)
 	}
-	next.migrations[opsFamily] = append(next.migrations[opsFamily], migration{version: 2, name: "empty"})
+	next.migrations[opsFamily] = append(next.migrations[opsFamily], migration{version: 3, name: "empty"})
 	next.migrations["calls"] = append(next.migrations["calls"], migration{version: 2, name: "more", sql: "ALTER TABLE call ADD COLUMN more TEXT; CREATE INDEX call_more ON call (more)"})
 	if _, err := OpenReader(t.Context(), next); !errcode.Is(err, errcode.StorageMigrationsPending) {
 		t.Errorf("a command before the collector migrated: %v", err)
 	}
 	s = openStore(t, next)
-	if s.Schema != 2 {
+	if s.Schema != 3 {
 		t.Errorf("schema version %d", s.Schema)
 	}
 	if c := readCall(t, s, call); c.State == storage.StateNotFound {
@@ -535,7 +535,7 @@ func TestMigrateFiles(t *testing.T) {
 
 	// A migration that fails changes nothing and is tried again.
 	failing := next
-	failing.migrations = map[string][]migration{opsFamily: append(slices.Clone(next.migrations[opsFamily]), migration{version: 3, name: "fails", sql: "CREATE TABLE left_over (x); SELECT nothing FROM nowhere"})}
+	failing.migrations = map[string][]migration{opsFamily: append(slices.Clone(next.migrations[opsFamily]), migration{version: 4, name: "fails", sql: "CREATE TABLE left_over (x); SELECT nothing FROM nowhere"})}
 	if _, err := Open(t.Context(), failing, StartOptions{}); !errcode.Is(err, errcode.StorageMigrationFailed) {
 		t.Errorf("migration that fails: %v", err)
 	}

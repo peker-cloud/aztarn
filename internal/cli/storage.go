@@ -37,17 +37,6 @@ func isHelp(arg string) bool {
 	return slices.Contains([]string{"-h", "--help", "-help", "help"}, arg)
 }
 
-// pending is a command of spec 003 whose phase is not implemented yet: it
-// answers -h and otherwise says so and fails.
-func pending(env *Env, name, usageKey string, args []string) int {
-	if len(args) > 0 && isHelp(args[0]) {
-		fmt.Fprintln(env.Stdout, env.Loc.T(usageKey))
-		return ExitOK
-	}
-	fmt.Fprintln(env.Stderr, env.Loc.T("cli.storage.not_implemented", name))
-	return CollectorExitRuntime
-}
-
 func runStorage(ctx context.Context, env *Env, args []string) int {
 	if len(args) == 0 {
 		fmt.Fprintln(env.Stderr, env.Loc.T("cli.storage.usage"))
@@ -67,7 +56,7 @@ func runStorage(ctx context.Context, env *Env, args []string) int {
 	case "maintain":
 		return runStorageMaintain(ctx, env, args[1:])
 	case "rehydrate":
-		return pending(env, "storage rehydrate", "cli.storage.rehydrate.usage", args[1:])
+		return runStorageRehydrate(ctx, env, args[1:])
 	}
 	return Fail(env, errcode.New(errcode.CLIUnknownCommand, "storage "+args[0]), ExitUsage)
 }

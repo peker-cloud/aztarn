@@ -202,19 +202,9 @@ func decode(b Block, m proto.Message, schema func() int) error {
 	if b.Schema != 0 && b.Schema != Schema {
 		return fail(b.Schema, errSchema)
 	}
-	r, ok := readers()[b.DictID]
-	if !ok {
-		return fail(b.Schema, errDict)
-	}
-	if len(b.Data) > MaxBlock {
-		return fail(b.Schema, errSize)
-	}
-	raw, err := r.DecodeAll(b.Data, nil)
+	raw, err := Decompress(b)
 	if err != nil {
-		return fail(b.Schema, err)
-	}
-	if len(raw) > MaxDecoded {
-		return fail(b.Schema, errSize)
+		return err
 	}
 	if err := proto.Unmarshal(raw, m); err != nil {
 		return fail(b.Schema, err)
@@ -223,4 +213,29 @@ func decode(b Block, m proto.Message, schema func() int) error {
 		return fail(s, errSchema)
 	}
 	return nil
+}
+
+// Decompress returns the Protobuf message of a block, without looking into
+// it. Every error is *Unreadable.
+func Decompress(b Block) ([]byte, error) {
+	r, ok := readers()[b.DictID]
+	switch {
+	case !ok:
+		return nil, &Unreadable{Schema: b.Schema, DictID: b.DictID, Cause: errDict}
+	case len(b.Data) > MaxBlock:
+		return nil, &Unreadable{Schema: b.Schema, DictID: b.DictID, Cause: errSize}
+	}
+	raw, err := r.DecodeAll(b.Data, nil)
+	if err == nil && len(raw) > MaxDecoded {
+		err = errSize
+	}
+	if err != nil {
+		return nil, &Unreadable{Schema: b.Schema, DictID: b.DictID, Cause: err}
+	}
+	return raw, nil
+}
+
+// Compress makes the block of a message that Decompress returned.
+func (e *Encoder) Compress(schema int, raw []byte) Block {
+	return Block{Schema: schema, DictID: e.dict, Data: e.enc.EncodeAll(raw, nil)}
 }

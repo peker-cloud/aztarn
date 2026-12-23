@@ -4,7 +4,7 @@ title: Referencia de métricas
 section: 5
 status: complete
 generated: docgen:metrics
-source_sha256: 999c392e8720398b7ff5966015e953498a17f555993fabf21286dde2f112e2e4
+source_sha256: b3249ffca7caac51027d103dec537926bdd5a931bdd3d32d07bb53a0335b5645
 ---
 
 # Referencia de métricas
@@ -51,7 +51,7 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_agent_ignored_frames_total` | counter | `kind` | Tramas de agentes contadas e ignoradas: tramas desconocidas, y resultados de instrucciones y fragmentos de medios mientras no existe un manejador de instrucciones, por tipo. |
 | `collector_agents_connected` | gauge | - | Agentes con una sesión abierta. |
 | `collector_archive_bytes_total` | counter | - | Bytes subidos al archivo. |
-| `collector_archive_pending_age_seconds` | gauge | - | Antigüedad del día completo más antiguo sin archivar; ausente con el archivado desactivado. |
+| `collector_archive_pending_age_seconds` | gauge | - | Antigüedad del día completo más antiguo sin archivar; 0 cuando ninguno espera o el archivado está desactivado. |
 | `collector_calls_closed_total` | counter | `reason` | Llamadas cerradas, por motivo de cierre. |
 | `collector_drops_total` | counter | `reason` | Elementos, saltos o registros descartados por el colector, por motivo. |
 | `collector_enrollments_total` | counter | `result` | Intentos de enrolamiento, por resultado. |

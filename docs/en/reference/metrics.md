@@ -50,7 +50,7 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_agent_ignored_frames_total` | counter | `kind` | Agent frames counted and ignored: unknown frames, and instruction results and media chunks while no instruction handler exists, by kind. |
 | `collector_agents_connected` | gauge | - | Agents with an open session. |
 | `collector_archive_bytes_total` | counter | - | Bytes uploaded to the archive. |
-| `collector_archive_pending_age_seconds` | gauge | - | Age of the oldest complete day that is not archived; absent while the archive is off. |
+| `collector_archive_pending_age_seconds` | gauge | - | Age of the oldest complete day that is not archived; 0 when none waits or the archive is off. |
 | `collector_calls_closed_total` | counter | `reason` | Calls closed, by close reason. |
 | `collector_drops_total` | counter | `reason` | Items, hops or records dropped by the collector, by reason. |
 | `collector_enrollments_total` | counter | `result` | Enrollment attempts, by result. |

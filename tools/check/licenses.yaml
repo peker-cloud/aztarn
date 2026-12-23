@@ -93,6 +93,35 @@ modules:
   - path: c2sp.org/CCTV/age
     license: 0BSD AND BSD-3-Clause
 
+  # Archive files (internal/storage/archive).
+  - path: github.com/parquet-go/parquet-go
+    license: Apache-2.0
+  - path: github.com/parquet-go/bitpack
+    license: Apache-2.0
+  - path: github.com/parquet-go/jsonlite
+    license: MIT
+  - path: github.com/andybalholm/brotli
+    license: MIT
+  - path: github.com/pierrec/lz4/v4
+    license: BSD-3-Clause AND BSD-2-Clause
+  - path: github.com/twpayne/go-geom
+    license: BSD-2-Clause
+  # Module graph only, via the modules above.
+  - path: github.com/DATA-DOG/go-sqlmock
+    license: BSD-3-Clause
+  - path: github.com/alecthomas/assert/v2
+    license: MIT
+  - path: github.com/alecthomas/repr
+    license: MIT
+  - path: github.com/hexops/gotextdiff
+    license: BSD-3-Clause
+  - path: github.com/lib/pq
+    license: MIT
+  - path: github.com/twpayne/go-kml/v3
+    license: MIT
+  - path: github.com/xyproto/randomstring
+    license: BSD-3-Clause
+
   # Go project modules.
   - path: golang.org/x/net # cBPF assembler and VM (internal/capture/filter)
     license: BSD-3-Clause

@@ -8,7 +8,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -19,6 +18,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/filelock"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/rows"
 )
@@ -73,7 +73,7 @@ type Store struct {
 	*Reader
 	Schema int // applied version
 
-	lock *os.File
+	lock *filelock.Lock
 	stop func()
 
 	// mu is held while a batch is stored and while a day closes, so that no

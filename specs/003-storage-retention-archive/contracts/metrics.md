@@ -17,7 +17,7 @@ Prometheus text, on the endpoint of 002. `type` is one of the storage day types.
 | `collector_storage_read_seconds` | histogram | `op`: `call`, `list`, `aggregates`; `result` | |
 | `collector_storage_job_seconds` | histogram | `kind`, `result` | Maintenance steps |
 | `collector_storage_last_success_timestamp_seconds` | gauge | `kind` | |
-| `collector_archive_pending_age_seconds` | gauge | – | Age of the oldest complete day that is not archived; absent with the archive off |
+| `collector_archive_pending_age_seconds` | gauge | – | Age of the oldest complete day that is not archived; 0 when none waits or the archive is off |
 | `collector_archive_bytes_total` | counter | – | Uploaded |
 
 New reasons of `collector_drops_total`: `detail_too_large` (the call's row is stored), `non_invite_tx_day_cap`, `non_invite_tx_cap`.

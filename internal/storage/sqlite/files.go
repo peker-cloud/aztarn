@@ -114,7 +114,7 @@ func checkDir(dir string, create bool) error {
 
 // lockDir takes the lock of the only writer; nil without an error when
 // another process has it.
-func lockDir(dir string) (*os.File, error) {
+func lockDir(dir string) (*filelock.Lock, error) {
 	f, err := filelock.Try(filepath.Join(dir, lockName))
 	if errors.Is(err, filelock.ErrHeld) {
 		return nil, nil

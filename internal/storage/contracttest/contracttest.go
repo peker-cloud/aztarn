@@ -622,7 +622,7 @@ func Batch(t *testing.T, n int, day storage.Date) []writeq.Record {
 			aggregate(10*n, writeq.KindOutcome, "answered", at, 2, false), aggregate(10*n+1, writeq.KindMethod, "OPTIONS", at, 5, true),
 		}},
 		&writeq.NonInviteTx{
-			UUID: id("transaction", n), Day: day, StartAt: at, Method: "OPTIONS", Messages: 2, Node: "edge-a", Detail: call.Detail,
+			UUID: id("transaction", n), Day: day, StartAt: at, Method: "OPTIONS", Messages: 2, Node: "edge-a", Detail: call.Detail, DetailDictID: call.DetailDictID,
 			Src: netip.MustParseAddrPort("192.0.2.10:5060"), Dst: netip.MustParseAddrPort("198.51.100.20:5060"),
 		},
 	}

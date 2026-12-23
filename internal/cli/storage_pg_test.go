@@ -21,8 +21,10 @@ import (
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
 	"github.com/peker-cloud/aztarn/internal/storage"
+	"github.com/peker-cloud/aztarn/internal/storage/contracttest"
 	"github.com/peker-cloud/aztarn/internal/storage/postgres"
 	"github.com/peker-cloud/aztarn/internal/testkit/pg"
+	"github.com/peker-cloud/aztarn/internal/testkit/s3"
 )
 
 func TestMain(m *testing.M) { pg.Main(m) }
@@ -94,7 +96,7 @@ func TestStorageCheckCommand(t *testing.T) {
 		}
 		return text, c
 	}
-	if text, c := check(CollectorExitRuntime); !strings.Contains(text, "Migrations not applied yet: 1") || c.Roles[0].Schema != 0 {
+	if text, c := check(CollectorExitRuntime); !strings.Contains(text, "Migrations not applied yet: 2") || c.Roles[0].Schema != 0 {
 		t.Errorf("empty database:\n%s", text)
 	}
 	// It takes no lock: a collector may be running.
@@ -303,4 +305,40 @@ func TestBackupRestorePostgres(t *testing.T) {
 	want(t, RestoreExitNotEmpty, "AZ-1241", "en", "restore", "--config", conf, "--in", file, "--maintenance-dsn-file", dsn)
 	openStore(t, to)
 	want(t, CollectorExitRuntime, "AZ-1204", "en", "restore", "--config", conf, "--in", file, "--maintenance-dsn-file", dsn, "--replace", "--yes")
+}
+
+// Requirements: 003/FR-020, 003/FR-033
+func TestStorageRehydratePostgres(t *testing.T) {
+	db, b := pg.NewRoles(t), s3.NewBucket(t)
+	path := storageConfig(t, db, true)
+	base, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := t.TempDir()
+	put(t, path, string(base)+fmt.Sprintf("  archive: {enabled: true, endpoint: %q, region: %s, bucket: %s, prefix: %s, path_style: true, access_key_env: T_W, secret_key_env: T_WS, read_access_key_env: T_R, read_secret_key_env: T_RS}\nstate: {dir: %q}\n",
+		b.Endpoint, b.Region, b.Name, b.Prefix, state))
+	for k, v := range map[string]string{"T_W": b.WriterKey, "T_WS": b.WriterSecret, "T_R": b.ReaderKey, "T_RS": b.ReaderSecret} {
+		t.Setenv(k, v)
+	}
+	s := openStore(t, db)
+	day := storage.DateOf(time.Now()) - 40
+	m, err := postgres.OpenMaintenance(t.Context(), postgres.Options{DSN: func(postgres.Role) (string, error) { return db.Maintenance, nil }, WriterRole: db.WriterRole, ReaderRole: db.ReaderRole})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = m.Prepare(t.Context(), day)
+	m.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Write(t.Context(), contracttest.Batch(t, 0, day)); err != nil {
+		t.Fatal(err)
+	}
+	want(t, ExitOK, "Archived: "+day.String(), "en", "storage", "maintain", "--config", path)
+	want(t, ExitOK, "Loaded: calls of "+day.String()+", 2 rows", "en", "storage", "rehydrate", day.String(), "--config", path)
+	want(t, ExitOK, "read back until", "en", "storage", "days", "--config", path)
+	if l, err := os.ReadDir(state); err != nil || len(l) != 1 || l[0].Name() != "audit" {
+		t.Errorf("the state directory has %v, %v", l, err)
+	}
 }

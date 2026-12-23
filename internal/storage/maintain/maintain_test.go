@@ -18,7 +18,9 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
+	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/storage"
+	"github.com/peker-cloud/aztarn/internal/storage/s3"
 )
 
 const day = 24 * time.Hour
@@ -86,7 +88,11 @@ func (f *fake) Freeze(_ context.Context, t storage.DayType, d storage.Date) (sto
 	return storage.DaySize{Rows: new(int64(3)), Bytes: 4096}, nil
 }
 
-func (f *fake) MarkArchived(context.Context, storage.DayType, storage.Date, [32]byte) error {
+func (f *fake) MarkArchived(context.Context, storage.DayType, storage.Date, [32]byte, []byte) error {
+	return nil
+}
+
+func (f *fake) ReadDay(context.Context, *storage.DayTable, storage.Date, bool, func([]any) error) error {
 	return nil
 }
 
@@ -516,5 +522,82 @@ func TestEarlyDropping(t *testing.T) {
 	x.Check(t.Context(), false)
 	if x.opened != n {
 		t.Error("connected without a day to drop")
+	}
+}
+
+// uploads is an Archiver that only marks the day.
+type uploads struct {
+	f    *fake
+	fail map[storage.Date]error
+	done []string
+	hook func()
+}
+
+func (u *uploads) Day(_ context.Context, _ storage.Maintainer, d storage.Date, types []storage.DayType) (storage.DaySize, error) {
+	u.done = append(u.done, d.String())
+	if u.hook != nil {
+		u.hook()
+	}
+	if err := u.fail[d]; err != nil {
+		return storage.DaySize{}, errcode.Wrap(errcode.StorageArchiveFailed, err, d)
+	}
+	u.f.mu.Lock()
+	defer u.f.mu.Unlock()
+	for _, t := range types {
+		u.f.set(t, d, storage.DayArchived)
+	}
+	return storage.DaySize{Bytes: 1}, nil
+}
+
+// Requirements: 003/FR-018, 003/FR-024, 003/FR-030
+func TestArchiveOrder(t *testing.T) {
+	x := newFixture(true)
+	x.policy.Archive = map[storage.DayType]bool{storage.TypeCall: true, storage.TypeDetail: true}
+	x.policy.BeforeDrop = true
+	up := &uploads{f: x.fake, fail: map[storage.Date]error{}}
+	x.Archive = func() (Archiver, error) { return up, nil }
+	oldest := x.add(40, storage.TypeCall, storage.TypeDetail)
+	refused := x.add(5, storage.TypeCall, storage.TypeDetail)
+	last := x.add(4, storage.TypeCall, storage.TypeDetail)
+	age := func() float64 { return x.Metrics.Gauge("collector_archive_pending_age_seconds").Value() }
+
+	// Oldest first, one job for each day. A day that the service refuses
+	// does not stop the next one, and an expired day is dropped as soon as
+	// its archive is confirmed.
+	up.fail[refused] = &s3.Error{Op: "PutObject", Status: 403}
+	x.Check(t.Context(), true)
+	if want := []string{oldest.String(), refused.String(), last.String()}; !slices.Equal(up.done, want) {
+		t.Errorf("uploads %q, want %q", up.done, want)
+	}
+	if l := x.take(); index(l, "drop call "+oldest.String()) < 0 || x.Waiting() != 0 {
+		t.Errorf("steps %q, %d wait", l, x.Waiting())
+	}
+	if c := x.codes(); !slices.Equal(c, []string{"AZ-1213"}) {
+		t.Errorf("events %q", c)
+	}
+	if a := age(); a < 4*86400 || a > 6*86400 {
+		t.Errorf("the oldest day waits for %v s", a)
+	}
+
+	// Without an answer of the service the next days wait too.
+	x.add(3, storage.TypeCall)
+	up.done, up.fail[refused] = nil, &s3.Error{Op: "PutObject", Err: errors.New("no answer")}
+	x.Check(t.Context(), true)
+	if !slices.Equal(up.done, []string{refused.String()}) || !slices.Equal(x.codes(), []string{"AZ-1213"}) {
+		t.Errorf("uploads %q", up.done)
+	}
+
+	// Credentials that cannot be read are one failed step.
+	up.done = nil
+	x.Archive = func() (Archiver, error) { return nil, errors.New("no credentials") }
+	x.Check(t.Context(), true)
+	if len(up.done) != 0 || !slices.Equal(x.codes(), []string{"AZ-1213"}) {
+		t.Errorf("uploads %q", up.done)
+	}
+
+	x.Archive, up.fail = func() (Archiver, error) { return up, nil }, nil
+	x.Check(t.Context(), true)
+	if len(up.done) != 2 || age() != 0 {
+		t.Errorf("uploads %q, age %v", up.done, age())
 	}
 }

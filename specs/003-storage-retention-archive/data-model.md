@@ -81,7 +81,8 @@ Table `ops.storage_day`, one row per data type and day. Written by maintenance, 
 | `min_start`, `max_start` | time, null | Start times stored in this day; `call` only |
 | `rows`, `bytes` | int, null | Measured when frozen |
 | `prepared_at`, `frozen_at`, `archived_at`, `dropped_at` | time, null | |
-| `archive_checksum` | 32 bytes, null | Content checksum of the manifest |
+| `archive_checksum` | 32 bytes, null | Content checksum of the manifest; for `detail`, the SHA-256 of those of its two tables |
+| `archive_entry` | JSON text, null | What the manifest says of this type, by table; a later upload of another type keeps it |
 | `expires_at` | time, null | Rehydrated days only |
 | `drop_reason` | enum, null | `retention`, `early`, `expired_rehydration` |
 

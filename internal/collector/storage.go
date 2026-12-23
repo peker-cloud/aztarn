@@ -104,7 +104,10 @@ func (rt *Runtime) openStorage(ctx context.Context) (func(), error) {
 	if path := cfg.Storage.DiskPath(); path != "" {
 		rt.disk.Free = func() (storage.Volume, error) { return rt.volume(path) }
 	}
-	runner := maintain.Runner{Policy: func() storage.Policy { return maintain.PolicyOf(rt.Config()) }, Clock: rt.Clock, Log: rt.Log, Events: rt.Events.Add, Metrics: rt.Metrics, Disk: rt.disk}
+	runner := maintain.Runner{
+		Policy: func() storage.Policy { return maintain.PolicyOf(rt.Config()) }, Clock: rt.Clock, Log: rt.Log, Events: rt.Events.Add, Metrics: rt.Metrics, Disk: rt.disk,
+		Archive: maintain.UploaderOf(rt.Config, config.HostEnv(), rt.Clock, rt.Metrics),
+	}
 	s, err := open(ctx, rt, &runner)
 	if err != nil {
 		return nil, err
@@ -117,9 +120,6 @@ func (rt *Runtime) openStorage(ctx context.Context) (func(), error) {
 	rt.disk.Stored = func(ctx context.Context) (int64, error) { return total(s.Measure(ctx)) }
 	rt.disk.Check(ctx)
 	rt.Queue.SetSink(s)
-	if cfg.Storage.Archive.Enabled {
-		rt.Log.Warn("this version does not upload to the archive yet; with storage.archive.before_drop, expired days of the archived types stay stored")
-	}
 	rt.Log.Info("storage opened", "backend", cfg.Storage.Backend, "schema", s.schema)
 	return s.close, nil
 }
