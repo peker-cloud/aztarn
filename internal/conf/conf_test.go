@@ -18,7 +18,8 @@ type sample struct {
 		Queue Bytes    `yaml:"queue" default:"256MiB" reload:"sighup" doc:"x"`
 		Conf  float64  `yaml:"conf" default:"0.3" reload:"sighup" doc:"x"`
 	} `yaml:"limits"`
-	Names []string `yaml:"names" reload:"restart" doc:"x"`
+	Names []string          `yaml:"names" reload:"restart" doc:"x"`
+	Tags  map[string]string `yaml:"tags" reload:"sighup" doc:"x"`
 }
 
 var schema = Schema{EnvPrefix: "AZTARN_TEST_", InvalidCode: "AZ-1140"}
@@ -89,5 +90,21 @@ func TestHostPortAndSizes(t *testing.T) {
 	}
 	if _, err := ParseDuration("-1d"); err == nil {
 		t.Error("negative days accepted")
+	}
+}
+
+// Requirements: 003/FR-031
+func TestTagsFromText(t *testing.T) {
+	var c sample
+	set := func(v string) Errors {
+		return schema.ApplyEnv(&c, func(k string) string { return map[string]string{"AZTARN_TEST_TAGS": v}[k] })
+	}
+	if errs := set("class=calls, team=voice="); len(errs) > 0 || len(c.Tags) != 2 || c.Tags["class"] != "calls" || c.Tags["team"] != "voice=" {
+		t.Errorf("%v %v", c.Tags, errs)
+	}
+	for _, v := range []string{"class", "=x", "a=1,a=2"} {
+		if errs := set(v); len(errs) != 1 || errs[0].Key != "tags" {
+			t.Errorf("%q: %v", v, errs)
+		}
 	}
 }

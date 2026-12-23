@@ -238,7 +238,9 @@ func FileSuite(f *ast.File) string {
 				continue
 			}
 			for _, tag := range suiteTags {
-				if expr.Eval(func(t string) bool { return t == tag }) {
+				// "linux && integration" is in the suite too; a file for
+				// Linux alone is in none.
+				if expr.Eval(func(t string) bool { return t == tag || t == "linux" }) && !expr.Eval(func(t string) bool { return t == "linux" }) {
 					return tag
 				}
 			}

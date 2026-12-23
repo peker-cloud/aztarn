@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: 479ac51e8a46d4fabef5a01fe4071977d12c57fdc755df8d79443883e55be38d
+source_sha256: 934e483579f574e131afe4f25f865dc5194c818a55fb0719fa8f8becc2a49504
 ---
 
 # Benchmarks y hardware de referencia
@@ -32,6 +32,9 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `search.1d_p95` | menos de 500 ms en el p95 sobre un día de 2,4 millones de llamadas |
 | `collector.idle_rss` | menos de 100 MiB en reposo |
 | `storage.bytes_per_call` | se mide y documenta, nunca falla |
+| `storage.call_size` | como máximo 8192 bytes para una llamada típica, con índices |
+| `storage.queue_fill` | cola de escritura por debajo del 10 % con 50 llamadas cerradas por segundo |
+| `storage.write_rate` | como máximo 6 MB/s escritos por la base de datos con 50 llamadas cerradas por segundo |
 
 ## Benchmarks micro y de sistema
 
@@ -45,8 +48,26 @@ unshare -rn make bench-system BENCH_PROFILE=collector-sustain
 unshare -rn make bench-system BENCH_PROFILE=collector-idle
 ```
 
-- `collector-sustain` mantiene 5.000 llamadas simultáneas a 50 llamadas nuevas por segundo, enviadas por agentes sintéticos con el protocolo del agente, durante diez minutos. `AZTARN_BENCH_COLLECTOR_WINDOW_S` cambia el tiempo medido. La ejecución falla en lugar de informar un resultado cuando no se alcanzó la carga. Hasta que exista el almacenamiento, las llamadas cerradas van a memoria con una latencia de escritura simulada.
+- `collector-sustain` mantiene 5.000 llamadas simultáneas a 50 llamadas nuevas por segundo, enviadas por agentes sintéticos con el protocolo del agente, durante diez minutos. `AZTARN_BENCH_COLLECTOR_WINDOW_S` cambia el tiempo medido. `AZTARN_BENCH_COLLECTOR_LOG` indica un archivo para el log del colector, con el retraso en vivo de cada minuto. La ejecución falla en lugar de informar un resultado cuando no se alcanzó la carga. Las llamadas cerradas van a memoria con una latencia de escritura simulada, o a PostgreSQL con `BENCH_SINK=postgres`.
 - `collector-idle` lee la memoria residente del colector tras 60 segundos sin entrada.
+
+Con `BENCH_SINK=postgres` la ejecución también informa cuánto se llenó la cola de escritura y cuánto escribió el servidor de base de datos. Hay que ejecutarla como root sin `unshare`, porque un espacio de red propio solo llega a la base de datos por un socket Unix. `AZTARN_BENCH_STORAGE_CALLS` guarda antes esa cantidad de llamadas en el día actual, porque las escrituras crecen con el tamaño de los índices.
+
+Cuatro perfiles miden el almacenamiento, en cualquier plataforma:
+
+```bash
+make bench-system BENCH_PROFILE=storage-size
+make bench-system BENCH_PROFILE=storage-open
+make bench-system BENCH_PROFILE=storage-retention
+make bench-system BENCH_PROFILE=storage-outage
+```
+
+- `storage-size` guarda llamadas típicas y las llamadas del corpus golden, e informa los bytes en disco por llamada con todos los índices.
+- `storage-open` llena 30 días y abre llamadas elegidas al azar, con y sin su día. El conjunto completo necesita unos 20 GB; `AZTARN_BENCH_STORAGE_CALLS` define un día más lleno de menor tamaño, y la ejecución indica el tamaño que usó.
+- `storage-retention` aplica la retención a un día de 2,4 millones de llamadas e informa el tiempo y las filas eliminadas una por una, que deben ser cero. El día completo necesita unos 7 GB; `AZTARN_BENCH_STORAGE_CALLS` define uno más pequeño.
+- `storage-outage` quita la base de datos durante cinco minutos mientras se cierran 50 llamadas por segundo, e informa las llamadas que después faltan o están repetidas, que deben ser cero. `AZTARN_BENCH_OUTAGE_S` define una interrupción más corta.
+
+Usan el servidor de base de datos de las pruebas de almacenamiento (ver [requisitos](prerequisites.md)), iniciado de modo que escriba en disco como uno de producción.
 
 Sin un gestor de usuario de systemd, el colector se fija a 2 CPU y su pico de memoria se compara con el límite.
 

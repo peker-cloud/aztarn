@@ -35,7 +35,7 @@ const (
 // code and output.
 func statusAs(t *testing.T, sock string, uid, gid uint32, asJSON bool) (int, string, string) {
 	t.Helper()
-	cmd := exec.Command(os.Args[0], "-test.run=^$")
+	cmd := exec.Command(reachable(t), "-test.run=^$")
 	cmd.Env = append(os.Environ(), statusClientEnv+"="+sock)
 	if asJSON {
 		cmd.Env = append(cmd.Env, statusClientJSON+"=1")
@@ -70,6 +70,24 @@ func statusGroup(t *testing.T) (string, uint32) {
 	}
 	t.Skip("no usable group on this host")
 	return "", 0
+}
+
+// reachable copies this test binary to a directory that every user may
+// enter: go test builds it in one that only its own user may.
+func reachable(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("/proc/self/exe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	os.Chmod(filepath.Dir(dir), 0o755)
+	os.Chmod(dir, 0o755)
+	p := filepath.Join(dir, "agent.test")
+	if err := os.WriteFile(p, b, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return p
 }
 
 // listenStatus serves status from a socket created like the agent's, in

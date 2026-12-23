@@ -118,3 +118,16 @@ func TestLimitsAndErrors(t *testing.T) {
 		t.Errorf("host name: %v %v", s.Media()[0].Addr, err)
 	}
 }
+
+// Requirements: 003/FR-002
+func TestEncoding(t *testing.T) {
+	var s Session
+	if err := Parse([]byte("v=0\r\nc=IN IP4 192.0.2.10\r\nm=audio 10000 RTP/AVP 96 18 0 97\r\na=rtpmap:96 opus/48000/2\r\na=rtpmap:0 PCMU/8000\r\n"), &s); err != nil {
+		t.Fatal(err)
+	}
+	for pt, want := range map[uint8]string{96: "opus", 18: "G729", 0: "PCMU", 97: ""} {
+		if got := s.Media()[0].Encoding(pt); got != want {
+			t.Errorf("payload type %d: %q, want %q", pt, got, want)
+		}
+	}
+}

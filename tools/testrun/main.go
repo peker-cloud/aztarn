@@ -162,6 +162,13 @@ func runSuite(root, name string, tests map[string][]string, seed int64, race boo
 		if run != "" {
 			pattern = run
 		}
+		if name == "integration" {
+			// A namespace for each package: the interfaces and sockets of
+			// one are not seen by another.
+			if ns := namespace(); ns != "" {
+				args = append(args, "-exec", ns)
+			}
+		}
 		args = append(args, "-tags", name, "-run", pattern)
 		args = append(args, pkgs...)
 	}
@@ -184,6 +191,21 @@ func runSuite(root, name string, tests map[string][]string, seed int64, race boo
 		s.DurationMS = time.Since(start).Milliseconds()
 	}
 	return s, golden, out
+}
+
+// namespace is the command that starts a test binary in a network
+// namespace of its own, or "" when this host allows none: then the tests
+// look for another way or skip. Root keeps its users and groups, which
+// some tests need.
+func namespace() string {
+	args := []string{"unshare", "-rn"}
+	if os.Geteuid() == 0 {
+		args[1] = "-n"
+	}
+	if exec.Command(args[0], args[1], "true").Run() != nil {
+		return ""
+	}
+	return strings.Join(args, " ")
 }
 
 // taggedTests finds, for each tagged suite, the Test functions declared in

@@ -83,6 +83,7 @@ If one host is captured twice, by an agent and by HEP, it counts as two nodes an
 - `sink`: storage does not accept writes (AZ-1160). Calls are still assembled and live events still arrive; closed calls wait in the write queue.
 - `write_queue`: the queue is above `observe.ready_queue_pct`. When it is full, the oldest records are dropped (AZ-1161).
 - `agent_listener`: the agent port is not open.
+- `storage_paused`: the free space of `storage.disk.path` is below `storage.disk.min_free_pct`, or the stored data reached `storage.disk.max_bytes` (AZ-1210). Closed calls wait in the write queue and live events still arrive. Free space, or shorten a retention and reload: writes resume within a minute. With `storage.disk.early_drop`, the oldest days are dropped instead, down to `storage.disk.early_drop_min_days`, each with an event (AZ-1214). The reason `not_measured` means that no limit can be measured: check that the collector can see the path.
 
 ## Collecting a diagnostic bundle
 

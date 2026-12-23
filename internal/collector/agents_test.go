@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
 	"github.com/peker-cloud/aztarn/internal/cli"
@@ -41,6 +42,9 @@ func TestEnrollThroughAdminSocket(t *testing.T) {
 	case <-rt.StartedC():
 	case err := <-done:
 		t.Fatalf("not started: %v\n%s", err, logs.String())
+	}
+	for start := time.Now(); !rt.Agents.Ready() && time.Since(start) < 10*time.Second; {
+		time.Sleep(time.Millisecond) //aztarn:allow-sleep waits for the accept loop
 	}
 	if !rt.Agents.Ready() {
 		t.Fatal("agent listener not ready")

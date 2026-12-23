@@ -48,7 +48,15 @@ func (f Family) HelpKey() string { return "metric." + f.Name }
 
 var (
 	secondsBuckets = []float64{0.001, 0.005, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10}
+	jobBuckets     = []float64{0.01, 0.1, 1, 10, 60, 300, 900, 1800, 3600, 7200}
 	recordBuckets  = []float64{1, 10, 50, 100, 250, 500, 1000, 5000}
+)
+
+// Reasons of collector_drops_total that storage adds (spec 003).
+const (
+	ReasonDetailTooLarge = "detail_too_large"      // the row of the call is stored
+	ReasonNonInviteDay   = "non_invite_tx_day_cap" // storage.non_invite_tx.max_per_day
+	ReasonNonInviteOpen  = "non_invite_tx_cap"     // open transactions per shard
 )
 
 // Families is the complete, fixed list of collector metrics
@@ -77,6 +85,23 @@ var Families = []Family{
 	{Name: "collector_process_cpu_seconds_total", Kind: KindCounter},
 	{Name: "collector_process_resident_bytes", Kind: KindGauge},
 	{Name: "collector_go_heap_bytes", Kind: KindGauge},
+
+	// Storage (spec 003 contracts/metrics.md). A gauge that is not
+	// measured has no series.
+	{Name: "collector_storage_rows_total", Kind: KindCounter, Labels: []string{"type"}},
+	{Name: "collector_storage_bytes_per_call", Kind: KindGauge},
+	{Name: "collector_storage_retries_total", Kind: KindCounter, Labels: []string{"reason"}},
+	{Name: "collector_storage_redirected_total", Kind: KindCounter, Labels: []string{"reason"}},
+	{Name: "collector_storage_partitions", Kind: KindGauge, Labels: []string{"type", "state"}},
+	{Name: "collector_storage_bytes", Kind: KindGauge, Labels: []string{"type"}},
+	{Name: "collector_storage_free_ratio", Kind: KindGauge},
+	{Name: "collector_storage_paused", Kind: KindGauge},
+	{Name: "collector_storage_prepared_days", Kind: KindGauge},
+	{Name: "collector_storage_read_seconds", Kind: KindHistogram, Labels: []string{"op", "result"}, Buckets: secondsBuckets},
+	{Name: "collector_storage_job_seconds", Kind: KindHistogram, Labels: []string{"kind", "result"}, Buckets: jobBuckets},
+	{Name: "collector_storage_last_success_timestamp_seconds", Kind: KindGauge, Labels: []string{"kind"}},
+	{Name: "collector_archive_pending_age_seconds", Kind: KindGauge},
+	{Name: "collector_archive_bytes_total", Kind: KindCounter},
 }
 
 // Counter is a monotonically increasing count. Methods never allocate.

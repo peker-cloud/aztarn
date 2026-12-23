@@ -28,6 +28,7 @@ type Status struct {
 	HEP     []HEPSource     `json:"hep_sources"`
 	Calls   CallCounts      `json:"calls"`
 	WriteQ  WriteQueue      `json:"write_queue"`
+	Storage *StorageStatus  `json:"storage"`
 	Events  []observe.Event `json:"events"`
 }
 
@@ -62,7 +63,8 @@ type WriteQueue struct {
 const StatusEvents = 20
 
 // failing lists what keeps the collector from being ready (/readyz): the
-// sink, the write queue above observe.ready_queue_pct, the agent listener.
+// sink, the write queue above observe.ready_queue_pct, the agent listener,
+// the disk limit.
 func (rt *Runtime) failing() []string {
 	r := observe.Readiness{
 		QueuePct: func() int { return rt.Config().Observe.ReadyQueuePct },
@@ -70,6 +72,9 @@ func (rt *Runtime) failing() []string {
 	}
 	if rt.Queue != nil {
 		r.Sink, r.QueueFill = rt.Queue.Ready, rt.Queue.Fill
+	}
+	if rt.disk != nil {
+		r.Paused = rt.disk.Paused
 	}
 	return r.Failing()
 }
@@ -88,6 +93,7 @@ func (rt *Runtime) StatusView() Status {
 		Bytes:    int64(math.Round(rt.Metrics.Gauge("collector_write_queue_bytes").Value())),
 		MaxBytes: int64(cfg.WriteQ.MaxBytes), SinkReady: !slices.Contains(s.Failing, observe.ReadySink),
 	}
+	s.Storage = rt.storageStatus(s.WriteQ.SinkReady)
 	for _, r := range rt.NodeStore.List() {
 		if r.Revoked != nil {
 			s.Agents.Revoked++

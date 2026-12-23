@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
@@ -65,7 +66,7 @@ func newEnv(t *testing.T, lateTotal int) *env {
 		e.mu.Lock()
 		e.recs = append(e.recs, r)
 		e.mu.Unlock()
-	}, e.an)
+	}, e.an, e.reg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +180,7 @@ func TestRecord(t *testing.T) {
 	if len(r.Corrections) != 1 || r.Corrections[0].Node != "edge-a" || r.Corrections[0].Source != "none" {
 		t.Errorf("corrections %+v", r.Corrections)
 	}
-	d, err := Decode(r.Detail)
+	d, err := calldetail.DecodeDetail(calldetail.Block{DictID: r.DetailDictID, Data: r.Detail})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,14 +219,14 @@ func TestRecordFailed(t *testing.T) {
 		t.Errorf("summary %+v", r)
 	}
 	// Without an analyzer the reference is unknown.
-	cl, _ := New(func(writeq.Record) {}, nil)
+	cl, _ := New(func(writeq.Record) {}, nil, metrics.New())
 	if cl.analyzer.Analyze(nil) != nil {
 		t.Error("default analyzer returned a reference")
 	}
 }
 
 // Requirements: 002/FR-016
-func TestQ850AndSchema(t *testing.T) {
+func TestQ850(t *testing.T) {
 	for in, want := range map[string]int{
 		"Q.850;cause=16":                    16,
 		`SIP;cause=480, Q.850 ; cause = 19`: 19,
@@ -238,12 +239,5 @@ func TestQ850AndSchema(t *testing.T) {
 		if (got == nil) != (want < 0) || got != nil && *got != want {
 			t.Errorf("%q: %v, want %d", in, got, want)
 		}
-	}
-	cl, _ := New(func(writeq.Record) {}, nil)
-	if _, err := Decode(cl.enc.EncodeAll([]byte{0x08, 0x02}, nil)); err == nil {
-		t.Error("unknown schema accepted")
-	}
-	if _, err := Decode([]byte("not zstd")); err == nil {
-		t.Error("garbage accepted")
 	}
 }

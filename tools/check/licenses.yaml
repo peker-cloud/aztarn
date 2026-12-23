@@ -79,12 +79,55 @@ modules:
   - path: github.com/google/go-cmp # test dependency of google.golang.org/protobuf
     license: BSD-3-Clause
 
+  # Encryption of backups (internal/storage/backup).
+  - path: filippo.io/age
+    license: BSD-3-Clause
+  - path: filippo.io/hpke
+    license: BSD-3-Clause
+  - path: filippo.io/edwards25519 # module graph only, via filippo.io/age
+    license: BSD-3-Clause
+  - path: filippo.io/nistec # module graph only, via filippo.io/age
+    license: BSD-3-Clause
+  # Test vectors of age (module graph only): 0BSD, CC0-1.0 or Unlicense at
+  # choice; the generator of the vectors is BSD-3-Clause.
+  - path: c2sp.org/CCTV/age
+    license: 0BSD AND BSD-3-Clause
+
+  # Archive files (internal/storage/archive).
+  - path: github.com/parquet-go/parquet-go
+    license: Apache-2.0
+  - path: github.com/parquet-go/bitpack
+    license: Apache-2.0
+  - path: github.com/parquet-go/jsonlite
+    license: MIT
+  - path: github.com/andybalholm/brotli
+    license: MIT
+  - path: github.com/pierrec/lz4/v4
+    license: BSD-3-Clause AND BSD-2-Clause
+  - path: github.com/twpayne/go-geom
+    license: BSD-2-Clause
+  # Module graph only, via the modules above.
+  - path: github.com/DATA-DOG/go-sqlmock
+    license: BSD-3-Clause
+  - path: github.com/alecthomas/assert/v2
+    license: MIT
+  - path: github.com/alecthomas/repr
+    license: MIT
+  - path: github.com/hexops/gotextdiff
+    license: BSD-3-Clause
+  - path: github.com/lib/pq
+    license: MIT
+  - path: github.com/twpayne/go-kml/v3
+    license: MIT
+  - path: github.com/xyproto/randomstring
+    license: BSD-3-Clause
+
   # Go project modules.
   - path: golang.org/x/net # cBPF assembler and VM (internal/capture/filter)
     license: BSD-3-Clause
-  - path: golang.org/x/crypto # module graph only, via golang.org/x/net
+  - path: golang.org/x/crypto
     license: BSD-3-Clause
-  - path: golang.org/x/term # module graph only, via golang.org/x/net
+  - path: golang.org/x/term
     license: BSD-3-Clause
   - path: golang.org/x/sys # internal/testkit/netns, also via modernc.org/libc
     license: BSD-3-Clause
@@ -107,6 +150,8 @@ modules:
   - path: github.com/davecgh/go-spew
     license: ISC
   - path: github.com/pmezard/go-difflib
+    license: BSD-3-Clause
+  - path: github.com/rogpeppe/go-internal
     license: BSD-3-Clause
   - path: github.com/kr/pretty
     license: MIT

@@ -16,6 +16,13 @@ agents:
   server_names: [collector.example.com]
 state:
   dir: /var/lib/aztarn/collector
+storage:
+  postgres:
+    writer: {dsn_file: /etc/aztarn/db-writer}
+    reader: {dsn_file: /etc/aztarn/db-reader}
+    maintenance: {dsn_file: /etc/aztarn/db-maintenance}
+  disk:
+    path: /var/lib/postgresql
 hep:
   listen:
     udp: 192.0.2.5:9064
@@ -28,6 +35,7 @@ hep:
 
 - **`agents.server_names`** are the names in the certificate the collector presents to agents. Each agent's `collector.server_name` must be one of them. The default is the host name.
 - **`state.dir`** holds the internal CA, the enrolled nodes, the tokens and the audit files. It must exist, belong to the service user and have mode 0700; otherwise the collector does not start (AZ-1101). Back it up: without its CA, every agent has to enroll again.
+- **`storage`** says where closed calls go. The three connection strings and one disk limit are required with PostgreSQL; [Database](database.md) has the steps. A host without a database server uses [standalone mode](standalone.md).
 - **`hep`** is optional. No HEP port opens without an address and at least one source; see [HEP sources](hep-sources.md).
 
 ```bash
@@ -68,6 +76,7 @@ The command exits with 0 when the file is valid and with 2 otherwise, listing ev
 Description=Aztarn collector
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 User=aztarn
@@ -82,10 +91,13 @@ NoNewPrivileges=true
 MemoryMax=4G
 TimeoutStopSec=45
 Restart=on-failure
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
 ```
+
+The collector starts only when its storage can be used, before it opens any port. If the database is not up yet, it exits with status 1 and AZ-1201. `RestartSec=5` and `StartLimitIntervalSec=0` make systemd try again every 5 seconds without a limit of attempts; without the second line it would give up after a few. A database that stops later does not stop the collector.
 
 `TimeoutStopSec` must be longer than `shutdown.timeout` (30 s): on stop, the collector closes the calls in progress and writes what is queued.
 
@@ -95,7 +107,8 @@ WantedBy=multi-user.target
 - **Timeouts**: `timeouts.*` close calls; see [How the collector works](../overview/collector.md#assembly).
 - **Limits**: `limits.*` and the queue sizes are described in [Collector limits](../operations/collector-limits.md).
 - **Clocks**: `clock.offset_threshold` and `clock.step_threshold` set when an event is recorded. They do not change how times are corrected.
-- **SIP outside calls**: `non_invite.store_full` is accepted, but has no effect until the storage feature is available. These messages are counted per minute.
+- **Storage**: retentions, the disk limit and the hour of maintenance are described in [Retention and archive](../administration/retention.md), and the upload of old days in [Archive in S3](../administration/archive.md).
+- **SIP outside calls**: these messages are counted per minute. With `non_invite.store_full`, requests of HEP sources are also stored in full with their responses, up to `storage.non_invite_tx.max_per_day`. Agents send these requests as counts only.
 
 ## Reloading
 
@@ -103,6 +116,7 @@ WantedBy=multi-user.target
 
 - lowering `limits.active_calls` evicts calls down to the new value, established calls last;
 - new `timeouts.*` replace the deadlines of open calls;
+- a shorter `storage.retention.*` drops the expired days at once;
 - `hep.sources` is replaced as a whole, and each `key_file` is read again. A key from `key_env` needs a restart, because the environment of a running process does not change.
 
-Keys marked `restart` keep their running value; each one that changed is logged with AZ-1142 on every reload until the restart. An invalid file changes nothing and is logged. Each reload is written to the audit file.
+Keys marked `restart` keep their running value; each one that changed is logged with AZ-1142 on every reload until the restart. An invalid file changes nothing and is logged. Each reload is written to the [audit files](../security/audit-log.md). A reload that changes a retention is refused when that record cannot be written.

@@ -26,10 +26,22 @@ const (
 	EventCapReached     EventType = "cap_reached"      // AZ-1162
 	EventNodeReplaced   EventType = "node_replaced"    // AZ-1180
 	EventSinkFailing    EventType = "sink_failing"     // AZ-1160
+
+	// Storage maintenance (spec 003).
+	EventDaysNotPrepared    EventType = "storage_days_not_prepared"   // AZ-1211
+	EventStorageStepFailed  EventType = "storage_step_failed"         // AZ-1212
+	EventDropUnarchived     EventType = "storage_dropped_unarchived"  // AZ-1215
+	EventStoragePaused      EventType = "storage_paused"              // AZ-1210
+	EventEarlyDrop          EventType = "storage_early_drop"          // AZ-1214
+	EventMaintenanceOverdue EventType = "storage_maintenance_overdue" // AZ-1216
+	EventArchiveFailed      EventType = "storage_archive_failed"      // AZ-1213
 )
 
 // EventTypes lists every type.
-var EventTypes = []EventType{EventClockOffset, EventClockStep, EventWriteQueueFull, EventCapReached, EventNodeReplaced, EventSinkFailing}
+var EventTypes = []EventType{
+	EventClockOffset, EventClockStep, EventWriteQueueFull, EventCapReached, EventNodeReplaced, EventSinkFailing,
+	EventDaysNotPrepared, EventStorageStepFailed, EventDropUnarchived, EventMaintenanceOverdue, EventStoragePaused, EventEarlyDrop, EventArchiveFailed,
+}
 
 // Code returns the error code of the type.
 func (t EventType) Code() errcode.Code {
@@ -44,6 +56,20 @@ func (t EventType) Code() errcode.Code {
 		return errcode.CollectorLimitReached
 	case EventNodeReplaced:
 		return errcode.CollectorNodeReplaced
+	case EventDaysNotPrepared:
+		return errcode.StorageDaysNotPrepared
+	case EventStorageStepFailed:
+		return errcode.StorageStepFailed
+	case EventDropUnarchived:
+		return errcode.StorageDropUnarchived
+	case EventStoragePaused:
+		return errcode.StoragePaused
+	case EventEarlyDrop:
+		return errcode.StorageEarlyDrop
+	case EventArchiveFailed:
+		return errcode.StorageArchiveFailed
+	case EventMaintenanceOverdue:
+		return errcode.StorageMaintenanceOverdue
 	}
 	return errcode.CollectorSinkFailing
 }
@@ -65,8 +91,12 @@ type Event struct {
 	Subject   string    `json:"subject"`
 	Value     float64   `json:"value"`
 	Threshold float64   `json:"threshold"`
-	Unit      string    `json:"unit,omitempty"` // ms, bytes, items
-	At        time.Time `json:"at"`
+	Unit      string    `json:"unit,omitempty"` // ms, bytes, items, days, hours, percent
+	// Reason is a short fixed name of why, when the type has several.
+	Reason string    `json:"reason,omitempty"`
+	At     time.Time `json:"at"`
+	// Detail is the cause for the log only: it can name hosts.
+	Detail string `json:"-"`
 }
 
 // RingSize is the number of events kept (R-15).
@@ -126,10 +156,18 @@ func (l *EventLog) Add(e Event) {
 		l.reg.Counter("collector_events_total", string(e.Type)).Inc()
 	}
 	if doLog && l.log != nil {
-		l.log.LogAttrs(context.Background(), slog.LevelWarn, "collector event",
+		attrs := []slog.Attr{
 			slog.String("code", e.Type.Code().ID()), slog.String("type", string(e.Type)), slog.String("subject", e.Subject),
 			slog.Float64("value", e.Value), slog.Float64("threshold", e.Threshold), slog.String("unit", e.Unit),
-			slog.Int("not_logged_since_last", skipped))
+			slog.Int("not_logged_since_last", skipped),
+		}
+		if e.Reason != "" {
+			attrs = append(attrs, slog.String("reason", e.Reason))
+		}
+		if e.Detail != "" {
+			attrs = append(attrs, slog.String("detail", e.Detail))
+		}
+		l.log.LogAttrs(context.Background(), slog.LevelWarn, "collector event", attrs...)
 	}
 }
 

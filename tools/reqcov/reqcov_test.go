@@ -4,6 +4,8 @@
 package reqcov
 
 import (
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -215,5 +217,25 @@ func TestRepositoryAnnotationsResolve(t *testing.T) {
 	_, more := Compute(cat, anns, nil, false)
 	for _, p := range append(probs, more...) {
 		t.Error(p)
+	}
+}
+
+// Requirements: 012/FR-001
+func TestFileSuite(t *testing.T) {
+	for constraint, want := range map[string]string{
+		"integration":             "integration",
+		"linux && integration":    "integration",
+		"integration && linux":    "integration",
+		"storage && !integration": "storage",
+		"linux":                   "unit",
+		"!windows":                "unit",
+	} {
+		f, err := parser.ParseFile(token.NewFileSet(), "x_test.go", "//go:build "+constraint+"\n\npackage x\n", parser.ParseComments)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := FileSuite(f); got != want {
+			t.Errorf("%s: suite %s, want %s", constraint, got, want)
+		}
 	}
 }

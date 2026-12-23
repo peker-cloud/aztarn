@@ -2,7 +2,7 @@
 title: Cómo funciona el colector
 section: 1
 status: complete
-source_sha256: bd5ccbcc772575c19baf57b5c94c729cdd3f6c33f6296d50cb9ada54670583c3
+source_sha256: e19190b3c015a801073d53dc7ead4b72ac9129cf384b4de311f6c0b17382cd47
 ---
 
 # Cómo funciona el colector
@@ -23,7 +23,7 @@ flowchart LR
   Q --> ST[Almacenamiento]
 ```
 
-El almacenamiento todavía no está disponible: las llamadas cerradas van a un espacio acotado en memoria y se pierden cuando el colector se detiene.
+Las llamadas cerradas van a PostgreSQL, o a archivos locales en el [modo autónomo](../installation/standalone.md). Mientras el almacenamiento no responde, esperan en la cola de escritura y los eventos en vivo continúan. Cuánto se conservan se describe en [Retención y archivo](../administration/retention.md).
 
 ## Ensamblado
 

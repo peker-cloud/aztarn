@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: 4afa364a57bbd023af9c7a81c7dd2b585b5564af1b91686e486d51f47e0c1dab
+source_sha256: 60cbcdfb8649c8e543cc2714eb3cd2b96884451c12402ccd8b3d72f744ef9bec
 ---
 
 # Códigos de error
@@ -58,6 +58,27 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1170` | desfase de reloj del nodo …: … (umbral …) | El desfase del nodo respecto del reloj del colector supera clock.offset_threshold; sus marcas de tiempo se corrigen. | Revise la sincronización horaria del nodo. |
 | `AZ-1171` | salto de reloj del nodo …: … (umbral …) | El desfase del nodo cambió más que clock.step_threshold entre dos valores. | Revise el servicio de hora del nodo; el ajuste gradual evita saltos. |
 | `AZ-1180` | el nodo … se conectó de nuevo; se cerró la sesión anterior | Una segunda sesión con el mismo ID de nodo reemplazó a la primera, por ejemplo después de un reinicio o desde un equipo clonado. | Si se repite, verifique que dos equipos no compartan la misma identidad de agente. |
+| `AZ-1201` | no se puede usar el almacenamiento: … | El colector solo arranca cuando su almacenamiento responde, para no perder llamadas cerradas. El gestor de servicios lo vuelve a iniciar hasta que responda. | Revise que la base de datos esté en marcha y acepte la conexión del colector, o que el directorio de datos exista y se pueda escribir. |
+| `AZ-1202` | el esquema guardado es la versión … y este binario conoce hasta la versión … | Una versión más nueva de Aztarn migró este almacenamiento. Una anterior no arranca con él y no cambia nada. | Instale la versión que migró el almacenamiento, o restaure una copia de seguridad anterior a la actualización. |
+| `AZ-1203` | hay … migraciones de almacenamiento pendientes y no hay credencial de mantenimiento configurada | Las migraciones necesitan el rol de mantenimiento, que se dejó fuera del servicio. | Ejecute `aztarn storage maintain` con la credencial de mantenimiento y luego inicie el colector. |
+| `AZ-1204` | otro colector está escribiendo en este almacenamiento | Solo un colector a la vez escribe en una base de datos o en un directorio de datos. | Detenga el otro colector, o configure un almacenamiento propio para este. |
+| `AZ-1205` | el rol de base de datos … no tiene los permisos esperados: … | A un rol le falta un permiso que necesita, o tiene uno que no debe tener. | Ejecute el script que restablece los permisos, en la página de instalación de la base de datos, y luego `aztarn storage check`. |
+| `AZ-1206` | falló la migración de almacenamiento …; no se aplicó nada de ella | Cada migración es una transacción, por lo que el almacenamiento sigue en la versión anterior. | Lea la causa en el mensaje, corríjala e inicie de nuevo. |
+| `AZ-1210` | escritura en pausa: … es …, límite … | El espacio libre o el tamaño de los datos guardados llegó a su límite. Las llamadas cerradas esperan en la cola de escritura y las llamadas en vivo continúan. | Libere espacio, acorte una retención y recargue, o active storage.disk.early_drop. |
+| `AZ-1211` | solo hay … días próximos preparados | Las llamadas de un día sin almacenamiento preparado no se pueden escribir. | Revise la credencial de mantenimiento, o la programación de `aztarn storage maintain`. |
+| `AZ-1212` | falló el paso de mantenimiento … para el día … | Un día no se preparó, congeló o eliminó. La próxima ejecución lo intenta de nuevo. | Lea la causa en el registro y revise el rol de mantenimiento. |
+| `AZ-1213` | falló el archivado del día … | El día no se marca como archivado y la próxima ejecución lo sube otra vez. Hasta entonces sigue guardado, salvo que storage.archive.before_drop esté desactivado. | Revise el bucket, las credenciales y la respuesta del servicio de almacenamiento en el registro. |
+| `AZ-1214` | el día … de … se eliminó antes de su retención | La eliminación anticipada está activada y se eliminó el día más antiguo para liberar espacio. | Acorte la retención o agregue espacio en disco si se repite. |
+| `AZ-1215` | el día … de … se eliminó sin un archivado confirmado | El archivado está activado, pero storage.archive.before_drop está desactivado. | Active storage.archive.before_drop para conservar cada día hasta confirmar su subida. |
+| `AZ-1216` | el mantenimiento del almacenamiento está atrasado | El servicio no tiene credencial de mantenimiento y el comando separado no hizo su trabajo. | Revise la programación y la última salida de `aztarn storage maintain`. |
+| `AZ-1220` | no se puede leer el detalle de la llamada (esquema …, diccionario …) | El bloque de detalle está dañado, o lo escribió una versión más nueva. El resumen de la llamada sigue disponible. | Actualice Aztarn si el esquema o el diccionario es más nuevo que esta versión. |
+| `AZ-1230` | el día … no se puede leer del archivo | El archivo no tiene manifiesto de ese día, o no hay credenciales de lectura configuradas. | Revise el día con `aztarn storage days`, y storage.archive.read_access_key_* y read_secret_key_*. |
+| `AZ-1231` | el archivo guardado … no coincide con su manifiesto | El tamaño o la suma de verificación del archivo es distinto. El día no se hizo legible. | Use otra copia o versión del objeto si el bucket las conserva. |
+| `AZ-1232` | no hay espacio suficiente para recuperar el día …: se necesitan … | El día llevaría el espacio libre por debajo de su límite. | Libere espacio, o elija menos tipos de datos con --types. |
+| `AZ-1240` | no se pudo completar la copia de seguridad: … | No quedó ningún archivo de copia de seguridad. | Lea la causa en el mensaje; revise el espacio libre del destino. |
+| `AZ-1241` | el destino ya contiene datos; no se cambió nada | Una restauración solo reemplaza datos existentes cuando se le pide. | Restaure en una instalación vacía, o use --replace. |
+| `AZ-1242` | la copia de seguridad está dañada o incompleta, o la clave no corresponde; no se cambió nada | Se verifica el archivo completo antes de restaurar algo. | Revise la clave y use otra copia. |
+| `AZ-1243` | la copia de seguridad tiene la versión de esquema … y este binario conoce hasta la versión … | La hizo una versión más nueva de Aztarn. | Restáurela con la versión que la hizo, o con una posterior. |
 | `AZ-2100` | argumentos no válidos para … | Falta una opción o un argumento, o tiene un formato incorrecto. Ejecute el comando con -h para ver sus opciones. | Ejecute el comando con -h y compare las opciones y argumentos que pasó. |
 | `AZ-2101` | comando desconocido … | El primer argumento debe ser el nombre de un comando. Ejecute 'aztarn --help' para ver la lista de comandos. | Ejecute 'aztarn --help' y revise cómo escribió el comando. |
 | `AZ-2110` | no se puede interpretar la captura … | La entrada no es un archivo pcap o pcapng válido, o usa un tipo de enlace no admitido (Ethernet, 802.1Q, Linux SLL y SLL2, IPv4 e IPv6 sin encapsulado). | Abra el archivo en un visor de capturas para confirmar que es pcap o pcapng, y revise su tipo de enlace. |

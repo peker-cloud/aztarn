@@ -1,11 +1,89 @@
 ---
 title: Capacity planning and sizing
 section: 8
-status: stub
+status: complete
 ---
 
 # Capacity planning and sizing
 
-This page is written when the feature it documents is built (specification 011, 012). It will cover:
+The numbers of this page were measured, and each one says with which data. They come from synthetic calls on a development machine: a container with PostgreSQL 17 and its default settings. Use them to choose a first size, then read your own values from the metrics.
 
-- Measured numbers from the benchmark reports
+## Host
+
+| Installation | CPU | Memory |
+|---|---|---|
+| Collector and PostgreSQL on one host, up to 5,000 simultaneous calls and 50 new calls per second | 2 vCPU | 4 GB |
+
+One hour at that load was measured with collector and PostgreSQL sharing 2 CPUs, 4 GB for the collector and 2.5 GB for the database as limits, and 100,000 calls already in the day:
+
+| In one hour | Measured |
+|---|---|
+| Calls stored | 179,191 |
+| Records dropped | 0 |
+| Live delay | p50 223 ms, p95 510 ms, p99 994 ms |
+| Write queue, highest | 0.08 % |
+| CPU of the collector | 20 % of one core |
+| Memory of the collector, highest | 292 MiB |
+| Memory of the database container, highest | 1,070 MiB, file cache included |
+
+Both together used less than 1.4 GB. The calls were synthetic, and the CPUs were two threads of a laptop processor of 2020 at 2.4 GHz. A small virtual server can have less margin.
+
+## Disk
+
+A call needs space for its summary with the indexes, kept for `retention.calls`, and for its detail, kept for `retention.details`:
+
+| Per call | Summary and indexes | Detail | Total |
+|---|---|---|---|
+| Typical call: one `INVITE` dialog seen by two nodes, with RTCP. 20,000 calls in one day | 1,064 bytes | 1,393 bytes | 2,457 bytes |
+| Mix of the golden corpus: short and long calls. 20,000 calls in one day | 931 bytes | 1,249 bytes | 2,180 bytes |
+| Budget for a typical call | | | 8,192 bytes |
+
+Synthetic calls have few and short headers. Real messages with more headers, more nodes or many retransmissions need more, above all in the detail. Until you know your own value, plan with the budget:
+
+```text
+bytes = calls per day × (days of calls × summary + days of details × detail)
+```
+
+With the default retention of 30 and 15 days:
+
+| Calls per day | As measured | At the budget of 8 KB per call |
+|---|---|---|
+| 10,000 | 0.5 GB | 1.4 GB |
+| 100,000 | 5 GB | 14 GB |
+| 1,000,000 | 53 GB | 139 GB |
+| 2,400,000 | 127 GB | 333 GB |
+
+Add to that:
+
+- 1 GB for the write-ahead log, or your value of `max_wal_size`;
+- the free space that `storage.disk.min_free_pct` keeps, 10 % of the volume;
+- room for ten seconds of writes, because free space is measured at that interval: use a volume of 10 GB or more;
+- days that wait for the [archive](../administration/archive.md), if it is enabled and the service does not answer for a time.
+
+`collector_storage_bytes` divided by the calls stored is your own value. `collector_storage_bytes_per_call` shows the encoded size without indexes.
+
+### What is written
+
+Storing a typical call writes 5,249 bytes to the disk: the row, its indexes and the write-ahead log. At 50 calls per second the server wrote 0.64 MB/s over one hour with 100,000 calls already in the day. The rate grows with the calls in the day, because more index pages are touched. The estimate for a full day of 2.4 million calls is at most 6 MB/s, and is not measured yet. See [Database tuning](database-tuning.md).
+
+## Time
+
+| Operation | Data set | Measured |
+|---|---|---|
+| Open a stored call, day known (p95) | 331,395 calls in 30 days, 150,000 in the fullest day | 8.6 ms |
+| Open a stored call, day not known (p95) | The same | 21.2 ms |
+| Remove an expired day | 200,000 calls, 468 MiB | 188 ms, without deleting rows one by one |
+| Five minutes without the database at 50 calls per second | 16,000 calls | No call lost or repeated, write queue at most 12 % full, empty 30 s after the database was back |
+
+Opening a call reads by its key in one day, so the time depends on the size of a day and on what is in memory, not on the number of days.
+
+## The write queue
+
+The write queue holds closed calls while the database does not answer. Its size, `writeq.max_bytes` (256 MiB), is the outage that you can bridge: five minutes at 50 calls per second used 12 % of it, so the default lasts about 40 minutes. Real calls with larger details fill it sooner.
+
+## Not measured yet
+
+- A day of 2.4 million calls, and 30 days of that size: opening a call, removing the day, and the writes late in the day. This needs the reference hardware described in [Benchmarks](../testing/benchmarks.md#reference-hardware).
+- Standalone mode at high rates. It suits small installations; use PostgreSQL for tens of calls per second.
+
+To measure on your own hardware, see [Benchmarks](../testing/benchmarks.md#micro-and-system-benchmarks).

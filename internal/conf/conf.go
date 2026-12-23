@@ -141,6 +141,9 @@ func (s Schema) walk(prefix string, v reflect.Value, out *[]Field) {
 	for i := range t.NumField() {
 		f := t.Field(i)
 		name, _, _ := strings.Cut(f.Tag.Get("yaml"), ",")
+		if name == "-" {
+			continue // not a key
+		}
 		key := name
 		if prefix != "" {
 			key = prefix + "." + name
@@ -160,10 +163,12 @@ func (s Schema) walk(prefix string, v reflect.Value, out *[]Field) {
 var (
 	durationType = reflect.TypeFor[Duration]()
 	bytesType    = reflect.TypeFor[Bytes]()
+	tagsType     = reflect.TypeFor[map[string]string]()
 )
 
 // SetText sets a leaf from its text form: the default tag or an
-// environment variable. Lists are comma-separated.
+// environment variable. Lists are comma-separated, maps are key=value
+// pairs separated by commas.
 func SetText(v reflect.Value, s string) error {
 	switch {
 	case v.Type() == durationType:
@@ -211,6 +216,19 @@ func SetText(v reflect.Value, s string) error {
 			}
 		}
 		v.Set(sl)
+	case v.Type() == tagsType:
+		m := map[string]string{}
+		for it := range strings.SplitSeq(s, ",") {
+			if it = strings.TrimSpace(it); it == "" {
+				continue
+			}
+			k, val, ok := strings.Cut(it, "=")
+			if _, dup := m[k]; !ok || k == "" || dup {
+				return fmt.Errorf("%q is not a list such as class=calls,team=voice", s)
+			}
+			m[k] = val
+		}
+		v.Set(reflect.ValueOf(m))
 	default:
 		return fmt.Errorf("cannot be set from text")
 	}

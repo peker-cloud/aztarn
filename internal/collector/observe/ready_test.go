@@ -29,13 +29,13 @@ func readyz(t *testing.T, s *observe.Server) (int, string) {
 // /readyz reports a failing sink and a write queue above
 // observe.ready_queue_pct, and recovers with them.
 //
-// Requirements: 002/FR-023
+// Requirements: 002/FR-023, 003/FR-012
 func TestReadyConditions(t *testing.T) {
 	sink := writeq.NewMemSink(0)
 	q := writeq.New(sink, writeq.Options{MaxBytes: 1000, Batch: 500, Clock: clock.NewFake(time.Unix(0, 0))})
 	agents := true
-	pct := 80
-	r := observe.Readiness{Sink: q.Ready, QueueFill: q.Fill, QueuePct: func() int { return pct }, Agents: func() bool { return agents }}
+	pct, paused := 80, false
+	r := observe.Readiness{Sink: q.Ready, QueueFill: q.Fill, QueuePct: func() int { return pct }, Agents: func() bool { return agents }, Paused: func() bool { return paused }}
 	s := observe.NewServer(metrics.New(), r.Failing)
 
 	if code, body := readyz(t, s); code != 200 {
@@ -52,6 +52,10 @@ func TestReadyConditions(t *testing.T) {
 	agents = true
 	if code, body := readyz(t, s); code != 200 {
 		t.Fatalf("recovered: %d %s", code, body)
+	}
+	paused = true
+	if code, body := readyz(t, s); code != 503 || body != `{"failing":["storage_paused"]}`+"\n" {
+		t.Fatalf("paused: %d %s", code, body)
 	}
 	if err := q.Drain(context.Background()); err != 0 || q.Fill() != 0 {
 		t.Errorf("drain: %d, fill %v", err, q.Fill())

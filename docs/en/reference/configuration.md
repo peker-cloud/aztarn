@@ -107,7 +107,56 @@ Every configuration key, generated from the configuration structs. Every key can
 | `hep.tls.key_file` | `AZTARN_COLLECTOR_HEP_TLS_KEY_FILE` | string | - | restart | Private key of hep.tls.cert_file. |
 | `hep.queue` | `AZTARN_COLLECTOR_HEP_QUEUE` | integer | `65536` | restart | Packets the HEP UDP queue holds. |
 | `hep.sources` | `AZTARN_COLLECTOR_HEP_SOURCES` | list of objects | - | `SIGHUP` | Allowed HEP senders: name, addresses (CIDRs), node_ids, and exactly one of key_env, key_file or no_key. |
-| `non_invite.store_full` | `AZTARN_COLLECTOR_NON_INVITE_STORE_FULL` | bool | `false` | `SIGHUP` | Store non-INVITE transactions in full instead of counting them. Accepted, but without effect until the storage feature is available. |
+| `storage.backend` | `AZTARN_COLLECTOR_STORAGE_BACKEND` | string | `postgres` | restart | Where closed calls are stored: postgres, sqlite, or memory (for tests and evaluation: calls are lost at stop). In standalone mode the default is sqlite. |
+| `storage.read_timeout` | `AZTARN_COLLECTOR_STORAGE_READ_TIMEOUT` | duration | `5s` | `SIGHUP` | Time limit of a storage read. |
+| `storage.postgres.writer.dsn_env` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_WRITER_DSN_ENV` | string | - | restart | Environment variable with the connection string of the writer role. PostgreSQL needs this or dsn_file. |
+| `storage.postgres.writer.dsn_file` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_WRITER_DSN_FILE` | string | - | restart | File, with mode 0600, with the connection string of the writer role. |
+| `storage.postgres.reader.dsn_env` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_READER_DSN_ENV` | string | - | restart | Environment variable with the connection string of the reader role. PostgreSQL needs this or dsn_file. |
+| `storage.postgres.reader.dsn_file` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_READER_DSN_FILE` | string | - | restart | File, with mode 0600, with the connection string of the reader role. |
+| `storage.postgres.maintenance.dsn_env` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_MAINTENANCE_DSN_ENV` | string | - | restart | Environment variable with the connection string of the maintenance role. Without it and dsn_file, schedule `aztarn storage maintain`. |
+| `storage.postgres.maintenance.dsn_file` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_MAINTENANCE_DSN_FILE` | string | - | restart | File, with mode 0600, with the connection string of the maintenance role. |
+| `storage.postgres.roles.writer` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_ROLES_WRITER` | string | `aztarn_writer` | restart | Name of the writer role, to which migrations grant rights. |
+| `storage.postgres.roles.reader` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_ROLES_READER` | string | `aztarn_reader` | restart | Name of the reader role, to which migrations grant rights. |
+| `storage.postgres.reader_connections` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_READER_CONNECTIONS` | integer | `4` | restart | Connections used for reads. |
+| `storage.postgres.async_commit` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_ASYNC_COMMIT` | bool | `true` | `SIGHUP` | Confirm a batch before the database server flushes it to disk. A crash of that server can lose about the last 0.6 s; with false, every batch waits for the disk. |
+| `storage.postgres.allow_insecure_tls` | `AZTARN_COLLECTOR_STORAGE_POSTGRES_ALLOW_INSECURE_TLS` | bool | `false` | restart | Accept a remote database without sslmode=verify-full. |
+| `storage.sqlite.dir` | `AZTARN_COLLECTOR_STORAGE_SQLITE_DIR` | string | `/var/lib/aztarn/data` | restart | Directory of the SQLite files, with mode 0700. |
+| `storage.disk.path` | `AZTARN_COLLECTOR_STORAGE_DISK_PATH` | string | - | restart | Path on the volume of the database, whose free space is watched. With sqlite, the data directory when empty. |
+| `storage.disk.min_free_pct` | `AZTARN_COLLECTOR_STORAGE_DISK_MIN_FREE_PCT` | integer | `10` | `SIGHUP` | Free space, in percent, below which writes pause. |
+| `storage.disk.max_bytes` | `AZTARN_COLLECTOR_STORAGE_DISK_MAX_BYTES` | size | `0` | `SIGHUP` | Size of the stored data at which writes pause; 0 is no maximum. PostgreSQL needs this or disk.path. |
+| `storage.disk.early_drop` | `AZTARN_COLLECTOR_STORAGE_DISK_EARLY_DROP` | bool | `false` | `SIGHUP` | Drop the oldest days before their retention when a disk limit is reached, instead of pausing. |
+| `storage.disk.early_drop_min_days` | `AZTARN_COLLECTOR_STORAGE_DISK_EARLY_DROP_MIN_DAYS` | integer | `3` | `SIGHUP` | Days that early dropping always keeps. |
+| `storage.retention.calls` | `AZTARN_COLLECTOR_STORAGE_RETENTION_CALLS` | duration | `30d` | `SIGHUP` | How long call summaries are kept, in whole days. In standalone mode the default is 7d. |
+| `storage.retention.details` | `AZTARN_COLLECTOR_STORAGE_RETENTION_DETAILS` | duration | `15d` | `SIGHUP` | How long call details (messages and measurements) are kept; not longer than the summaries. In standalone mode the default is 7d. |
+| `storage.retention.minute_aggregates` | `AZTARN_COLLECTOR_STORAGE_RETENTION_MINUTE_AGGREGATES` | duration | `396d` | `SIGHUP` | How long the counts per minute are kept. In standalone mode the default is 90d. |
+| `storage.retention.non_invite_aggregates` | `AZTARN_COLLECTOR_STORAGE_RETENTION_NON_INVITE_AGGREGATES` | duration | `7d` | `SIGHUP` | How long the counts of messages outside calls are kept. |
+| `storage.retention.non_invite_tx` | `AZTARN_COLLECTOR_STORAGE_RETENTION_NON_INVITE_TX` | duration | `3d` | `SIGHUP` | How long transactions outside calls, stored in full, are kept. |
+| `storage.retention.audit` | `AZTARN_COLLECTOR_STORAGE_RETENTION_AUDIT` | duration | `365d` | `SIGHUP` | How long the audit log is kept; at least 30 days. |
+| `storage.retention.rehydrated` | `AZTARN_COLLECTOR_STORAGE_RETENTION_REHYDRATED` | duration | `7d` | `SIGHUP` | How long a day brought back from the archive stays readable, unless the command says otherwise. |
+| `storage.non_invite_tx.max_per_day` | `AZTARN_COLLECTOR_STORAGE_NON_INVITE_TX_MAX_PER_DAY` | integer | `1000000` | `SIGHUP` | Transactions outside calls stored in full per day; the rest are only counted. |
+| `storage.maintenance.at` | `AZTARN_COLLECTOR_STORAGE_MAINTENANCE_AT` | string | `03:30` | `SIGHUP` | Local time of the daily maintenance and archive. |
+| `storage.maintenance.prepare_days` | `AZTARN_COLLECTOR_STORAGE_MAINTENANCE_PREPARE_DAYS` | integer | `7` | `SIGHUP` | Coming days prepared in advance. |
+| `storage.archive.enabled` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_ENABLED` | bool | `false` | `SIGHUP` | Upload complete days to an S3-compatible bucket. |
+| `storage.archive.endpoint` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_ENDPOINT` | string | - | `SIGHUP` | Address of the storage service, such as https://s3.example.com. HTTPS is required unless it is a loopback address. |
+| `storage.archive.region` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_REGION` | string | - | `SIGHUP` | Region of the bucket. |
+| `storage.archive.bucket` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_BUCKET` | string | - | `SIGHUP` | Name of the bucket. |
+| `storage.archive.prefix` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_PREFIX` | string | - | `SIGHUP` | Prefix of the archived objects, without a slash at the start or end. |
+| `storage.archive.path_style` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_PATH_STYLE` | bool | `false` | `SIGHUP` | Put the bucket in the path and not in the host name, for services without bucket host names. |
+| `storage.archive.access_key_env` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_ACCESS_KEY_ENV` | string | - | `SIGHUP` | Environment variable with the access key. Write-only rights are enough. |
+| `storage.archive.access_key_file` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_ACCESS_KEY_FILE` | string | - | `SIGHUP` | File, with mode 0600, with the access key. |
+| `storage.archive.secret_key_env` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_SECRET_KEY_ENV` | string | - | `SIGHUP` | Environment variable with the secret key. |
+| `storage.archive.secret_key_file` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_SECRET_KEY_FILE` | string | - | `SIGHUP` | File, with mode 0600, with the secret key. |
+| `storage.archive.read_access_key_env` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_READ_ACCESS_KEY_ENV` | string | - | `SIGHUP` | Environment variable with an access key that can read, used only to bring days back. |
+| `storage.archive.read_access_key_file` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_READ_ACCESS_KEY_FILE` | string | - | `SIGHUP` | File, with mode 0600, with an access key that can read. |
+| `storage.archive.read_secret_key_env` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_READ_SECRET_KEY_ENV` | string | - | `SIGHUP` | Environment variable with the secret key that can read. |
+| `storage.archive.read_secret_key_file` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_READ_SECRET_KEY_FILE` | string | - | `SIGHUP` | File, with mode 0600, with the secret key that can read. |
+| `storage.archive.types` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_TYPES` | list of string | `calls,details,minute_aggregates` | `SIGHUP` | Data types to archive: calls, details, minute_aggregates, non_invite_aggregates, non_invite_tx. |
+| `storage.archive.before_drop` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_BEFORE_DROP` | bool | `true` | `SIGHUP` | Keep a day, even past its retention, until its upload is confirmed. |
+| `storage.archive.compression` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_COMPRESSION` | string | `zstd` | `SIGHUP` | Compression of the archived files: zstd or none. |
+| `storage.archive.object_tags` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_OBJECT_TAGS` | map | - | `SIGHUP` | Tags set on every object, at most 10, for the lifecycle rules of the bucket. |
+| `storage.archive.spool_dir` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_SPOOL_DIR` | string | - | `SIGHUP` | Directory for upload parts; without it they are kept in memory. |
+| `storage.archive.spool_max_bytes` | `AZTARN_COLLECTOR_STORAGE_ARCHIVE_SPOOL_MAX_BYTES` | size | `1GiB` | `SIGHUP` | Most space used in spool_dir. |
+| `non_invite.store_full` | `AZTARN_COLLECTOR_NON_INVITE_STORE_FULL` | bool | `false` | `SIGHUP` | Store non-INVITE transactions in full, besides counting them. Only for HEP sources: agents send counts. |
 | `writeq.max_bytes` | `AZTARN_COLLECTOR_WRITEQ_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Memory for closed calls waiting to be written. |
 | `writeq.batch` | `AZTARN_COLLECTOR_WRITEQ_BATCH` | integer | `500` | `SIGHUP` | Records per write to the storage sink. |
 | `live.max_subscribers` | `AZTARN_COLLECTOR_LIVE_MAX_SUBSCRIBERS` | integer | `256` | `SIGHUP` | Maximum live event subscribers. |

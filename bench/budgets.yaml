@@ -23,3 +23,10 @@ budgets:
   # Success criteria of specifications, measured by named profiles only.
   - {id: agent.flood_cpu,         metric: agent_flood_cpu_avg,       comparator: le, value: 2,    unit: percent_of_core, source: spec 001 SC-005}
   - {id: agent.flood_latency,     metric: agent_flood_p95_increase,  comparator: le, value: 5,    unit: percent,         source: spec 001 SC-005}
+  - {id: storage.call_size,       metric: storage_typical_call,      comparator: le, value: 8192, unit: bytes,           source: spec 003 SC-001}
+  - {id: storage.queue_fill,      metric: storage_write_queue_max,   comparator: lt, value: 10,   unit: percent,         source: spec 003 SC-004}
+  - {id: storage.write_rate,      metric: storage_written_per_s,     comparator: le, value: 6000000, unit: bytes_per_s,  source: spec 003 SC-004}
+  - {id: storage.drop_day,        metric: storage_drop_day,          comparator: lt, value: 5000, unit: ms,              source: spec 003 SC-003}
+  - {id: storage.deleted_rows,    metric: storage_deleted_rows,      comparator: eq, value: 0,    unit: count,           source: spec 003 SC-003}
+  - {id: storage.missing_calls,   metric: storage_missing_calls,     comparator: eq, value: 0,    unit: count,           source: spec 003 SC-008}
+  - {id: storage.repeated_calls,  metric: storage_repeated_calls,    comparator: eq, value: 0,    unit: count,           source: spec 003 SC-008}

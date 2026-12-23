@@ -2,6 +2,8 @@
 
 The collector hands closed calls, late additions and aggregates to storage through one interface. 002 ships `memsink` and `slowsink`; 003 implements the PostgreSQL and SQLite sinks.
 
+Since 003, records also carry their storage day, and a `NonInviteTx` record exists; see 003's [storage-interface.md](../../003-storage-retention-archive/contracts/storage-interface.md) and [data-model.md](../../003-storage-retention-archive/data-model.md#sink-records-changes-to-002).
+
 ## Interface
 
 ```go
@@ -11,7 +13,9 @@ type Record interface{ isRecord() } // *CallRecord | *LateAddition | *AggregateR
 type CallSink interface {
 	// Write stores a batch. It MUST be idempotent: a record whose key was
 	// already stored is skipped without error (call UUID; late addition
-	// UUID; aggregate row ID). It returns only after the batch is durable.
+	// UUID; aggregate row ID). It returns only after the batch is committed
+	// (003 R-05: with asynchronous commit, a crash of the database host can
+	// lose a documented window of at most a second).
 	Write(ctx context.Context, batch []Record) error
 	// Ready reports whether writes can currently succeed (used by /readyz).
 	Ready(ctx context.Context) error

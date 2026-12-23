@@ -6,6 +6,7 @@ package admin
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/filelock"
 )
 
 // Audit actions and results (data-model.md Audit record).
@@ -29,6 +31,9 @@ const (
 	ActionTokenCreate  = "token_create"
 	ActionAgentRevoke  = "agent_revoke"
 	ActionConfigReload = "config_reload"
+	// These run in a command beside the collector (003 R-20).
+	ActionStorageRehydrate = "storage_rehydrate"
+	ActionStorageRestore   = "storage_restore"
 
 	ResultOK      = "ok"
 	ResultRefused = "refused"
@@ -41,6 +46,11 @@ const (
 	AuditMaxFiles = 16
 	auditPrefix   = "audit-"
 	auditSuffix   = ".jsonl"
+
+	// AuditLock is the lock file of the directory, held for each append.
+	AuditLock = "audit.lock"
+	// auditWait is how long an append waits for one of another process.
+	auditWait = 5 * time.Second
 )
 
 // Record is data-model.md Audit record. Target is a token ID or a node
@@ -52,7 +62,10 @@ type Record struct {
 	Target string      `json:"target"`
 	Result string      `json:"result"`
 	Code   string      `json:"code,omitempty"` // with ResultRefused
-	Prev   string      `json:"prev_sha256"`    // hex SHA-256 of the previous line; zeros first
+	// Changes are the settings that a reload changed and that decide which
+	// data is kept, as "key: old -> new".
+	Changes []string `json:"changes,omitempty"`
+	Prev    string   `json:"prev_sha256"` // hex SHA-256 of the previous line; zeros first
 }
 
 // AuditSink receives every token and revocation action. 008 takes over
@@ -68,6 +81,9 @@ var ErrAuditFull = errors.New("audit storage full")
 // record per line, O_APPEND, mode 0600, fsync after each record, never
 // rewritten; files rotate at AuditFileMax and at most AuditMaxFiles are
 // kept, after which every write is refused.
+//
+// Several processes may append to one directory: each append holds a file
+// lock and continues after the last record of any of them (003 R-20).
 type FileSink struct {
 	// MaxFileBytes and MaxFiles default to AuditFileMax and AuditMaxFiles;
 	// tests lower them.
@@ -88,33 +104,40 @@ func OpenAudit(stateDir string) (*FileSink, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	files, err := auditFiles(dir)
-	if err != nil {
-		return nil, err
-	}
 	s := &FileSink{dir: dir, idx: 1, MaxFileBytes: AuditFileMax, MaxFiles: AuditMaxFiles}
+	return s, s.sync()
+}
+
+// sync finds the end of the chain. The files are read only when they are not
+// as this process left them.
+func (s *FileSink) sync() error {
+	files, err := auditFiles(s.dir)
+	if err != nil {
+		return err
+	}
 	if len(files) == 0 {
-		return s, nil
+		s.idx, s.size, s.prev = 1, 0, [sha256.Size]byte{}
+		return nil
 	}
 	last := files[len(files)-1]
-	s.idx = last.n
-	b, err := os.ReadFile(filepath.Join(dir, last.name))
-	if err != nil {
-		return nil, err
+	st, err := os.Stat(filepath.Join(s.dir, last.name))
+	if err != nil || last.n == s.idx && st.Size() == s.size {
+		return err
 	}
-	s.size = int64(len(b))
+	b, err := os.ReadFile(filepath.Join(s.dir, last.name))
+	if err != nil {
+		return err
+	}
+	s.idx, s.size, s.prev = last.n, int64(len(b)), [sha256.Size]byte{}
+	if lastLine(b) == nil && len(files) > 1 {
+		if b, err = os.ReadFile(filepath.Join(s.dir, files[len(files)-2].name)); err != nil {
+			return err
+		}
+	}
 	if line := lastLine(b); line != nil {
 		s.prev = sha256.Sum256(line)
-	} else if len(files) > 1 {
-		pb, err := os.ReadFile(filepath.Join(dir, files[len(files)-2].name))
-		if err != nil {
-			return nil, err
-		}
-		if line := lastLine(pb); line != nil {
-			s.prev = sha256.Sum256(line)
-		}
 	}
-	return s, nil
+	return nil
 }
 
 func lastLine(b []byte) []byte {
@@ -161,6 +184,14 @@ func fileName(n int) string { return fmt.Sprintf("%s%04d%s", auditPrefix, n, aud
 func (s *FileSink) Write(r Record) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	lock, err := filelock.Wait(context.Background(), filepath.Join(s.dir, AuditLock), auditWait)
+	if err != nil {
+		return errcode.Wrap(errcode.CollectorAuditUnwritable, err, err.Error())
+	}
+	defer lock.Close()
+	if err := s.sync(); err != nil {
+		return errcode.Wrap(errcode.CollectorAuditUnwritable, err, err.Error())
+	}
 	r.Prev = hex.EncodeToString(s.prev[:])
 	line, err := json.Marshal(r)
 	if err != nil {
@@ -173,11 +204,17 @@ func (s *FileSink) Write(r Record) error {
 	if idx > s.MaxFiles {
 		return errcode.Wrap(errcode.CollectorAuditUnwritable, ErrAuditFull, ErrAuditFull.Error())
 	}
-	f, err := os.OpenFile(filepath.Join(s.dir, fileName(idx)), os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	path := filepath.Join(s.dir, fileName(idx))
+	_, isNew := os.Lstat(path)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
 	if err != nil {
 		return errcode.Wrap(errcode.CollectorAuditUnwritable, err, err.Error())
 	}
+	if isNew != nil {
+		err = filelock.MatchOwner(path)
+	}
 	_, werr := f.Write(append(line, '\n'))
+	werr = errors.Join(err, werr)
 	serr := f.Sync()
 	cerr := f.Close()
 	if err := errors.Join(werr, serr, cerr); err != nil {

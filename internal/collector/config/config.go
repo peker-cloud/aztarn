@@ -4,6 +4,7 @@
 package config
 
 import (
+	"io/fs"
 	"os"
 	"runtime"
 	"strings"
@@ -15,6 +16,10 @@ import (
 
 // DefaultPath is the configuration file of a packaged collector.
 const DefaultPath = "/etc/aztarn/collector.yaml"
+
+// StandalonePath is the configuration file of `aztarn standalone` (spec 003
+// R-22). It has the same keys, with other defaults.
+const StandalonePath = "/etc/aztarn/standalone.yaml"
 
 // EnvPrefix starts the environment variable of every key.
 const EnvPrefix = "AZTARN_COLLECTOR_"
@@ -96,6 +101,7 @@ type Config struct {
 		Queue   int         `yaml:"queue" default:"65536" reload:"restart" doc:"cfg.collector.hep.queue"`
 		Sources []HEPSource `yaml:"sources" reload:"sighup" doc:"cfg.collector.hep.sources"`
 	} `yaml:"hep"`
+	Storage   Storage `yaml:"storage"`
 	NonInvite struct {
 		StoreFull bool `yaml:"store_full" default:"false" reload:"sighup" doc:"cfg.collector.non_invite.store_full"`
 	} `yaml:"non_invite"`
@@ -121,6 +127,10 @@ type Config struct {
 	Log struct {
 		Level string `yaml:"level" default:"info" reload:"sighup" doc:"cfg.collector.log.level"`
 	} `yaml:"log"`
+
+	// Standalone tells that the defaults are those of standalone mode. It is
+	// not a key.
+	Standalone bool `yaml:"-" json:"-"`
 }
 
 // Defaults returns a configuration with every default applied.
@@ -131,12 +141,26 @@ func Defaults() *Config {
 	return c
 }
 
+// StandaloneDefaults returns the defaults of `aztarn standalone`: local
+// files, and shorter retentions for a small disk.
+func StandaloneDefaults() *Config {
+	c := Defaults()
+	c.Standalone = true
+	c.Storage.Backend = BackendSQLite
+	r := &c.Storage.Retention
+	r.Calls, r.Details, r.MinuteAggregates = Duration(7*day), Duration(7*day), Duration(90*day)
+	return c
+}
+
 // Env is what Parse reads from the host: environment variables, files
 // and the host name. Tests replace it.
 type Env struct {
 	Getenv   func(string) string
 	ReadFile func(string) ([]byte, error)
 	Hostname func() (string, error)
+	// FileMode returns the permissions of a credential file; nil skips the
+	// check.
+	FileMode func(string) (fs.FileMode, error)
 	// CPUs is the number of CPUs; 0 is the host's.
 	CPUs int
 }
@@ -149,12 +173,30 @@ func (e Env) cpus() int {
 }
 
 // HostEnv reads the running host.
-func HostEnv() Env { return Env{Getenv: os.Getenv, ReadFile: os.ReadFile, Hostname: os.Hostname} }
+func HostEnv() Env {
+	e := Env{Getenv: os.Getenv, ReadFile: os.ReadFile, Hostname: os.Hostname}
+	if runtime.GOOS != "windows" { // no permission bits there
+		e.FileMode = func(p string) (fs.FileMode, error) {
+			st, err := os.Stat(p)
+			if err != nil {
+				return 0, err
+			}
+			return st.Mode(), nil
+		}
+	}
+	return e
+}
 
 // Parse decodes YAML over the defaults, applies environment overrides and
 // fills the host-name default. Check validates it and resolves keys.
-func Parse(data []byte, env Env) (*Config, error) {
-	c := Defaults()
+func Parse(data []byte, env Env) (*Config, error) { return parse(Defaults(), data, env) }
+
+// ParseStandalone is Parse over the defaults of standalone mode.
+func ParseStandalone(data []byte, env Env) (*Config, error) {
+	return parse(StandaloneDefaults(), data, env)
+}
+
+func parse(c *Config, data []byte, env Env) (*Config, error) {
 	// The default shard count fits hosts with fewer CPUs; a configured
 	// value is checked as written.
 	c.Assembly.Shards = min(c.Assembly.Shards, env.cpus())
@@ -209,18 +251,26 @@ func ResolveKeys(c *Config, env Env) Errors {
 	return errs
 }
 
-// Check validates c and resolves its HEP source keys, returning every
-// error found.
+// Check validates c, resolves its HEP source keys and tries the storage
+// credentials, returning every error found.
 func Check(c *Config, env Env, cpus int) Errors {
 	errs := Validate(c, cpus)
-	return append(errs, ResolveKeys(c, env)...)
+	errs = append(errs, ResolveKeys(c, env)...)
+	return append(errs, checkSecrets(c, env, false)...)
 }
 
 // Load reads and parses a configuration file from the host.
-func Load(path string) (*Config, error) {
+func Load(path string) (*Config, error) { return LoadMode(path, false) }
+
+// LoadMode is Load, with the defaults of standalone mode when standalone is
+// true.
+func LoadMode(path string, standalone bool) (*Config, error) {
 	b, err := Schema.ReadFile(path)
 	if err != nil {
 		return nil, err
+	}
+	if standalone {
+		return ParseStandalone(b, HostEnv())
 	}
 	return Parse(b, HostEnv())
 }

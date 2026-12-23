@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Five minutes without the database while 50 calls close per second (spec
+# 003 SC-008). The run takes about six minutes; AZTARN_BENCH_OUTAGE_S sets
+# a shorter outage, and the run states the length it used.
+schema: 1
+name: storage-outage
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+systems: [storage-outage]
