@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/netip"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/clock"
@@ -85,10 +86,14 @@ type Shard struct {
 	media  map[netip.AddrPort]*Call
 	dirty  map[*Call]struct{}
 	cfgCh  chan Config
-	drops  map[string]*metrics.Counter
-	active *metrics.Gauge
-	timers *timers
-	evict  evictor
+	copies chan copyRequest
+	// stopped is closed when Run returns.
+	stopped chan struct{}
+	stop    sync.Once
+	drops   map[string]*metrics.Counter
+	active  *metrics.Gauge
+	timers  *timers
+	evict   evictor
 
 	capEvent time.Time // last cap_reached event
 }
@@ -104,7 +109,7 @@ func NewShard(id int, cfg Config, d Deps) *Shard {
 	s := &Shard{
 		id: id, cfg: cfg, d: d, part: d.Index.Part(id),
 		calls: map[string]*Call{}, media: map[netip.AddrPort]*Call{}, dirty: map[*Call]struct{}{},
-		cfgCh: make(chan Config, 1), drops: map[string]*metrics.Counter{},
+		cfgCh: make(chan Config, 1), copies: make(chan copyRequest, maxCopies), stopped: make(chan struct{}), drops: map[string]*metrics.Counter{},
 		active: d.Metrics.Gauge("collector_active_calls"), timers: newTimers(),
 	}
 	s.cfg.Timeouts = s.cfg.Timeouts.withDefaults()
@@ -150,6 +155,7 @@ func (s *Shard) drop(reason string) {
 func (s *Shard) Run(ctx context.Context, inbox <-chan ingest.Item) {
 	t := s.d.Clock.NewTicker(TickEvery)
 	defer t.Stop()
+	defer s.stop.Do(func() { close(s.stopped) })
 	done := ctx.Done()
 	for {
 		select {
@@ -167,6 +173,8 @@ func (s *Shard) Run(ctx context.Context, inbox <-chan ingest.Item) {
 			s.Tick(now)
 		case c := <-s.cfgCh:
 			s.apply(c)
+		case r := <-s.copies:
+			s.copyCall(r)
 		case <-done:
 			// Keep draining until the router closes the inbox on stop.
 			done = nil
@@ -730,8 +738,10 @@ func (s *Shard) publish(e live.Event) {
 	}
 }
 
-// CloseCall closes an active call with a reason: final order, call_closed
-// event, close summary for correlation, then hand-off to Closed.
+// CloseCall closes an active call with a reason: final order, hand-off to
+// Closed, then the end of the call in the live index, its call_closed event
+// and its close summary for correlation. The live index gives the call up
+// only after Closed has it, so that a reader always finds it (004 R-10).
 func (s *Shard) CloseCall(c *Call, reason string, now time.Time) {
 	s.release(c, reason, now)
 	s.d.Metrics.Counter("collector_calls_closed_total", reason).Inc()
@@ -741,4 +751,5 @@ func (s *Shard) CloseCall(c *Call, reason string, now time.Time) {
 	if s.d.Closed != nil {
 		s.d.Closed(c)
 	}
+	s.announceEnd(c, reason, now)
 }

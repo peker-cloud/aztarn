@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: 934e483579f574e131afe4f25f865dc5194c818a55fb0719fa8f8becc2a49504
+source_sha256: a9db5320c29d2449b14fe656b4bd3bd566fe71e268425025be0e637f542b6804
 ---
 
 # Benchmarks y hardware de referencia
@@ -67,7 +67,15 @@ make bench-system BENCH_PROFILE=storage-outage
 - `storage-retention` aplica la retención a un día de 2,4 millones de llamadas e informa el tiempo y las filas eliminadas una por una, que deben ser cero. El día completo necesita unos 7 GB; `AZTARN_BENCH_STORAGE_CALLS` define uno más pequeño.
 - `storage-outage` quita la base de datos durante cinco minutos mientras se cierran 50 llamadas por segundo, e informa las llamadas que después faltan o están repetidas, que deben ser cero. `AZTARN_BENCH_OUTAGE_S` define una interrupción más corta.
 
-Usan el servidor de base de datos de las pruebas de almacenamiento (ver [requisitos](prerequisites.md)), iniciado de modo que escriba en disco como uno de producción.
+Un perfil mide las búsquedas:
+
+```bash
+make bench-system BENCH_PROFILE=search
+```
+
+`search` carga un día con 2,4 millones de llamadas sin su detalle en PostgreSQL y 500.000 en SQLite, y las busca con el servicio de búsqueda, de a una por vez. Informa el tiempo de la primera página de cada tipo de búsqueda, y cuánto se exceden de su límite de tiempo las búsquedas amplias cuando corren tres a la vez. Necesita unos 5 GB; `AZTARN_BENCH_STORAGE_CALLS` define un día más chico. Durante la medición no llegan llamadas.
+
+Estos cinco usan el servidor de base de datos de las pruebas de almacenamiento (ver [requisitos](prerequisites.md)), iniciado de modo que escriba en disco como uno de producción.
 
 Sin un gestor de usuario de systemd, el colector se fija a 2 CPU y su pico de memoria se compara con el límite.
 

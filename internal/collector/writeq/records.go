@@ -6,7 +6,9 @@ package writeq
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"net/netip"
+	"strings"
 	"time"
 )
 
@@ -38,6 +40,16 @@ type UUID [16]byte
 func (u UUID) String() string {
 	h := hex.EncodeToString(u[:])
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
+}
+
+// ParseUUID accepts the 8-4-4-4-12 form, and the same without hyphens.
+func ParseUUID(s string) (u UUID, err error) {
+	h := strings.ReplaceAll(s, "-", "")
+	b, err := hex.DecodeString(h)
+	if err != nil || len(b) != len(u) || len(s) != len(h) && !strings.EqualFold(s, UUID(b).String()) {
+		return u, errors.New("not a UUID")
+	}
+	return UUID(b), nil
 }
 
 // Correction is the clock correction used for one node of a call.

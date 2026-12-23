@@ -147,6 +147,7 @@ func (s *Shard) evictCall(c *Call, now time.Time) {
 	if s.d.Evicted != nil {
 		s.d.Evicted(c)
 	}
+	s.announceEnd(c, CloseEvicted, now)
 }
 
 func (s *Shard) capReached(now time.Time) {
@@ -160,8 +161,7 @@ func (s *Shard) capReached(now time.Time) {
 	})
 }
 
-// release removes a call from the shard and tells the live subscribers
-// and the correlator that it ended.
+// release removes a call from the shard and sets its final state.
 func (s *Shard) release(c *Call, reason string, now time.Time) {
 	if s.calls[c.CallID] == c {
 		delete(s.calls, c.CallID)
@@ -176,6 +176,11 @@ func (s *Shard) release(c *Call, reason string, now time.Time) {
 	s.order(c)
 	c.Outcome, c.State, c.CloseReason = c.State, Closed, reason
 	c.ClosedAt = now
+}
+
+// announceEnd removes a released call from the live index and tells the
+// live subscribers and the correlator that it ended.
+func (s *Shard) announceEnd(c *Call, reason string, now time.Time) {
 	row := c.Row()
 	s.part.Delete(row.CallUUID)
 	s.publish(live.Event{Type: live.CallClosed, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, Reason: reason, At: now})

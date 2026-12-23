@@ -1,0 +1,389 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package search
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/clock"
+	"github.com/peker-cloud/aztarn/internal/collector/config"
+	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/query"
+	"github.com/peker-cloud/aztarn/internal/storage"
+)
+
+// Page sizes (data-model.md Query.limit).
+const (
+	DefaultLimit = 50
+	MaxLimit     = 500
+)
+
+// Steps of time (R-05).
+const (
+	minStep    = time.Minute
+	maxStep    = 24 * time.Hour
+	firstStep  = time.Hour              // without an indexed condition
+	stepTarget = 250 * time.Millisecond // what a step should take
+	stepShare  = 5                      // a step may take this part of the time of the search
+	stepCut    = 8                      // a step over its limit is made this many times shorter
+	maxDrops   = 3                      // days dropped before anything was covered
+)
+
+// Reasons of a partial page.
+const (
+	ReasonTimeout    = "timeout"
+	ReasonDayDropped = "day_dropped"
+)
+
+// Results of collector_search_total.
+const (
+	resultOK           = "ok"
+	resultPartial      = "partial"
+	resultRefused      = "refused"
+	resultError        = "error"
+	resultDisconnected = "disconnected"
+)
+
+// Storage is what a search reads.
+type Storage interface {
+	storage.Searcher
+	Days(ctx context.Context) ([]storage.Day, error)
+}
+
+// Request is a search as it was asked for. Its identity was already allowed
+// to search.
+type Request struct {
+	Identity *access.Identity
+	Endpoint string // cursors are valid for one
+	Query    string
+	Range    query.RangeText
+	Limit    int // DefaultLimit when 0
+	Cursor   string
+}
+
+// Page is one page of a search (data-model.md Search page).
+type Page struct {
+	Calls        []storage.CallRow // newest first by start and UUID
+	Range        query.Range
+	DefaultRange bool   // the request had none
+	Partial      bool   // it ended before the page was full and the range searched
+	Reason       string // of a partial page
+	// CompleteFrom: every match from here to the end of the range was
+	// returned, on this page or on earlier ones.
+	CompleteFrom time.Time
+	OldestStored *time.Time // when the range starts before the oldest stored day
+	NotMeasured  []string   // fields of the query without values in this installation
+	Next         string     // cursor; empty when nothing is left
+	Took         time.Duration
+}
+
+// Searcher runs searches over the stored calls.
+type Searcher struct {
+	o   Options
+	lim *limiter
+}
+
+// Options configure a Searcher.
+type Options struct {
+	Storage Storage
+	Key     Key
+	Config  func() config.Search
+	Clock   clock.Clock
+	Metrics *metrics.Registry
+}
+
+// New returns a searcher.
+func New(o Options) *Searcher {
+	return &Searcher{o: o, lim: newLimiter(o.Clock, o.Metrics, func() (int, int) {
+		c := o.Config()
+		return c.MaxConcurrent, c.MaxPerIdentity
+	})}
+}
+
+// Calls returns one page of calls. It ends within search.timeout; when the
+// time does not suffice, the page is partial and says from where it is
+// complete. A mistake of the request is a *query.Error or an
+// *errcode.Error.
+func (s *Searcher) Calls(ctx context.Context, r Request) (*Page, error) {
+	start := s.o.Clock.Now()
+	kind := "scan"
+	page, err := func() (*Page, error) {
+		w, err := s.prepare(&r, start)
+		if err != nil {
+			return nil, err
+		}
+		if w.query.Indexed() {
+			kind = "indexed"
+		}
+		timeout := s.o.Config().Timeout.D()
+		release, err := s.lim.acquire(ctx, identityOf(r.Identity), min(MaxWait, timeout))
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+		return w.run(ctx, start.Add(timeout))
+	}()
+	took := s.o.Clock.Now().Sub(start)
+	result := resultOK
+	switch {
+	case err == nil && page.Partial:
+		result = resultPartial
+	case err == nil:
+	case ctx.Err() != nil:
+		result, err = resultDisconnected, ctx.Err()
+	case refused(err):
+		result = resultRefused
+	default:
+		result = resultError
+	}
+	s.o.Metrics.Counter("collector_search_total", result).Inc()
+	if result != resultRefused {
+		s.o.Metrics.Histogram("collector_search_seconds", kind).Observe(took.Seconds())
+	}
+	if err != nil {
+		return nil, err
+	}
+	page.Took = took
+	return page, nil
+}
+
+// refused tells whether an error is an answer to the request, and not a
+// failure of the storage.
+func refused(err error) bool {
+	if _, ok := errors.AsType[*query.Error](err); ok {
+		return true
+	}
+	for _, c := range [...]errcode.Code{errcode.SearchCursorInvalid, errcode.SearchBusy, errcode.APIRequestInvalid, errcode.SearchNoProgress} {
+		if errcode.Is(err, c) {
+			return true
+		}
+	}
+	return false
+}
+
+func identityOf(i *access.Identity) string { return string(i.Kind) + ":" + i.ID }
+
+// walk is one page of a search in progress.
+type walk struct {
+	s       *Searcher
+	req     *request
+	query   *query.Query
+	scope   access.Scope
+	limit   int
+	pos     position
+	indexed bool
+	noRange bool
+
+	calls   []storage.CallRow
+	covered bool // a step of this page ended
+	floor   time.Time
+	oldest  *time.Time
+	spans   []query.Range // where stored calls start
+}
+
+func (s *Searcher) prepare(r *Request, now time.Time) (*walk, error) {
+	q, err := query.Parse(r.Query, query.Calls)
+	if err != nil {
+		return nil, err
+	}
+	if r.Limit == 0 {
+		r.Limit = DefaultLimit
+	}
+	if r.Limit < 1 || r.Limit > MaxLimit {
+		return nil, errcode.New(errcode.APIRequestInvalid, fmt.Sprintf("limit is not 1–%d", MaxLimit))
+	}
+	w := &walk{
+		s: s, query: q, scope: r.Identity.Scope, limit: r.Limit, indexed: q.Indexed(), noRange: r.Range == query.RangeText{Zone: r.Range.Zone},
+		req: &request{endpoint: r.Endpoint, identity: identityOf(r.Identity), query: q.String(), rng: r.Range},
+	}
+	if r.Cursor != "" {
+		p, err := s.o.Key.open(r.Cursor, w.req)
+		if err != nil {
+			return nil, err
+		}
+		w.pos = *p
+		return w, nil
+	}
+	c := s.o.Config()
+	rng, err := r.Range.Parse(now, c.DefaultRange.D())
+	if err != nil {
+		return nil, err
+	}
+	if err := rng.Check(q, c.MaxRange.D()); err != nil {
+		return nil, err
+	}
+	w.pos = position{Range: rng, Upper: rng.To, Step: firstStep}
+	if w.indexed {
+		w.pos.Step = maxStep
+	}
+	return w, nil
+}
+
+// look reads which days are stored: nothing is searched where no call
+// starts.
+func (w *walk) look(ctx context.Context) error {
+	days, err := w.s.o.Storage.Days(ctx)
+	if err != nil {
+		return err
+	}
+	w.spans, w.oldest, w.floor = nil, nil, w.pos.Range.To
+	for _, d := range days {
+		if d.Type != storage.TypeCall || d.State == storage.DayDropped {
+			continue
+		}
+		// Also of a day without calls, which another scope could have.
+		if at := d.Day.Time(); w.oldest == nil || at.Before(*w.oldest) {
+			w.oldest = &at
+		}
+		if d.MinStart == nil || d.MaxStart == nil {
+			continue
+		}
+		s := query.Range{From: *d.MinStart, To: d.MaxStart.Add(time.Microsecond)}
+		w.spans = append(w.spans, s)
+		if s.From.Before(w.floor) {
+			w.floor = s.From
+		}
+	}
+	if w.oldest != nil && !w.pos.Range.From.Before(*w.oldest) {
+		w.oldest = nil
+	}
+	if w.floor.Before(w.pos.Range.From) {
+		w.floor = w.pos.Range.From
+	}
+	return nil
+}
+
+// skip moves the position over the time in which no stored call starts.
+func (w *walk) skip() {
+	to := w.floor
+	for _, s := range w.spans {
+		if s.From.Before(w.pos.Upper) && s.To.After(to) {
+			to = s.To
+		}
+	}
+	if to.Before(w.pos.Upper) {
+		w.move(to)
+	}
+}
+
+// move sets the position to t: every match from there on was returned.
+func (w *walk) move(t time.Time) { w.pos.Upper, w.pos.After = t, nil }
+
+// run searches step by step until the page is full, the range ends or the
+// time is over.
+func (w *walk) run(ctx context.Context, deadline time.Time) (*Page, error) {
+	clk := w.s.o.Clock
+	left := deadline.Sub(clk.Now())
+	share := left / stepShare
+	steps, drops := 0, 0
+	defer func() { w.s.o.Metrics.Histogram("collector_search_steps").Observe(float64(steps)) }()
+	// The storage applies the limit of a step; this one covers the rest.
+	ctx, cancel := context.WithTimeout(ctx, max(left, 0))
+	defer cancel()
+	if err := w.look(ctx); err != nil {
+		return w.stopped(ctx, err, ReasonTimeout)
+	}
+	for {
+		if w.skip(); !w.pos.Upper.After(w.floor) {
+			w.move(w.pos.Range.From)
+			return w.page("", false), nil
+		}
+		if left = deadline.Sub(clk.Now()); left <= 0 {
+			return w.stopped(ctx, storage.ErrTimeout, ReasonTimeout)
+		}
+		from := w.pos.Upper.Add(-w.pos.Step)
+		if from.Before(w.floor) {
+			from = w.floor
+		}
+		length := w.pos.Upper.Sub(from)
+		limit := left // the shortest step may use all of it
+		if length > minStep {
+			limit = min(limit, share)
+		}
+		steps++
+		began := clk.Now()
+		found, err := w.s.o.Storage.Search(ctx, storage.SearchStep{
+			Query: w.query, Scope: w.scope, From: from, To: w.pos.Upper, Before: w.pos.After, Limit: w.limit - len(w.calls), Timeout: limit,
+		})
+		switch {
+		case errors.Is(err, storage.ErrTimeout) && w.covered && limit < share:
+			// The time of the search ended, which says nothing about the step.
+			return w.stopped(ctx, err, ReasonTimeout)
+		case errors.Is(err, storage.ErrTimeout) && length > minStep:
+			w.s.o.Metrics.Counter("collector_search_steps_cut_total").Inc()
+			w.pos.Step = max(length/stepCut, minStep)
+			w.indexed = false // from now on the time decides
+			continue
+		case errors.Is(err, storage.ErrDayDropped):
+			if drops++; !w.covered && drops < maxDrops {
+				if err := w.look(ctx); err != nil {
+					return w.stopped(ctx, err, ReasonTimeout)
+				}
+				continue
+			}
+			return w.stopped(ctx, err, ReasonDayDropped)
+		case err != nil:
+			return w.stopped(ctx, err, ReasonTimeout)
+		}
+		w.covered = true
+		w.calls = append(w.calls, found.Rows...)
+		w.adapt(length, clk.Now().Sub(began))
+		if found.More {
+			last := &w.calls[len(w.calls)-1]
+			w.move(last.FirstAt.Add(time.Microsecond))
+			w.pos.After = &storage.Cursor{Start: last.FirstAt, UUID: last.UUID}
+			return w.page("", true), nil
+		}
+		w.move(from)
+		if len(w.calls) == w.limit && from.After(w.floor) {
+			return w.page("", true), nil
+		}
+	}
+}
+
+// adapt chooses the next step so that it takes about stepTarget. A search
+// with an index keeps its steps of a day until one reached its limit.
+func (w *walk) adapt(length, took time.Duration) {
+	if w.indexed {
+		return
+	}
+	next := maxStep
+	if took > 0 {
+		if f := float64(stepTarget) / float64(took); f < stepCut {
+			next = time.Duration(float64(length) * max(f, 1.0/stepCut))
+		} else {
+			next = length * stepCut
+		}
+	}
+	w.pos.Step = min(max(next, minStep), maxStep).Truncate(time.Microsecond)
+}
+
+// stopped ends the page at its position. It is an answer when it covers
+// more than the page before; the same cursor again would never end.
+func (w *walk) stopped(ctx context.Context, err error, reason string) (*Page, error) {
+	if !errors.Is(err, storage.ErrTimeout) && !errors.Is(err, storage.ErrDayDropped) || errors.Is(ctx.Err(), context.Canceled) {
+		return nil, err
+	}
+	if !w.covered {
+		return nil, errcode.Wrap(errcode.SearchNoProgress, err)
+	}
+	return w.page(reason, true), nil
+}
+
+func (w *walk) page(reason string, more bool) *Page {
+	p := &Page{
+		Calls: slices.Clip(w.calls), Range: w.pos.Range, DefaultRange: w.noRange, Partial: reason != "", Reason: reason,
+		CompleteFrom: w.pos.Upper, OldestStored: w.oldest, NotMeasured: w.query.NotMeasured(),
+	}
+	if more {
+		p.Next = w.s.o.Key.sign(&w.pos, w.req)
+	}
+	return p
+}

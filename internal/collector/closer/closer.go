@@ -83,6 +83,19 @@ func (cl *Closer) Closed(c *assembly.Call) {
 
 // Record builds the summary and compressed detail block of a closed call.
 func (cl *Closer) Record(c *assembly.Call) *writeq.CallRecord {
+	r, d := cl.View(c)
+	b, err := cl.enc.Detail(d)
+	if err != nil { // only invalid UTF-8 in a string field; raw bytes are bytes
+		panic(fmt.Sprintf("closer: detail of call %s: %v", c.UUID, err))
+	}
+	r.Detail, r.DetailDictID = b.Data, b.DictID
+	return r
+}
+
+// View builds the summary and the detail of a call without encoding it. A
+// copy of a call in progress has no close reason, and its ClosedAt says
+// when it was copied.
+func (cl *Closer) View(c *assembly.Call) (*writeq.CallRecord, *callv1.CallDetail) {
 	r := &writeq.CallRecord{
 		UUID: writeq.UUID(c.UUID), CallID: clean(c.CallID, maxCallID), Partial: c.Partial, CloseReason: c.CloseReason,
 		FirstAt: nsTime(c.FirstNS), LastAt: nsTime(c.LastNS),
@@ -111,12 +124,7 @@ func (cl *Closer) Record(c *assembly.Call) *writeq.CallRecord {
 	r.Corrections = stored(corr)
 	r.Day, _ = cl.day(c)
 	summary(r, c)
-	b, err := cl.enc.Detail(Detail(c, corr))
-	if err != nil { // only invalid UTF-8 in a string field; raw bytes are bytes
-		panic(fmt.Sprintf("closer: detail of call %s: %v", c.UUID, err))
-	}
-	r.Detail, r.DetailDictID = b.Data, b.DictID
-	return r
+	return r, Detail(c, corr)
 }
 
 // corrections returns the last correction used per node, in node order.

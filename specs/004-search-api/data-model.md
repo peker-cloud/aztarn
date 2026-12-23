@@ -23,11 +23,12 @@ An empty query matches every call of the range.
 | Field | Rules |
 |---|---|
 | calls | Newest first by (start, UUID) |
-| range | The absolute range that was asked for |
-| partial | True when the timeout or a day dropped meanwhile ended the search |
+| range | The absolute range that was asked for, and whether it is the default |
+| partial | True when the timeout or a day dropped meanwhile ended the search; `reason` says which |
 | complete_from | Every match from here to the end of the range has been returned, on this page or on earlier ones |
-| oldest_stored | Present when the range starts before the oldest stored day |
-| next | Cursor; absent when nothing is left |
+| oldest_stored | Start of the oldest stored day, also when it has no calls. Present when the range starts before it |
+| not_measured | Fields of the query that this installation does not measure |
+| next | Cursor; absent when nothing is left. The page after it can be empty |
 | took_ms | Elapsed time |
 
 ## API token (`api-tokens.json`)

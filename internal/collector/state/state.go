@@ -28,6 +28,7 @@ const (
 	FileCACert     = "ca.crt"
 	FileServerKey  = "server.key"
 	FileServerCert = "server.crt"
+	FileCursorKey  = "cursor.key" // signs the cursors of searches (004 R-08)
 	fileNodes      = "nodes.json"
 	fileTokens     = "tokens.json"
 	tempPrefix     = ".tmp-"

@@ -32,25 +32,33 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **Decision**: The range is cut into time steps, newest first. Each step is one short read-only statement over the days whose stored start times touch it, with the time that is left as its limit. A step counts only when it ended.
   - A query with an indexed condition starts with steps of one day.
   - Any other query starts with one hour, and the next step is made longer or shorter to take about 250 ms, between one minute and one day.
-  - **Every** step has a limit of a fifth of the timeout (2 s). One that reaches it is discarded and tried again eight times shorter, down to one minute; the last try gets all the time that is left. From one day that takes four cuts, so a page always reaches the smallest step. The cursor carries the size of the step, so the next page does not begin again with long ones.
-  - If a page covers nothing even so, it is refused with AZ-1309 and not answered with the same cursor.
+  - **Every** step has a limit of a fifth of the time that the search has when its turn comes (2 s without a wait). One that reaches it is discarded and tried again eight times shorter, down to one minute; the last try gets all the time that is left. From one day that takes four cuts, so a page always reaches the smallest step. The cursor carries the size of the step, so the next page does not begin again with long ones.
+  - If no step of a page ends even so, it is refused with AZ-1309 and not answered with the same cursor.
+  - A page first reads the start times of the stored days. No statement runs for time in which no call starts, so an exact number over 400 days of range costs only the days that are stored.
+  - A day dropped before the first step ended makes the page read the days again, at most three times; later it ends the page as partial (`day_dropped`).
+  - A page that is full exactly at the end of a step has a cursor, although the rest of the range may have no match. Looking for one more would read the rest of the range.
 - **Why the limit applies to indexed searches too**: `code:200 ua:"zzz"` has an indexed condition that matches most of a day. With fixed steps of one day it would never finish one under load, and continuing would repeat it forever.
 - **Why**: A single statement that is stopped says nothing about what it covered. With steps, a partial answer states exactly the range completely searched, and the cursor continues from there. A requester who leaves frees the database within one step.
-- **Measured** (one day of 2.4 million calls):
+- **Measured** with the product (profile `search`, 2026-12-23; first page at p95 of 100 searches, broad ones the slowest of 3):
 
-  | Search | Time |
-  |---|---|
-  | Number ending in 4 digits | 3 ms |
-  | The same on either side | 3 ms |
-  | Source address (1,715 calls) | 9 ms |
-  | Response code 503, first page | 2 ms |
-  | Node, first page | under 1 ms |
-  | Node that never matches, whole day | 3.1 s |
-  | Duration that never matches, whole day | 1.0 s |
-  | User-Agent that never matches, whole day | 11 s with `unnest`, 2.6 s testing the list as text first |
-  | The same User-Agent, one hour | 183 ms |
+  | Search over one day | PostgreSQL, 2.4 million calls | SQLite, 500,000 calls |
+  |---|---|---|
+  | Exact number | 11 ms | 2 ms |
+  | Number ending in 4 digits | 30 ms | 9 ms |
+  | The same on either side | 24 ms | 7 ms |
+  | Number beginning with 8 digits | 19 ms | 8 ms |
+  | Call-ID | 11 ms | 2 ms |
+  | Source address (about 1,900 and 400 calls) | 52 ms | 33 ms |
+  | Response code of 1 in 200 calls | 11 ms | 21 ms |
+  | Frequent response code | 10 ms | 3 ms |
+  | Node of 1 in 3 calls | 11 ms | 3 ms |
+  | Node that never matches, whole day | 1.6 s | 1.2 s |
+  | Duration that never matches, whole day | 0.8 s | 0.8 s |
+  | User-Agent that never matches, whole day | 1.9 s | 1.3 s |
 
-- **What it changes**: "Contains" on a list first tests the whole list as text and only then its elements. Seven days of a broad search without matches would take about 18 s, so it ends as partial at 10 s and can continue. That is the behavior FR-003 asks for.
+  With a timeout of 1 s and three broad searches at a time, a search ended at most 0.11 s after its limit. The same conditions as in R-22 apply: a development machine, a warm cache and no calls arriving. Before the product existed, `unnest` over the User-Agents took 11 s for the day, and testing the list as text first 2.6 s.
+
+- **What it changes**: "Contains" on a list first tests the whole list as text and only then its elements. Seven days of a broad search without matches would take about 13 s, so it ends as partial at 10 s and can continue. That is the behavior FR-003 asks for.
 - **A day dropped during a step**: the transaction still lists the day while PostgreSQL silently reads the others. After the statement the table of every chosen day is looked up in the present state; one that is gone or being detached gives `ErrDayDropped`.
 - **Rejected**: A server-side cursor kept open between pages (holds a connection and a snapshot per reader); counting all matches (a total is never given; the answer says whether there are more).
 
@@ -64,6 +72,7 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 ## R-07. SQLite chooses the wrong index, so the program chooses (FR-018)
 
 - **Measured** (one file of a million calls): for a number suffix SQLite walks the start times and takes 904 ms; with the number index, 37 ms. For a frequent response code it does the opposite and takes 2.2 s.
+- **With the choice made by the program** (one file of 500,000 calls, profile `search`): a number suffix takes 9 ms at p95 and a frequent response code 3 ms.
 - **Decision**: In SQLite, before a step with indexed conditions, a probe counts at most 2,000 entries of each index that could lead. The smallest under that limit leads the search: its row numbers are selected with `INDEXED BY`, one index per side or branch of an `OR`, and the rest is tested on those rows. Otherwise the start times do. PostgreSQL chose well in every case and is left alone.
 - **Rejected**: `ANALYZE` on each file (statistics would not know today's file, and the choice would change with them).
 
@@ -83,7 +92,9 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 
 - **Decision**: The call is looked for in the live index, then in the write queue, then in storage, which is the way it moves, so it is never missed between two of them. The live index gives it up only after the queue has it.
   - Live: the shard that owns the call copies it between two messages. One copy at a time per shard, 4 waiting.
-  - Queue: the record already holds the encoded detail.
+  - Queue: the record already holds the encoded detail. The queue keeps the position of each waiting call and late addition, so a full queue is not read through.
+  - Storage: late additions that still wait in the queue are added to the stored ones.
+  - The duration of a call in progress is absent.
 - **Rejected**: Retrying storage for a while on every unknown call (slow answers for every wrong address, and a difference in time that reveals something).
 
 ## R-11. Counts per minute (FR-005, FR-021)
@@ -176,7 +187,7 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
   - *Security* (SC-005, SC-010): fuzzing of parser, cursor and time range; a corpus of SQL injection; the authorization matrix generated from the endpoint table.
   - *Benchmarks*: `search` (SC-001, SC-002, SC-006), `deep-search` (SC-003), `api-open` (SC-008) and `live-api` (SC-009), with budgets.
 - **Data**: `search` loads one full day of 2.4 million rows without detail (2 GB, about a minute). Thirty such days need more disk than this machine has free with detail. A search of one day reads the partitions of that day, so the number of days matters only for exact numbers over every day. The 30 days stay open until the reference hardware runs them, as in 003.
-- **How the numbers above were taken**: PostgreSQL 17 in a container with 2 processors, 2.5 GB of memory and 512 MB of shared buffers, warm cache, one search at a time, no ingest at the same time. SQLite 3.38 through Python, not the driver of the product. They show the order of magnitude and guide the design; they do not close SC-001 or SC-002.
+- **How the first numbers were taken** (those not marked with the profile `search`): PostgreSQL 17 in a container with 2 processors, 2.5 GB of memory and 512 MB of shared buffers, warm cache, one search at a time, no ingest at the same time. SQLite 3.38 through Python, not the driver of the product. They show the order of magnitude and guide the design; they do not close SC-001 or SC-002.
 
 ## R-23. Dependencies and size (Principles VII and XII)
 

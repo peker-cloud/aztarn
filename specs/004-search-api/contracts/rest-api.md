@@ -78,7 +78,7 @@ Parameters: `q`, range, `tz`, `limit`, `cursor`, `saved` (ID of a saved search, 
 ```
 
 - Every column of the row is included; the OpenAPI document lists them. `detail` is `stored` or `expired`.
-- When `partial` is true, `reason` is `timeout` or `day_dropped`, and `next` continues at `complete_from`. A partial page can be empty, but it always covers more than the one before.
+- When `partial` is true, `reason` is `timeout` or `day_dropped`, and `next` continues at `complete_from`. A partial page can be empty, but it always covers more than the one before. A page that is not partial can have a `next` that leads to an empty last page.
 - `oldest_stored` appears when the range starts before it.
 - There is no total number of matches: counting them would read them all.
 

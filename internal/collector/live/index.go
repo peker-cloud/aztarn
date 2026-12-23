@@ -70,6 +70,19 @@ func NewIndex(shards int) *Index {
 // Part returns shard i's part.
 func (ix *Index) Part(i int) *Part { return ix.parts[i] }
 
+// Find returns the row of an active call and the shard that owns it.
+func (ix *Index) Find(uuid string) (r IndexRow, shard int, ok bool) {
+	for i, p := range ix.parts {
+		p.mu.RLock()
+		r, ok = p.rows[uuid]
+		p.mu.RUnlock()
+		if ok {
+			return r, i, true
+		}
+	}
+	return IndexRow{}, 0, false
+}
+
 // Query fans out to every part and returns the matching rows, newest first,
 // at most limit (capped at MaxRows); more is true when rows were left out.
 func (ix *Index) Query(f Filter, s Scope, limit int) ([]IndexRow, bool) {

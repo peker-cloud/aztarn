@@ -30,3 +30,5 @@ budgets:
   - {id: storage.deleted_rows,    metric: storage_deleted_rows,      comparator: eq, value: 0,    unit: count,           source: spec 003 SC-003}
   - {id: storage.missing_calls,   metric: storage_missing_calls,     comparator: eq, value: 0,    unit: count,           source: spec 003 SC-008}
   - {id: storage.repeated_calls,  metric: storage_repeated_calls,    comparator: eq, value: 0,    unit: count,           source: spec 003 SC-008}
+  - {id: search.wildcard_p95,     metric: search_wildcard_p95,       comparator: lt, value: 500,  unit: ms,              source: spec 004 SC-002}
+  - {id: search.overrun,          metric: search_over_timeout_max,   comparator: le, value: 1000, unit: ms,              source: spec 004 SC-006}

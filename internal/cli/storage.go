@@ -5,9 +5,7 @@ package cli
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -300,16 +298,6 @@ type StoredHop struct {
 	Late     bool   `json:"late"`
 }
 
-// parseUUID accepts the 8-4-4-4-12 form, and the same without hyphens.
-func parseUUID(s string) (u writeq.UUID, err error) {
-	h := strings.ReplaceAll(s, "-", "")
-	b, err := hex.DecodeString(h)
-	if err != nil || len(b) != len(u) || len(s) != len(h) && !strings.EqualFold(s, writeq.UUID(b).String()) {
-		return u, errors.New("not a UUID")
-	}
-	return writeq.UUID(b), nil
-}
-
 func runStorageCall(ctx context.Context, env *Env, args []string) int {
 	fs := NewFlagSet(env, "storage call", "cli.storage.call.usage")
 	file := configFlags(env, fs)
@@ -322,7 +310,7 @@ func runStorageCall(ctx context.Context, env *Env, args []string) int {
 		fmt.Fprintln(env.Stderr, env.Loc.T("cli.storage.call.usage"))
 		return ExitUsage
 	}
-	id, err := parseUUID(pos[0])
+	id, err := writeq.ParseUUID(pos[0])
 	if err != nil {
 		return Fail(env, errcode.Wrap(errcode.CLIUsage, fmt.Errorf("%q: %w", pos[0], err), "storage call"), ExitUsage)
 	}

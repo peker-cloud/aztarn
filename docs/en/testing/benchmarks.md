@@ -66,7 +66,15 @@ make bench-system BENCH_PROFILE=storage-outage
 - `storage-retention` applies the retention to a day of 2.4 million calls and reports the time and the rows deleted one by one, which must be none. The full day needs about 7 GB; `AZTARN_BENCH_STORAGE_CALLS` sets a smaller one.
 - `storage-outage` takes the database away for five minutes while 50 calls close per second, and reports the calls that are missing or repeated afterwards, which must be none. `AZTARN_BENCH_OUTAGE_S` sets a shorter outage.
 
-They use the database server of the storage tests (see [prerequisites](prerequisites.md)), started so that it writes to the disk as a production one does.
+One profile measures searches:
+
+```bash
+make bench-system BENCH_PROFILE=search
+```
+
+`search` fills one day with 2.4 million calls without their detail in PostgreSQL and 500,000 in SQLite, and searches them through the search service, one at a time. It reports the time of the first page for each kind of search, and how far broad searches go over their time limit when three run at a time. It needs about 5 GB; `AZTARN_BENCH_STORAGE_CALLS` sets a smaller day. No calls arrive during the run.
+
+These five use the database server of the storage tests (see [prerequisites](prerequisites.md)), started so that it writes to the disk as a production one does.
 
 Without a systemd user manager, the collector is pinned to 2 CPUs and its peak memory is checked against the limit.
 
