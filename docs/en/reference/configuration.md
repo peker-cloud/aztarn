@@ -161,6 +161,39 @@ Every configuration key, generated from the configuration structs. Every key can
 | `writeq.batch` | `AZTARN_COLLECTOR_WRITEQ_BATCH` | integer | `500` | `SIGHUP` | Records per write to the storage sink. |
 | `live.max_subscribers` | `AZTARN_COLLECTOR_LIVE_MAX_SUBSCRIBERS` | integer | `256` | `SIGHUP` | Maximum live event subscribers. |
 | `live.ring` | `AZTARN_COLLECTOR_LIVE_RING` | integer | `1024` | `SIGHUP` | Live events each subscriber can hold. |
+| `api.enabled` | `AZTARN_COLLECTOR_API_ENABLED` | bool | `true` | restart | Whether the API is served. |
+| `api.listen` | `AZTARN_COLLECTOR_API_LISTEN` | string | `127.0.0.1:9063` | restart | Address of the API. Another address than this host needs a certificate or a declared reverse proxy. |
+| `api.tls.cert_file` | `AZTARN_COLLECTOR_API_TLS_CERT_FILE` | string | - | `SIGHUP` | Certificate chain of the API, in PEM. It is read again when the file changes. |
+| `api.tls.key_file` | `AZTARN_COLLECTOR_API_TLS_KEY_FILE` | string | - | `SIGHUP` | Private key of the certificate, in PEM. Other accounts must not be able to read it. |
+| `api.trusted_proxies` | `AZTARN_COLLECTOR_API_TRUSTED_PROXIES` | list of string | - | `SIGHUP` | Addresses or blocks of the reverse proxies that encrypt for the API. Their headers name the client. |
+| `api.max_connections` | `AZTARN_COLLECTOR_API_MAX_CONNECTIONS` | integer | `512` | `SIGHUP` | Open connections of the API. |
+| `api.max_streams` | `AZTARN_COLLECTOR_API_MAX_STREAMS` | integer | `128` | `SIGHUP` | Live streams at the same time. |
+| `api.max_streams_per_identity` | `AZTARN_COLLECTOR_API_MAX_STREAMS_PER_IDENTITY` | integer | `4` | `SIGHUP` | Live streams at the same time per token. |
+| `api.stream_max` | `AZTARN_COLLECTOR_API_STREAM_MAX` | duration | `1h` | `SIGHUP` | Longest duration of a live stream; the client then connects again. |
+| `api.max_tokens` | `AZTARN_COLLECTOR_API_MAX_TOKENS` | integer | `200` | `SIGHUP` | Valid API tokens. |
+| `api.rate.per_identity` | `AZTARN_COLLECTOR_API_RATE_PER_IDENTITY` | integer | `20` | `SIGHUP` | Requests per second per token, with bursts of three times as many. |
+| `api.rate.per_address` | `AZTARN_COLLECTOR_API_RATE_PER_ADDRESS` | integer | `100` | `SIGHUP` | Requests per second per client address. |
+| `api.rate.failures_per_minute` | `AZTARN_COLLECTOR_API_RATE_FAILURES_PER_MINUTE` | integer | `10` | `SIGHUP` | Failed authentications per minute per client address. |
+| `search.default_range` | `AZTARN_COLLECTOR_SEARCH_DEFAULT_RANGE` | duration | `1h` | `SIGHUP` | Time range of a search that names none. |
+| `search.max_range` | `AZTARN_COLLECTOR_SEARCH_MAX_RANGE` | duration | `7d` | `SIGHUP` | Longest time range of a search. An exact number or Call-ID is searched over every stored day. |
+| `search.timeout` | `AZTARN_COLLECTOR_SEARCH_TIMEOUT` | duration | `10s` | `SIGHUP` | Time limit of a search. What was found until then is returned as partial. |
+| `search.max_concurrent` | `AZTARN_COLLECTOR_SEARCH_MAX_CONCURRENT` | integer | `3` | `SIGHUP` | Searches at the same time. It must be below the connections that read. |
+| `search.max_per_identity` | `AZTARN_COLLECTOR_SEARCH_MAX_PER_IDENTITY` | integer | `2` | `SIGHUP` | Searches at the same time per token. |
+| `deep_search.enabled` | `AZTARN_COLLECTOR_DEEP_SEARCH_ENABLED` | bool | `true` | `SIGHUP` | Whether deep searches are accepted. |
+| `deep_search.cpu_cores` | `AZTARN_COLLECTOR_DEEP_SEARCH_CPU_CORES` | number | `0.5` | `SIGHUP` | Processor cores that all deep searches together may use. |
+| `deep_search.read_rate` | `AZTARN_COLLECTOR_DEEP_SEARCH_READ_RATE` | size | `32MiB` | `SIGHUP` | Bytes of call detail that deep searches read per second. |
+| `deep_search.max_running` | `AZTARN_COLLECTOR_DEEP_SEARCH_MAX_RUNNING` | integer | `2` | `SIGHUP` | Deep searches running at the same time. |
+| `deep_search.max_per_identity` | `AZTARN_COLLECTOR_DEEP_SEARCH_MAX_PER_IDENTITY` | integer | `1` | `SIGHUP` | Deep searches running at the same time per token. |
+| `deep_search.max_queued` | `AZTARN_COLLECTOR_DEEP_SEARCH_MAX_QUEUED` | integer | `20` | `SIGHUP` | Deep searches that can wait. |
+| `deep_search.max_range` | `AZTARN_COLLECTOR_DEEP_SEARCH_MAX_RANGE` | duration | `7d` | `SIGHUP` | Longest time range of a deep search. |
+| `deep_search.max_duration` | `AZTARN_COLLECTOR_DEEP_SEARCH_MAX_DURATION` | duration | `30m` | `SIGHUP` | Longest running time of a deep search, without its pauses. |
+| `deep_search.max_results` | `AZTARN_COLLECTOR_DEEP_SEARCH_MAX_RESULTS` | integer | `10000` | `SIGHUP` | Matches after which a deep search stops. |
+| `deep_search.expire` | `AZTARN_COLLECTOR_DEEP_SEARCH_EXPIRE` | duration | `24h` | `SIGHUP` | Time after its end at which a deep search is deleted. |
+| `deep_search.pause_queue_pct` | `AZTARN_COLLECTOR_DEEP_SEARCH_PAUSE_QUEUE_PCT` | integer | `10` | `SIGHUP` | Fill of the write queue, in percent, that pauses deep searches. |
+| `saved_searches.max_per_owner` | `AZTARN_COLLECTOR_SAVED_SEARCHES_MAX_PER_OWNER` | integer | `100` | `SIGHUP` | Saved searches per token. |
+| `access_log.retention` | `AZTARN_COLLECTOR_ACCESS_LOG_RETENTION` | duration | `90d` | `SIGHUP` | Time that the access record is kept. |
+| `access_log.max_bytes` | `AZTARN_COLLECTOR_ACCESS_LOG_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Largest size of the access record. The oldest files are deleted at the limit. |
+| `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Address of the source code of this version. Who serves a modified version must point it to the modified source. |
 | `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Address of /healthz, /readyz and /metrics. |
 | `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Write queue fill, in percent, above which /readyz reports not ready. |
 | `admin.socket` | `AZTARN_COLLECTOR_ADMIN_SOCKET` | string | `/run/aztarn/collector.sock` | restart | Path of the local admin socket. |

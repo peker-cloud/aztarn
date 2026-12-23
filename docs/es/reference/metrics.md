@@ -4,7 +4,7 @@ title: Referencia de métricas
 section: 5
 status: complete
 generated: docgen:metrics
-source_sha256: b3249ffca7caac51027d103dec537926bdd5a931bdd3d32d07bb53a0335b5645
+source_sha256: 5074b9a633423859428c0733f753acf1632384859565f9d0a635c389cd821fa3
 ---
 
 # Referencia de métricas
@@ -45,14 +45,29 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `aztarn_agent_rtcp_parse_errors_total` | counter | `reason` | Paquetes RTCP que no se pudieron analizar, por motivo. |
 | `aztarn_agent_sip_parse_errors_total` | counter | `reason` | Mensajes SIP que no se pudieron analizar, por motivo; tls_record cuenta TLS en puertos SIP, que nunca se descifra. |
 | `aztarn_agent_tcp_resync_total` | counter | - | Flujos TCP resincronizados en una línea de inicio SIP después de un hueco. |
+| `collector_access_log_bytes` | gauge | - | Tamaño del registro de accesos. |
+| `collector_access_log_deleted_total` | counter | `reason` | Archivos del registro de accesos borrados, por razón. |
+| `collector_access_log_records_total` | counter | `result` | Registros de accesos escritos, fallidos o resumidos. |
 | `collector_active_calls` | gauge | - | Llamadas en curso. |
 | `collector_agent_drops_total` | counter | `reason` | Descartes informados por los agentes, por motivo. |
 | `collector_agent_handshake_refused_total` | counter | `reason` | Sesiones de agentes rechazadas en el inicio, por motivo. |
 | `collector_agent_ignored_frames_total` | counter | `kind` | Tramas de agentes contadas e ignoradas: tramas desconocidas, y resultados de instrucciones y fragmentos de medios mientras no existe un manejador de instrucciones, por tipo. |
 | `collector_agents_connected` | gauge | - | Agentes con una sesión abierta. |
+| `collector_api_certificate_expiry_timestamp_seconds` | gauge | - | Fin de validez del certificado de la API. |
+| `collector_api_connections` | gauge | - | Conexiones abiertas de la API. |
+| `collector_api_refused_total` | counter | `reason` | Solicitudes de la API rechazadas, por razón. |
+| `collector_api_request_seconds` | histogram | `endpoint` | Tiempo para responder una solicitud de la API. |
+| `collector_api_requests_total` | counter | `endpoint`, `status` | Solicitudes de la API por endpoint y estado. |
+| `collector_api_streams` | gauge | - | Flujos en vivo abiertos. |
+| `collector_api_tokens` | gauge | `state` | Tokens de API por estado. |
 | `collector_archive_bytes_total` | counter | - | Bytes subidos al archivo. |
 | `collector_archive_pending_age_seconds` | gauge | - | Antigüedad del día completo más antiguo sin archivar; 0 cuando ninguno espera o el archivado está desactivado. |
 | `collector_calls_closed_total` | counter | `reason` | Llamadas cerradas, por motivo de cierre. |
+| `collector_deep_search_busy_seconds_total` | counter | - | Tiempo que las búsquedas profundas estuvieron ocupadas. |
+| `collector_deep_search_calls_total` | counter | `result` | Llamadas que las búsquedas profundas leyeron u omitieron. |
+| `collector_deep_search_ended_total` | counter | `state` | Búsquedas profundas terminadas, por estado final. |
+| `collector_deep_search_jobs` | gauge | `state` | Búsquedas profundas por estado. |
+| `collector_deep_search_read_bytes_total` | counter | - | Bytes de detalle de llamadas que leyeron las búsquedas profundas. |
 | `collector_drops_total` | counter | `reason` | Elementos, saltos o registros descartados por el colector, por motivo. |
 | `collector_enrollments_total` | counter | `result` | Intentos de enrolamiento, por resultado. |
 | `collector_events_total` | counter | `type` | Eventos del colector, por tipo. |
@@ -66,6 +81,11 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_node_clock_offset_seconds` | gauge | `node`, `source` | Desfase de reloj de cada nodo respecto del reloj del colector, por origen de la corrección. |
 | `collector_process_cpu_seconds_total` | counter | - | Tiempo de CPU usado por el proceso del colector. |
 | `collector_process_resident_bytes` | gauge | - | Memoria residente del proceso del colector. |
+| `collector_search_active` | gauge | - | Búsquedas en curso. |
+| `collector_search_seconds` | histogram | `kind` | Tiempo de una búsqueda; indexed cuando la guía un índice. |
+| `collector_search_steps` | histogram | - | Pasos de tiempo que leyó una búsqueda. |
+| `collector_search_steps_cut_total` | counter | - | Pasos de tiempo que tardaron demasiado y se repitieron más cortos. |
+| `collector_search_total` | counter | `result` | Búsquedas por resultado. |
 | `collector_shard_inbox_items` | gauge | `shard` | Elementos en espera en la bandeja de entrada de cada partición. |
 | `collector_storage_bytes` | gauge | `type` | Tamaño de los datos guardados con sus índices, por tipo de dato. |
 | `collector_storage_bytes_per_call` | gauge | - | Tamaño codificado de la fila y del bloque de detalle de una llamada, promedio de las últimas 10.000 llamadas. |

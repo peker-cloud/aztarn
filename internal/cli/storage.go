@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
@@ -337,7 +338,7 @@ func runStorageCall(ctx context.Context, env *Env, args []string) int {
 		return Fail(env, storageError(err), CollectorExitRuntime)
 	}
 	defer done()
-	sc, err := r.ReadCall(ctx, storage.CallRef{UUID: id})
+	sc, err := r.ReadCall(ctx, storage.CallRef{UUID: id}, access.Everything())
 	if err != nil {
 		return Fail(env, storageError(err), CollectorExitRuntime)
 	}

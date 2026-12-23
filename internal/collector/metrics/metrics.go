@@ -50,6 +50,7 @@ var (
 	secondsBuckets = []float64{0.001, 0.005, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10}
 	jobBuckets     = []float64{0.01, 0.1, 1, 10, 60, 300, 900, 1800, 3600, 7200}
 	recordBuckets  = []float64{1, 10, 50, 100, 250, 500, 1000, 5000}
+	stepBuckets    = []float64{1, 2, 5, 10, 25, 50, 100, 250}
 )
 
 // Reasons of collector_drops_total that storage adds (spec 003).
@@ -102,7 +103,34 @@ var Families = []Family{
 	{Name: "collector_storage_last_success_timestamp_seconds", Kind: KindGauge, Labels: []string{"kind"}},
 	{Name: "collector_archive_pending_age_seconds", Kind: KindGauge},
 	{Name: "collector_archive_bytes_total", Kind: KindCounter},
+
+	// Search and API (spec 004 contracts/metrics.md). No label holds a
+	// query, a number, an address or a token.
+	{Name: "collector_api_requests_total", Kind: KindCounter, Labels: []string{"endpoint", "status"}},
+	{Name: "collector_api_request_seconds", Kind: KindHistogram, Labels: []string{"endpoint"}, Buckets: secondsBuckets},
+	{Name: "collector_api_connections", Kind: KindGauge},
+	{Name: "collector_api_streams", Kind: KindGauge},
+	{Name: "collector_api_refused_total", Kind: KindCounter, Labels: []string{"reason"}},
+	{Name: "collector_api_tokens", Kind: KindGauge, Labels: []string{"state"}},
+	{Name: "collector_api_certificate_expiry_timestamp_seconds", Kind: KindGauge},
+	{Name: "collector_search_total", Kind: KindCounter, Labels: []string{"result"}},
+	{Name: "collector_search_seconds", Kind: KindHistogram, Labels: []string{"kind"}, Buckets: secondsBuckets},
+	{Name: "collector_search_steps", Kind: KindHistogram, Buckets: stepBuckets},
+	{Name: "collector_search_steps_cut_total", Kind: KindCounter},
+	{Name: "collector_search_active", Kind: KindGauge},
+	{Name: "collector_deep_search_jobs", Kind: KindGauge, Labels: []string{"state"}},
+	{Name: "collector_deep_search_ended_total", Kind: KindCounter, Labels: []string{"state"}},
+	{Name: "collector_deep_search_calls_total", Kind: KindCounter, Labels: []string{"result"}},
+	{Name: "collector_deep_search_busy_seconds_total", Kind: KindCounter},
+	{Name: "collector_deep_search_read_bytes_total", Kind: KindCounter},
+	{Name: "collector_access_log_bytes", Kind: KindGauge},
+	{Name: "collector_access_log_records_total", Kind: KindCounter, Labels: []string{"result"}},
+	{Name: "collector_access_log_deleted_total", Kind: KindCounter, Labels: []string{"reason"}},
 }
+
+// milliseconds names the counters that hold milliseconds and are written in
+// seconds.
+var milliseconds = map[string]bool{"collector_process_cpu_seconds_total": true, "collector_deep_search_busy_seconds_total": true}
 
 // Counter is a monotonically increasing count. Methods never allocate.
 type Counter struct{ v atomic.Uint64 }
@@ -305,7 +333,7 @@ func (r *Registry) WriteText(w io.Writer) error {
 		switch {
 		case s.c != nil:
 			v := float64(s.c.Value())
-			if name == "collector_process_cpu_seconds_total" {
+			if milliseconds[name] {
 				v /= 1000
 			}
 			fmt.Fprintf(bw, "%s%s %s\n", name, labels, num(v))

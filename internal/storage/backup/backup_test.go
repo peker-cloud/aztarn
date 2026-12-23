@@ -20,6 +20,7 @@ import (
 
 	"filippo.io/age"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -202,7 +203,7 @@ func (h *host) calls(t *testing.T) (out []string) {
 		}
 		for i := range p.Rows {
 			c := &p.Rows[i]
-			got, err := s.ReadCall(t.Context(), storage.CallRef{UUID: c.UUID, Day: c.Day})
+			got, err := s.ReadCall(t.Context(), storage.CallRef{UUID: c.UUID, Day: c.Day}, access.Everything())
 			if err != nil || got.State != storage.StateFound || got.Detail == nil {
 				t.Fatalf("%s: %+v %v", c.CallID, got, err)
 			}

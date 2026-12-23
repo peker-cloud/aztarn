@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/storage"
@@ -29,6 +30,7 @@ type reference struct {
 	failAt   int // -1: never
 	slow     time.Duration
 	isPaused bool
+	chosen   func()
 }
 
 func newReference(*testing.T) *Backend {
@@ -37,11 +39,12 @@ func newReference(*testing.T) *Backend {
 		Writer: r, Reader: r, Maintainer: r,
 		FailAfter: func(n int) { r.failAt = n },
 		SlowReads: func(d time.Duration) { r.slow = d },
+		AfterDays: func(fn func()) { r.chosen = fn },
 		Pause:     func(p bool) { r.isPaused = p },
 	}
 }
 
-// Requirements: 003/FR-004, 003/FR-006, 003/FR-025, 003/FR-027, 003/FR-028, 003/FR-029
+// Requirements: 003/FR-004, 003/FR-006, 003/FR-025, 003/FR-027, 003/FR-028, 003/FR-029, 004/FR-018
 func TestContractOnReference(t *testing.T) { Run(t, newReference) }
 
 func (r *reference) Ready(context.Context) error { return nil }
@@ -105,14 +108,47 @@ func row(c *writeq.CallRecord) storage.CallRow {
 	return out
 }
 
-func (r *reference) ReadCall(ctx context.Context, ref storage.CallRef) (*storage.StoredCall, error) {
+func (r *reference) Search(ctx context.Context, q storage.SearchStep) (*storage.SearchResult, error) {
+	if err := q.Validate(); err != nil {
+		return nil, err
+	}
+	if r.slow > 0 {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(q.Timeout):
+			return nil, storage.ErrTimeout
+		}
+	}
+	if fn := r.chosen; fn != nil {
+		r.chosen = nil
+		fn()
+		return nil, storage.ErrDayDropped
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var recs []*writeq.CallRecord
+	for _, rec := range r.recs {
+		if c, ok := rec.(*writeq.CallRecord); ok && r.stored(storage.TypeCall, c.Day) {
+			recs = append(recs, c)
+		}
+	}
+	found, more := Expected(recs, q)
+	out := &storage.SearchResult{More: more}
+	for _, c := range found {
+		out.Rows = append(out.Rows, row(c))
+	}
+	return out, nil
+}
+
+func (r *reference) ReadCall(ctx context.Context, ref storage.CallRef, s access.Scope) (*storage.StoredCall, error) {
 	if err := r.wait(ctx); err != nil {
 		return nil, err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	c, _ := r.recs["call:"+ref.UUID.String()].(*writeq.CallRecord)
-	if c == nil || !r.stored(storage.TypeCall, c.Day) {
+	if c == nil || !r.stored(storage.TypeCall, c.Day) || !s.Allows(c.Nodes) {
 		return &storage.StoredCall{State: storage.StateNotFound}, nil
 	}
 	out := &storage.StoredCall{State: storage.StateFound, Row: row(c)}

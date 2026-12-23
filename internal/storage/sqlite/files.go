@@ -201,18 +201,18 @@ func (f *files) path(k storage.TypeDay) string {
 }
 
 // access is what a file is opened for.
-type access int
+type openMode int
 
 const (
-	toRead   access = iota
-	toWrite         // an existing file
-	toCreate        // to write, also a new file
+	toRead   openMode = iota
+	toWrite           // an existing file
+	toCreate          // to write, also a new file
 )
 
 // acquire returns the file of a day, which stays open until release. It is
 // nil when there is none and a is not toCreate: a day without a file holds
 // nothing.
-func (f *files) acquire(ctx context.Context, k storage.TypeDay, a access) (*file, error) {
+func (f *files) acquire(ctx context.Context, k storage.TypeDay, a openMode) (*file, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.closed {

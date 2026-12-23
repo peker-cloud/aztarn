@@ -125,7 +125,7 @@ func TestDefaultShardsFitCPUs(t *testing.T) {
 	}
 }
 
-// Requirements: 002/FR-031, 003/FR-031
+// Requirements: 002/FR-031, 003/FR-031, 004/FR-032
 func TestReloadClasses(t *testing.T) {
 	restart := map[string]bool{
 		"agents.listen": true, "agents.server_names": true, "state.dir": true, "assembly.shards": true,
@@ -139,10 +139,12 @@ func TestReloadClasses(t *testing.T) {
 		"storage.postgres.roles.writer": true, "storage.postgres.roles.reader": true,
 		"storage.postgres.reader_connections": true, "storage.postgres.allow_insecure_tls": true,
 		"storage.sqlite.dir": true, "storage.disk.path": true,
+
+		"api.enabled": true, "api.listen": true, "server.source_url": true,
 	}
 	fields := Schema.Fields(Defaults())
-	if len(fields) != 44+49 {
-		t.Errorf("%d keys, want 44 of 002 and 49 of 003 contracts/configuration.md", len(fields))
+	if len(fields) != 44+49+33 {
+		t.Errorf("%d keys, want 44 of 002, 49 of 003 and 33 of 004 contracts/configuration.md", len(fields))
 	}
 	for _, f := range fields {
 		want := "sighup"
@@ -287,7 +289,7 @@ func TestTestdataFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	c = mustParse(t, string(b), testEnv(nil, nil))
-	if errs := Check(c, testEnv(nil, nil), runtime.NumCPU()); len(errs) != 12 {
-		t.Errorf("invalid.yaml: %d errors, want 12:\n%s", len(errs), keys(errs))
+	if errs := Check(c, testEnv(nil, nil), runtime.NumCPU()); len(errs) != 14 {
+		t.Errorf("invalid.yaml: %d errors, want 14:\n%s", len(errs), keys(errs))
 	}
 }

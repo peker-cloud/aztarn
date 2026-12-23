@@ -18,6 +18,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
+	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/sdp"
 	"github.com/peker-cloud/aztarn/internal/sip"
 )
@@ -29,7 +30,6 @@ const (
 	maxURI        = 1024
 	maxUser       = 256
 	maxReason     = 256
-	maxDigits     = 64
 	maxNodes      = 32
 	maxNodeID     = 256
 	maxAgents     = 8
@@ -63,23 +63,13 @@ func text(s string, limit int) *string { return opt(clean(s, limit)) }
 // separators (RFC 3966) and one leading + removed. Both are nil when the
 // user part is not a number.
 func digits(user string) (form, rev *string) {
-	b := make([]byte, 0, len(user))
-	for i, c := range []byte(user) {
-		switch {
-		case c >= '0' && c <= '9':
-			b = append(b, c)
-		case c == '+' && i == 0, c == '-', c == '.', c == '(', c == ')', c == ' ':
-		default:
-			return nil, nil
-		}
-	}
-	if len(b) == 0 || len(b) > maxDigits {
+	f, ok := query.Digits(user)
+	if !ok {
 		return nil, nil
 	}
-	f := string(b)
+	b := []byte(f)
 	slices.Reverse(b)
-	r := string(b)
-	return &f, &r
+	return &f, new(string(b))
 }
 
 // parsers are reused: a parsed message and its SDP are several KiB.

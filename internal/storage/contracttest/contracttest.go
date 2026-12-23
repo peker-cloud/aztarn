@@ -18,6 +18,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
@@ -38,6 +39,9 @@ type Backend struct {
 	FailAfter func(n int)
 	// SlowReads makes every read take d inside the storage; 0 ends it.
 	SlowReads func(d time.Duration)
+	// AfterDays runs fn once in the next search, after it has chosen the
+	// days to read and before it reads them.
+	AfterDays func(fn func())
 	// Pause sets whether the free-space limit is reached.
 	Pause func(bool)
 }
@@ -51,7 +55,8 @@ var (
 	day2 = day1.Add(1)
 )
 
-// Run checks the rules of contracts/storage-interface.md on a backend.
+// Run checks the rules of contracts/storage-interface.md of 003 and
+// contracts/storage-reading.md of 004 on a backend.
 func Run(t *testing.T, f Factory) {
 	for _, r := range []struct {
 		name string
@@ -70,6 +75,13 @@ func Run(t *testing.T, f Factory) {
 		{"8_DetailTooLarge", tooLarge},
 		{"9_Paused", paused},
 		{"InvalidRequests", invalid},
+		{"Search_1_7_EveryField", searchFields},
+		{"Search_1_Pages", searchPages},
+		{"Search_2_OtherDays", searchOtherDays},
+		{"Search_3_Limits", searchLimits},
+		{"Search_5_Scope", searchScope},
+		{"Search_6_DroppedDay", searchDropped},
+		{"Search_InvalidSteps", searchInvalid},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			b := f(t)
@@ -110,7 +122,7 @@ func (s *suite) write(recs ...writeq.Record) {
 
 func (s *suite) read(ref storage.CallRef) *storage.StoredCall {
 	s.t.Helper()
-	c, err := s.Reader.ReadCall(s.t.Context(), ref)
+	c, err := s.Reader.ReadCall(s.t.Context(), ref, access.Everything())
 	s.ok(err)
 	return c
 }
@@ -532,7 +544,7 @@ func timeout(t *testing.T, s *suite) {
 	minutes := storage.AggregateRange{Type: storage.TypeMinute, From: calls.From, To: calls.To, Limit: 10}
 	s.SlowReads(20 * ReadTimeout)
 	for name, read := range map[string]func() error{
-		"call":       func() error { _, err := s.Reader.ReadCall(t.Context(), ref); return err },
+		"call":       func() error { _, err := s.Reader.ReadCall(t.Context(), ref, access.Everything()); return err },
 		"list":       func() error { _, err := s.Reader.ListCalls(t.Context(), calls); return err },
 		"aggregates": func() error { _, err := s.Reader.ReadAggregates(t.Context(), minutes); return err },
 	} {

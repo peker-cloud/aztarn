@@ -13,6 +13,7 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 
 - **Decision**: Three-valued logic, as SQL has: a comparison with an absent value is *unknown*, its negation too, and only *true* matches. `field:none` is the one test that is never unknown. The evaluator implements the same table explicitly.
 - **Lists** (`ua`, `codec`): an absent list is unknown. `EXISTS` over an absent list gives *false* in both databases, so its negation would match; the compiler therefore guards every list test with the absence of the column.
+- **Fields with two sides** follow the rule of lists: absent only when neither side is known. The compiler writes for every condition when it is true and when it is false, and never puts `NOT` around a comparison that can be NULL.
 - **Consequence**: `-(ua:x code:486)` can match a call without User-Agent when its code is not 486, because the second condition decides alone. The reference page explains it.
 
 ## R-03. Text comparison (FR-001, FR-018)
@@ -50,18 +51,20 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
   | The same User-Agent, one hour | 183 ms |
 
 - **What it changes**: "Contains" on a list first tests the whole list as text and only then its elements. Seven days of a broad search without matches would take about 18 s, so it ends as partial at 10 s and can continue. That is the behavior FR-003 asks for.
+- **A day dropped during a step**: the transaction still lists the day while PostgreSQL silently reads the others. After the statement the table of every chosen day is looked up in the present state; one that is gone or being detached gives `ErrDayDropped`.
 - **Rejected**: A server-side cursor kept open between pages (holds a connection and a snapshot per reader); counting all matches (a total is never given; the answer says whether there are more).
 
 ## R-06. No new index at first (Principle V)
 
 - **Decision**: 004 adds no index. The indexes of 003 cover numbers, Call-ID, addresses, code, trunk and tenant. Node, User-Agent, codec, port, duration and the others are filters over time steps, and the catalog says so (`indexed: false`).
 - **Rationale**: One day has 1.1 GB of rows and 814 MB of indexes *(measured)*. Each further index costs writing on every call, and a filter that matches often already answers in milliseconds.
+- **Trunk and tenant** have an index over the text as it is stored, which a comparison that ignores case cannot use. They are not measured yet, so their catalog entry says `indexed: false`; 006 and 008 decide between an index over the folded text and an exact comparison.
 - **Revisit** when a measured installation searches rare values of one of these fields often.
 
 ## R-07. SQLite chooses the wrong index, so the program chooses (FR-018)
 
 - **Measured** (one file of a million calls): for a number suffix SQLite walks the start times and takes 904 ms; with the number index, 37 ms. For a frequent response code it does the opposite and takes 2.2 s.
-- **Decision**: In SQLite, before a step with indexed conditions, a probe counts at most 2,000 entries of each index that could lead. The smallest under that limit leads the search (`INDEXED BY`); otherwise the start times do. PostgreSQL chose well in every case and is left alone.
+- **Decision**: In SQLite, before a step with indexed conditions, a probe counts at most 2,000 entries of each index that could lead. The smallest under that limit leads the search: its row numbers are selected with `INDEXED BY`, one index per side or branch of an `OR`, and the rest is tested on those rows. Otherwise the start times do. PostgreSQL chose well in every case and is left alone.
 - **Rejected**: `ANALYZE` on each file (statistics would not know today's file, and the choice would change with them).
 
 ## R-08. Cursor (FR-014)
@@ -178,7 +181,7 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 ## R-23. Dependencies and size (Principles VII and XII)
 
 - **Decision**: No new module. HTTP, TLS, JSON and regular expressions come from the standard library. `time/tzdata` is embedded (about 450 KB), because hosts and containers may lack the time zone files that ranges need.
-- The agent must not import the new packages; a test checks its import graph. The growth of the binary is recorded in the plan when it is done (it adds to the open point of 001 T110).
+- The agent must not import the new packages; a test checks its import graph. The growth of the binary is recorded here when it is done (it adds to the open point of 001 T110). Before this feature the Linux amd64 binary has 27,984,032 bytes.
 
 ## R-24. Traffic outside calls and `method` (FR-001, FR-010)
 

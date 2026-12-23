@@ -13,6 +13,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/storage"
@@ -95,7 +96,7 @@ func TestMigratePopulated(t *testing.T) {
 	if n, err := m.Migrate(t.Context()); err != nil || n != 1 {
 		t.Fatalf("%d applied, %v", n, err)
 	}
-	c, err := s.ReadCall(t.Context(), storage.CallRef{UUID: r.UUID})
+	c, err := s.ReadCall(t.Context(), storage.CallRef{UUID: r.UUID}, access.Everything())
 	if err != nil || c.Row.CallID != r.CallID {
 		t.Errorf("after the migration: %v %+v", err, c)
 	}

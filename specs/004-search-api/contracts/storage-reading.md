@@ -1,6 +1,6 @@
 # Contract: Storage Reading for Search
 
-It extends the `Reader` of [003](../../003-storage-retention-archive/contracts/storage-interface.md). Both backends run the same contract tests. Names of the final code may differ; the rules may not.
+It extends the `Reader` of [003](../../003-storage-retention-archive/contracts/storage-interface.md). The methods are added to the interface by the stories that need them; `Search` is the first. Both backends run the same contract tests. Names of the final code may differ; the rules may not.
 
 ```go
 type Reader interface {
@@ -20,12 +20,13 @@ type Reader interface {
 }
 
 type SearchStep struct {
-	Query  *query.Query
-	Scope  access.Scope // required; the zero value allows nothing
-	From   time.Time
-	To     time.Time
-	Before *Cursor      // newest first: strictly before it
-	Limit  int
+	Query   *query.Query
+	Scope   access.Scope // required; the zero value allows nothing
+	From    time.Time
+	To      time.Time
+	Before  *Cursor     // newest first: strictly before it
+	Limit   int
+	Timeout time.Duration // of this step; storage.read_timeout when 0
 }
 ```
 

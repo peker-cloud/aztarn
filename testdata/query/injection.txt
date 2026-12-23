@@ -1,0 +1,43 @@
+' OR '1'='1
+' OR 1=1 --
+'; DROP TABLE calls.call; --
+'); DELETE FROM call; --
+" OR ""="
+1 OR 1=1
+1; SELECT pg_sleep(10)
+1' AND (SELECT 1 FROM pg_sleep(5)) IS NOT NULL --
+x' UNION SELECT NULL, NULL, version() --
+$1
+$2::text
+?1
+?99
+:name
+@name
+%
+%25
+_
+\'; SELECT 1; --
+\\' OR 1=1 --
+$$; SELECT 1; $$
+$tag$ x $tag$
+E'\x27 OR 1=1'
+U&'\0027 OR 1=1'
+/* comment */
+*/ OR 1=1 /*
+-- comment
+# comment
+' || (SELECT caller FROM call LIMIT 1) || '
+' || randomblob(1000000000) || '
+CASE WHEN 1=1 THEN 1 ELSE 1/0 END
+xp_cmdshell('dir')
+ATTACH DATABASE 'x.db' AS x
+load_extension('x')
+COPY calls.call TO PROGRAM 'id'
+ʼ OR 1=1
+＇ OR 1=1
+["a"]
+{"a":1}
+{a,b}
+NULL
+TRUE
+aztarn_user(from_uri)

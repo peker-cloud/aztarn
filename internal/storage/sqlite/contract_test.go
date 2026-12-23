@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
@@ -48,7 +49,7 @@ func closeStore(t *testing.T, s interface{ Close() error }) {
 	}
 }
 
-// Requirements: 003/FR-004, 003/FR-006, 003/FR-016, 003/FR-025, 003/FR-027, 003/FR-028, 003/FR-029
+// Requirements: 003/FR-004, 003/FR-006, 003/FR-016, 003/FR-025, 003/FR-027, 003/FR-028, 003/FR-029, 004/FR-003, 004/FR-018, 004/FR-033, 004/FR-035
 func TestContract(t *testing.T) {
 	t.Parallel()
 	contracttest.Run(t, func(t *testing.T) *contracttest.Backend {
@@ -78,7 +79,13 @@ func TestContract(t *testing.T) {
 				}
 			},
 			SlowReads: func(d time.Duration) { slow.Store(int64(d)) },
-			Pause:     paused.Store,
+			AfterDays: func(fn func()) {
+				s.Reader.chosen = func() {
+					s.Reader.chosen = nil
+					fn()
+				}
+			},
+			Pause: paused.Store,
 		}
 	})
 }
@@ -89,7 +96,7 @@ func callAt(id byte, at time.Time) *writeq.CallRecord {
 
 func readCall(t *testing.T, s *Store, r *writeq.CallRecord) *storage.StoredCall {
 	t.Helper()
-	c, err := s.ReadCall(t.Context(), storage.CallRef{UUID: r.UUID, Day: r.Day})
+	c, err := s.ReadCall(t.Context(), storage.CallRef{UUID: r.UUID, Day: r.Day}, access.Everything())
 	if err != nil {
 		t.Fatal(err)
 	}

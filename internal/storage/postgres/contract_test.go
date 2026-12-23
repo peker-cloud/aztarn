@@ -17,12 +17,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/contracttest"
 )
 
-// Requirements: 003/FR-004, 003/FR-006, 003/FR-025, 003/FR-027, 003/FR-028, 003/FR-029
+// Requirements: 003/FR-004, 003/FR-006, 003/FR-025, 003/FR-027, 003/FR-028, 003/FR-029, 004/FR-003, 004/FR-018, 004/FR-033, 004/FR-035
 func TestContract(t *testing.T) {
 	t.Parallel()
 	contracttest.Run(t, func(t *testing.T) *contracttest.Backend {
@@ -58,6 +59,12 @@ func TestContract(t *testing.T) {
 				}
 				if _, err := admin.Exec(t.Context(), sql); err != nil {
 					t.Fatal(err)
+				}
+			},
+			AfterDays: func(fn func()) {
+				s.Reader.chosen = func() {
+					s.Reader.chosen = nil
+					fn()
 				}
 			},
 			Pause: paused.Store,
@@ -191,7 +198,7 @@ func TestClosedDay(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, r := range []*writeq.CallRecord{a, b} {
-		c, err := s.ReadCall(t.Context(), storage.CallRef{UUID: r.UUID, Day: r.Day}) // the day it asked for
+		c, err := s.ReadCall(t.Context(), storage.CallRef{UUID: r.UUID, Day: r.Day}, access.Everything()) // the day it asked for
 		if err != nil || c.State == storage.StateNotFound || c.Row.Day != today || !c.Row.FirstAt.Equal(r.FirstAt.Truncate(time.Microsecond)) {
 			t.Errorf("call %v: %v, %+v", r.UUID, err, c)
 		}
@@ -240,7 +247,7 @@ func TestHostileValues(t *testing.T) {
 	if err := s.Write(t.Context(), []writeq.Record{r, rows}); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.ReadCall(t.Context(), storage.CallRef{UUID: r.UUID, Day: r.Day})
+	c, err := s.ReadCall(t.Context(), storage.CallRef{UUID: r.UUID, Day: r.Day}, access.Everything())
 	if err != nil {
 		t.Fatal(err)
 	}

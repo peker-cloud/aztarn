@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
@@ -107,7 +108,7 @@ func TestRehydrateDay(t *testing.T) {
 		s := newSite(t, e, allTypes, d, today())
 		s.fill(t, d, 4)
 		ref := storage.CallRef{UUID: contracttest.Batch(t, 0, d)[0].(*writeq.CallRecord).UUID}
-		before, err := s.ReadCall(t.Context(), ref)
+		before, err := s.ReadCall(t.Context(), ref, access.Everything())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -151,7 +152,7 @@ func TestRehydrateDay(t *testing.T) {
 				t.Errorf("%s: %+v", typ, x)
 			}
 		}
-		after, err := s.ReadCall(t.Context(), ref)
+		after, err := s.ReadCall(t.Context(), ref, access.Everything())
 		if err != nil || after.State != before.State || !reflect.DeepEqual(after.Row, before.Row) || fmt.Sprint(after.Detail) != fmt.Sprint(before.Detail) {
 			t.Errorf("the call differs: %v\n%+v\n%+v", err, after, before)
 		}

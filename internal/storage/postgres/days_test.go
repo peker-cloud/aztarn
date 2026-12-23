@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
@@ -50,7 +51,7 @@ func TestDropDay(t *testing.T) {
 	}
 	state := func(want storage.State, archived bool) {
 		t.Helper()
-		c, err := s.ReadCall(t.Context(), storage.CallRef{UUID: a.UUID})
+		c, err := s.ReadCall(t.Context(), storage.CallRef{UUID: a.UUID}, access.Everything())
 		if err != nil || c.State != want || c.Archived != archived {
 			t.Errorf("%v: %+v, want %s, archived %v", err, c, want, archived)
 		}
@@ -258,7 +259,7 @@ func TestStoppedForDays(t *testing.T) {
 	if err != nil || storage.PreparedAhead(days, clk.Now()) != 7 {
 		t.Errorf("%d days ahead, %v", storage.PreparedAhead(days, clk.Now()), err)
 	}
-	c, err := s.ReadCall(t.Context(), storage.CallRef{UUID: r.UUID})
+	c, err := s.ReadCall(t.Context(), storage.CallRef{UUID: r.UUID}, access.Everything())
 	if err != nil || c.State != storage.StateDetailExpired || c.Archived {
 		t.Errorf("a call of 20 days ago: %+v %v", c, err)
 	}

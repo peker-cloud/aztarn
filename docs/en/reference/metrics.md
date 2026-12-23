@@ -44,14 +44,29 @@ Every metric Aztarn exports, generated from the metric registry.
 | `aztarn_agent_rtcp_parse_errors_total` | counter | `reason` | RTCP packets that could not be parsed, by reason. |
 | `aztarn_agent_sip_parse_errors_total` | counter | `reason` | SIP messages that could not be parsed, by reason; tls_record counts TLS on SIP ports, never decrypted. |
 | `aztarn_agent_tcp_resync_total` | counter | - | TCP streams resynchronized on a SIP start line after a gap. |
+| `collector_access_log_bytes` | gauge | - | Size of the access record. |
+| `collector_access_log_deleted_total` | counter | `reason` | Files of the access record deleted, by reason. |
+| `collector_access_log_records_total` | counter | `result` | Access records written, failed or summarized. |
 | `collector_active_calls` | gauge | - | Calls in progress. |
 | `collector_agent_drops_total` | counter | `reason` | Drops reported by agents, by reason. |
 | `collector_agent_handshake_refused_total` | counter | `reason` | Agent sessions refused at the handshake, by reason. |
 | `collector_agent_ignored_frames_total` | counter | `kind` | Agent frames counted and ignored: unknown frames, and instruction results and media chunks while no instruction handler exists, by kind. |
 | `collector_agents_connected` | gauge | - | Agents with an open session. |
+| `collector_api_certificate_expiry_timestamp_seconds` | gauge | - | End of validity of the API certificate. |
+| `collector_api_connections` | gauge | - | Open connections of the API. |
+| `collector_api_refused_total` | counter | `reason` | API requests refused, by reason. |
+| `collector_api_request_seconds` | histogram | `endpoint` | Time to answer an API request. |
+| `collector_api_requests_total` | counter | `endpoint`, `status` | API requests by endpoint and status. |
+| `collector_api_streams` | gauge | - | Open live streams. |
+| `collector_api_tokens` | gauge | `state` | API tokens by state. |
 | `collector_archive_bytes_total` | counter | - | Bytes uploaded to the archive. |
 | `collector_archive_pending_age_seconds` | gauge | - | Age of the oldest complete day that is not archived; 0 when none waits or the archive is off. |
 | `collector_calls_closed_total` | counter | `reason` | Calls closed, by close reason. |
+| `collector_deep_search_busy_seconds_total` | counter | - | Time that deep searches were busy. |
+| `collector_deep_search_calls_total` | counter | `result` | Calls that deep searches read or skipped. |
+| `collector_deep_search_ended_total` | counter | `state` | Deep searches that ended, by final state. |
+| `collector_deep_search_jobs` | gauge | `state` | Deep searches by state. |
+| `collector_deep_search_read_bytes_total` | counter | - | Bytes of call detail that deep searches read. |
 | `collector_drops_total` | counter | `reason` | Items, hops or records dropped by the collector, by reason. |
 | `collector_enrollments_total` | counter | `result` | Enrollment attempts, by result. |
 | `collector_events_total` | counter | `type` | Collector events, by type. |
@@ -65,6 +80,11 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_node_clock_offset_seconds` | gauge | `node`, `source` | Clock offset of each node to the collector's clock, by correction source. |
 | `collector_process_cpu_seconds_total` | counter | - | CPU time used by the collector process. |
 | `collector_process_resident_bytes` | gauge | - | Resident memory of the collector process. |
+| `collector_search_active` | gauge | - | Searches in progress. |
+| `collector_search_seconds` | histogram | `kind` | Time of a search; indexed when an index leads it. |
+| `collector_search_steps` | histogram | - | Time steps that a search read. |
+| `collector_search_steps_cut_total` | counter | - | Time steps that took too long and were tried again shorter. |
+| `collector_search_total` | counter | `result` | Searches by result. |
 | `collector_shard_inbox_items` | gauge | `shard` | Items waiting in each shard's inbox. |
 | `collector_storage_bytes` | gauge | `type` | Size of the stored data with its indexes, by data type. |
 | `collector_storage_bytes_per_call` | gauge | - | Encoded size of a call's row and detail block, average of the last 10,000 calls. |

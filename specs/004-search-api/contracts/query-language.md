@@ -37,6 +37,10 @@ value     = word | '"' text '"'               \" and \\ inside quotes
 
 A call without a value never matches a condition on it, negated or not. `field:none` finds those calls and `-field:none` the others. A filter on a field that this installation does not measure is accepted, and the answer lists the field under `not_measured`.
 
+A field with two sides (`number`, `ip`, `port`, `loss`, `jitter`) or a list (`node`, `ua`, `codec`) is absent only when nothing of it is known. It matches when one of its known values does, and its negation matches when none of them does. A number that is written with letters has a value, but no digits: `-from:1144` finds it.
+
+`release` with a word tests who ended the call, and with a number the cause; `release:none` finds the calls for which neither is known.
+
 ## Fields
 
 *Where*: C stored calls, L live calls, T transactions outside calls. In a deep search every C field reduces the calls that are read. *Fast*: an index answers it alone.
@@ -62,11 +66,11 @@ A call without a value never matches a condition on it, negated or not. `field:n
 | `jitter` | duration | C | no | In either direction |
 | `partial` | enum `yes`, `no` | C L | no | The start was not observed |
 | `state` | enum | L | – | `trying`, `early`, `confirmed`, `terminating`, `failed` |
-| `trunk` | text | C, later L | yes | Since 006 |
+| `trunk` | text | C, later L | since 006 | Since 006 |
 | `mos` | decimal | C | no | Since 006 |
 | `finding`, `severity` | text, enum | C | no | Since 006 |
 | `group` | text | C | no | Since 007 |
-| `tenant` | text | C, later L | yes | Since 008 |
+| `tenant` | text | C, later L | since 008 | Since 008 |
 | `header` | see below | deep search | – | `header:X-Campaign` (present), `header:"X-Campaign=7731"` (contains) |
 
 `header:` is accepted only by deep searches, beside the other conditions: not negated and not inside `OR`.

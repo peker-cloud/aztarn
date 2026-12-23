@@ -4,7 +4,7 @@ title: Referencia de configuración
 section: 5
 status: complete
 generated: docgen:config
-source_sha256: 87334e9164fe4e64b5cfae3f391cf0b3e2edf8f3d998059d6ab252709176ede6
+source_sha256: 904f1ee4642760222eaeaa998b3cbd9c14f7e84c29135d57308d3ff2a4eb20c3
 ---
 
 # Referencia de configuración
@@ -162,6 +162,39 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `writeq.batch` | `AZTARN_COLLECTOR_WRITEQ_BATCH` | integer | `500` | `SIGHUP` | Registros por escritura en el destino de almacenamiento. |
 | `live.max_subscribers` | `AZTARN_COLLECTOR_LIVE_MAX_SUBSCRIBERS` | integer | `256` | `SIGHUP` | Máximo de suscriptores de eventos en vivo. |
 | `live.ring` | `AZTARN_COLLECTOR_LIVE_RING` | integer | `1024` | `SIGHUP` | Eventos en vivo que puede retener cada suscriptor. |
+| `api.enabled` | `AZTARN_COLLECTOR_API_ENABLED` | bool | `true` | restart | Si se sirve la API. |
+| `api.listen` | `AZTARN_COLLECTOR_API_LISTEN` | string | `127.0.0.1:9063` | restart | Dirección de la API. Otra dirección que no sea este host necesita un certificado o un proxy inverso declarado. |
+| `api.tls.cert_file` | `AZTARN_COLLECTOR_API_TLS_CERT_FILE` | string | - | `SIGHUP` | Cadena de certificados de la API, en PEM. Se vuelve a leer cuando cambia el archivo. |
+| `api.tls.key_file` | `AZTARN_COLLECTOR_API_TLS_KEY_FILE` | string | - | `SIGHUP` | Clave privada del certificado, en PEM. Otras cuentas no deben poder leerla. |
+| `api.trusted_proxies` | `AZTARN_COLLECTOR_API_TRUSTED_PROXIES` | list of string | - | `SIGHUP` | Direcciones o bloques de los proxies inversos que cifran para la API. Sus encabezados nombran al cliente. |
+| `api.max_connections` | `AZTARN_COLLECTOR_API_MAX_CONNECTIONS` | integer | `512` | `SIGHUP` | Conexiones abiertas de la API. |
+| `api.max_streams` | `AZTARN_COLLECTOR_API_MAX_STREAMS` | integer | `128` | `SIGHUP` | Flujos en vivo al mismo tiempo. |
+| `api.max_streams_per_identity` | `AZTARN_COLLECTOR_API_MAX_STREAMS_PER_IDENTITY` | integer | `4` | `SIGHUP` | Flujos en vivo al mismo tiempo por token. |
+| `api.stream_max` | `AZTARN_COLLECTOR_API_STREAM_MAX` | duration | `1h` | `SIGHUP` | Duración máxima de un flujo en vivo; luego el cliente se conecta de nuevo. |
+| `api.max_tokens` | `AZTARN_COLLECTOR_API_MAX_TOKENS` | integer | `200` | `SIGHUP` | Tokens de API válidos. |
+| `api.rate.per_identity` | `AZTARN_COLLECTOR_API_RATE_PER_IDENTITY` | integer | `20` | `SIGHUP` | Solicitudes por segundo por token, con ráfagas de hasta el triple. |
+| `api.rate.per_address` | `AZTARN_COLLECTOR_API_RATE_PER_ADDRESS` | integer | `100` | `SIGHUP` | Solicitudes por segundo por dirección de cliente. |
+| `api.rate.failures_per_minute` | `AZTARN_COLLECTOR_API_RATE_FAILURES_PER_MINUTE` | integer | `10` | `SIGHUP` | Autenticaciones fallidas por minuto por dirección de cliente. |
+| `search.default_range` | `AZTARN_COLLECTOR_SEARCH_DEFAULT_RANGE` | duration | `1h` | `SIGHUP` | Rango de tiempo de una búsqueda que no indica ninguno. |
+| `search.max_range` | `AZTARN_COLLECTOR_SEARCH_MAX_RANGE` | duration | `7d` | `SIGHUP` | Rango de tiempo máximo de una búsqueda. Un número o Call-ID exacto se busca en todos los días almacenados. |
+| `search.timeout` | `AZTARN_COLLECTOR_SEARCH_TIMEOUT` | duration | `10s` | `SIGHUP` | Tiempo límite de una búsqueda. Lo encontrado hasta entonces se devuelve como parcial. |
+| `search.max_concurrent` | `AZTARN_COLLECTOR_SEARCH_MAX_CONCURRENT` | integer | `3` | `SIGHUP` | Búsquedas al mismo tiempo. Debe ser menor que las conexiones que leen. |
+| `search.max_per_identity` | `AZTARN_COLLECTOR_SEARCH_MAX_PER_IDENTITY` | integer | `2` | `SIGHUP` | Búsquedas al mismo tiempo por token. |
+| `deep_search.enabled` | `AZTARN_COLLECTOR_DEEP_SEARCH_ENABLED` | bool | `true` | `SIGHUP` | Si se aceptan búsquedas profundas. |
+| `deep_search.cpu_cores` | `AZTARN_COLLECTOR_DEEP_SEARCH_CPU_CORES` | number | `0.5` | `SIGHUP` | Núcleos de procesador que pueden usar todas las búsquedas profundas juntas. |
+| `deep_search.read_rate` | `AZTARN_COLLECTOR_DEEP_SEARCH_READ_RATE` | size | `32MiB` | `SIGHUP` | Bytes de detalle de llamadas que las búsquedas profundas leen por segundo. |
+| `deep_search.max_running` | `AZTARN_COLLECTOR_DEEP_SEARCH_MAX_RUNNING` | integer | `2` | `SIGHUP` | Búsquedas profundas en ejecución al mismo tiempo. |
+| `deep_search.max_per_identity` | `AZTARN_COLLECTOR_DEEP_SEARCH_MAX_PER_IDENTITY` | integer | `1` | `SIGHUP` | Búsquedas profundas en ejecución al mismo tiempo por token. |
+| `deep_search.max_queued` | `AZTARN_COLLECTOR_DEEP_SEARCH_MAX_QUEUED` | integer | `20` | `SIGHUP` | Búsquedas profundas que pueden esperar. |
+| `deep_search.max_range` | `AZTARN_COLLECTOR_DEEP_SEARCH_MAX_RANGE` | duration | `7d` | `SIGHUP` | Rango de tiempo máximo de una búsqueda profunda. |
+| `deep_search.max_duration` | `AZTARN_COLLECTOR_DEEP_SEARCH_MAX_DURATION` | duration | `30m` | `SIGHUP` | Tiempo máximo de ejecución de una búsqueda profunda, sin sus pausas. |
+| `deep_search.max_results` | `AZTARN_COLLECTOR_DEEP_SEARCH_MAX_RESULTS` | integer | `10000` | `SIGHUP` | Coincidencias tras las que se detiene una búsqueda profunda. |
+| `deep_search.expire` | `AZTARN_COLLECTOR_DEEP_SEARCH_EXPIRE` | duration | `24h` | `SIGHUP` | Tiempo tras su final en el que se borra una búsqueda profunda. |
+| `deep_search.pause_queue_pct` | `AZTARN_COLLECTOR_DEEP_SEARCH_PAUSE_QUEUE_PCT` | integer | `10` | `SIGHUP` | Ocupación de la cola de escritura, en porcentaje, que pausa las búsquedas profundas. |
+| `saved_searches.max_per_owner` | `AZTARN_COLLECTOR_SAVED_SEARCHES_MAX_PER_OWNER` | integer | `100` | `SIGHUP` | Búsquedas guardadas por token. |
+| `access_log.retention` | `AZTARN_COLLECTOR_ACCESS_LOG_RETENTION` | duration | `90d` | `SIGHUP` | Tiempo que se conserva el registro de accesos. |
+| `access_log.max_bytes` | `AZTARN_COLLECTOR_ACCESS_LOG_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Tamaño máximo del registro de accesos. En el límite se borran los archivos más antiguos. |
+| `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Dirección del código fuente de esta versión. Quien sirve una versión modificada debe apuntarla al código modificado. |
 | `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Dirección de /healthz, /readyz y /metrics. |
 | `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Ocupación de la cola de escritura, en porcentaje, por encima de la cual /readyz informa que no está listo. |
 | `admin.socket` | `AZTARN_COLLECTOR_ADMIN_SOCKET` | string | `/run/aztarn/collector.sock` | restart | Ruta del socket de administración local. |

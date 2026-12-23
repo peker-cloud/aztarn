@@ -78,6 +78,36 @@ Every error code, generated from the error registry. Logs and API responses show
 | `AZ-1241` | the target already holds data; nothing was changed | A restore replaces existing data only when it is asked to. | Restore into an empty installation, or use --replace. |
 | `AZ-1242` | the backup is damaged or incomplete, or the key does not match; nothing was changed | The whole file is verified before anything is restored. | Check the key, and use another copy of the backup. |
 | `AZ-1243` | the backup has schema version … and this binary knows up to version … | A newer version of Aztarn made the backup. | Restore it with the version that made it, or a later one. |
+| `AZ-1300` | the query is not valid at position …: … | The search text does not follow the search language. | Read the position, which counts from 0, and the search language in the user guide. |
+| `AZ-1301` | unknown field … at position … | No field has this name. | See the accepted names in the answer or in the field catalog. |
+| `AZ-1302` | the field … at position … cannot be used here; it works in: … | Not every field exists for stored calls, live calls, traffic outside calls and deep searches. | Use the field where it works. header: needs a deep search. |
+| `AZ-1303` | the query is over a limit: … | A query has a maximum length, depth and number of conditions. | Split it into several searches. |
+| `AZ-1304` | the time range is not valid: … | The start, the end, the duration or the time zone cannot be used. | Use times such as 2026-12-23T15:30:00Z, or a duration such as 24h. |
+| `AZ-1305` | the time range is longer than the maximum of … | Searches over call rows have a maximum range. Only an exact number or Call-ID can be searched over every stored day. | Use a shorter range, or the counts per minute for longer ones. |
+| `AZ-1306` | the cursor does not belong to this request | A cursor is valid only for the query, range and token that produced it, and only if this collector issued it. | Start the search again without a cursor. |
+| `AZ-1307` | too many searches at the same time | The number of simultaneous searches is limited, in total and per token. | Try again after the stated time. |
+| `AZ-1308` | the request is not valid: … | A parameter or the body of the request cannot be used. | Compare the request with the API reference. |
+| `AZ-1309` | the search could not cover even one minute within its time | The conditions are slow and the database is busy. | Add a condition on a number, address, code or Call-ID, or raise search.timeout. |
+| `AZ-1310` | the API is not opened to the network without an encrypted connection | Answers hold captured calls, so another address than the local host needs encryption. | Set api.tls.cert_file and api.tls.key_file, or declare the reverse proxy in api.trusted_proxies. |
+| `AZ-1311` | the certificate of the API cannot be used: … | The new files do not load. The previous certificate stays in use. | Check that the certificate and the key belong together and can be read. |
+| `AZ-1312` | the certificate of the API is valid until … | It expires within 14 days, or has expired. | Renew it. The new files are used within a minute, without a restart. |
+| `AZ-1320` | not authenticated | The request has no token, or one that is not valid, has expired or was revoked. | Send a valid token in the Authorization header. aztarn collector api-token list shows their state. |
+| `AZ-1321` | the permission … is missing | The token does not have the permission that this request needs. | Create a token with that permission. |
+| `AZ-1322` | not available to a token limited to nodes | The request is about the whole installation. | Use a token without a limit to nodes. |
+| `AZ-1323` | not found | It does not exist, or it is outside what the token may see. The answer is the same for both. | Check the address and the nodes of the token. |
+| `AZ-1324` | too many requests | The token or the client address is over its request rate. | Try again after the stated time. |
+| `AZ-1325` | the storage is temporarily not available | The database does not answer. Live calls keep working. | Try again; see aztarn collector status. |
+| `AZ-1326` | internal error | The request could not be completed. The cause is only in the log. | Look for the request ID in the log of the collector. |
+| `AZ-1327` | too many live streams | The number of live streams is limited, in total and per token. | Close a stream, or raise api.max_streams. |
+| `AZ-1330` | the queue of deep searches is full | Deep searches wait for their turn, up to a maximum. | Wait until one ends, or cancel one. |
+| `AZ-1331` | deep search is turned off | deep_search.enabled is false. | Ask who administers the collector. |
+| `AZ-1332` | the expression is not valid: … | The regular expression does not compile. | Correct the expression. Its syntax is that of Go, without backreferences. |
+| `AZ-1333` | the saved search was changed meanwhile | Somebody changed it after it was read. | Read it again and repeat the change. |
+| `AZ-1334` | too many saved searches | The number of saved searches per token is limited. | Delete one, or raise saved_searches.max_per_owner. |
+| `AZ-1340` | access records from … to … were deleted before their retention | The access record reached access_log.max_bytes. | Raise access_log.max_bytes, or copy the files elsewhere more often. |
+| `AZ-1341` | the access record cannot be written | A search or a reading of a call is refused when it cannot be recorded. | Check the free space and the permissions of the state directory. |
+| `AZ-1350` | unknown API token … | No API token has this ID. | See the IDs with aztarn collector api-token list --all. |
+| `AZ-1351` | there are already … valid API tokens | The number of valid tokens is limited. | Revoke one that is not used, or raise api.max_tokens. |
 | `AZ-2100` | invalid arguments for … | A flag or argument is missing or malformed. Run the command with -h to see its flags. | Run the command with -h and compare the flags and arguments you passed. |
 | `AZ-2101` | unknown command … | The first argument must be a command name. Run 'aztarn --help' for the list of commands. | Run 'aztarn --help' and check the spelling of the command. |
 | `AZ-2110` | cannot parse the capture … | The input is not a valid pcap or pcapng file, or it uses a link type that is not supported (Ethernet, 802.1Q, Linux SLL and SLL2, raw IPv4 and IPv6). | Open the file in a capture viewer to confirm it is pcap or pcapng, and check its link type. |

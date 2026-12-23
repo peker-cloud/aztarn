@@ -8,6 +8,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
 )
@@ -45,9 +46,11 @@ type Writer interface {
 
 // Reader reads stored calls. Every read ends within storage.read_timeout.
 type Reader interface {
+	Searcher
 	// ReadCall reads one row, its detail block and its late additions. A
-	// call that is not stored is a result with StateNotFound, not an error.
-	ReadCall(ctx context.Context, ref CallRef) (*StoredCall, error)
+	// call that is not stored, or that s does not allow, is a result with
+	// StateNotFound, not an error.
+	ReadCall(ctx context.Context, ref CallRef, s access.Scope) (*StoredCall, error)
 	// ListCalls returns rows ordered by start time and UUID.
 	ListCalls(ctx context.Context, q CallRange) (*CallPage, error)
 	// ReadAggregates returns the values per minute, corrections included.
@@ -124,6 +127,9 @@ func validRange(from, to time.Time, limit int) error {
 // CallRow is the summary row of a call. Detail is always nil in it; times
 // have microseconds.
 type CallRow = writeq.CallRecord
+
+// RTPTotals are the RTP counters of one direction of a call.
+type RTPTotals = writeq.RTPTotals
 
 // CallPage is one page of a list.
 type CallPage struct {

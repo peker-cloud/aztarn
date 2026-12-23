@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: 60cbcdfb8649c8e543cc2714eb3cd2b96884451c12402ccd8b3d72f744ef9bec
+source_sha256: de458096fdee36c519951ff4426927a2740d37b5cfaf902d0a41d40fa99dd0dc
 ---
 
 # Códigos de error
@@ -79,6 +79,36 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1241` | el destino ya contiene datos; no se cambió nada | Una restauración solo reemplaza datos existentes cuando se le pide. | Restaure en una instalación vacía, o use --replace. |
 | `AZ-1242` | la copia de seguridad está dañada o incompleta, o la clave no corresponde; no se cambió nada | Se verifica el archivo completo antes de restaurar algo. | Revise la clave y use otra copia. |
 | `AZ-1243` | la copia de seguridad tiene la versión de esquema … y este binario conoce hasta la versión … | La hizo una versión más nueva de Aztarn. | Restáurela con la versión que la hizo, o con una posterior. |
+| `AZ-1300` | la consulta no es válida en la posición …: … | El texto de búsqueda no sigue el lenguaje de búsqueda. | Mire la posición, que se cuenta desde 0, y el lenguaje de búsqueda en la guía de uso. |
+| `AZ-1301` | campo desconocido … en la posición … | Ningún campo tiene este nombre. | Vea los nombres aceptados en la respuesta o en el catálogo de campos. |
+| `AZ-1302` | el campo … en la posición … no se puede usar aquí; funciona en: … | No todos los campos existen para llamadas almacenadas, llamadas en vivo, tráfico fuera de llamadas y búsquedas profundas. | Use el campo donde funciona. header: necesita una búsqueda profunda. |
+| `AZ-1303` | la consulta supera un límite: … | Una consulta tiene un largo, una profundidad y un número de condiciones máximos. | Divídala en varias búsquedas. |
+| `AZ-1304` | el rango de tiempo no es válido: … | El inicio, el fin, la duración o la zona horaria no se pueden usar. | Use horas como 2026-12-23T15:30:00Z, o una duración como 24h. |
+| `AZ-1305` | el rango de tiempo es más largo que el máximo de … | Las búsquedas sobre filas de llamadas tienen un rango máximo. Solo un número o Call-ID exacto se puede buscar en todos los días almacenados. | Use un rango más corto, o los conteos por minuto para rangos más largos. |
+| `AZ-1306` | el cursor no corresponde a esta solicitud | Un cursor solo es válido para la consulta, el rango y el token que lo produjeron, y solo si lo emitió este colector. | Comience la búsqueda de nuevo sin cursor. |
+| `AZ-1307` | demasiadas búsquedas al mismo tiempo | El número de búsquedas simultáneas está limitado, en total y por token. | Intente de nuevo después del tiempo indicado. |
+| `AZ-1308` | la solicitud no es válida: … | Un parámetro o el cuerpo de la solicitud no se puede usar. | Compare la solicitud con la referencia de la API. |
+| `AZ-1309` | la búsqueda no pudo cubrir ni un minuto dentro de su tiempo | Las condiciones son lentas y la base de datos está ocupada. | Agregue una condición sobre un número, dirección, código o Call-ID, o aumente search.timeout. |
+| `AZ-1310` | la API no se abre a la red sin una conexión cifrada | Las respuestas contienen llamadas capturadas, así que otra dirección que no sea el host local necesita cifrado. | Configure api.tls.cert_file y api.tls.key_file, o declare el proxy inverso en api.trusted_proxies. |
+| `AZ-1311` | el certificado de la API no se puede usar: … | Los archivos nuevos no se cargan. El certificado anterior sigue en uso. | Revise que el certificado y la clave correspondan entre sí y se puedan leer. |
+| `AZ-1312` | el certificado de la API es válido hasta … | Vence dentro de 14 días, o ya venció. | Renuévelo. Los archivos nuevos se usan en un minuto, sin reiniciar. |
+| `AZ-1320` | no autenticado | La solicitud no tiene token, o tiene uno que no es válido, venció o fue revocado. | Envíe un token válido en el encabezado Authorization. aztarn collector api-token list muestra su estado. |
+| `AZ-1321` | falta el permiso … | El token no tiene el permiso que necesita esta solicitud. | Cree un token con ese permiso. |
+| `AZ-1322` | no disponible para un token limitado a nodos | La solicitud trata de toda la instalación. | Use un token sin límite de nodos. |
+| `AZ-1323` | no encontrado | No existe, o está fuera de lo que el token puede ver. La respuesta es la misma en ambos casos. | Revise la dirección y los nodos del token. |
+| `AZ-1324` | demasiadas solicitudes | El token o la dirección del cliente supera su tasa de solicitudes. | Intente de nuevo después del tiempo indicado. |
+| `AZ-1325` | el almacenamiento no está disponible temporalmente | La base de datos no responde. Las llamadas en vivo siguen funcionando. | Intente de nuevo; vea aztarn collector status. |
+| `AZ-1326` | error interno | No se pudo completar la solicitud. La causa solo está en el registro. | Busque el ID de la solicitud en el registro del colector. |
+| `AZ-1327` | demasiados flujos en vivo | El número de flujos en vivo está limitado, en total y por token. | Cierre un flujo, o aumente api.max_streams. |
+| `AZ-1330` | la cola de búsquedas profundas está llena | Las búsquedas profundas esperan su turno, hasta un máximo. | Espere a que termine una, o cancele una. |
+| `AZ-1331` | la búsqueda profunda está desactivada | deep_search.enabled es false. | Consulte a quien administra el colector. |
+| `AZ-1332` | la expresión no es válida: … | La expresión regular no compila. | Corrija la expresión. Su sintaxis es la de Go, sin referencias hacia atrás. |
+| `AZ-1333` | la búsqueda guardada cambió mientras tanto | Alguien la cambió después de que fue leída. | Léala de nuevo y repita el cambio. |
+| `AZ-1334` | demasiadas búsquedas guardadas | El número de búsquedas guardadas por token está limitado. | Borre una, o aumente saved_searches.max_per_owner. |
+| `AZ-1340` | se borraron registros de accesos de … a … antes de su retención | El registro de accesos alcanzó access_log.max_bytes. | Aumente access_log.max_bytes, o copie los archivos a otro lugar con más frecuencia. |
+| `AZ-1341` | no se puede escribir el registro de accesos | Una búsqueda o la lectura de una llamada se rechaza cuando no se puede registrar. | Revise el espacio libre y los permisos del directorio de estado. |
+| `AZ-1350` | token de API desconocido … | Ningún token de API tiene este ID. | Vea los ID con aztarn collector api-token list --all. |
+| `AZ-1351` | ya hay … tokens de API válidos | El número de tokens válidos está limitado. | Revoque uno que no se use, o aumente api.max_tokens. |
 | `AZ-2100` | argumentos no válidos para … | Falta una opción o un argumento, o tiene un formato incorrecto. Ejecute el comando con -h para ver sus opciones. | Ejecute el comando con -h y compare las opciones y argumentos que pasó. |
 | `AZ-2101` | comando desconocido … | El primer argumento debe ser el nombre de un comando. Ejecute 'aztarn --help' para ver la lista de comandos. | Ejecute 'aztarn --help' y revise cómo escribió el comando. |
 | `AZ-2110` | no se puede interpretar la captura … | La entrada no es un archivo pcap o pcapng válido, o usa un tipo de enlace no admitido (Ethernet, 802.1Q, Linux SLL y SLL2, IPv4 e IPv6 sin encapsulado). | Abra el archivo en un visor de capturas para confirmar que es pcap o pcapng, y revise su tipo de enlace. |

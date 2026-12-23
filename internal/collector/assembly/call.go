@@ -16,6 +16,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
+	"github.com/peker-cloud/aztarn/internal/query"
 )
 
 // State is data-model.md `Active call.state`; the values are live.State's.
@@ -287,28 +288,10 @@ func (c *Call) dialog(from, to string, limit int) (d *Dialog, ok bool) {
 func (c *Call) Row() live.IndexRow {
 	return live.IndexRow{
 		CallUUID: c.UUID.String(), CallID: c.CallID, State: c.State, Partial: c.Partial,
-		Caller: userPart(c.FromURI), Callee: userPart(c.ToURI), FromURI: c.FromURI, ToURI: c.ToURI,
+		Caller: UserPart(c.FromURI), Callee: UserPart(c.ToURI), FromURI: c.FromURI, ToURI: c.ToURI,
 		NodeIDs: slices.Clone(c.Nodes), Src: c.Src, Dst: c.Dst, FirstAt: time.Unix(0, c.FirstNS).UTC(),
 		Hops: len(c.Hops), Flows: len(c.Flows),
 	}
-}
-
-// userPart returns the user of a SIP URI ("sip:5550001@example.org" →
-// "5550001").
-func userPart(uri string) string {
-	s := uri
-	for _, p := range []string{"sips:", "sip:", "tel:"} {
-		if len(s) >= len(p) && s[:len(p)] == p {
-			s = s[len(p):]
-			break
-		}
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] == '@' || s[i] == ';' || s[i] == '>' {
-			return s[:i]
-		}
-	}
-	return s
 }
 
 // line is the one-line summary of a message.
@@ -378,4 +361,4 @@ func (c *Call) Result() string {
 func (c *Call) Cancelled() bool { return c.cancelled }
 
 // UserPart is the user part of a SIP or tel URI.
-func UserPart(uri string) string { return userPart(uri) }
+func UserPart(uri string) string { return query.UserPart(uri) }

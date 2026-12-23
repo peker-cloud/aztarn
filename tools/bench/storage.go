@@ -20,6 +20,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly/goldenstage"
 	"github.com/peker-cloud/aztarn/internal/collector/closer"
@@ -410,7 +411,7 @@ func runStorageOpen(ctx context.Context, env *SystemEnv) ([]Measurement, error) 
 				ref.Day = storage.Date(0)
 			}
 			start := time.Now()
-			c, err := s.ReadCall(ctx, ref)
+			c, err := s.ReadCall(ctx, ref, access.Everything())
 			if err != nil || c.State != storage.StateFound {
 				return 0, fmt.Errorf("opening %s: %v %v", ref.UUID, c, err)
 			}
