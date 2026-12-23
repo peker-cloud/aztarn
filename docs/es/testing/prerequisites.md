@@ -2,7 +2,7 @@
 title: Requisitos previos
 section: 11
 status: complete
-source_sha256: 5f8b2b02ff9b5c9157ac025c2d7e745707cd230f7b0e069070803ac1da1a1350
+source_sha256: 5a189252e03ca11fdce53e0fb4977d6652627121e75c0401b329dbd52b6cb811
 ---
 
 # Requisitos previos
@@ -51,6 +51,13 @@ La batería e2e, `make screenshots` y los diagramas de `make docs` controlan un 
 
 ```bash
 export AZTARN_CHROME=/usr/bin/chromium
+```
+
+El Chromium de Snap, que es el que instala Ubuntu, no puede leer `/tmp`. Indique a las pruebas un directorio temporal en su directorio personal, cuyo nombre no empiece con un punto:
+
+```bash
+mkdir -p ~/chromium-tmp
+export AZTARN_CHROME=/snap/bin/chromium TMPDIR=~/chromium-tmp
 ```
 
 ## Espacios de nombres de red para la batería de integración

@@ -147,14 +147,24 @@ calls:
         cseq: 2 BYE
         branch: z9hG4bKrtx12bye2
       - seq: 16
-        t_us: 3530000
-        node: node-a
+        t_us: 3528000
+        node: node-b
         src: 203.0.113.20:5060
         dst: 203.0.113.10:5060
         transport: udp
         message: 200 OK
         cseq: 2 BYE
         branch: z9hG4bKrtx12bye1
+        merged_duplicates: 1
+      - seq: 17
+        t_us: 3531000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKrtx12bye0
 corrections:
   - node: node-a
     offset_us: 0

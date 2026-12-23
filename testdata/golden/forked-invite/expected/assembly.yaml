@@ -175,6 +175,15 @@ calls:
         message: 200 OK
         cseq: 2 BYE
         branch: z9hG4bKfork2bye1y
+      - seq: 20
+        t_us: 5519000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKfork2bye0
 corrections:
   - node: node-a
     offset_us: 0

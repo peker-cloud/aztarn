@@ -41,6 +41,33 @@ calls:
         cseq: 1 INVITE
         branch: z9hG4bKauth1invite1
       - seq: 5
+        t_us: 27000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 401 Unauthorized
+        cseq: 1 INVITE
+        branch: z9hG4bKauth1invite0
+      - seq: 6
+        t_us: 33000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "ACK sip:5550002@example.org"
+        cseq: 1 ACK
+        branch: z9hG4bKauth1invite0
+      - seq: 7
+        t_us: 34000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:5550002@example.org"
+        cseq: 1 ACK
+        branch: z9hG4bKauth1invite1
+      - seq: 8
         t_us: 62000
         node: node-a
         src: 192.0.2.10:5060
@@ -49,7 +76,7 @@ calls:
         message: "INVITE sip:5550002@example.org"
         cseq: 2 INVITE
         branch: z9hG4bKauth2invite0
-      - seq: 6
+      - seq: 9
         t_us: 63000
         node: node-a
         src: 203.0.113.10:5060
@@ -58,7 +85,7 @@ calls:
         message: 100 Trying
         cseq: 2 INVITE
         branch: z9hG4bKauth2invite0
-      - seq: 7
+      - seq: 10
         t_us: 63000
         node: node-a
         src: 203.0.113.10:5060
@@ -67,7 +94,7 @@ calls:
         message: "INVITE sip:5550002@example.org"
         cseq: 2 INVITE
         branch: z9hG4bKauth2invite1
-      - seq: 8
+      - seq: 11
         t_us: 1268000
         node: node-a
         src: 198.51.100.20:5060
@@ -76,7 +103,7 @@ calls:
         message: 200 OK
         cseq: 2 INVITE
         branch: z9hG4bKauth2invite1
-      - seq: 9
+      - seq: 12
         t_us: 1269000
         node: node-a
         src: 203.0.113.10:5060
@@ -85,7 +112,7 @@ calls:
         message: 200 OK
         cseq: 2 INVITE
         branch: z9hG4bKauth2invite0
-      - seq: 10
+      - seq: 13
         t_us: 1279000
         node: node-a
         src: 192.0.2.10:5060
@@ -94,7 +121,7 @@ calls:
         message: "ACK sip:5550002@example.org"
         cseq: 2 ACK
         branch: z9hG4bKauth2ack0
-      - seq: 11
+      - seq: 14
         t_us: 1280000
         node: node-a
         src: 203.0.113.10:5060
@@ -103,7 +130,7 @@ calls:
         message: "ACK sip:5550002@example.org"
         cseq: 2 ACK
         branch: z9hG4bKauth2ack1
-      - seq: 12
+      - seq: 15
         t_us: 4274000
         node: node-a
         src: 192.0.2.10:5060
@@ -112,7 +139,7 @@ calls:
         message: "BYE sip:5550002@example.org"
         cseq: 3 BYE
         branch: z9hG4bKauth3bye0
-      - seq: 13
+      - seq: 16
         t_us: 4275000
         node: node-a
         src: 203.0.113.10:5060
@@ -121,7 +148,7 @@ calls:
         message: "BYE sip:5550002@example.org"
         cseq: 3 BYE
         branch: z9hG4bKauth3bye1
-      - seq: 14
+      - seq: 17
         t_us: 4280000
         node: node-a
         src: 198.51.100.20:5060
@@ -130,6 +157,15 @@ calls:
         message: 200 OK
         cseq: 3 BYE
         branch: z9hG4bKauth3bye1
+      - seq: 18
+        t_us: 4281000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 3 BYE
+        branch: z9hG4bKauth3bye0
 corrections:
   - node: node-a
     offset_us: 0

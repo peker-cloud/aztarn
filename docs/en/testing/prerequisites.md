@@ -52,6 +52,13 @@ The e2e suite, `make screenshots` and the diagrams of `make docs` drive a headle
 export AZTARN_CHROME=/usr/bin/chromium
 ```
 
+The Chromium of Snap, which Ubuntu installs, cannot read `/tmp`. Give the tests a temporary directory in your home directory, without a dot at the start of its name:
+
+```bash
+mkdir -p ~/chromium-tmp
+export AZTARN_CHROME=/snap/bin/chromium TMPDIR=~/chromium-tmp
+```
+
 ## Network namespaces for the integration suite
 
 Integration and security tests run real processes and sockets inside a private network namespace, so they never touch the host network. They need unprivileged user namespaces:

@@ -2,7 +2,7 @@
 title: Cómo funciona el agente
 section: 1
 status: complete
-source_sha256: 1c5bc0b6a454c9ac3f6223df0997ce8b0f5aa5625d14d3d03e18700edc1d4161
+source_sha256: 680c7fdda6e97c1d69dfbd196718f62191e73dded3690c76f8e8095fe3a6b3f4
 ---
 
 # Cómo funciona el agente
@@ -47,7 +47,7 @@ Una sola goroutine es dueña de todas las tablas, así el camino de los paquetes
 - **SDP**: las ofertas y respuestas anuncian los extremos de media. El agente espera media allí y sigue los flujos que ve, incluidos los flujos cuya dirección difiere de la del SDP (NAT).
 - **RTP**: por flujo y dirección, el agente mide paquetes, pérdida, jitter, cambios de secuencia y de SSRC, y períodos de silencio, y envía instantáneas acumuladas.
 - **RTCP**: los reportes se analizan y se reenvían con el flujo y la llamada a los que pertenecen.
-- **Los diálogos** terminan con BYE, CANCEL, una respuesta final de error o un timeout, y se registra el motivo.
+- **Los diálogos** terminan con BYE, CANCEL, una respuesta final de error o un timeout, y se registra el motivo. El fin se informa de inmediato. Después de un BYE, un CANCEL o una respuesta de error, el agente sigue reconociendo el diálogo hasta 5 s después de su último mensaje (32 s como máximo), así el último ACK, 487 o 200 se reenvía con la llamada.
 
 ## Lotes, cola y conexión
 

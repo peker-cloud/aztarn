@@ -41,14 +41,22 @@ func (p *Pipeline) sip(raw []byte, tr summary.Transport) {
 	}
 	p.offerHEP(hep.TypeSIP, proto, netip.AddrPortFrom(p.pkt.src, p.pkt.sport), netip.AddrPortFrom(p.pkt.dst, p.pkt.dport), nil, m.Raw)
 	d := p.dialogs.Lookup(m.CallID)
+	initial := m.IsRequest && bytes.Equal(m.Method, methodInvite) && len(m.ToTag) == 0
+	ended := d != nil && d.State == dialog.Closed // its last messages (FR-032)
+	if ended && initial {
+		p.dialogs.Release(d) // for example after a 401: another attempt
+		d = nil
+	}
 	forward := true
 	switch {
 	case d != nil:
 		p.dialogs.OnMessage(d, p.at, m, p.onClose)
 		if d.State == dialog.Closed {
-			d = nil // closed by this message; the close record is already queued
+			d = nil // forwarded; the close record is already queued
+		} else if ended && p.busy() {
+			p.instr.CallStarted(instr.Call{ID: d.CallID(), Numbers: [][]byte{uriUser(m.FromURI), uriUser(m.ToURI)}})
 		}
-	case m.IsRequest && bytes.Equal(m.Method, methodInvite) && len(m.ToTag) == 0:
+	case initial:
 		var err error
 		d, err = p.dialogs.Create(p.at, m, p.onClose)
 		if err != nil {

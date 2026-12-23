@@ -138,8 +138,8 @@ func TestStateMachine(t *testing.T) {
 			if c.d.State != tc.state || c.d.CloseReason != tc.reason {
 				t.Errorf("state %v reason %v", c.d.State, c.d.CloseReason)
 			}
-			if tc.state == Closed && (len(c.closed) != 1 || tb.Len() != 0 || tb.Lookup([]byte(c.callID)) != nil) {
-				t.Errorf("closed %d len %d", len(c.closed), tb.Len())
+			if tc.state == Closed && (len(c.closed) != 1 || tb.Len() != 0 || tb.Lingering() != 1 || tb.Lookup([]byte(c.callID)) != c.d) {
+				t.Errorf("closed %d len %d lingering %d", len(c.closed), tb.Len(), tb.Lingering())
 			}
 		})
 	}

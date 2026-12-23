@@ -212,6 +212,15 @@ calls:
         correction:
           offset_us: -30000
           source: estimated
+      - seq: 20
+        t_us: 5036000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKhep12bye0
   - call_key: c2
     call_ids:
       - "hep2@example.com"
@@ -425,6 +434,15 @@ calls:
         correction:
           offset_us: -30000
           source: estimated
+      - seq: 20
+        t_us: 11077000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKhep22bye0
   - call_key: c3
     call_ids:
       - "hep3@example.com"
@@ -638,6 +656,15 @@ calls:
         correction:
           offset_us: -30000
           source: estimated
+      - seq: 20
+        t_us: 17118000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKhep32bye0
 corrections:
   - node: hep-b
     offset_us: -30000

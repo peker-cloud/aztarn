@@ -2,7 +2,7 @@
 title: Límites del agente
 section: 8
 status: complete
-source_sha256: 49aad14532fbcccfff33b5bea486eda8b3f9620747fe85dfbabdd087ae326b0b
+source_sha256: 06cecc885355e4a6c150fe99b5e3c53c95860c7e8fddfd93c541c93e3f99a665
 ---
 
 # Límites del agente
@@ -13,6 +13,7 @@ Cada tabla y cada búfer del agente tiene un límite, así su memoria se mantien
 |---|---|---|---|
 | Anillo de paquetes por interfaz | 4 × 1 MiB | `capture.ring.blocks`, `capture.ring.block_bytes` | El kernel descarta paquetes; se cuentan en `kernel_drops_total` |
 | Diálogos activos | 5.000 | `limits.dialogs` | Se desaloja el diálogo inactivo más antiguo; si no hay, se rechaza el nuevo (`table_full`) |
+| Diálogos terminados que aún se reconocen | 1.024, dentro de `limits.dialogs` | fijo | El que terminó primero cede su lugar; sus mensajes posteriores se cuentan como tráfico fuera de diálogos |
 | Flujos de media seguidos | 20.000 | `limits.flows` | Se desaloja el flujo inactivo más antiguo; si no hay, se rechaza el nuevo |
 | Candidatos de flujo | 1.024, durante 2 s | `limits.candidates` | Los candidatos nuevos se descartan y se cuentan |
 | Conjunto de longitud completa | 512 extremos, 128 para huellas | `limits.full_length`, `limits.full_length_fingerprint` | Las huellas se omiten; las instrucciones de captura y escucha se rechazan |

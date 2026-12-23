@@ -23,6 +23,10 @@ Related specifications: 002 (collector ingest), 007 (leg correlation inputs), 01
 - Q: For calls that never get a BYE, what default timeouts should the agent use to close them? → A: No media in either direction for 5 min after answer; Session-Expires plus 32 s when a session timer was negotiated; absolute maximum 24 h; unanswered INVITE dialogs closed 3 min after the last message.
 - Q: By default, how many active dialogs and followed media flows should the agent track at most? → A: 5,000 active dialogs and 20,000 followed flows, both configurable.
 
+### Session 2026-12-23
+
+- Q: A dialog closed at the first final response, so the messages that follow it (the ACK of a rejection, the 487 after a CANCEL, the 200 for a BYE on the other side of a proxy) did not reach the collector. Should the agent keep a finished dialog for longer? → A: Yes. Complete information comes first: the agent keeps recognizing the dialog for a short, bounded time and forwards those messages with the call.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - See every call on a node with almost no cost (Priority: P1)
@@ -111,6 +115,8 @@ During a migration, an operator configures the agent to also send SIP and RTCP a
 - RTP arriving before the SDP that announces it (early media, reordering): short grace buffer of flow candidates with a bound.
 - Sequence number wraparound, SSRC change mid-call, out-of-order and duplicated packets, RTP with header extensions and CSRC lists, RTP/RTCP multiplexed on one port (`a=rtcp-mux`).
 - Calls that never receive BYE: closed by configurable timeouts, with these defaults: no RTP or RTCP in either direction for 5 minutes after answer; Session-Expires plus 32 seconds without a refresh when a session timer was negotiated (RFC 4028); an absolute maximum of 24 hours; unanswered INVITE dialogs 3 minutes after their last message. The agent records which timeout closed the dialog.
+- Messages that follow the end of a call: the ACK of a final error response, the 487 that follows the 200 for a CANCEL, the 200 for a BYE seen on both sides of a proxy, and retransmissions when an ACK or a 200 is lost. They belong to the call and are forwarded with it, not counted as traffic outside dialogs.
+- A 2xx that arrives shortly after another branch of the same INVITE was rejected, or after the 200 for a CANCEL: the call is answered and its media is followed.
 - SIP floods and scanners (for example thousands of OPTIONS or INVITE per second from one source): limits hold, non-INVITE traffic is aggregated, active dialog cap is enforced with drop counters.
 - Interface down or renamed, capture socket errors: retry with backoff and report in status.
 - Kernel older than 3.2: the agent refuses to start with an explanatory message recommending HEP or heplify for that node.
@@ -134,6 +140,7 @@ During a migration, an operator configures the agent to also send SIP and RTCP a
 - **FR-007**: The agent MUST extract at least: method or status code, Call-ID, From and To URIs and tags, CSeq, Via branch, Contact, User-Agent, Reason, and any configured custom headers, and MUST forward the raw message unchanged.
 - **FR-008**: The agent MUST parse SDP offers and answers and maintain, per dialog, the expected media flows (address, port, payload types, direction attributes, rtcp-mux), updating them on re-INVITE and UPDATE.
 - **FR-009**: Only INVITE dialogs create tracked calls. Other methods (OPTIONS, REGISTER, SUBSCRIBE, NOTIFY, MESSAGE and others) MUST be summarized as per-source and per-method counters by default, with an option to forward full messages or a sample.
+- **FR-032**: After a dialog ends by BYE, CANCEL or a final error response, the agent MUST keep recognizing it for a short bounded time and forward the messages that still belong to it. This MUST NOT delay the close record or the release of the media flows, MUST NOT take a place that a new dialog needs, and MUST be bounded in number.
 - **FR-010**: The agent MUST enforce a maximum number of active dialogs (default 5,000) and followed flows (default 20,000), both configurable, evicting the oldest inactive entries first and counting evictions.
 
 **RTP and RTCP**

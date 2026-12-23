@@ -23,3 +23,11 @@ messages:
     call_id: "b5d2f1a3@example.com"
     cseq: 1 INVITE
     bytes: 280
+  - at_us: 420000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: ACK
+    call_id: "b5d2f1a3@example.com"
+    cseq: 1 ACK
+    bytes: 284
