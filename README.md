@@ -12,7 +12,7 @@
 
 Aztarn is an open-source tool for monitoring SIP calls. It shows calls in progress and stored calls with their call flow in the exact order things happened, counts RTP packets in each direction while the call is still running, keeps RTCP quality reports, finds any call in milliseconds, raises alerts and exports evidence that any carrier can open in Wireshark.
 
-> **Status:** in development. The constitution and all feature specifications are written; the capture agent (spec 001) and the collector (spec 002) are implemented, and storage (spec 003) is next. Until storage exists, closed calls stay only in the collector's memory, and there is no web UI yet. Code, plans and tasks follow the Spec Kit workflow described in [docs/speckit/README.md](docs/speckit/README.md).
+> **Status:** in development. The constitution and all feature specifications are written; the capture agent (spec 001), the collector (spec 002) and storage with retention, S3 archive, backup and a standalone mode (spec 003) are implemented. There is no search, API or web UI yet: stored calls are read with `aztarn storage`. Code, plans and tasks follow the Spec Kit workflow described in [docs/speckit/README.md](docs/speckit/README.md).
 
 ## Highlights
 

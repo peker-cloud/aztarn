@@ -246,18 +246,43 @@ Still open: SC-002 with a day of 2.4 million calls, and SC-004 late in such a da
 
 **Purpose**: Documentation, measurements and gates.
 
-- [ ] T079 [P] Write `docs/en/installation/database.md` (roles script, TLS, external database, no transaction pooler, crash-loss window, maintenance credential kept out of the service), update `docs/en/operations/database-tuning.md` (with `checkpoint_timeout`), and describe the database roles in `docs/en/security/threat-model.md`, all with Spanish versions; add the page to `docs/map.yaml`
-- [ ] T080 [P] Update `docs/en/administration/retention.md` (retention, disk limit, early dropping, separate maintenance command with its timer), `docs/en/concepts/aggregates.md` and `docs/en/installation/collector-configuration.md` (storage keys, `store_full` for HEP sources, unit file with unlimited attempts), with Spanish versions (R-21, FR-036)
-- [ ] T081 [P] Write `docs/en/administration/archive.md` (bucket, rights, lifecycle rule, layout, an external engine query, rehydration) with its Spanish version; add it to `docs/map.yaml`
-- [ ] T082 [P] Update `docs/en/operations/backup-and-restore.md`, `docs/en/installation/standalone.md`, `docs/en/security/audit-log.md` (the collector's audit files with the new actions) and `docs/en/operations/upgrade.md` (database migrations, a newer schema, a separate maintenance command; the rest belongs to 011), with Spanish versions
-- [ ] T083 [P] Write `docs/en/operations/storage-troubleshooting.md` with every code AZ-1201 to AZ-1243, and add the S3 variables to `docs/en/testing/prerequisites.md`, with Spanish versions; add the page to `docs/map.yaml`
-- [ ] T084 Update `docs/en/operations/capacity.md` and its Spanish version with the measured numbers, and state the size of each data set (depends on T032, T042, T050)
-- [ ] T085 Regenerate the references with `go run ./tools/docgen`, record the translations with `go run ./tools/check translated`, and update the status in `README.md` and `README.es.md` (depends on T079 to T084)
-- [ ] T086 Search logs, status, diagnostic bundle, events and process arguments of the storage tests for the test credentials in `internal/collector/secrets_storage_test.go` (FR-031)
-- [ ] T087 Run every fuzz target of this feature for 60 s on Linux and add findings as seeds under the `testdata/fuzz` directory of each package
-- [ ] T088 Run `collector-sustain` with `BENCH_SINK=postgres` for one hour, collector and database limited together to 2 CPUs and 4 GB; record drops, write queue and database write throughput in `docs/en/operations/capacity.md` (SC-004, SC-007)
-- [ ] T089 Run `go run ./tools/check`, all suites with `STRICT=1` on Linux, and the unit suite on Windows; compare with the three failures known before 003
-- [ ] T090 Run every section of [quickstart.md](./quickstart.md), correct it where it differs, and add a results table to `specs/003-storage-retention-archive/tasks.md` with each SC as measured, or as open with the reason (the full 30-day set of SC-002 stays open until the reference hardware runs it)
+- [X] T079 [P] Write `docs/en/installation/database.md` (roles script, TLS, external database, no transaction pooler, crash-loss window, maintenance credential kept out of the service), update `docs/en/operations/database-tuning.md` (with `checkpoint_timeout`), and describe the database roles in `docs/en/security/threat-model.md`, all with Spanish versions; add the page to `docs/map.yaml`
+- [X] T080 [P] Update `docs/en/administration/retention.md` (retention, disk limit, early dropping, separate maintenance command with its timer), `docs/en/concepts/aggregates.md` and `docs/en/installation/collector-configuration.md` (storage keys, `store_full` for HEP sources, unit file with unlimited attempts), with Spanish versions (R-21, FR-036)
+- [X] T081 [P] Write `docs/en/administration/archive.md` (bucket, rights, lifecycle rule, layout, an external engine query, rehydration) with its Spanish version; add it to `docs/map.yaml`
+- [X] T082 [P] Update `docs/en/operations/backup-and-restore.md`, `docs/en/installation/standalone.md`, `docs/en/security/audit-log.md` (the collector's audit files with the new actions) and `docs/en/operations/upgrade.md` (database migrations, a newer schema, a separate maintenance command; the rest belongs to 011), with Spanish versions
+- [X] T083 [P] Write `docs/en/operations/storage-troubleshooting.md` with every code AZ-1201 to AZ-1243, and add the S3 variables to `docs/en/testing/prerequisites.md`, with Spanish versions; add the page to `docs/map.yaml`
+- [X] T084 Update `docs/en/operations/capacity.md` and its Spanish version with the measured numbers, and state the size of each data set (depends on T032, T042, T050)
+- [X] T085 Regenerate the references with `go run ./tools/docgen`, record the translations with `go run ./tools/check translated`, and update the status in `README.md` and `README.es.md` (depends on T079 to T084)
+- [X] T086 Search logs, status, diagnostic bundle, events and process arguments of the storage tests for the test credentials in `internal/collector/secrets_storage_test.go` (FR-031)
+- [X] T087 Run every fuzz target of this feature for 60 s on Linux and add findings as seeds under the `testdata/fuzz` directory of each package
+- [X] T088 Run `collector-sustain` with `BENCH_SINK=postgres` for one hour, collector and database limited together to 2 CPUs and 4 GB; record drops, write queue and database write throughput in `docs/en/operations/capacity.md` (SC-004, SC-007)
+- [X] T089 Run `go run ./tools/check`, all suites with `STRICT=1` on Linux, and the unit suite on Windows; compare with the three failures known before 003
+- [X] T090 Run every section of [quickstart.md](./quickstart.md), correct it where it differs, and add a results table to `specs/003-storage-retention-archive/tasks.md` with each SC as measured, or as open with the reason (the full 30-day set of SC-002 stays open until the reference hardware runs it)
+
+**Results** (2026-12-23, development machine: laptop processor of 2020, PostgreSQL 17 in a container)
+
+| Criterion | Result | State |
+|---|---|---|
+| SC-001 size per call | 2,457 bytes for a typical call with indexes, 2,180 bytes for the golden mix, 20,000 calls each (limit 8 KB) | Met |
+| SC-002 open a call | p95 8.6 ms with the day known, 21.2 ms without, with 331,395 calls in 30 days, 150,000 in the fullest (limit 200 ms) | Open: the full set of 2.4 million calls per day waits for the reference hardware |
+| SC-003 drop a day | 188 ms for 200,000 calls, 468 MiB, no row deletes (limit 5 s) | Open: a day of 2.4 million calls was not measured; it needs about 7 GB |
+| SC-004 writes and queue | 0.64 MB/s and a queue of at most 0.08 % over one hour, with 100,000 to 279,000 calls in the day (limits 6 MB/s and 10 %) | Met at that size; not measured late in a day of 2.4 million calls |
+| SC-005 archive round trip | Equal rows and checksums on both engines (`internal/storage/archive`) | Met |
+| SC-006 both modes | The contract tests and the golden stage pass on PostgreSQL and SQLite | Met |
+| SC-007 one hour on 2 CPUs and 4 GB | 0 drops, at least 5,338 active calls, 179,191 calls stored, p99 live delay 994 ms; collector and database shared 2 CPUs and used less than 1.4 GB together. The benchmark's own subscriber missed 1 % of the live events | Met |
+| SC-008 outage of 5 minutes | 16,000 calls, none missing, none repeated, queue at most 12 % full | Met |
+| SC-009 full volume | On a volume of 10 GB, standalone: writes paused 0.09 % below the threshold and resumed 3.5 s after space was back. On one of 400 MB they paused 1.3 % below, because free space is measured every 10 s | Met on volumes of 10 GB or more, as the capacity page asks for |
+| SC-010 restore | Standalone: restored by hand in an empty directory from the backup file alone. PostgreSQL: `TestBackupRestorePostgres` | Met; not repeated on a second machine |
+
+The first one-hour run reported a p99 live delay of 10.4 s. The load generator sent calls by the monotonic clock and stamped them with the wall clock, which drifted apart by 0.17 s per minute in the virtual machine. It now uses one clock, and the second run is the one above.
+
+The profiles `storage-size`, `storage-open`, `storage-retention` and `storage-outage` were run in phases 3 to 5 and not repeated here.
+
+`make test` did not recognise files with the constraint `linux && integration`, reported that no integration tests exist and never ran them. It now runs them, each package in a network namespace of its own: 23 passed on Linux as root, none skipped.
+
+Suites: unit passes on Windows; on Linux one test fails and one is skipped for lack of Chromium (`TestRepositorySite`, `TestMermaidInBrowser`), and one is skipped for lack of DuckDB. Storage passes with `STRICT=1`. The three checks that failed before 003 still do: `emails` (an old commit), `golden` (cases without review) and `govulncheck` (fixed in Go 1.27.5).
+
+Not verified: reading an archived day with DuckDB (`TestIndependentReader` is skipped without the program, and so is the query in `docs/en/administration/archive.md`).
 
 ---
 

@@ -2,7 +2,7 @@
 title: Configuración del colector
 section: 4
 status: complete
-source_sha256: 5176c1679426f97f967a810c99fbfdb65a127323492d0d5c3d045df9a86f15b3
+source_sha256: 55ebe48c10783edaef1eb28c3d3617744ab4f8b1d14c343784b7f473810d194f
 ---
 
 # Configuración del colector
@@ -17,6 +17,13 @@ agents:
   server_names: [collector.example.com]
 state:
   dir: /var/lib/aztarn/collector
+storage:
+  postgres:
+    writer: {dsn_file: /etc/aztarn/db-writer}
+    reader: {dsn_file: /etc/aztarn/db-reader}
+    maintenance: {dsn_file: /etc/aztarn/db-maintenance}
+  disk:
+    path: /var/lib/postgresql
 hep:
   listen:
     udp: 192.0.2.5:9064
@@ -29,6 +36,7 @@ hep:
 
 - **`agents.server_names`** son los nombres del certificado que el colector presenta a los agentes. El `collector.server_name` de cada agente debe ser uno de ellos. Por defecto es el nombre del host.
 - **`state.dir`** guarda la CA interna, los nodos enrolados, los tokens y los archivos de auditoría. Debe existir, pertenecer al usuario del servicio y tener modo 0700; de lo contrario el colector no inicia (AZ-1101). Haga copias de respaldo: sin su CA, todos los agentes tienen que enrolarse de nuevo.
+- **`storage`** indica adónde van las llamadas cerradas. Con PostgreSQL son obligatorias las tres cadenas de conexión y un límite de disco; los pasos están en [Base de datos](database.md). Un equipo sin servidor de base de datos usa el [modo autónomo](standalone.md).
 - **`hep`** es opcional. Ningún puerto HEP se abre sin una dirección y al menos una fuente; vea [Fuentes HEP](hep-sources.md).
 
 ```bash
@@ -69,6 +77,7 @@ El comando termina con 0 cuando el archivo es válido y con 2 en caso contrario,
 Description=Aztarn collector
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 User=aztarn
@@ -83,10 +92,13 @@ NoNewPrivileges=true
 MemoryMax=4G
 TimeoutStopSec=45
 Restart=on-failure
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
 ```
+
+El colector inicia solo cuando su almacenamiento puede usarse, antes de abrir ningún puerto. Si la base de datos todavía no está disponible, termina con estado 1 y AZ-1201. `RestartSec=5` y `StartLimitIntervalSec=0` hacen que systemd lo intente de nuevo cada 5 segundos sin límite de intentos; sin la segunda línea se rendiría después de unos pocos. Una base que se detiene más tarde no detiene al colector.
 
 `TimeoutStopSec` debe ser mayor que `shutdown.timeout` (30 s): al detenerse, el colector cierra las llamadas en curso y escribe lo que está en cola.
 
@@ -96,6 +108,7 @@ WantedBy=multi-user.target
 - **Timeouts**: `timeouts.*` cierran llamadas; vea [Cómo funciona el colector](../overview/collector.md#ensamblado).
 - **Límites**: `limits.*` y los tamaños de cola se describen en [Límites del colector](../operations/collector-limits.md).
 - **Relojes**: `clock.offset_threshold` y `clock.step_threshold` definen cuándo se registra un evento. No cambian cómo se corrigen los tiempos.
+- **Almacenamiento**: las retenciones, el límite de disco y la hora del mantenimiento se describen en [Retención y archivo](../administration/retention.md), y la subida de días viejos en [Archivo en S3](../administration/archive.md).
 - **SIP fuera de llamadas**: estos mensajes se cuentan por minuto. Con `non_invite.store_full`, las solicitudes de fuentes HEP también se guardan completas con sus respuestas, hasta `storage.non_invite_tx.max_per_day`. Los agentes envían estas solicitudes solo como cantidades.
 
 ## Recargar
@@ -104,6 +117,7 @@ WantedBy=multi-user.target
 
 - bajar `limits.active_calls` desaloja llamadas hasta el nuevo valor, las establecidas al final;
 - los nuevos `timeouts.*` reemplazan los plazos de las llamadas abiertas;
+- un `storage.retention.*` más corto elimina de inmediato los días vencidos;
 - `hep.sources` se reemplaza por completo y cada `key_file` se lee de nuevo. Una clave de `key_env` necesita un reinicio, porque el entorno de un proceso en ejecución no cambia.
 
-Las claves marcadas `restart` conservan su valor en ejecución; cada una que cambió se registra con AZ-1142 en cada recarga hasta el reinicio. Un archivo inválido no cambia nada y se registra. Cada recarga se escribe en el archivo de auditoría.
+Las claves marcadas `restart` conservan su valor en ejecución; cada una que cambió se registra con AZ-1142 en cada recarga hasta el reinicio. Un archivo inválido no cambia nada y se registra. Cada recarga se escribe en los [archivos de auditoría](../security/audit-log.md). Una recarga que cambia una retención se rechaza cuando ese registro no puede escribirse.

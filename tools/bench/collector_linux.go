@@ -117,8 +117,15 @@ func collectorChild(path, result string) int {
 	signal.Notify(sig, syscall.SIGUSR1, syscall.SIGUSR2)
 	go func() {
 		h, gaps, on := new(delayHist), uint64(0), false
+		minute, tick := new(delayHist), time.NewTicker(time.Minute)
+		defer tick.Stop()
 		for {
 			select {
+			case <-tick.C: // to the collector's log: when a delay happened
+				if on && minute.N > 0 {
+					fmt.Fprintf(os.Stderr, "bench: %s live delay of the last minute: p50 %.0f, p99 %.0f, highest %.0f ms, %d events\n", time.Now().UTC().Format(time.TimeOnly), minute.percentile(50), minute.percentile(99), minute.percentile(100), minute.N)
+				}
+				*minute = delayHist{}
 			case s := <-sig:
 				if s == syscall.SIGUSR1 {
 					on = true
@@ -137,7 +144,9 @@ func collectorChild(path, result string) int {
 				case ev.Type == live.Gap:
 					gaps += ev.Lost
 				case ev.CaptureNS > 0:
-					h.add(time.Since(time.Unix(0, ev.CaptureNS)))
+					d := time.Since(time.Unix(0, ev.CaptureNS))
+					h.add(d)
+					minute.add(d)
 				}
 			}
 		}
@@ -607,7 +616,10 @@ func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 
 	hold := time.Duration(float64(r.CollectorConcurrentCalls) / float64(r.CollectorNewCPS) * float64(time.Second))
 	total := int((hold + benchSettle + window + 10*time.Second).Seconds() * float64(r.CollectorNewCPS))
-	shape := loadShape{Start: time.Now().Add(5 * time.Second), Hold: hold, Ramp: benchRamp}
+	// Round(0) leaves the wall clock only: calls are sent and stamped by the
+	// same clock. With the monotonic one, a host whose wall clock is being
+	// corrected would show the correction as live delay.
+	shape := loadShape{Start: time.Now().Add(5 * time.Second).Round(0), Hold: hold, Ramp: benchRamp}
 	calls, err := benchLoad(total, hold, shape, float64(r.CollectorNewCPS))
 	if err != nil {
 		return nil, err

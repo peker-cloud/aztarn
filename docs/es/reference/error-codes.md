@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: c48de7c5a91ea7fffb9e2fd6b6821a30d91335d378dd92cef1e426abc524cb64
+source_sha256: 60cbcdfb8649c8e543cc2714eb3cd2b96884451c12402ccd8b3d72f744ef9bec
 ---
 
 # Códigos de error
@@ -62,7 +62,7 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1202` | el esquema guardado es la versión … y este binario conoce hasta la versión … | Una versión más nueva de Aztarn migró este almacenamiento. Una anterior no arranca con él y no cambia nada. | Instale la versión que migró el almacenamiento, o restaure una copia de seguridad anterior a la actualización. |
 | `AZ-1203` | hay … migraciones de almacenamiento pendientes y no hay credencial de mantenimiento configurada | Las migraciones necesitan el rol de mantenimiento, que se dejó fuera del servicio. | Ejecute `aztarn storage maintain` con la credencial de mantenimiento y luego inicie el colector. |
 | `AZ-1204` | otro colector está escribiendo en este almacenamiento | Solo un colector a la vez escribe en una base de datos o en un directorio de datos. | Detenga el otro colector, o configure un almacenamiento propio para este. |
-| `AZ-1205` | el rol de base de datos … no tiene los permisos esperados: … | A un rol le falta un permiso que necesita, o tiene uno que no debe tener. | Ejecute de nuevo el script de roles de la página de instalación de la base de datos y luego `aztarn storage check`. |
+| `AZ-1205` | el rol de base de datos … no tiene los permisos esperados: … | A un rol le falta un permiso que necesita, o tiene uno que no debe tener. | Ejecute el script que restablece los permisos, en la página de instalación de la base de datos, y luego `aztarn storage check`. |
 | `AZ-1206` | falló la migración de almacenamiento …; no se aplicó nada de ella | Cada migración es una transacción, por lo que el almacenamiento sigue en la versión anterior. | Lea la causa en el mensaje, corríjala e inicie de nuevo. |
 | `AZ-1210` | escritura en pausa: … es …, límite … | El espacio libre o el tamaño de los datos guardados llegó a su límite. Las llamadas cerradas esperan en la cola de escritura y las llamadas en vivo continúan. | Libere espacio, acorte una retención y recargue, o active storage.disk.early_drop. |
 | `AZ-1211` | solo hay … días próximos preparados | Las llamadas de un día sin almacenamiento preparado no se pueden escribir. | Revise la credencial de mantenimiento, o la programación de `aztarn storage maintain`. |

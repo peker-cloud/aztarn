@@ -65,6 +65,8 @@ Expected: at most 8 KB per typical call; p95 under 200 ms. The report states the
 BENCH_SINK=postgres AZTARN_BENCH_COLLECTOR_WINDOW_S=3600 make bench-system BENCH_PROFILE=collector-sustain
 ```
 
+Run it as root. The profile limits only the collector. For SC-007 the database shares its CPUs: start a container of the pinned image with `--cpuset-cpus 0,1 --memory 2560m`, name it in `AZTARN_TEST_PG_DSN`, and run the benchmark with `taskset -c 2-7` where no systemd user manager answers, so that the collector is pinned to CPUs 0 and 1.
+
 Expected: no drops in one hour; the write queue stays below 10 %. A shorter window is a smoke test and does not close SC-007.
 
 ## 7. Archive (SC-005)
@@ -87,15 +89,29 @@ Expected: a restored system equals the original; damaged files, wrong keys and p
 
 ```bash
 make build
-sudo ./build/aztarn standalone run --config testdata/collector/standalone.yaml &
-./build/aztarn replay …                        # any golden capture, as in 002
-sudo ./build/aztarn storage days --config testdata/collector/standalone.yaml
-sudo ./build/aztarn storage call UUID --config testdata/collector/standalone.yaml
-sudo ./build/aztarn backup --out /tmp/aztarn.tar.zst --with-calls --config testdata/collector/standalone.yaml
-sudo ./build/aztarn restore --in /tmp/aztarn.tar.zst --verify-only --config testdata/collector/standalone.yaml
+D=$(mktemp -d); mkdir -m 700 $D/state $D/data
+cat > $D/standalone.yaml <<Y
+agents: {listen: "127.0.0.1:9060", server_names: [collector.example.com]}
+state: {dir: $D/state}
+admin: {socket: $D/admin.sock}
+timeouts: {close_grace: 1s}
+hep:
+  listen: {udp: "127.0.0.1:9064"}
+  sources: [{name: replay, addresses: [127.0.0.1/32], no_key: true}]
+storage: {sqlite: {dir: $D/data}}
+Y
+F="--standalone --config $D/standalone.yaml"
+./build/aztarn standalone run --config $D/standalone.yaml &
+./build/aztarn replay --hep udp://127.0.0.1:9064 --speed max --start-at $(date -u +%FT%TZ) testdata/golden/basic-call/capture.pcapng
+sleep 8
+./build/aztarn storage days $F
+sqlite3 $D/data/calls-*.db 'SELECT hex(call_uuid) FROM call'     # the UUID; hyphens are optional
+./build/aztarn storage call UUID $F
+./build/aztarn backup --out $D/aztarn.tar.zst --with-calls $F
+./build/aztarn restore --in $D/aztarn.tar.zst --verify-only $F
 ```
 
-Expected: the call is listed after it closes and shows the ladder of the capture; the backup warns about its secrets and verifies.
+Expected: the call is stored after it closes and shows the ladder of the capture; the backup warns about its secrets and verifies. To restore as on a new host, stop the process, move `standalone.yaml`, `state` and `data` away, and run `restore` without `--verify-only`: the configuration, the state and the call are back.
 
 ## 10. Start without storage (FR-036)
 

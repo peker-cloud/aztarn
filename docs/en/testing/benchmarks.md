@@ -47,7 +47,7 @@ unshare -rn make bench-system BENCH_PROFILE=collector-sustain
 unshare -rn make bench-system BENCH_PROFILE=collector-idle
 ```
 
-- `collector-sustain` holds 5,000 concurrent calls at 50 new calls per second, sent by synthetic agents over the agent protocol, for ten minutes. `AZTARN_BENCH_COLLECTOR_WINDOW_S` changes the time measured. The run fails instead of reporting a result when the load was not reached. Closed calls go to memory with a simulated write latency, or to PostgreSQL with `BENCH_SINK=postgres`.
+- `collector-sustain` holds 5,000 concurrent calls at 50 new calls per second, sent by synthetic agents over the agent protocol, for ten minutes. `AZTARN_BENCH_COLLECTOR_WINDOW_S` changes the time measured. `AZTARN_BENCH_COLLECTOR_LOG` names a file for the log of the collector, with the live delay of each minute. The run fails instead of reporting a result when the load was not reached. Closed calls go to memory with a simulated write latency, or to PostgreSQL with `BENCH_SINK=postgres`.
 - `collector-idle` reads the resident memory of the collector after 60 seconds without input.
 
 With `BENCH_SINK=postgres` the run also reports how full the write queue was and how much the database server wrote. Run it as root without `unshare`, because a network namespace of its own reaches the database only through a Unix socket. `AZTARN_BENCH_STORAGE_CALLS` stores that many calls in the current day first, because writes grow with the size of the indexes.

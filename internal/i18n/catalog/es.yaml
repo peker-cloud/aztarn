@@ -549,7 +549,7 @@ err.AZ-1204.explanation: "Solo un colector a la vez escribe en una base de datos
 err.AZ-1204.check: "Detenga el otro colector, o configure un almacenamiento propio para este."
 err.AZ-1205.message: "el rol de base de datos %s no tiene los permisos esperados: %s"
 err.AZ-1205.explanation: "A un rol le falta un permiso que necesita, o tiene uno que no debe tener."
-err.AZ-1205.check: "Ejecute de nuevo el script de roles de la página de instalación de la base de datos y luego `aztarn storage check`."
+err.AZ-1205.check: "Ejecute el script que restablece los permisos, en la página de instalación de la base de datos, y luego `aztarn storage check`."
 err.AZ-1206.message: "falló la migración de almacenamiento %d; no se aplicó nada de ella"
 err.AZ-1206.explanation: "Cada migración es una transacción, por lo que el almacenamiento sigue en la versión anterior."
 err.AZ-1206.check: "Lea la causa en el mensaje, corríjala e inicie de nuevo."

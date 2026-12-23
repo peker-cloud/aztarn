@@ -549,7 +549,7 @@ err.AZ-1204.explanation: "Only one collector writes to a database or data direct
 err.AZ-1204.check: "Stop the other collector, or configure a storage of its own for this one."
 err.AZ-1205.message: "the database role %s does not have the expected rights: %s"
 err.AZ-1205.explanation: "A role lacks a right that it needs, or has one that it must not have."
-err.AZ-1205.check: "Run the roles script of the database installation page again, then `aztarn storage check`."
+err.AZ-1205.check: "Run the script that restores the rights, on the database installation page, then `aztarn storage check`."
 err.AZ-1206.message: "storage migration %d failed; nothing of it was applied"
 err.AZ-1206.explanation: "Each migration is one transaction, so the storage stays at the previous version."
 err.AZ-1206.check: "Read the cause in the message, correct it and start again."
