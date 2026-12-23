@@ -124,7 +124,7 @@ func TestCollectorHEP(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { done <- rt.Serve(ctx) }()
 		<-rt.StartedC()
-		own := []string{portOf(rt.Agents.Addr()), portOf(rt.Observe.Addr())}
+		own := []string{portOf(rt.Agents.Addr()), portOf(rt.Observe.Addr()), portOf(rt.API.Addr())}
 		for _, p := range listeningPorts(t) {
 			if !strings.Contains(strings.Join(own, " "), p) {
 				t.Errorf("port %s open without HEP sources (collector ports %v)", p, own)

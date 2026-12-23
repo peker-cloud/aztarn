@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
@@ -53,18 +54,20 @@ var statuses = map[errcode.Code]int{
 	errcode.APINotForNodeTokens:  http.StatusForbidden,
 	errcode.APINotFound:          http.StatusNotFound,
 
-	errcode.DeepSearchDisabled: http.StatusConflict,
-	errcode.SavedSearchChanged: http.StatusConflict,
-	errcode.SavedSearchLimit:   http.StatusConflict,
+	errcode.DeepSearchDisabled:  http.StatusConflict,
+	errcode.SavedSearchChanged:  http.StatusConflict,
+	errcode.CollectorTokenLimit: http.StatusConflict,
+	errcode.SavedSearchLimit:    http.StatusConflict,
 
 	errcode.APIRateLimit:        http.StatusTooManyRequests,
 	errcode.APITooManyStreams:   http.StatusTooManyRequests,
 	errcode.DeepSearchQueueFull: http.StatusTooManyRequests,
 
-	errcode.SearchBusy:             http.StatusServiceUnavailable,
-	errcode.SearchNoProgress:       http.StatusServiceUnavailable,
-	errcode.APIStorageNotAvailable: http.StatusServiceUnavailable,
-	errcode.AccessLogUnwritable:    http.StatusServiceUnavailable,
+	errcode.SearchBusy:               http.StatusServiceUnavailable,
+	errcode.SearchNoProgress:         http.StatusServiceUnavailable,
+	errcode.APIStorageNotAvailable:   http.StatusServiceUnavailable,
+	errcode.CollectorAuditUnwritable: http.StatusServiceUnavailable,
+	errcode.AccessLogUnwritable:      http.StatusServiceUnavailable,
 }
 
 // statusError changes the status that the code of an error has.
@@ -101,8 +104,13 @@ func describe(err error, requestID string) (status int, body Error, internal boo
 	if s, ok := errors.AsType[statusError](err); ok {
 		status = s.status
 	}
-	body.Error.Code, body.Error.Message = e.Code.ID(), e.Localized(i18n.For(i18n.Fallback))
-	return status, body, status == http.StatusInternalServerError
+	internal = status == http.StatusInternalServerError
+	if e.Code == errcode.CollectorAuditUnwritable { // its cause can name files
+		e, internal = errcode.New(e.Code, "the log of the collector has the cause"), true
+	}
+	body.Error.Code = e.Code.ID()
+	body.Error.Message = strings.TrimPrefix(e.Localized(i18n.For(i18n.Fallback)), body.Error.Code+": ")
+	return status, body, internal
 }
 
 // refusals are the reasons of collector_api_refused_total.

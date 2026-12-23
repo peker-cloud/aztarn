@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
-	"fmt"
 	"slices"
 	"time"
 
@@ -56,8 +55,10 @@ func (r *Reader) Search(ctx context.Context, q storage.SearchStep) (*storage.Sea
 			}); err != nil {
 				return err
 			}
-			if !read { // the day has no file any more
-				return fmt.Errorf("%w: %s", storage.ErrDayDropped, d.Day)
+			if !read {
+				if err := r.withoutFile(ctx, &d); err != nil {
+					return err
+				}
 			}
 			slices.SortFunc(list, func(a, b *storage.CallRow) int { return compareCalls(b, a) })
 			list = list[:min(len(list), q.Limit+1)]

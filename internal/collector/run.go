@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
@@ -76,6 +78,11 @@ type Runtime struct {
 	Audit     *admin.FileSink
 	Agents    *agentsrv.Server
 	Admin     *admin.Server
+
+	// API is the REST API, which Serve opens unless api.enabled is false,
+	// and AccessLog its record.
+	API       *api.Server
+	AccessLog *accesslog.Log
 
 	// HEP receives HEP v2 and v3 from the configured sources.
 	HEP *hepsrv.Server
@@ -298,6 +305,11 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	if err := rt.listenHEP(cfg); err != nil {
 		return err
 	}
+	closeAPI, err := rt.openAPI(cfg)
+	if err != nil {
+		return err
+	}
+	defer closeAPI()
 	rt.Observe = observe.NewServer(rt.Metrics, rt.failing)
 	if err := rt.Observe.Listen(cfg.Observe.Listen); err != nil {
 		return err
@@ -359,12 +371,14 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 		}()
 	}
 
+	apiDone := rt.serveAPI(ctx)
+
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	defer signal.Stop(hup)
 	hepUDP, hepTCP, hepTLS := rt.HEP.Addrs()
 	rt.Log.Info("collector started", "agents", rt.Agents.Addr().String(), "observe", rt.Observe.Addr().String(),
-		"hep_udp", addrString(hepUDP), "hep_tcp", addrString(hepTCP), "hep_tls", addrString(hepTLS), "shards", rt.Router.Shards(), "state_dir", cfg.State.Dir)
+		"hep_udp", addrString(hepUDP), "hep_tcp", addrString(hepTCP), "hep_tls", addrString(hepTLS), "api", rt.apiAddr(), "shards", rt.Router.Shards(), "state_dir", cfg.State.Dir)
 	close(rt.started)
 
 	for {
@@ -377,6 +391,8 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 			rt.Log.Info("collector stopping")
 			shutdown, cancel := context.WithTimeout(context.Background(), rt.Config().Shutdown.Timeout.D())
 			defer cancel()
+			// Nobody asks for calls that are about to be closed.
+			rt.stopAPI(shutdown, apiDone)
 			// Sessions end after their current batch is acknowledged; no
 			// item is routed after the router closes.
 			if err := rt.Agents.Shutdown(shutdown); err != nil {

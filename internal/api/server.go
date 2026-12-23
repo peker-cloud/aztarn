@@ -33,8 +33,12 @@ import (
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
+	"github.com/peker-cloud/aztarn/internal/collector/statusview"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/search"
+	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
 // Bounds of a request (data-model.md Bounds).
@@ -65,6 +69,15 @@ type Options struct {
 	Metrics      *metrics.Registry
 	Event        func(observe.Event)
 	Log          *slog.Logger
+
+	// What the endpoints show and do. Without a database Searcher and
+	// Transactions are nil.
+	Searcher     Searcher
+	Opener       *search.Opener
+	Transactions storage.TransactionReader
+	Nodes        nodes.Nodes
+	Admin        Administrator
+	Collector    Collector
 }
 
 // Server serves the API on its own listener.
@@ -72,7 +85,7 @@ type Server struct {
 	o      Options
 	routes *routes
 	srv    *http.Server
-	ln     net.Listener
+	ln     *listener
 	cert   *certificate // nil when the API does not encrypt by itself
 
 	perIdentity, perAddress, failures *rate
@@ -130,8 +143,25 @@ func (s *Server) Listen() error {
 // Addr returns the bound address.
 func (s *Server) Addr() net.Addr { return s.ln.Addr() }
 
-// Encrypted tells whether the API encrypts by itself.
-func (s *Server) Encrypted() bool { return s.cert != nil }
+// Status is the API part of the status view, without its tokens.
+func (s *Server) Status() *statusview.APIStatus {
+	out := &statusview.APIStatus{Listen: s.Addr().String(), Encrypted: s.cert != nil, Connections: int(s.ln.open.Load())}
+	if c := s.cert; c != nil {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		out.CertificateNotAfter = new(c.notAfter.UTC())
+		if c.loadError != nil {
+			out.CertificateError = c.loadError.Error()
+		}
+	}
+	return out
+}
+
+// Close closes the listener and every connection at once.
+func (s *Server) Close() {
+	_ = s.srv.Close()
+	_ = s.ln.Close()
+}
 
 // Serve answers until Shutdown.
 func (s *Server) Serve() error {

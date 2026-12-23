@@ -6,20 +6,47 @@ package api
 import (
 	"net/http"
 	"runtime/debug"
+	"slices"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/i18n"
+	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
 // table declares every endpoint.
 func table(o *Options) []endpoint {
-	return []endpoint{
+	return slices.Concat([]endpoint{
 		{
 			method: http.MethodGet, path: "/version", doc: "The version of the collector and where its source code is.",
 			rule: access.Rule{Public: true}, answer: Version{},
 			serve: func(c *call) error { return c.answer(http.StatusOK, version(o.SourceURL)) },
 		},
-	}
+		{
+			method: http.MethodGet, path: "/fields", doc: "The fields of the search language.",
+			rule: access.Rule{Permission: access.ViewCalls}, answer: Fields{},
+			serve: func(c *call) error {
+				out := Fields{}
+				for _, f := range query.Fields() {
+					f.Aliases, f.Values = array(f.Aliases), array(f.Values)
+					out.Fields = append(out.Fields, Field{Field: f, Unit: text(f.Unit), Description: i18n.English(f.Description)})
+				}
+				return c.answer(http.StatusOK, &out)
+			},
+		},
+	}, callEndpoints(o), aggregateEndpoints(), transactionEndpoints(o), nodeEndpoints(o), collectorEndpoints(o))
+}
+
+// Fields is the answer of GET /fields.
+type Fields struct {
+	Fields []Field `json:"fields"`
+}
+
+// Field is an entry of the catalog of fields.
+type Field struct {
+	query.Field
+	Unit        *string `json:"unit"`
+	Description string  `json:"description"`
 }
 
 // Version is the answer of GET /version. The license requires the address

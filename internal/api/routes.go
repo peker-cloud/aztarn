@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/peker-cloud/aztarn/internal/access"
@@ -162,6 +163,32 @@ func (e *endpoint) query(raw string) (url.Values, error) {
 		}
 	}
 	return got, nil
+}
+
+// number reads a parameter that is a whole number.
+func (c *call) number(name string, def, least, most int) (int, error) {
+	if !c.params.Has(name) {
+		return def, nil
+	}
+	n, err := strconv.Atoi(c.params.Get(name))
+	if err != nil || n < least || n > most {
+		return 0, invalid(fmt.Sprintf("%s is not a number from %d to %d", name, least, most))
+	}
+	return n, nil
+}
+
+// flag reads a parameter that is true or false.
+func (c *call) flag(name string, def bool) (bool, error) {
+	if !c.params.Has(name) {
+		return def, nil
+	}
+	switch c.params.Get(name) {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	}
+	return false, invalid(name + " is not true or false")
 }
 
 func (e *endpoint) accepted() string {

@@ -2,7 +2,7 @@
 title: "Agentes: enrolamiento y estado"
 section: 8
 status: complete
-source_sha256: 56c5733c74bfa131ec9dae855495abbd7b579884428e0d8c960e27a19caeb159
+source_sha256: 7a0428040d739197f077063e31fe0f271df6cd5f378ce5eeee93bd5a34e4167c
 ---
 
 # Agentes: enrolamiento y estado
@@ -65,7 +65,7 @@ aztarn collector status
 aztarn collector status --json
 ```
 
-La vista muestra si el colector está listo y qué condición no se cumple, los agentes, las llamadas activas con su límite, la cola de escritura, los nodos HEP y los eventos recientes. Un evento indica el valor medido y su umbral.
+La vista muestra si el colector está listo y qué condición no se cumple, los agentes, las llamadas activas con su límite, la cola de escritura, el almacenamiento, la API con su certificado y sus tokens válidos, los nodos HEP y los eventos recientes. Un evento indica el valor medido y su umbral.
 
 | Condición | Significado |
 |---|---|

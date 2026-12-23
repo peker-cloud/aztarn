@@ -9,6 +9,7 @@ Base `/api/v1`. The OpenAPI document generated from the code is authoritative on
 - **Range**: `from` and `to`, or `last` (`15m`, `24h`, `7d`). Default: `search.default_range`.
 - **Pages**: `limit` and `cursor`; the answer has `next` when there is more. A cursor belongs to its query, range and token, and is signed by the collector.
 - **Absent values** are `null`, never 0 or an empty text.
+- **Lists and objects** without elements are `[]` and `{}`, not `null`. **Bytes that are not text** in a header field are replaced with U+FFFD; the captured message itself is never changed.
 - **Unknown parameters** and JSON fields are refused, so that a misspelled filter never widens a result.
 - **Compression** with gzip when the client asks for it.
 - **Request ID**: in `X-Request-Id` of every answer, and in errors.
@@ -27,10 +28,10 @@ Base `/api/v1`. The OpenAPI document generated from the code is authoritative on
 | 403 | Permission missing (AZ-1321, names it), or not available to a token limited to nodes (AZ-1322) |
 | 404 | Unknown, or outside the scope of the token (AZ-1323) |
 | 405 | Method not accepted for the path (AZ-1308), with `Allow` |
-| 409 | Changed meanwhile (AZ-1333), or not possible in this state |
+| 409 | Changed meanwhile (AZ-1333), a limit is reached (AZ-1334, AZ-1112), or not possible in this state |
 | 413, 431 | Request too large |
 | 429 | Rate or concurrency limit (AZ-1324), with `Retry-After` |
-| 503 | Storage not available (AZ-1325), access record not writable (AZ-1341), too many searches (AZ-1307), a search that cannot cover even one minute in its time (AZ-1309); with `Retry-After` |
+| 503 | Storage not available (AZ-1325), access or audit record not writable (AZ-1341, AZ-1152), too many searches (AZ-1307), a search that cannot cover even one minute in its time (AZ-1309); with `Retry-After` |
 
 An error of the server is 500 with AZ-1326 and the request ID; the cause is only in the log.
 
@@ -81,20 +82,43 @@ Parameters: `q`, range, `tz`, `limit`, `cursor`, `saved` (ID of a saved search, 
 
 - Every column of the row is included; the OpenAPI document lists them. `detail` is `stored` or `expired`.
 - When `partial` is true, `reason` is `timeout` or `day_dropped`, and `next` continues at `complete_from`. A partial page can be empty, but it always covers more than the one before. A page that is not partial can have a `next` that leads to an empty last page.
-- `oldest_stored` appears when the range starts before it.
+- `oldest_stored` is not `null` when the range starts before it.
+- A search leaves one access record, before its answer: also when it is refused or fails, with its code. The pages that a cursor continues leave none.
+- Times of the row: `first_at`, `answered_at` and `ended_at`, which is `null` while the call goes on. `srd_ms` is the time from the INVITE to 180, 183 or 200. `rtp_from_caller` and `rtp_from_callee` have the totals of each direction, from the node that saw most of it.
 - There is no total number of matches: counting them would read them all.
 
 ## Call: `GET /calls/{uuid}`
 
 - `state`: `live`, `closing` (waiting to be stored), `stored`.
 - `call`: the row. `detail_state`: `found`, `detail_expired`, `detail_unreadable`, `detail_too_large`.
-- `messages`: in causal order, with `seq`, `method` or `status`, `retransmission`, `late`, and `observations`: node, captured and corrected time, `src`, `dst`, transport, `raw`, `raw_encoding` (`utf8` or `base64`).
-- `flows`, `rtcp`, `corrections` (node, offset, source, confidence), `overflow`, `order_conflict`, `archived`, `rehydrated`.
-- Without `calls.view_raw`, or with `raw=false`: no `raw`, and `raw_withheld` is `permission` or `request`. URIs and numbers of the row are part of "view calls".
+- `messages`: in causal order, with `seq` (the position in the answer, from 1), `method` or `status`, `cseq`, `cseq_method`, `retransmission`, `late`, and `observations`: node, captured and corrected time, `src`, `dst`, transport, `raw`, `raw_encoding` (`utf8` or `base64`).
+- `flows` and `rtcp`, each once for every node that saw it, `corrections` (`node`, `offset_ns`: the clock of the node minus that of the collector, `source`, `confidence`), `overflow`, `order_conflict`, `archived`, `rehydrated`.
+- Without `calls.view_raw`, or with `raw=false`: no `raw`, and `raw_withheld` is `permission` or `request`. URIs and numbers of the row are part of "view calls". An answer without captured messages, such as that of a call whose details expired, leaves no record.
+- The answer is written message by message. When it cannot be completed, the connection is cut, so that the JSON is not complete.
 
 ## Counts: `GET /aggregates/…`
 
-Range, `step` (`1m`, `5m`, `15m`, `1h`, `1d`; default: the shortest with at most 1,500 steps), `by` (`node`, `source`, and `outcome` or `method`; up to two), and filters `node`, `source`, `outcome`, `method`. Days start in `tz`. The answer has `points` (time, group, count), `partial` with `complete_from`, and `other` when groups were added together. Steps without calls are absent from `points`; `complete_from` tells zero from unknown. A call is counted once, under the node that observed it first (`counted_by: first_node`), so a node can have fewer calls here than a search by that node finds.
+Range, `step` (`1m`, `5m`, `15m`, `1h`, `1d`; default: the shortest with at most 1,500 steps), `by` (`node`, `source`, and `outcome` or `method`; up to two), and filters `node`, `source`, `outcome`, `method`. `by` and the filters are repeated for several values, up to 100 of a filter. `outcome` belongs to calls and `method` to the traffic outside calls. Days start in `tz`.
+
+```json
+{"range": {…}, "step": "5m", "by": ["node"], "groups": [{"node": "sbc-1"}, {"node": "sbc-2"}], "other": true, "counted_by": "first_node",
+ "partial": false, "reason": null, "complete_from": "…", "oldest_stored": null, "took_ms": 9,
+ "points": [{"at": "2026-12-22T15:30:00Z", "group": 0, "count": 41}, {"at": "2026-12-22T15:30:00Z", "group": null, "count": 3}]}
+```
+
+`group` is the position in `groups`, from 0. Without `by` there is one group, `{}`. `other` is true when groups that are not listed were added together, in the points with the group `null`. Steps without calls are absent from `points`; `complete_from` tells zero from unknown. A call is counted once, under the node that observed it first (`counted_by: first_node`), so a node can have fewer calls here than a search by that node finds. Traffic outside calls counts the messages that each node saw (`counted_by: every_node`): a message that two nodes saw counts in both.
+
+## Transactions: `GET /transactions` and `GET /transactions/{uuid}`
+
+As the search and the detail of calls. A row has `transaction_uuid`, `method`, `start_at`, `end_at`, `node`, `final_status`, `from_uri`, `to_uri`, `src`, `dst` and `messages` (how many). The detail has `transaction`, `detail_state`, `corrections`, `messages` and `raw_withheld`. Only what was stored in full (`non_invite.store_full`) is found.
+
+## Nodes and collector
+
+- `GET /nodes`: `id`, `kind`, `auth`, `source_name`, `connection`, `protocol_version`, `last_data_at`, `clock`, `drops`, `certificate_expires_at`, `revoked_at`.
+- `POST /enrollment-tokens`: body `node`, `ttl`, `address`, all optional, with the defaults of `aztarn collector token create`. Answer 201 with `token`, shown this once, `token_id`, `node`, `address`, `expires_at`.
+- `POST /nodes/{id}/revoke`: `node` and `revoked_at`.
+- `GET /collector/status` is what `aztarn collector status --json` shows, and `GET /collector/storage` its storage part. `GET /collector/events` has the latest events, the newest first: `limit` 1 to 1,000, 100 by default.
+- `GET /fields`: name, aliases, type, operators, values, unit, where it can be used, and description.
 
 ## Live: `GET /live/calls` and `GET /live/events`
 

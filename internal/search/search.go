@@ -86,6 +86,17 @@ type Page struct {
 	NotMeasured  []string   // fields of the query without values in this installation
 	Next         string     // cursor; empty when nothing is left
 	Took         time.Duration
+
+	details map[storage.Date]detail
+}
+
+// detail is what is stored of the details of a day.
+type detail struct{ stored, rehydrated bool }
+
+// Detail tells whether the details of the calls of a day are stored, and
+// whether the day was brought back from the archive.
+func (p *Page) Detail(d storage.Date) (stored, rehydrated bool) {
+	return p.details[d].stored, p.details[d].rehydrated
 }
 
 // Searcher runs searches over the stored calls.
@@ -207,6 +218,7 @@ type walk struct {
 	cut     bool // a step of this page reached its limit
 	floor   time.Time
 	oldest  *time.Time
+	details map[storage.Date]detail
 	// byDay: spans are the stored days and not where stored calls start. It
 	// is so for a scope of some nodes: when the calls of other nodes start must not show in where
 	// a page ends, nor in whether another one follows. The times of
@@ -265,7 +277,12 @@ func (w *walk) look(ctx context.Context) error {
 	if w.query.Place == query.Transactions {
 		stored = storage.TypeNonInviteTx
 	}
+	w.details = map[storage.Date]detail{}
 	for _, d := range days {
+		if d.State != storage.DayDropped && (d.Type == storage.TypeCall || d.Type == storage.TypeDetail) {
+			x := w.details[d.Day]
+			w.details[d.Day] = detail{x.stored || d.Type == storage.TypeDetail, x.rehydrated || d.Origin == storage.OriginRehydrated}
+		}
 		if d.Type != stored || d.State == storage.DayDropped {
 			continue
 		}
@@ -478,7 +495,7 @@ func ended(ctx context.Context, err error) bool {
 
 func (w *walk) page(reason string, more bool) *Page {
 	p := &Page{
-		Calls: slices.Clip(w.calls), Transactions: slices.Clip(w.txs), Range: w.pos.Range, DefaultRange: w.noRange, Partial: reason != "", Reason: reason,
+		Calls: slices.Clip(w.calls), Transactions: slices.Clip(w.txs), details: w.details, Range: w.pos.Range, DefaultRange: w.noRange, Partial: reason != "", Reason: reason,
 		CompleteFrom: w.pos.Upper, OldestStored: w.oldest, NotMeasured: w.query.NotMeasured(),
 	}
 	if more {

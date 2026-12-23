@@ -73,6 +73,29 @@ type NodeRecord struct {
 type Actor struct {
 	UID  uint32 `json:"uid"`
 	User string `json:"user"`
+	// APIToken is the ID of the token of a request to the API; User is then
+	// its name, and there is no UID.
+	APIToken string `json:"api_token,omitempty"`
+}
+
+// MarshalJSON leaves the UID out where there is none: 0 would name root.
+func (a Actor) MarshalJSON() ([]byte, error) {
+	if a.APIToken == "" {
+		type local Actor
+		return json.Marshal(local(a))
+	}
+	return json.Marshal(struct {
+		User     string `json:"user"`
+		APIToken string `json:"api_token"`
+	}{a.User, a.APIToken})
+}
+
+// String names the actor in one word or two.
+func (a Actor) String() string {
+	if a.APIToken != "" {
+		return "API token " + a.APIToken
+	}
+	return a.User
 }
 
 // TokenRecord is data-model.md Enrollment token. The secret itself is

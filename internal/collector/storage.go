@@ -27,6 +27,7 @@ func (closedStore) Ready(context.Context) error                  { return storag
 // sqlite.Store.
 type database interface {
 	storage.Writer
+	storage.Reader
 	Days(ctx context.Context) ([]storage.Day, error)
 	Measure(ctx context.Context) (map[storage.DayType]int64, error)
 	LastJobs(ctx context.Context) (*storage.JobSummary, error)
@@ -129,35 +130,6 @@ func total(sizes map[storage.DayType]int64, err error) (n int64, _ error) {
 		n += b
 	}
 	return n, err
-}
-
-// StorageStatus is the storage part of the status view (003
-// contracts/cli.md). What was not measured is absent.
-type StorageStatus struct {
-	Backend string `json:"backend"`
-	State   string `json:"state"` // ready, paused or unavailable
-	Schema  int    `json:"schema,omitempty"`
-	// FreePct is the free space of storage.disk.path, next to its limit.
-	FreePct    *float64 `json:"free_pct,omitempty"`
-	MinFreePct int      `json:"min_free_pct,omitempty"`
-	Bytes      *int64   `json:"bytes,omitempty"`
-	// MaxBytes is storage.disk.max_bytes, the limit of Bytes.
-	MaxBytes int64 `json:"max_bytes,omitempty"`
-	// Days is the number of days with stored data that can be read, by
-	// type.
-	Days          map[storage.DayType]int `json:"days,omitempty"`
-	PreparedUntil string                  `json:"prepared_until,omitempty"`
-	// WaitingArchive counts the expired days kept until their upload is
-	// confirmed.
-	WaitingArchive  int              `json:"waiting_archive"`
-	LastMaintenance *MaintenanceDone `json:"last_maintenance,omitempty"`
-}
-
-// MaintenanceDone is the last maintenance: failed when a step of the last
-// day did not succeed in its newest try.
-type MaintenanceDone struct {
-	At     time.Time `json:"at"`
-	Result string    `json:"result"` // ok or failed
 }
 
 // States of the storage in the status view.

@@ -93,6 +93,8 @@ type Object struct {
 	To    *time.Time `json:"to,omitempty"`
 	Call  string     `json:"call,omitempty"`
 	Job   string     `json:"job,omitempty"`
+	// Transaction is the UUID of a request outside calls.
+	Transaction string `json:"transaction,omitempty"`
 }
 
 // Record is data-model.md Access record.

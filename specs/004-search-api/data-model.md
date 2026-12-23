@@ -123,7 +123,7 @@ At most 100 per owner and 2,000 in total. When the token of an owner is removed,
 | who | Kind of identity (`token`), id and name; absent for a failed authentication |
 | from | Client address |
 | action | `search`, `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches`, `call.read_raw`, `live.search`, `live.subscribe`, `live.end`, `transactions.search`, `access.denied` |
-| object | Query and absolute range, call UUID or job ID |
+| object | Query and absolute range, or the UUID of a call (`call`) or of a request outside calls (`transaction`), or job ID |
 | result | `ok`, `partial`, `refused`, `error`, with the AZ code in `code` and the number of calls returned in `calls` |
 | count, until | Only for summarized failures: how many, and the time of the last one. `at` is that of the first one counted |
 | prev | SHA-256 of the previous line, written as `prev_sha256` like in the audit |

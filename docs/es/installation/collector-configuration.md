@@ -2,7 +2,7 @@
 title: Configuración del colector
 section: 4
 status: complete
-source_sha256: 55ebe48c10783edaef1eb28c3d3617744ab4f8b1d14c343784b7f473810d194f
+source_sha256: 8fcfe45c12296f85bdb0114572576145b83f01d8be663b288e6afc3810099e3f
 ---
 
 # Configuración del colector
@@ -67,6 +67,7 @@ El comando termina con 0 cuando el archivo es válido y con 2 en caso contrario,
 |---|---|---|
 | TCP 9060 | `agents.listen` | Agentes y enrolamiento, TLS 1.3 |
 | 127.0.0.1:9062 | `observe.listen` | `/healthz`, `/readyz` y `/metrics`, sin autenticación: manténgalo en una dirección interna |
+| 127.0.0.1:9063 | `api.listen` | API REST, con un token; `api.enabled: false` la cierra. Otra dirección necesita `api.tls` o `api.trusted_proxies` |
 | Ninguno | `hep.listen.udp`, `.tcp`, `.tls` | HEP, cerrado por defecto |
 | Socket Unix | `admin.socket` | `aztarn collector status`, `token` y `agent` |
 

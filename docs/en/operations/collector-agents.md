@@ -64,7 +64,7 @@ aztarn collector status
 aztarn collector status --json
 ```
 
-The view shows whether the collector is ready and which condition is not met, the agents, the active calls with their cap, the write queue, the HEP nodes and the recent events. An event states the measured value and its threshold.
+The view shows whether the collector is ready and which condition is not met, the agents, the active calls with their cap, the write queue, the storage, the API with its certificate and valid tokens, the HEP nodes and the recent events. An event states the measured value and its threshold.
 
 | Condition | Meaning |
 |---|---|

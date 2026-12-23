@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/netip"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -162,5 +163,40 @@ func TestTransactionStatements(t *testing.T) {
 		return nil
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The first batch of a day notes the start times before the file of the day
+// exists. A search in that moment finds nothing: no day was dropped.
+//
+// Requirements: 004/FR-003, 004/FR-033
+func TestSearchWhileADayGetsItsFile(t *testing.T) {
+	t.Parallel()
+	s := openStore(t, testOptions(t))
+	now := time.Now()
+	step := storage.SearchStep{Query: parse(t, "", query.Calls), Scope: access.Everything(), From: now.Add(-time.Hour), To: now.Add(time.Hour), Limit: 10}
+	search := func() int {
+		t.Helper()
+		r, err := s.Search(t.Context(), step)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(r.Rows)
+	}
+	asked := 0
+	s.fault = func(name string, _ int) error {
+		if files, _ := filepath.Glob(filepath.Join(s.o.Dir, "calls-*.db")); name == stepFile && len(files) == 0 {
+			asked++
+			if n := search(); n != 0 {
+				t.Errorf("%d calls before their file", n)
+			}
+		}
+		return nil
+	}
+	if err := s.Write(t.Context(), []writeq.Record{callAt(1, now)}); err != nil {
+		t.Fatal(err)
+	}
+	if n := search(); asked == 0 || n != 1 {
+		t.Errorf("%d searches before the file, %d calls after them", asked, n)
 	}
 }

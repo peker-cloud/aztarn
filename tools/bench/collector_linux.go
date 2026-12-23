@@ -203,13 +203,17 @@ func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(c
 	if c.observe, err = freePort(); err != nil {
 		return nil, err
 	}
+	api, err := freePort()
+	if err != nil {
+		return nil, err
+	}
 	state := filepath.Join(dir, "state")
 	if err := os.Mkdir(state, 0o700); err != nil {
 		return nil, err
 	}
 	path := filepath.Join(dir, "collector.yaml")
-	y := fmt.Sprintf("storage: %s\nagents: {listen: %q, server_names: [collector.example.com]}\nstate: {dir: %q}\nobserve: {listen: %q}\nadmin: {socket: %q}\n",
-		storageYAML, c.agents, state, c.observe, c.sock)
+	y := fmt.Sprintf("storage: %s\nagents: {listen: %q, server_names: [collector.example.com]}\nstate: {dir: %q}\nobserve: {listen: %q}\napi: {listen: %q}\nadmin: {socket: %q}\n",
+		storageYAML, c.agents, state, c.observe, api, c.sock)
 	if err := os.WriteFile(path, []byte(y), 0o600); err != nil {
 		return nil, err
 	}

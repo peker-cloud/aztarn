@@ -51,7 +51,7 @@ type SearchStep struct {
 3. A step that reaches its time limit returns `ErrTimeout`, has no effect on the next one, and leaves the connection usable. Cancelling the context ends the statement in the database.
 4. No statement contains a character that came from a query or a scope.
 5. A scope limits every method; a call outside it is not distinguishable from an unknown one.
-6. A day dropped during a step gives `ErrDayDropped`, never a shorter answer without a sign.
+6. A day dropped during a step gives `ErrDayDropped`, never a shorter answer without a sign. A day whose first records are being written is not a dropped one: it has no matches yet.
 7. Absent values follow [research R-02](../research.md#r-02-absent-values-fr-016).
 8. The credentials used cannot write (the reader role; `query_only` in SQLite).
 

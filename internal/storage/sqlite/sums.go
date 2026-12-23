@@ -36,18 +36,26 @@ func (r *Reader) overDays(ctx context.Context, days []storage.Day, fn func(db *s
 		}); err != nil {
 			return err
 		}
-		if read {
-			continue
+		if !read {
+			if err := r.withoutFile(ctx, &d); err != nil {
+				return err
+			}
 		}
-		// A day without records has no file. The file of a day that is dropped
-		// goes after the day was closed.
-		now, err := collect(ctx, r.files.ops.read, scanDay, "SELECT "+dayColumns+" FROM storage_day WHERE type = ? AND day = ?", string(d.Type), d.Day.String())
-		if err != nil {
-			return err
-		}
-		if len(now) != 1 || now[0].State != storage.DayPrepared && (now[0].State == storage.DayDropped || now[0].Rows == nil || *now[0].Rows > 0) {
-			return fmt.Errorf("%w: %s", storage.ErrDayDropped, d.Day)
-		}
+	}
+	return nil
+}
+
+// withoutFile tells why a listed day has no file: ErrDayDropped when it was
+// dropped, and nil when nothing is stored in it. Its first batch is noted
+// with its start times a moment before the file exists. The file of a day
+// that is dropped goes after the day was closed.
+func (r *Reader) withoutFile(ctx context.Context, d *storage.Day) error {
+	now, err := collect(ctx, r.files.ops.read, scanDay, "SELECT "+dayColumns+" FROM storage_day WHERE type = ? AND day = ?", string(d.Type), d.Day.String())
+	if err != nil {
+		return err
+	}
+	if len(now) != 1 || now[0].State != storage.DayPrepared && (now[0].State == storage.DayDropped || now[0].Rows == nil || *now[0].Rows > 0) {
+		return fmt.Errorf("%w: %s", storage.ErrDayDropped, d.Day)
 	}
 	return nil
 }

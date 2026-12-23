@@ -66,6 +66,7 @@ The command exits with 0 when the file is valid and with 2 otherwise, listing ev
 |---|---|---|
 | TCP 9060 | `agents.listen` | Agents and enrollment, TLS 1.3 |
 | 127.0.0.1:9062 | `observe.listen` | `/healthz`, `/readyz` and `/metrics`, without authentication: keep it on an internal address |
+| 127.0.0.1:9063 | `api.listen` | REST API, with a token; `api.enabled: false` closes it. Another address needs `api.tls` or `api.trusted_proxies` |
 | None | `hep.listen.udp`, `.tcp`, `.tls` | HEP, closed by default |
 | Unix socket | `admin.socket` | `aztarn collector status`, `token` and `agent` |
 

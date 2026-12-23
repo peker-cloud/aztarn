@@ -65,6 +65,9 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 	if rt.maintenance != nil {
 		rt.maintenance.Kick()
 	}
+	if rt.API != nil {
+		rt.API.Reload()
+	}
 	rt.Log.Info("configuration reloaded")
 	return next, nil
 }

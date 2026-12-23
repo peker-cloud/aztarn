@@ -133,6 +133,15 @@ func RenderStatus(loc i18n.Localizer, s *Status) string {
 			line("status.storage_maintenance_"+m.Result, m.At.UTC().Format(time.RFC3339))
 		}
 	}
+	if a := s.API; a != nil {
+		line("status.api", a.Listen, yesNo(loc, a.Encrypted), a.Tokens, a.Connections)
+		if a.CertificateNotAfter != nil {
+			line("status.api_certificate", stamp(*a.CertificateNotAfter))
+		}
+		if a.CertificateError != "" {
+			line("status.api_certificate_error", a.CertificateError)
+		}
+	}
 	if len(s.HEP) > 0 {
 		line("status.hep")
 		for _, h := range s.HEP {

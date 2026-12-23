@@ -11,53 +11,23 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
+	"github.com/peker-cloud/aztarn/internal/collector/statusview"
 )
 
 // StatusVersion is the `v` of the status JSON (contracts/cli.md).
 const StatusVersion = 1
 
-// Status is the status view of `aztarn collector status`. JSON field
-// names are stable and never translated.
-type Status struct {
-	V       int             `json:"v"`
-	Version string          `json:"version"`
-	UptimeS int64           `json:"uptime_s"`
-	Ready   bool            `json:"ready"`
-	Failing []string        `json:"failing,omitempty"`
-	Agents  AgentCounts     `json:"agents"`
-	HEP     []HEPSource     `json:"hep_sources"`
-	Calls   CallCounts      `json:"calls"`
-	WriteQ  WriteQueue      `json:"write_queue"`
-	Storage *StorageStatus  `json:"storage"`
-	Events  []observe.Event `json:"events"`
-}
-
-// AgentCounts counts enrolled agents by state.
-type AgentCounts struct {
-	Connected int `json:"connected"`
-	Enrolled  int `json:"enrolled"`
-	Revoked   int `json:"revoked"`
-}
-
-// HEPSource is one HEP node in the status view.
-type HEPSource struct {
-	Name  string           `json:"name"`
-	Auth  nodes.Auth       `json:"auth"`
-	State nodes.Connection `json:"state"`
-}
-
-// CallCounts are the active calls and their cap.
-type CallCounts struct {
-	Active int `json:"active"`
-	Cap    int `json:"cap"`
-}
-
-// WriteQueue is the queue in front of storage.
-type WriteQueue struct {
-	Bytes     int64 `json:"bytes"`
-	MaxBytes  int64 `json:"max_bytes"`
-	SinkReady bool  `json:"sink_ready"`
-}
+// The parts of the status view.
+type (
+	Status          = statusview.Status
+	AgentCounts     = statusview.AgentCounts
+	HEPSource       = statusview.HEPSource
+	CallCounts      = statusview.CallCounts
+	WriteQueue      = statusview.WriteQueue
+	APIStatus       = statusview.APIStatus
+	StorageStatus   = statusview.StorageStatus
+	MaintenanceDone = statusview.MaintenanceDone
+)
 
 // StatusEvents is the number of recent events in the status view.
 const StatusEvents = 20
@@ -94,6 +64,10 @@ func (rt *Runtime) StatusView() Status {
 		MaxBytes: int64(cfg.WriteQ.MaxBytes), SinkReady: !slices.Contains(s.Failing, observe.ReadySink),
 	}
 	s.Storage = rt.storageStatus(s.WriteQ.SinkReady)
+	if rt.API != nil {
+		s.API = rt.API.Status()
+		s.API.Tokens = len(rt.APITokens.List(false))
+	}
 	for _, r := range rt.NodeStore.List() {
 		if r.Revoked != nil {
 			s.Agents.Revoked++
@@ -114,6 +88,14 @@ func (rt *Runtime) StatusView() Status {
 	}
 	return s
 }
+
+// StorageView is the storage part of the status view.
+func (rt *Runtime) StorageView() *StorageStatus {
+	return rt.storageStatus(!slices.Contains(rt.failing(), observe.ReadySink))
+}
+
+// RecentEvents returns the last n events.
+func (rt *Runtime) RecentEvents(n int) []observe.Event { return rt.Events.Recent(n) }
 
 // DiagView builds the diagnostic bundle of `status --diag`.
 func (rt *Runtime) DiagView() observe.Diag {
