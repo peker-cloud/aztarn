@@ -1,0 +1,43 @@
+# Contract: Storage Reading for Search
+
+It extends the `Reader` of [003](../../003-storage-retention-archive/contracts/storage-interface.md). Both backends run the same contract tests. Names of the final code may differ; the rules may not.
+
+```go
+type Reader interface {
+	// … of 003 …
+
+	// Search runs one step: the calls of [From, To) that match, newest
+	// first. More tells that the limit was reached inside the step.
+	Search(ctx context.Context, q SearchStep) (*SearchResult, error)
+	// SumAggregates adds counts by time step and dimension.
+	SumAggregates(ctx context.Context, q SumStep) ([]Sum, error)
+	// Transactions is Search over the traffic outside calls.
+	Transactions(ctx context.Context, q SearchStep) (*TransactionResult, error)
+	ReadTransaction(ctx context.Context, uuid writeq.UUID, s access.Scope) (*StoredTransaction, error)
+	// Details streams the blocks of calls of one day, with their late
+	// additions, over the connection reserved for deep searches.
+	Details(ctx context.Context, day Date, calls []writeq.UUID, fn func(*Block) error) error
+}
+
+type SearchStep struct {
+	Query  *query.Query
+	Scope  access.Scope // required; the zero value allows nothing
+	From   time.Time
+	To     time.Time
+	Before *Cursor      // newest first: strictly before it
+	Limit  int
+}
+```
+
+## Rules every backend passes
+
+1. The same data and query give the same calls in the same order in both backends, equal to the reference of the tests.
+2. A call is found by its start time, whatever day it is stored under.
+3. A step that reaches its time limit returns `ErrTimeout`, has no effect on the next one, and leaves the connection usable. Cancelling the context ends the statement in the database.
+4. No statement contains a character that came from a query or a scope.
+5. A scope limits every method; a call outside it is not distinguishable from an unknown one.
+6. A day dropped during a step gives `ErrDayDropped`, never a shorter answer without a sign.
+7. Absent values follow [research R-02](../research.md#r-02-absent-values-fr-016).
+8. The credentials used cannot write (the reader role; `query_only` in SQLite).
+
+`ReadCall` of 003 also takes a `Scope` for the API. `aztarn storage call` runs as root and passes the one that allows everything.

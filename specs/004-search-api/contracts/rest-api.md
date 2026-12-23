@@ -1,0 +1,122 @@
+# Contract: REST API v1
+
+Base `/api/v1`. The OpenAPI document generated from the code is authoritative once it exists; this contract is what it is checked against in review. English only.
+
+## Rules
+
+- **Identity**: `Authorization: Bearer aztapi_…`. Tokens in the address are not accepted.
+- **Times**: RFC 3339 in UTC in every answer. In requests: RFC 3339 with offset; a local time with `tz` (IANA name); or without either, UTC. A local time that happens twice means the first one; one that does not exist is refused.
+- **Range**: `from` and `to`, or `last` (`15m`, `24h`, `7d`). Default: `search.default_range`.
+- **Pages**: `limit` and `cursor`; the answer has `next` when there is more. A cursor belongs to its query, range and token.
+- **Absent values** are `null`, never 0 or an empty text.
+- **Unknown parameters** and JSON fields are refused, so that a misspelled filter never widens a result.
+- **Compression** with gzip when the client asks for it.
+- **Later versions** may add fields, endpoints and enum values. Clients must ignore what they do not know.
+
+## Errors
+
+```json
+{"error": {"code": "AZ-1300", "message": "the query is not valid at 12: …", "request_id": "01J…", "details": {"position": 12, "length": 4}}}
+```
+
+| Status | Used for |
+|---|---|
+| 400 | Request, query, range or cursor not valid |
+| 401 | No token, or not valid, expired or revoked (AZ-1320, the same answer for all four) |
+| 403 | Permission missing (AZ-1321, names it), or not available to a token limited to nodes (AZ-1322) |
+| 404 | Unknown, or outside the scope of the token (AZ-1323) |
+| 409 | Changed meanwhile (AZ-1333), or not possible in this state |
+| 413, 431 | Request too large |
+| 429 | Rate or concurrency limit (AZ-1324), with `Retry-After` |
+| 503 | Storage not available (AZ-1325), access record not writable (AZ-1341), busy; with `Retry-After` |
+
+An error of the server is 500 with AZ-1326 and the request ID; the cause is only in the log.
+
+## Endpoints
+
+*Nodes*: whether a token limited to nodes may use it. *Record*: it leaves an access or audit record.
+
+| Method and path | Permission | Nodes | Record |
+|---|---|---|---|
+| `GET /version` | none | – | – |
+| `GET /openapi.json` | none | – | – |
+| `GET /fields` | `calls.view` | yes | – |
+| `GET /calls` | `calls.view` | yes | access, first page |
+| `GET /calls/{uuid}` | `calls.view` | yes | access, when raw SIP is included |
+| `GET /live/calls` | `calls.view` | yes | – |
+| `GET /live/events` | `calls.view` | yes | access, start and end |
+| `GET /aggregates/calls` | `calls.view` | yes | – |
+| `GET /aggregates/outside-calls` | `calls.view` | yes | – |
+| `GET /transactions` | `calls.view` | yes | access, first page |
+| `GET /transactions/{uuid}` | `calls.view` | yes | access, when raw SIP is included |
+| `POST /deep-searches` | `deep_search` | yes | access |
+| `GET /deep-searches`, `GET /deep-searches/{id}` | `deep_search` | yes | – |
+| `GET /deep-searches/{id}/matches` | `deep_search` | yes | – |
+| `POST /deep-searches/{id}/cancel` | `deep_search` | yes | access |
+| `GET`, `POST /saved-searches` | `calls.view` | yes | – |
+| `GET`, `PUT`, `DELETE /saved-searches/{id}` | `calls.view` | yes | – |
+| `GET /nodes` | `calls.view` | yes, its nodes | – |
+| `POST /enrollment-tokens` | `nodes.manage` | no | audit |
+| `POST /nodes/{id}/revoke` | `nodes.manage` | no | audit |
+| `GET /collector/status` | `settings.manage` | no | – |
+| `GET /collector/events` | `settings.manage` | no | – |
+| `GET /collector/storage` | `settings.manage` | no | – |
+
+## Search: `GET /calls`
+
+Parameters: `q`, range, `tz`, `limit`, `cursor`, `saved` (ID of a saved search, instead of `q` and range).
+
+```json
+{
+  "calls": [{"call_uuid": "…", "call_id": "…", "first_at": "2026-12-22T15:41:07.120Z", "answered_at": null, "ended_at": "…",
+             "caller": "1144440000", "callee": "1144448888", "final_status": 486, "duration_ms": null, "srd_ms": 912,
+             "released_by": "callee", "src": "192.0.2.10:5060", "dst": "198.51.100.7:5060", "node_ids": ["sbc-1"],
+             "detail": "stored", "rehydrated": false}],
+  "range": {"from": "2026-12-22T15:30:00Z", "to": "2026-12-22T16:00:00Z", "default": false},
+  "partial": false, "complete_from": "2026-12-22T15:30:00Z", "not_measured": [], "next": null, "took_ms": 14
+}
+```
+
+- Every column of the row is included; the OpenAPI document lists them. `detail` is `stored` or `expired`.
+- When `partial` is true, `reason` is `timeout` or `day_dropped`, and `next` continues at `complete_from`. A partial page can be empty.
+- `oldest_stored` appears when the range starts before it.
+- There is no total number of matches: counting them would read them all.
+
+## Call: `GET /calls/{uuid}`
+
+- `state`: `live`, `closing` (waiting to be stored), `stored`.
+- `call`: the row. `detail_state`: `found`, `detail_expired`, `detail_unreadable`, `detail_too_large`.
+- `messages`: in causal order, with `seq`, `method` or `status`, `retransmission`, `late`, and `observations`: node, captured and corrected time, `src`, `dst`, transport, `raw`, `raw_encoding` (`utf8` or `base64`).
+- `flows`, `rtcp`, `corrections` (node, offset, source, confidence), `overflow`, `order_conflict`, `archived`, `rehydrated`.
+- Without `calls.view_raw`, or with `raw=false`: no `raw`, and `raw_withheld` is `permission` or `request`. URIs and numbers of the row are part of "view calls".
+
+## Counts: `GET /aggregates/…`
+
+Range, `step` (`1m`, `5m`, `15m`, `1h`, `1d`; default: the shortest with at most 1,500 steps), `by` (`node`, `source`, and `outcome` or `method`; up to two), and filters `node`, `source`, `outcome`, `method`. Days start in `tz`. The answer has `points` (time, group, count), `partial` with `complete_from`, and `other` when groups were added together. Steps without calls are absent from `points`; `complete_from` tells zero from unknown. A call is counted once, under the node that observed it first (`counted_by: first_node`), so a node can have fewer calls here than a search by that node finds.
+
+## Live: `GET /live/calls` and `GET /live/events`
+
+`q` with live fields; `/live/calls` returns at most 1,000 rows and `more`. `/live/events` is `text/event-stream`:
+
+| Event | Data |
+|---|---|
+| `gap` | `lost` (a number, or `null` after a reconnection): ask again or rely on the calls that follow |
+| `call` | A row that matches: at the start, one for each current call; later, each new or changed one. `change` names what changed, with new messages (`method` or `status`, no raw SIP) or counters |
+| `ready` | The current calls have been sent |
+| `call_closed` | Final row and the reason |
+| `call_left` | The call goes on but no longer matches |
+| `end` | `expired`, `revoked`, `max_duration` or `shutdown` |
+
+At most one `call` event per call and second. A comment line every 15 s keeps the connection open.
+
+## Deep searches
+
+`POST` body: `query`, range, `text`, `regex`, `case_sensitive`, `header`, `method`, `code`. At least `text`, `header` or a `header:` condition is needed. Answer 202 with the job and `slow: true` when no quick test is possible (R-13). A job shows its state, reason, position in the queue, progress, matches and calls not looked into.
+
+Matches are read with a cursor, also while the job runs. `calls.view_raw` is needed for the text around a match; without it only the call and the message are named. A call that the reader may no longer see is left out.
+
+`GET /deep-searches` lists the jobs of the token, or all with `settings.manage`.
+
+## Source code
+
+`GET /version`: `{"version": "…", "commit": "…", "license": "AGPL-3.0-or-later", "source_url": "…"}`.

@@ -1,0 +1,139 @@
+# Data Model: Search and API
+
+Nothing is added to the call database. What this feature keeps lives in the state directory of the collector (mode 0700, files 0600, atomic replacement), except where a table says *memory*.
+
+## Query *(memory)*
+
+| Field | Type | Rules |
+|---|---|---|
+| text | string | At most 2,000 bytes, valid UTF-8 |
+| root | node | `and`, `or`, `not` or condition; at most 10 levels and 50 conditions |
+| condition | field, operator, value, position | Operator allowed by the field; position is the byte offset and length in the text |
+| range | from, to | Absolute, from < to, microseconds |
+| limit | integer | 1 to 500, default 50 |
+
+An empty query matches every call of the range.
+
+## Field (catalog, constant)
+
+`name`, `aliases`, `type` (`number`, `text`, `address`, `integer`, `decimal`, `duration`, `enum`), `operators`, `values` (closed sets), `where` (`calls`, `live`, `transactions`, `deep_search`), `indexed`, `measured`, `unit`, `description`. The full list is in [contracts/query-language.md](./contracts/query-language.md#fields). `measured` is false for `trunk`, `tenant`, `mos`, `finding`, `severity` and `group` until 006, 007 and 008.
+
+## Search page *(memory)*
+
+| Field | Rules |
+|---|---|
+| calls | Newest first by (start, UUID) |
+| range | The absolute range that was asked for |
+| partial | True when the timeout or a day dropped meanwhile ended the search |
+| complete_from | Every match from here to the end of the range has been returned, on this page or on earlier ones |
+| oldest_stored | Present when the range starts before the oldest stored day |
+| next | Cursor; absent when nothing is left |
+| took_ms | Elapsed time |
+
+## API token (`api-tokens.json`)
+
+| Field | Type | Rules |
+|---|---|---|
+| id | 8 random bytes | Unique, public |
+| secret_sha256 | 32 bytes | The secret itself is never stored |
+| name | string | 1 to 64 printable characters; unique among valid tokens |
+| permissions | set | At least one of `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`; default `calls.view` |
+| nodes | list of node names | Empty: every node. At most 100. A name that is not enrolled yet is accepted with a warning |
+| created_at, created_by | time, UID and user | |
+| expires_at | time | 1 hour to 1 year, default 90 days |
+| revoked | time, by | Absent while not revoked |
+
+`calls.view_raw` and `deep_search` include nothing by themselves: both need `calls.view`, and creating a token without it is refused.
+
+- **State**: `valid` → `expired` (time) or `revoked` (command). Neither goes back.
+- **Bound**: 200 valid tokens. Expired and revoked ones are kept 90 days, then removed; at most 1,000 records.
+- **Last use** (`api-token-use.json`): id and time, written every 5 minutes.
+
+## Identity and scope *(memory)*
+
+`Identity`: kind (`token`; 008 adds `user`), id, name, permissions. `Scope`: every node, or a list of nodes. Every read function takes a `Scope`; its zero value allows nothing.
+
+## Deep search job (`deep/<id>/job.json`, `deep/<id>/matches.jsonl`)
+
+| Field | Rules |
+|---|---|
+| id | UUID |
+| owner | Token id and name |
+| nodes | Node limit of the owner when the job was created; narrowed further by the token's at each read |
+| query, range | As in a search; at most 7 days by default |
+| text, regex, case_sensitive | Text up to 500 bytes; an expression that does not compile is refused with its position |
+| header, method, code | Optional limits to a message |
+| state | See below |
+| reason | For `paused`, `stopped`, `failed` |
+| progress | Calls to look at when known, calls looked at, `complete_from`, bytes read |
+| matches | Count |
+| skipped | Calls not looked into, by reason: `detail_expired`, `detail_too_large`, `detail_unreadable`, `day_dropped` |
+| created_at, started_at, ended_at, expires_at | Expiry counts from the end |
+
+A **match**: call UUID, start time, message (hop, node, method or status, capture time), offset and up to 256 bytes around the match. Late additions are searched too and are marked `late`.
+
+```text
+queued ──► running ◄──► paused
+  │           │            │
+  │           ├──► finished
+  │           ├──► stopped      (time or result limit; the reason names it)
+  │           ├──► failed       (storage, disk)
+  ├───────────┴──► cancelled    (by the owner, a manager, or the end of the token)
+  └───────────────► interrupted (collector restarted)
+```
+
+The last five are final. Matches already found stay readable until the job expires, except by a token that no longer exists.
+
+## Saved search (`saved-searches.json`)
+
+| Field | Rules |
+|---|---|
+| id | UUID |
+| name | 1 to 100 characters, unique per owner |
+| query | Kept as written, also when a later version cannot read it (`error` is then shown) |
+| range | Relative (`last`: a duration) or fixed (`from`, `to`) |
+| owner | Token id; name for display |
+| shared | Private, or with every token that can view calls |
+| created_at, updated_at, version | A change must name the version it read, or it is refused (AZ-1333) |
+
+At most 100 per owner and 2,000 in total. When the token of an owner is removed, its shared searches stay and can be deleted by `settings.manage`; private ones are deleted.
+
+## Access record (`access/access-YYYY-MM-DD-NNNN.jsonl`)
+
+| Field | Rules |
+|---|---|
+| at, id | UTC time and request ID |
+| who | Token id and name; absent for a failed authentication |
+| from | Client address |
+| action | `search`, `deep_search.create`, `deep_search.cancel`, `call.read_raw`, `live.subscribe`, `live.end`, `transactions.search`, `access.denied` |
+| object | Query and absolute range, call UUID or job ID |
+| result | `ok`, `partial`, `refused`, `error`, with the AZ code and the number of calls returned |
+| count, until | Only for summarized failures |
+| prev | SHA-256 of the previous line |
+
+A presented token that is not valid is never written, not even in part.
+
+## Certificate *(memory)*
+
+Certificate, key and their modification times; not after. Events: AZ-1311 (new files do not load), AZ-1312 (14 days or less, or expired).
+
+## Bounds
+
+| Bound | Default | Key | When reached |
+|---|---|---|---|
+| Query length, levels, conditions | 2,000 bytes, 10, 50 | fixed | Refused with position |
+| Range of a search | 7 days | `search.max_range` | Refused, except exact number or Call-ID |
+| Search time | 10 s | `search.timeout` | Partial |
+| Calls per page | 500 | fixed | Refused |
+| Searches at a time, per token | 3, 2 | `search.max_concurrent`, `search.max_per_identity` | Wait 2 s, then refused |
+| Time steps, groups of counts | 1,500, 100 | fixed | Refused; added into `other` |
+| Copies of live calls | 1 per shard, 4 waiting | fixed | Refused, try again |
+| Deep search | see [configuration](./contracts/configuration.md) | `deep_search.*` | Queued, refused or stopped |
+| Kept jobs | 100, 256 MiB | fixed | Oldest ended one deleted |
+| Tokens | 200 valid | `api.max_tokens` | Refused |
+| Connections, streams | 512, 64 (4 per token) | `api.max_connections`, `api.max_streams` | Refused |
+| Request header, body | 16 KiB, 64 KiB | fixed | Refused |
+| Request time, stream time | 30 s, 1 h | fixed, `api.stream_max` | Closed; `end` event |
+| Rate per token, per address | 20/s (burst 60), 100/s | `api.rate.*` | Refused with the time to wait |
+| Addresses remembered by the limits | 10,000 | fixed | Oldest forgotten |
+| Access record | 90 days, 256 MiB | `access_log.*` | Oldest file deleted, event AZ-1340 |

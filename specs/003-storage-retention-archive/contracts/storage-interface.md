@@ -36,6 +36,8 @@ type StoredCall struct {
 }
 ```
 
+Since 004, `Reader` also has the reads of [storage-reading.md](../../004-search-api/contracts/storage-reading.md) for search, counts, transactions and deep search.
+
 `Maintainer` is internal to `internal/storage` and the `aztarn storage` commands.
 
 ## Rules every backend passes (contract tests)

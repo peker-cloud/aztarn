@@ -4,6 +4,8 @@ The internal interface between the collector and the web layer (005). 005 serves
 
 ## Subscription
 
+> **Changed by 004** ([R-15](../../004-search-api/research.md#r-15-live-calls-fr-015-sc-009)): `Filter` becomes a compiled query of the search language, `Scope` comes from the access decision of 004 (extended by 008), and an event carries the row before the change, so that a call that stops matching can be reported. The code below is the version of 002.
+
 ```go
 // Package live
 type Filter struct {

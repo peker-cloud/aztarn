@@ -1,0 +1,178 @@
+# Research: Search and API
+
+Decisions for [spec.md](./spec.md). Each has the decision, the reason and what was rejected. Numbers marked *measured* come from the development machine on 2026-12-23 (R-22 says how); numbers marked *estimate* do not.
+
+## R-01. One parsed query, three uses (FR-001, FR-002, FR-018)
+
+- **Decision**: Package `internal/query` turns the text into a tree. The same tree is compiled to SQL for PostgreSQL, compiled to SQL for SQLite, and evaluated in memory on a live call. A hand-written recursive-descent parser records the position of every token.
+- **SQL**: A compiler per dialect writes only constants of the catalog (column names, operators) and numbered parameters. It has no function that accepts text for the statement, and a test compares every generated statement with an allow-list of tokens.
+- **Rationale**: One tree is the only way in which live and stored calls can share a language (User Story 5) without two sets of rules.
+- **Rejected**: A parser generator (a build dependency for a grammar of 20 rules); evaluating everything in Go (reads all rows).
+
+## R-02. Absent values (FR-016)
+
+- **Decision**: Three-valued logic, as SQL has: a comparison with an absent value is *unknown*, its negation too, and only *true* matches. `field:none` is the one test that is never unknown. The evaluator implements the same table explicitly.
+- **Lists** (`ua`, `codec`): an absent list is unknown. `EXISTS` over an absent list gives *false* in both databases, so its negation would match; the compiler therefore guards every list test with the absence of the column.
+- **Consequence**: `-(ua:x code:486)` can match a call without User-Agent when its code is not 486, because the second condition decides alone. The reference page explains it.
+
+## R-03. Text comparison (FR-001, FR-018)
+
+- **Decision**: Text fields ignore case for the letters A to Z only. PostgreSQL uses `lower(column COLLATE "C")`, SQLite `lower()`, Go an ASCII fold. "Contains" uses `position` and `instr`, not `LIKE`, so `%` and `_` need no escaping.
+- **Rationale**: Case rules for other letters depend on the locale of the database and on its version, and the two modes would differ. SIP tokens are ASCII.
+
+## R-04. Numbers (FR-001)
+
+- **Decision**: A value of `from`, `to` or `number` made of digits, separators, a leading `+` and wildcards is compared with the stored digits. Exact values and prefixes use the digits column, suffixes the reversed one; both as a range of text (`>= '8888'` and `< '8889'`), which works with parameters whatever plan the database keeps. A wildcard at both ends tests every row of the range. Any other value is compared with the user part as text.
+- **Measured**: the same prefix as a `LIKE` parameter took 264 ms under a generic plan, because the index cannot be used; as a range, 2 ms.
+- **006**: its normalization rules change what is stored and how a value is prepared, not the language.
+
+## R-05. How a search runs: steps from newest to oldest (FR-003, FR-005, FR-019)
+
+- **Decision**: The range is cut into time steps, newest first. Each step is one short read-only statement over the days whose stored start times touch it, with the time that is left as its limit. A step counts only when it ended.
+  - A query with an indexed condition uses steps of one day.
+  - Any other query starts with one hour, and the next step is made longer or shorter to take about 250 ms, between one minute and one day.
+- **Why**: A single statement that is stopped says nothing about what it covered. With steps, a partial answer states exactly the range completely searched, and the cursor continues from there. A requester who leaves frees the database within one step.
+- **Measured** (one day of 2.4 million calls):
+
+  | Search | Time |
+  |---|---|
+  | Number ending in 4 digits | 3 ms |
+  | The same on either side | 3 ms |
+  | Source address (1,715 calls) | 9 ms |
+  | Response code 503, first page | 2 ms |
+  | Node, first page | under 1 ms |
+  | Node that never matches, whole day | 3.1 s |
+  | Duration that never matches, whole day | 1.0 s |
+  | User-Agent that never matches, whole day | 11 s with `unnest`, 2.6 s testing the list as text first |
+  | The same User-Agent, one hour | 183 ms |
+
+- **What it changes**: "Contains" on a list first tests the whole list as text and only then its elements. Seven days of a broad search without matches would take about 18 s, so it ends as partial at 10 s and can continue. That is the behavior FR-003 asks for.
+- **Rejected**: A server-side cursor kept open between pages (holds a connection and a snapshot per reader); counting all matches (a total is never given; the answer says whether there are more).
+
+## R-06. No new index at first (Principle V)
+
+- **Decision**: 004 adds no index. The indexes of 003 cover numbers, Call-ID, addresses, code, trunk and tenant. Node, User-Agent, codec, port, duration and the others are filters over time steps, and the catalog says so (`indexed: false`).
+- **Rationale**: One day has 1.1 GB of rows and 814 MB of indexes *(measured)*. Each further index costs writing on every call, and a filter that matches often already answers in milliseconds.
+- **Revisit** when a measured installation searches rare values of one of these fields often.
+
+## R-07. SQLite chooses the wrong index, so the program chooses (FR-018)
+
+- **Measured** (one file of a million calls): for a number suffix SQLite walks the start times and takes 904 ms; with the number index, 37 ms. For a frequent response code it does the opposite and takes 2.2 s.
+- **Decision**: In SQLite, before a step with indexed conditions, a probe counts at most 2,000 entries of each index that could lead. The smallest under that limit leads the search (`INDEXED BY`); otherwise the start times do. PostgreSQL chose well in every case and is left alone.
+- **Rejected**: `ANALYZE` on each file (statistics would not know today's file, and the choice would change with them).
+
+## R-08. Cursor (FR-014)
+
+- **Decision**: An opaque text with a format version, the absolute range, the position (start time and call UUID, or the end of the last complete step) and a fingerprint of the query, the range, the endpoint and the token. Another query, range or token gets AZ-1306.
+- **No signature**: a changed position only shows calls of the same query, and permissions and nodes are applied again on every page.
+- **Relative ranges** become absolute on the first page and stay so, so pages do not move while calls arrive.
+
+## R-09. Bounds on simultaneous searches (FR-019, SC-006)
+
+- **Decision**: 3 searches at a time and 2 per token. A search waits at most 2 s for its turn and is then refused with the time to wait. The limit must be below `storage.postgres.reader_connections` (4), which leaves one connection to open calls; the configuration is refused otherwise.
+- The search timeout (10 s) replaces `storage.read_timeout` for searches only.
+
+## R-10. Opening a call, wherever it is (FR-020)
+
+- **Decision**: The call is looked for in the live index, then in the write queue, then in storage, which is the way it moves, so it is never missed between two of them. The live index gives it up only after the queue has it.
+  - Live: the shard that owns the call copies it between two messages. One copy at a time per shard, 4 waiting.
+  - Queue: the record already holds the encoded detail.
+- **Rejected**: Retrying storage for a while on every unknown call (slow answers for every wrong address, and a difference in time that reveals something).
+
+## R-11. Counts per minute (FR-005, FR-021)
+
+- **Decision**: A new read, `SumAggregates`, groups in the database by time step and by the stored dimensions. It goes from newest to oldest by day like a search and can be partial. At most 1,500 time steps and 100 groups; the calls of further groups are added into one marked `other`. Too many steps is refused with the shortest step that fits.
+- **One call, one node**: 002 counts a call once, under the node that observed it first. A filter by node, and a token limited to nodes, therefore count fewer calls than a search with the same nodes finds. The answer says `counted_by: first_node`, and the guide explains it. Counting per observing node would add the same call several times to every total.
+- **Rejected**: Adding pages of rows in Go (a month has millions of rows).
+
+## R-12. Deep search: one worker with a time budget (FR-007, FR-023, SC-003)
+
+- **Decision**: One goroutine serves all jobs in turns, a batch of up to 200 calls each. After each batch it rests, so that its busy time stays under the configured share. **All** the time of a batch counts as busy, including the wait for the database, because the database works on the same server during it. A share above one core adds workers.
+- **Rationale**: Processor time per goroutine cannot be read in Go, and the use by the database is invisible to the collector. Counting elapsed time never exceeds the share; it can only stay below it.
+- **Reading**: over its own database connection, without parallel query workers, so it never takes the turn of a search and one batch keeps at most one processor busy. A read rate limit (32 MiB/s) stands in for I/O priority, which neither database lets a reader lower.
+- **Pause**: when the write queue is above 10 % or anything was dropped in the last 30 s; it goes on after 10 s below half of that.
+- **Speed**, *measured* for a call of 28 observations (12 KB of SIP): 30 µs to decompress, 66 µs with decoding. *Estimate* with the database: 0.2 ms per call, so 2.4 million calls take about 16 minutes at half a core.
+
+## R-13. Matching (FR-006, FR-022)
+
+- **Decision**: Go's `regexp`, whose time is linear, and a folded search for plain text.
+- **Measured** over 6 KB: a regular expression that ignores case takes 352 µs, a plain folded search 2 µs. Whole days with the first would not end within 30 minutes.
+- **Therefore** a block is first tested, decompressed but not decoded, for a literal that every match must contain. For an expression it is taken from its syntax tree. A block without it is done. Expressions without such a literal are accepted and slow; the job says so when it is created.
+- **Exactness**: Go also folds two letters outside ASCII onto `k` and `s`. A block that contains either skips the quick test.
+- **Headers** are matched on parsed messages: repeated, compact and folded forms count. There the quick test uses the name of the header, and only for headers without a compact form.
+- All conditions of a job (text, header, method, code) must hold in the same message.
+
+## R-14. Jobs survive a restart, but do not go on (FR-008, FR-024, User Story 4)
+
+- **Decision**: One directory per job in the state directory: a small state file and an append-only file of matches. At start, a job that was running or queued becomes `interrupted`. Files are deleted when the job expires. At most 100 jobs and 256 MiB are kept; the oldest finished one goes first.
+- They are temporary, so backups leave them out (FR-033).
+- A match keeps the call, the message and up to 256 bytes around it. Reading matches applies the permissions of the reader at that moment.
+- "Permission to manage jobs" is `manage settings`, because 008 has no separate name for it.
+
+## R-15. Live calls (FR-015, SC-009)
+
+- **Decision**: The `Filter` of 002 is replaced by a compiled query over the index row, and `Scope` is supplied by the access decision. The live fields are those the row has.
+- **A call that stops matching** (it changes state, for example) must leave the subscriber's list. Each event carries the row before and after; if only the first matched, the subscriber gets `call_left`. This needs no memory per subscriber.
+- **Reconnection**: a new stream always starts with the current calls. If the client names the last event it saw, a `gap` event comes first.
+- Heartbeat every 15 s, 10 s to write an event, at most one hour per stream, then `end` and the client connects again.
+
+## R-16. HTTP API (FR-010, FR-013, FR-028)
+
+- **Decision**: `net/http` with its own listener, `127.0.0.1:9063` by default, apart from health and metrics. JSON is written as a stream.
+- One table declares each endpoint: method, path, permission, whether a token with nodes may use it, rate class, limits, request and answer types, and whether it leaves an access record. Router, access check, metrics, OpenAPI document and authorization tests are derived from it. Nothing else can register a path.
+- **Answers**: `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'`, no CORS headers.
+- **Raw SIP** is a JSON string when it is valid UTF-8, and base64 otherwise; a field says which.
+
+## R-17. OpenAPI (FR-011, SC-004)
+
+- **Decision**: Generated from the endpoint table and the Go types, committed as `internal/api/openapi.json`, embedded and served. `make check` fails when it differs. Version 3.0.3, which client generators support best. The reference page is generated from it (`docgen:api`, already foreseen in `docs/map.yaml`).
+- Integration tests check every real answer against its schema with a small checker of our own.
+- **Compatibility** (FR-029): a test compares the document with the one of the last release and refuses removed or changed fields.
+- **Rejected**: A handwritten document with a test (the test would need the same table); a framework (dependencies for what 200 lines do).
+
+## R-18. Tokens (FR-034 to FR-037)
+
+- **Decision**: `aztapi_<id>_<secret>`: 8 bytes of public ID and 32 random bytes. The SHA-256 of the secret is stored, which is enough for a random secret of that size, and compared in constant time. `aztarn collector api-token create | list | revoke` works through the admin socket, for root, with the audit written before the action as for enrollment tokens.
+- **Revocation** is immediate, because the running collector applies it and holds the list in memory. Streams and jobs of the token end through the same call; a sweep every second covers expiry.
+- **Last use** is kept in memory and written every 5 minutes to a file of its own, so that reading never rewrites the file with the hashes. After a crash it can be 5 minutes old.
+- **After a restore**, tokens that were revoked since the backup are valid again. `aztarn restore` names how many API tokens came back and how to revoke them; the page on backups repeats it.
+
+## R-19. One access decision (FR-026, FR-035)
+
+- **Decision**: `internal/access` answers one question: may this identity do this, and with which data. The answer carries a `Scope`, and the reading functions require one, so code that forgets it does not compile. 008 adds other identities and scopes there.
+- A scope of nodes becomes one more condition of every statement (`nodes` has one of them), a check on opened calls and a filter in the live hub.
+- A call outside the scope gives the same 404 as an unknown one, after the same reads.
+- Status, events, storage, enrollment and revocation of nodes describe the whole installation, so a token limited to nodes cannot use them.
+
+## R-20. Network exposure and rate limits (FR-012, FR-027)
+
+- **Decision**: A listener that is not on the local host needs `api.tls.cert_file` and `key_file`, or `api.trusted_proxies`. With only proxies declared, connections from any other address are closed, and the proxy must state that its client used HTTPS.
+- The certificate is looked at every minute and on `SIGHUP`. A pair that does not load leaves the previous one in use and raises AZ-1311. TLS 1.2 or newer.
+- The client address is the last one in `X-Forwarded-For` that is not a declared proxy.
+- **Rates**: 20 requests per second and token with bursts of 60, and 100 per address. Failed authentications: 10 per minute and address. A token is checked before the limit of failures applies, which costs one hash, so failures from a shared address do not lock out valid tokens.
+
+## R-21. Access record (FR-030)
+
+- **Decision**: Files of JSON lines beside the audit, chained like it, one per UTC day and per 16 MiB, 90 days and 256 MiB. Whole files are deleted; the event names the period lost.
+- The record is written before the answer. It is forced to disk once per second and not per record: a synchronous write per search costs more than the search. A power failure can lose the last second; a crash of the collector loses nothing. Administrative actions keep their immediate write.
+- **Access failures**: the first of an address in a minute is recorded, the others are counted and written as one record when the minute ends. At most 10,000 addresses at a time, the rest under one entry.
+- **Rejected**: The audit files (they refuse when full, and many searches would block revoking a node); the call database (its reader cannot write, FR-033).
+
+## R-22. Tests, benchmarks and what this machine can prove
+
+- **Decision**:
+  - *Correctness* (SC-007): the expected results are computed by a separate, plain reference in the tests, not by the evaluator, so that a shared mistake shows. Random queries also compare evaluator, PostgreSQL and SQLite with each other.
+  - *Security* (SC-005, SC-010): fuzzing of parser, cursor and time range; a corpus of SQL injection; the authorization matrix generated from the endpoint table.
+  - *Benchmarks*: `search` (SC-001, SC-002, SC-006), `deep-search` (SC-003), `api-open` (SC-008) and `live-api` (SC-009), with budgets.
+- **Data**: `search` loads one full day of 2.4 million rows without detail (2 GB, about a minute). Thirty such days need more disk than this machine has free with detail. A search of one day reads the partitions of that day, so the number of days matters only for exact numbers over every day. The 30 days stay open until the reference hardware runs them, as in 003.
+- **How the numbers above were taken**: PostgreSQL 17 in a container with 2 processors, 2.5 GB of memory and 512 MB of shared buffers, warm cache, one search at a time, no ingest at the same time. SQLite 3.38 through Python, not the driver of the product. They show the order of magnitude and guide the design; they do not close SC-001 or SC-002.
+
+## R-23. Dependencies and size (Principles VII and XII)
+
+- **Decision**: No new module. HTTP, TLS, JSON and regular expressions come from the standard library. `time/tzdata` is embedded (about 450 KB), because hosts and containers may lack the time zone files that ranges need.
+- The agent must not import the new packages; a test checks its import graph. The growth of the binary is recorded in the plan when it is done (it adds to the open point of 001 T110).
+
+## R-24. Traffic outside calls and `method` (FR-001, FR-010)
+
+- **Decision**: A stored call has no method of its own: its messages do. The catalog therefore says **where** each field works: stored calls, live calls, transactions outside calls, deep search. `method:` works for transactions, and in a deep search limits the message. In a normal search it is refused with that explanation, as `header:` is.
+- Transactions are listed with the same language and steps, over their own columns.
