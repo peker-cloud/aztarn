@@ -13,6 +13,7 @@
 *.pcapng binary
 *.zst binary
 *.parquet binary
+*.zdict binary
 *.woff2 binary
 
 .specify/** linguist-vendored

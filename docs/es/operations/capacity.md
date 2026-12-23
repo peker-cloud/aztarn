@@ -1,12 +1,90 @@
 ---
 title: Planificación de capacidad y dimensionamiento
 section: 8
-status: stub
-source_sha256: 82929c3f8e7184a70bc377050040e596d8a1fdb424f3d3695a5f7cd95e8bc905
+status: complete
+source_sha256: c9e6c26d3235de97366ba7a612a4e4236aab69f79253f97a281de74fd62dd9fe
 ---
 
 # Planificación de capacidad y dimensionamiento
 
-Esta página se escribe cuando se construye la funcionalidad que documenta (especificación 011, 012). Cubrirá:
+Los números de esta página se midieron, y cada uno indica con qué datos. Provienen de llamadas sintéticas en una máquina de desarrollo: un contenedor con PostgreSQL 17 y su configuración por defecto. Úselos para elegir un primer tamaño, y después lea sus propios valores en las métricas.
 
-- Valores medidos de los informes de benchmarks
+## Equipo
+
+| Instalación | CPU | Memoria |
+|---|---|---|
+| Colector y PostgreSQL en un equipo, hasta 5.000 llamadas simultáneas y 50 llamadas nuevas por segundo | 2 vCPU | 4 GB |
+
+Se midió una hora con esa carga, con el colector y PostgreSQL compartiendo 2 CPU, límites de 4 GB para el colector y 2,5 GB para la base de datos, y 100.000 llamadas ya guardadas en el día:
+
+| En una hora | Medido |
+|---|---|
+| Llamadas guardadas | 179.191 |
+| Registros descartados | 0 |
+| Retraso en vivo | p50 223 ms, p95 510 ms, p99 994 ms |
+| Cola de escritura, máximo | 0,08 % |
+| CPU del colector | 20 % de un núcleo |
+| Memoria del colector, máximo | 292 MiB |
+| Memoria del contenedor de la base, máximo | 1.070 MiB, con la caché de archivos |
+
+Los dos juntos usaron menos de 1,4 GB. Las llamadas eran sintéticas, y las CPU eran dos hilos de un procesador portátil de 2020 a 2,4 GHz. Un servidor virtual chico puede tener menos margen.
+
+## Disco
+
+Una llamada necesita espacio para su resumen con los índices, que se conserva durante `retention.calls`, y para su detalle, que se conserva durante `retention.details`:
+
+| Por llamada | Resumen e índices | Detalle | Total |
+|---|---|---|---|
+| Llamada típica: un diálogo `INVITE` visto por dos nodos, con RTCP. 20.000 llamadas en un día | 1.064 bytes | 1.393 bytes | 2.457 bytes |
+| Mezcla del corpus golden: llamadas cortas y largas. 20.000 llamadas en un día | 931 bytes | 1.249 bytes | 2.180 bytes |
+| Presupuesto para una llamada típica | | | 8.192 bytes |
+
+Las llamadas sintéticas tienen pocas cabeceras, y cortas. Los mensajes reales con más cabeceras, más nodos o muchas retransmisiones necesitan más, sobre todo en el detalle. Hasta conocer su propio valor, planifique con el presupuesto:
+
+```text
+bytes = llamadas por día × (días de llamadas × resumen + días de detalles × detalle)
+```
+
+Con la retención por defecto de 30 y 15 días:
+
+| Llamadas por día | Según lo medido | Con el presupuesto de 8 KB por llamada |
+|---|---|---|
+| 10.000 | 0,5 GB | 1,4 GB |
+| 100.000 | 5 GB | 14 GB |
+| 1.000.000 | 53 GB | 139 GB |
+| 2.400.000 | 127 GB | 333 GB |
+
+A eso agregue:
+
+- 1 GB para el log de escritura anticipada, o su valor de `max_wal_size`;
+- el espacio libre que mantiene `storage.disk.min_free_pct`, el 10 % del volumen;
+- lugar para diez segundos de escrituras, porque el espacio libre se mide con ese intervalo: use un volumen de 10 GB o más;
+- los días que esperan al [archivo](../administration/archive.md), si está habilitado y el servicio no responde por un tiempo.
+
+`collector_storage_bytes` dividido por las llamadas guardadas es su propio valor. `collector_storage_bytes_per_call` muestra el tamaño codificado sin índices.
+
+### Lo que se escribe
+
+Guardar una llamada típica escribe 5.249 bytes en el disco: la fila, sus índices y el log de escritura anticipada. Con 50 llamadas por segundo, el servidor escribió 0,64 MB/s durante una hora con 100.000 llamadas ya guardadas en el día. La tasa crece con las llamadas del día, porque se tocan más páginas de índices. La estimación para un día completo de 2,4 millones de llamadas es de 6 MB/s como máximo, y todavía no se midió. Vea [Ajuste de la base de datos](database-tuning.md).
+
+## Tiempo
+
+| Operación | Conjunto de datos | Medido |
+|---|---|---|
+| Abrir una llamada guardada, con el día conocido (p95) | 331.395 llamadas en 30 días, 150.000 en el día más lleno | 8,6 ms |
+| Abrir una llamada guardada, sin conocer el día (p95) | El mismo | 21,2 ms |
+| Eliminar un día vencido | 200.000 llamadas, 468 MiB | 188 ms, sin borrar filas una por una |
+| Cinco minutos sin la base de datos a 50 llamadas por segundo | 16.000 llamadas | Ninguna llamada perdida ni repetida, cola de escritura al 12 % como máximo, vacía 30 s después de que volvió la base |
+
+Abrir una llamada lee por su clave en un solo día, así que el tiempo depende del tamaño de un día y de lo que está en memoria, no de la cantidad de días.
+
+## La cola de escritura
+
+La cola de escritura guarda las llamadas cerradas mientras la base de datos no responde. Su tamaño, `writeq.max_bytes` (256 MiB), es la interrupción que puede cubrir: cinco minutos a 50 llamadas por segundo usaron el 12 %, así que el valor por defecto dura unos 40 minutos. Las llamadas reales con detalles más grandes la llenan antes.
+
+## Todavía sin medir
+
+- Un día de 2,4 millones de llamadas, y 30 días de ese tamaño: abrir una llamada, eliminar el día, y las escrituras al final del día. Hace falta el hardware de referencia descrito en [Benchmarks](../testing/benchmarks.md#hardware-de-referencia).
+- El modo autónomo con tasas altas. Es para instalaciones chicas; use PostgreSQL para decenas de llamadas por segundo.
+
+Para medir en su propio hardware, vea [Benchmarks](../testing/benchmarks.md#benchmarks-micro-y-de-sistema).

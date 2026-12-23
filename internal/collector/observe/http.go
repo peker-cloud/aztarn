@@ -15,7 +15,7 @@ import (
 )
 
 // ReadyCheck returns the names of the failing readiness conditions
-// (`sink`, `write_queue`, `agent_listener`); none means ready.
+// (`sink`, `write_queue`, `agent_listener`, `storage_paused`); none means ready.
 type ReadyCheck func() []string
 
 // Readiness conditions of /readyz (contracts/metrics.md).
@@ -23,6 +23,7 @@ const (
 	ReadySink          = "sink"
 	ReadyWriteQueue    = "write_queue"
 	ReadyAgentListener = "agent_listener"
+	ReadyStoragePaused = "storage_paused"
 )
 
 // ReadySinkTimeout bounds the sink check of /readyz.
@@ -35,6 +36,7 @@ type Readiness struct {
 	QueueFill func() float64              // write queue fill, 0–1
 	QueuePct  func() int                  // observe.ready_queue_pct
 	Agents    func() bool                 // the agent listener is up
+	Paused    func() bool                 // the disk limit pauses writes
 }
 
 // Failing returns the conditions that do not hold, in contract order.
@@ -53,6 +55,9 @@ func (r Readiness) Failing() []string {
 	}
 	if r.Agents != nil && !r.Agents() {
 		out = append(out, ReadyAgentListener)
+	}
+	if r.Paused != nil && r.Paused() {
+		out = append(out, ReadyStoragePaused)
 	}
 	return out
 }

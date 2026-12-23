@@ -11,7 +11,8 @@ import (
 	"testing"
 )
 
-// contractNames is the metric table of contracts/metrics.md.
+// contractNames is the metric table of contracts/metrics.md of 002
+// and 003, in order.
 var contractNames = []string{
 	"collector_ingest_items_total", "collector_drops_total", "collector_agent_drops_total", "collector_hep_refused_total",
 	"collector_active_calls", "collector_calls_closed_total", "collector_evicted_total", "collector_shard_inbox_items",
@@ -19,9 +20,13 @@ var contractNames = []string{
 	"collector_live_event_delay_seconds", "collector_agents_connected", "collector_enrollments_total",
 	"collector_agent_handshake_refused_total", "collector_agent_ignored_frames_total", "collector_node_clock_offset_seconds", "collector_node_clock_confidence",
 	"collector_events_total", "collector_process_cpu_seconds_total", "collector_process_resident_bytes", "collector_go_heap_bytes",
+	"collector_storage_rows_total", "collector_storage_bytes_per_call", "collector_storage_retries_total",
+	"collector_storage_redirected_total", "collector_storage_partitions", "collector_storage_bytes", "collector_storage_free_ratio",
+	"collector_storage_paused", "collector_storage_prepared_days", "collector_storage_read_seconds", "collector_storage_job_seconds",
+	"collector_storage_last_success_timestamp_seconds", "collector_archive_pending_age_seconds", "collector_archive_bytes_total",
 }
 
-// Requirements: 002/FR-022
+// Requirements: 002/FR-022, 003/FR-024
 func TestFamiliesMatchContract(t *testing.T) {
 	if len(Families) != len(contractNames) {
 		t.Fatalf("%d families, contract lists %d", len(Families), len(contractNames))
@@ -121,5 +126,35 @@ func BenchmarkCounterInc(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		c.Inc()
+	}
+}
+
+// Requirements: 003/FR-024
+func TestStorageMetrics(t *testing.T) {
+	r := New()
+	r.Counter("collector_storage_redirected_total", "implausible_time").Inc()
+	r.Counter("collector_drops_total", ReasonDetailTooLarge).Inc()
+	r.Gauge("collector_storage_partitions", "call", "frozen").Set(12)
+	r.Histogram("collector_storage_job_seconds", "freeze", "ok").Observe(1200)
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	for _, want := range []string{
+		`collector_storage_redirected_total{reason="implausible_time"} 1` + "\n",
+		`collector_drops_total{reason="detail_too_large"} 1` + "\n",
+		`collector_storage_partitions{type="call",state="frozen"} 12` + "\n",
+		`collector_storage_job_seconds_bucket{kind="freeze",result="ok",le="1800"} 1` + "\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	// What is not measured is absent, never 0.
+	for _, name := range []string{"collector_storage_free_ratio ", "collector_archive_pending_age_seconds "} {
+		if strings.Contains(out, "\n"+name) {
+			t.Errorf("%s has a value without a measurement", name)
+		}
 	}
 }

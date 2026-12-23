@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Time to open a stored call (spec 003 SC-002) with 30 days of data: one
+# full day of 2.4 million calls and 100,000 calls in each other day. It
+# needs about 20 GB of disk; AZTARN_BENCH_STORAGE_CALLS sets a smaller full
+# day, and the run states the size it used.
+schema: 1
+name: storage-open
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+dataset: {days: 30, calls_target_day: 2400000, density_other_days: 0.0417}
+systems: [storage-open]

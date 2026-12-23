@@ -7,7 +7,7 @@ module github.com/peker-cloud/aztarn/tools/devtools
 
 go 1.27
 
-toolchain go1.27.1
+toolchain go1.27.5
 
 tool (
 	github.com/bufbuild/buf/cmd/buf

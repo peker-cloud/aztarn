@@ -28,6 +28,22 @@ make pull-test-images
 
 `make pull-test-images` is the one setup step that uses the network. Without any of the three, the PostgreSQL half of the suite is skipped with the reason.
 
+## S3 service for the archive tests
+
+The archive tests bring their own S3 server, which runs inside the test process: nothing has to be installed. To run them against a real service, set these variables:
+
+```bash
+export AZTARN_TEST_S3_ENDPOINT=https://s3.example.com
+export AZTARN_TEST_S3_REGION=eu-example-1
+export AZTARN_TEST_S3_BUCKET=example-tests
+export AZTARN_TEST_S3_ACCESS_KEY=EXAMPLEKEY
+export AZTARN_TEST_S3_SECRET_KEY=example-secret
+```
+
+Use a bucket that holds nothing else. The tests write below a new prefix each time and delete nothing: add a lifecycle rule that empties the bucket. Tests that inject failures always use the built-in server.
+
+If `duckdb` is on `PATH`, one more test reads the Parquet files with it.
+
 ## Chromium for the end-to-end suite and the documentation
 
 The e2e suite, `make screenshots` and the diagrams of `make docs` drive a headless Chromium. It is found on `PATH` (`chromium`, `chromium-browser`, `google-chrome`), or set its path:
@@ -46,3 +62,5 @@ sysctl user.max_user_namespaces
 ```
 
 If unprivileged user namespaces are turned off, the tests try `sudo -n unshare`. If neither works, the suite is skipped and `make doctor` prints the setting to change.
+
+`make test` gives each package a namespace of its own. A few tests change to another user, which needs root: without it they are skipped, so a run with `STRICT=1` needs root.

@@ -18,7 +18,8 @@ import (
 // Requirements: 002/FR-029
 func TestDiagBundle(t *testing.T) {
 	const secret = "hep-secret-value"
-	cfg, err := config.Parse([]byte(`hep:
+	cfg, err := config.Parse([]byte(`storage: {backend: memory}
+hep:
   sources:
     - {name: edge-proxy, addresses: [192.0.2.10/32], key_env: AZTARN_HEP_KEY}
     - {name: old-pbx, addresses: [198.51.100.0/28], no_key: true}

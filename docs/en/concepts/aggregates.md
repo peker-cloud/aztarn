@@ -1,12 +1,30 @@
 ---
 title: Aggregates
 section: 2
-status: stub
+status: complete
 ---
 
 # Aggregates
 
-This page is written when the feature it documents is built (specification 006). It will cover:
+An aggregate is a count that Aztarn keeps per minute, in addition to the calls themselves. A chart of a year reads the counts and not millions of calls, and the counts stay after the calls have expired.
 
-- Aggregates by trunk, node and time
-- Baseline comparison
+## What is counted
+
+| Aggregate | One value per | Kept |
+|---|---|---|
+| Closed calls | minute, node, source address and outcome (`answered` or the final status) | 396 days |
+| Messages outside calls, such as `REGISTER` and `OPTIONS` | minute, node, source address and method | 7 days |
+
+A call is counted in the minute in which it started. Counts by trunk and quality are added with specification 006.
+
+## Corrections
+
+Data about a minute can arrive after that minute was stored: a call that started at 10:00 may close at 11:30, and an agent that was disconnected sends its queue later. Stored rows are never changed. The difference is stored as another row marked as a correction, and the value of a minute is the **sum** of its rows. Reads do this for you. If you query the tables or an [archive](../administration/archive.md) yourself, add the rows; do not take the first one.
+
+## Counts and calls may differ
+
+- Counts exist for minutes whose calls have expired.
+- With `non_invite.store_full`, transactions above `storage.non_invite_tx.max_per_day` are counted and not stored.
+- A call whose record was dropped because the write queue was full can still be in the counts, which are stored separately. `collector_drops_total` has the number of dropped records.
+
+How long each kind is kept is described in [Retention and archive](../administration/retention.md).

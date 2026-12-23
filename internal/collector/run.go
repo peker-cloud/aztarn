@@ -33,12 +33,15 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
+	"github.com/peker-cloud/aztarn/internal/collector/noninvite"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/pki"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ratelog"
+	"github.com/peker-cloud/aztarn/internal/storage"
+	"github.com/peker-cloud/aztarn/internal/storage/maintain"
 )
 
 func init() { cli.CollectorRun = Run }
@@ -77,13 +80,21 @@ type Runtime struct {
 
 	// Storage: closed calls and late additions go through the closer,
 	// per-minute aggregates through the aggregator, both into the write
-	// queue in front of the sink. Until storage (003) the sink is a
-	// bounded in-memory sink; tests may replace it with Queue.SetSink.
-	Sink       *writeq.MemSink
-	Queue      *writeq.Queue
-	Closer     *closer.Closer
-	Aggregates *aggregate.Aggregator
-	lateLimits *closer.LateLimits
+	// queue in front of the sink: the database, which Serve opens, or with
+	// storage.backend memory the bounded Sink (nil otherwise). Tests may
+	// replace it with Queue.SetSink.
+	Sink        *writeq.MemSink
+	store       database
+	schema      int                // applied version of the stored schema
+	maintenance *maintain.Service  // nil with storage.backend memory
+	disk        *storage.DiskGuard // likewise
+	// volume measures the volume of a path; tests replace it.
+	volume       func(path string) (storage.Volume, error)
+	transactions []*noninvite.Tracker // one per shard
+	Queue        *writeq.Queue
+	Closer       *closer.Closer
+	Aggregates   *aggregate.Aggregator
+	lateLimits   *closer.LateLimits
 
 	cfg     atomic.Pointer[config.Config]
 	level   *slog.LevelVar
@@ -113,7 +124,7 @@ func LogLevel(s string) slog.Level {
 // New builds the runtime without starting anything: logs, metrics, events,
 // node registry and state store (AZ-1101 when the directory is not usable).
 func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*Runtime, error) {
-	rt := &Runtime{Clock: clk, Metrics: metrics.New(), Nodes: nodes.New(), path: path, level: new(slog.LevelVar), started: make(chan struct{})}
+	rt := &Runtime{Clock: clk, Metrics: metrics.New(), Nodes: nodes.New(), path: path, level: new(slog.LevelVar), started: make(chan struct{}), volume: storage.FreeSpace}
 	rt.level.Set(LogLevel(cfg.Log.Level))
 	rt.LogRing = ratelog.NewRing(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: rt.level}))
 	rt.Log = slog.New(ratelog.New(rt.LogRing, clk))
@@ -137,20 +148,34 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	rt.loadNodes()
 	rt.Router = ingest.NewRouter(ingest.LocalOwner{N: cfg.Assembly.Shards}, cfg.Assembly.Shards, cfg.Assembly.Inbox, FlowCap(cfg))
 	rt.Corrector = clockcorr.New(ClockConfig(cfg), rt.Events.Add, rt.Metrics)
-	rt.Sink = writeq.NewMemSink(MemSinkRecords)
-	rt.Queue = writeq.New(rt.Sink, writeq.Options{MaxBytes: int64(cfg.WriteQ.MaxBytes), Batch: cfg.WriteQ.Batch, Clock: clk, Metrics: rt.Metrics, Events: rt.Events.Add})
-	if rt.Closer, err = closer.New(rt.Queue.Push, nil); err != nil {
+	var sink writeq.CallSink = closedStore{}
+	switch cfg.Storage.Backend {
+	case config.BackendPostgres, config.BackendSQLite:
+	case config.BackendMemory:
+		rt.Sink = writeq.NewMemSink(MemSinkRecords)
+		sink = rt.Sink
+	default:
+		// Never accept calls for a backend and then keep them in memory.
+		return nil, errcode.New(errcode.StorageUnreachable, "storage.backend "+cfg.Storage.Backend+" is not known")
+	}
+	rt.Queue = writeq.New(sink, writeq.Options{MaxBytes: int64(cfg.WriteQ.MaxBytes), Batch: cfg.WriteQ.Batch, Clock: clk, Metrics: rt.Metrics, Events: rt.Events.Add})
+	if rt.Closer, err = closer.New(rt.Queue.Push, nil, rt.Metrics); err != nil {
 		return nil, err
 	}
+	rt.Closer.SetDayRule(DayRule(cfg))
 	rt.Aggregates = aggregate.New(rt.Queue.Push, cfg.Limits.AggregateKeys, clk, rt.Metrics)
 	rt.lateLimits = closer.NewLateLimits(cfg.Assembly.LateWindow.D(), cfg.Limits.LateIndex, cfg.Assembly.Shards)
 	rt.Index = live.NewIndex(cfg.Assembly.Shards)
 	rt.Hub = live.NewHub(cfg.Live.MaxSubscribers, cfg.Live.Ring, rt.Index, rt.Metrics, clk.Now)
+	quota := noninvite.NewQuota(func() int { return rt.Config().Storage.NonInviteTx.MaxPerDay }, clk)
 	for i := range cfg.Assembly.Shards {
+		tx := noninvite.New(func() bool { return rt.Config().NonInvite.StoreFull }, quota, rt.transaction, clk, rt.Metrics)
+		rt.transactions = append(rt.transactions, tx)
 		rt.Shards = append(rt.Shards, assembly.NewShard(i, AssemblyConfig(cfg), assembly.Deps{
 			Clock: clk, Corrector: rt.Corrector, Flows: rt.Router.Flows(), Index: rt.Index, Hub: rt.Hub, Metrics: rt.Metrics,
-			Late: rt.Closer.NewLate(rt.lateLimits, rt.Metrics), Closed: rt.closed, NonInvite: rt.Aggregates.Item,
-			Evicted: rt.Aggregates.Call, Dropped: rt.Aggregates.Dropped, Events: rt.Events.Add,
+			Late: rt.Closer.NewLate(rt.lateLimits, rt.Metrics), Closed: rt.closed,
+			NonInvite: func(it ingest.Item) { rt.Aggregates.Item(it); tx.Item(it) },
+			Evicted:   rt.Aggregates.Call, Dropped: rt.Aggregates.Dropped, Events: rt.Events.Add,
 		}))
 	}
 	rt.Shard = assemblyShard
@@ -169,13 +194,18 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	return rt, nil
 }
 
-// MemSinkRecords bounds the in-memory sink used until storage (003).
+// MemSinkRecords bounds the in-memory sink of storage.backend memory.
 const MemSinkRecords = 10000
 
 // closed queues a closed call's record and counts its outcome.
 func (rt *Runtime) closed(c *assembly.Call) {
 	rt.Closer.Closed(c)
 	rt.Aggregates.Call(c)
+}
+
+// transaction queues the record of an ended non-INVITE transaction.
+func (rt *Runtime) transaction(t *noninvite.Transaction) {
+	rt.Closer.Transaction(t, rt.Clock.Now(), rt.Corrector.Correct)
 }
 
 // loadNodes fills the registry with the enrolled agents of the store.
@@ -210,6 +240,9 @@ func (rt *Runtime) tokenDefaults() (time.Duration, string) {
 func ClockConfig(cfg *config.Config) clockcorr.Config {
 	return clockcorr.Config{OffsetThreshold: cfg.Clock.OffsetThreshold.D(), StepThreshold: cfg.Clock.StepThreshold.D(), MinConfidence: cfg.Clock.MinConfidence}
 }
+
+// DayRule returns when a storage day is complete.
+func DayRule(cfg *config.Config) storage.DayRule { return maintain.DayRule(cfg) }
 
 // AssemblyConfig is the shard part of the configuration.
 func AssemblyConfig(cfg *config.Config) assembly.Config {
@@ -247,6 +280,13 @@ func Run(ctx context.Context, env *cli.Env, cfg *config.Config, path string) int
 func (rt *Runtime) Serve(ctx context.Context) error {
 	cfg := rt.Config()
 	rt.Started = rt.Clock.Now()
+	// The storage opens before any port: a collector that cannot store
+	// accepts nothing. It closes last.
+	closeStorage, err := rt.openStorage(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeStorage()
 	if err := rt.Agents.Listen(cfg.Agents.Listen); err != nil {
 		return err
 	}
@@ -267,18 +307,25 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	// the shards closed their calls (graceful stop, FR-030).
 	writeCtx, stopWriter := context.WithCancel(context.Background())
 	defer stopWriter()
-	var storage sync.WaitGroup
+	var flush sync.WaitGroup
 	writerDone := make(chan struct{})
 	go func() { defer close(writerDone); rt.Queue.Run(writeCtx) }()
 	aggCtx, stopAggregates := context.WithCancel(context.Background())
 	defer stopAggregates()
-	storage.Go(func() { rt.Aggregates.Run(aggCtx) })
+	flush.Go(func() { rt.Aggregates.Run(aggCtx) })
 
 	var shards sync.WaitGroup
 	for i := range rt.Router.Shards() {
 		shards.Go(func() { rt.Shard(ctx, rt, i) })
 	}
 	go rt.gauges(ctx)
+	// Maintenance stops with ctx; closing the storage waits for it.
+	var maintenance sync.WaitGroup
+	defer maintenance.Wait()
+	if rt.maintenance != nil {
+		maintenance.Go(func() { rt.maintenance.Loop(ctx) })
+		maintenance.Go(func() { rt.disk.Loop(ctx) })
+	}
 	agentsDone := make(chan struct{})
 	go func() {
 		defer close(agentsDone)
@@ -336,8 +383,11 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 			// counted as dropped.
 			rt.Router.Close()
 			shards.Wait()
+			for _, tx := range rt.transactions {
+				tx.Flush()
+			}
 			stopAggregates()
-			storage.Wait()
+			flush.Wait()
 			stopWriter()
 			<-writerDone
 			if n := rt.Queue.Drain(shutdown); n > 0 {
@@ -394,6 +444,9 @@ func (rt *Runtime) gauges(ctx context.Context) {
 		case now := <-t.C():
 			for i := range rt.Router.Shards() {
 				rt.Metrics.Gauge("collector_shard_inbox_items", strconv.Itoa(i)).Set(float64(rt.Router.InboxLen(i)))
+			}
+			for _, tx := range rt.transactions {
+				tx.Expire(now)
 			}
 			rt.Nodes.Sweep(now)
 			rt.hepClocks()

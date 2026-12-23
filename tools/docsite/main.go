@@ -329,7 +329,9 @@ func renderBody(body []byte, r Renderer) (string, error) {
 	return buf.String(), nil
 }
 
-var scriptRe = regexp.MustCompile(`(?i)<script|javascript:|\son[a-z]+\s*=`)
+// An event handler counts inside a tag only: text such as systemd's
+// "OnCalendar=" is not one.
+var scriptRe = regexp.MustCompile(`(?i)<script|javascript:|<[a-z](?:[^>"']|"[^"]*"|'[^']*')*\son[a-z]+\s*=`)
 
 // verifyNoScript fails when any output file could run JavaScript: the
 // site must work under a CSP without script-src.

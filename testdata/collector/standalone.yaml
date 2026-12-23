@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# A valid configuration of standalone mode (spec 003 quickstart).
+# `aztarn standalone --check-config --config testdata/collector/standalone.yaml`
+# exits 0. The keys are those of the collector; the defaults are SQLite, calls
+# and details for 7 days, and counts per minute for 90 days.
+agents:
+  listen: ":9060"
+  server_names: [collector.example.net]
+state:
+  dir: /var/lib/aztarn/collector
+storage:
+  sqlite:
+    dir: /var/lib/aztarn/data
+  retention:
+    details: 3d
+  disk:
+    max_bytes: 20GiB

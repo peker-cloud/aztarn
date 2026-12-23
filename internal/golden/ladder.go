@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/peker-cloud/aztarn/internal/ladder"
 )
 
 // Ladder renders the hops of an assembly result (contracts/golden-case.md,
@@ -32,12 +34,11 @@ func Ladder(n Node) string {
 			if !ok {
 				continue
 			}
-			mark := ""
+			l := ladder.Line{At: Text(hm.Get("t_us")), Src: Text(hm.Get("src")), Dst: Text(hm.Get("dst")), Message: Text(hm.Get("message"))}
 			if corr, ok := hm.Get("correction").(*Map); ok {
-				mark = " [corrected " + Text(corr.Get("offset_us")) + " us]"
+				l.OffsetUS = Text(corr.Get("offset_us"))
 			}
-			fmt.Fprintf(&b, "%10s  %s -> %s  %s%s\n",
-				Text(hm.Get("t_us")), Text(hm.Get("src")), Text(hm.Get("dst")), Text(hm.Get("message")), mark)
+			l.Write(&b)
 		}
 	}
 	return b.String()

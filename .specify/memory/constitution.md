@@ -146,7 +146,7 @@ Aztarn is an observability tool and an assistant for professionals. It measures,
 | Agent to collector | Persistent TCP with mutual TLS, length-prefixed Protobuf messages in zstd-compressed batches |
 | Server database | PostgreSQL 14 or newer, no extensions required, native daily partitions |
 | Detail compression | zstd with a dictionary trained on SIP, pure Go implementation |
-| Standalone database | SQLite in WAL mode with a pure Go driver, one database file per day |
+| Standalone database | SQLite in WAL mode with a pure Go driver, one database file per day and data type |
 | Archive (optional) | S3-compatible object storage, daily Parquet files plus exported artifacts |
 | Web | Server-rendered HTML, htmx-style progressive enhancement, plain JavaScript without a build step, Server-Sent Events for live data, WebSocket only for audio |
 | Metrics | Prometheus exposition format, low-cardinality labels only |
@@ -200,4 +200,4 @@ These targets MUST be verified by benchmarks and load tests on the reference har
 - Amendments require a written rationale, an updated version number and a review of affected specifications. Versioning of this document: MAJOR for removed or redefined principles, MINOR for new principles or sections, PATCH for clarifications.
 - Every plan's Constitution Check is the compliance review. Unjustified complexity is rejected.
 
-**Version**: 1.0.2 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-21
+**Version**: 1.0.3 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-22

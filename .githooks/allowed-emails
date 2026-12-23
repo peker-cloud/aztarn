@@ -7,5 +7,7 @@
 # and `make check` (tools/check emails), so the list cannot drift.
 users\.noreply\.github\.com
 noreply@anthropic\.com
+# GitHub itself, on commits made on its website such as merged pull requests.
+noreply@github\.com
 @([A-Za-z0-9-]+\.)*example\.(com|org|net)\b
 git@github\.com

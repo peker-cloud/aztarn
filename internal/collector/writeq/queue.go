@@ -5,6 +5,7 @@ package writeq
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -20,6 +21,7 @@ const (
 	BackoffMin     = time.Second      // first retry delay
 	BackoffMax     = 30 * time.Second // longest retry delay
 	AttemptTimeout = 30 * time.Second // deadline of one Write
+	PauseRetry     = 5 * time.Second  // delay while the storage pauses writes
 	eventEvery     = time.Minute      // at most one write_queue_full event per period
 )
 
@@ -65,6 +67,8 @@ type Queue struct {
 
 	wake    chan struct{}
 	failing atomic.Bool
+	paused  bool // the last write was refused by the disk limit; writer goroutine only
+	sizes   sizeWindow
 	gauge   *metrics.Gauge
 }
 
@@ -219,6 +223,14 @@ func (q *Queue) Run(ctx context.Context) {
 			backoff = BackoffMin
 			continue
 		}
+		if q.paused {
+			// The storage answers at once and says when space is back.
+			backoff = BackoffMin
+			if !q.sleep(ctx, PauseRetry, false) {
+				return
+			}
+			continue
+		}
 		if !q.sleep(ctx, backoff, false) {
 			return
 		}
@@ -263,22 +275,78 @@ func (q *Queue) write(ctx context.Context, batch []entry) bool {
 	if err != nil && ctx.Err() != nil {
 		return false // stopped during the write: Drain writes the batch again
 	}
+	q.paused = err != nil && failReason(err) == reasonPaused
+	if q.paused { // a pause is not a failure of the sink (003 R-10)
+		q.failing.Store(false)
+		q.reg.Counter("collector_storage_retries_total", reasonPaused).Inc()
+		return false
+	}
 	if err != nil {
 		q.reg.Histogram("collector_write_seconds", "error").Observe(elapsed)
+		reason := failReason(err)
+		if reason == reasonUnavailable {
+			q.reg.Counter("collector_storage_retries_total", reason).Inc()
+		}
 		if !q.failing.Swap(true) && q.evs != nil {
-			q.evs(observe.Event{Type: observe.EventSinkFailing, Subject: "sink", Value: 1, At: q.clk.Now()})
+			q.evs(observe.Event{Type: observe.EventSinkFailing, Subject: "sink", Value: 1, Reason: reason, Detail: err.Error(), At: q.clk.Now()})
 		}
 		return false
 	}
 	q.reg.Histogram("collector_write_seconds", "ok").Observe(elapsed)
 	q.reg.Histogram("collector_write_batch_records").Observe(float64(len(batch)))
 	q.failing.Store(false)
+	for i := range recs {
+		if c, ok := recs[i].(*CallRecord); ok {
+			q.reg.Gauge("collector_storage_bytes_per_call").Set(q.sizes.add(c.Size()))
+		}
+	}
 	q.done(batch[len(batch)-1].seq)
 	return true
 }
 
+// Reasons a batch is written again (collector_storage_retries_total) or an
+// event names; the sink counts duplicate itself.
+const (
+	reasonUnavailable = "unavailable"
+	reasonPaused      = "paused"
+	reasonRefused     = "refused" // the storage answered with an error
+)
+
+// failReason reads the reason that errors of the storage interface name.
+func failReason(err error) string {
+	if r, ok := errors.AsType[interface {
+		error
+		Reason() string
+	}](err); ok {
+		return r.Reason()
+	}
+	return reasonRefused
+}
+
+// callWindow is the number of calls in collector_storage_bytes_per_call.
+const callWindow = 10_000
+
+// sizeWindow averages the sizes of the last callWindow calls. Only the
+// writer goroutine uses it.
+type sizeWindow struct {
+	sizes []int32
+	next  int
+	sum   int64
+}
+
+func (w *sizeWindow) add(n int) float64 {
+	if len(w.sizes) < callWindow {
+		w.sizes = append(w.sizes, 0)
+	}
+	w.sum += int64(n) - int64(w.sizes[w.next])
+	w.sizes[w.next] = int32(n)
+	w.next = (w.next + 1) % callWindow
+	return float64(w.sum) / float64(len(w.sizes))
+}
+
 // Drain writes what is queued until it is empty or ctx ends, without
-// waiting for full batches; records left are dropped and counted
+// waiting for full batches; records left, at the end or because the disk
+// limit pauses writes, are dropped and counted
 // (shutdown_timeout). It returns the number dropped. Run must have
 // returned.
 func (q *Queue) Drain(ctx context.Context) int {
@@ -291,6 +359,9 @@ func (q *Queue) Drain(ctx context.Context) int {
 		if q.write(ctx, batch) {
 			backoff = BackoffMin
 			continue
+		}
+		if q.paused {
+			break // the limits are no longer measured during a stop
 		}
 		if !q.sleep(ctx, backoff, false) {
 			break

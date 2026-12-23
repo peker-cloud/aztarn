@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 )
@@ -30,7 +31,7 @@ func TestLateAddition(t *testing.T) {
 	if la.CallUUID != stored.UUID || la.UUID == (writeq.UUID{}) {
 		t.Errorf("late addition %+v", la)
 	}
-	d, err := DecodeLate(la.Detail)
+	d, err := calldetail.DecodeLate(calldetail.Block{DictID: la.DetailDictID, Data: la.Detail})
 	if err != nil {
 		t.Fatal(err)
 	}

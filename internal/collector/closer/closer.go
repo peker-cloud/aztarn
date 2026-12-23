@@ -8,17 +8,18 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
-	"github.com/klauspost/compress/zstd"
-	"google.golang.org/protobuf/proto"
-
+	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
+	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
+	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
 // Analyzer runs on every closed call before it is written and returns a
@@ -38,27 +39,44 @@ func (NopAnalyzer) Analyze(*assembly.Call) *string { return nil }
 type Closer struct {
 	push     func(writeq.Record)
 	analyzer Analyzer
-	enc      *zstd.Encoder
+	enc      *calldetail.Encoder
+	rule     atomic.Pointer[storage.DayRule]
+
+	redirected map[string]*metrics.Counter
 }
 
 // New returns a closer handing its records to push.
-func New(push func(writeq.Record), a Analyzer) (*Closer, error) {
+func New(push func(writeq.Record), a Analyzer, reg *metrics.Registry) (*Closer, error) {
 	if a == nil {
 		a = NopAnalyzer{}
 	}
-	// Two encoders at most: shards close calls far slower than an
-	// encoder compresses, and each encoder keeps its buffers.
-	enc, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedDefault), zstd.WithLowerEncoderMem(true),
-		zstd.WithEncoderConcurrency(2), zstd.WithWindowSize(1<<20))
+	enc, err := calldetail.NewEncoder()
 	if err != nil {
 		return nil, fmt.Errorf("closer: %w", err)
 	}
-	return &Closer{push: push, analyzer: a, enc: enc}, nil
+	cl := &Closer{push: push, analyzer: a, enc: enc, redirected: map[string]*metrics.Counter{}}
+	for _, reason := range []string{storage.RedirectImplausible, storage.RedirectComplete} {
+		cl.redirected[reason] = reg.Counter("collector_storage_redirected_total", reason)
+	}
+	cl.SetDayRule(storage.DayRule{})
+	return cl, nil
+}
+
+// SetDayRule changes when a day counts as complete (SIGHUP).
+func (cl *Closer) SetDayRule(r storage.DayRule) { cl.rule.Store(&r) }
+
+// day returns the storage day of a closed call, the same one for its
+// record and its late additions.
+func (cl *Closer) day(c *assembly.Call) (storage.Date, string) {
+	return cl.rule.Load().DayOf(nsTime(c.FirstNS), c.ClosedAt)
 }
 
 // Closed builds the record of a call the shard closed and queues it.
 func (cl *Closer) Closed(c *assembly.Call) {
 	r := cl.Record(c)
+	if _, reason := cl.day(c); reason != "" {
+		cl.redirected[reason].Inc()
+	}
 	r.AnalysisRef = cl.analyzer.Analyze(c)
 	cl.push(r)
 }
@@ -66,12 +84,12 @@ func (cl *Closer) Closed(c *assembly.Call) {
 // Record builds the summary and compressed detail block of a closed call.
 func (cl *Closer) Record(c *assembly.Call) *writeq.CallRecord {
 	r := &writeq.CallRecord{
-		UUID: writeq.UUID(c.UUID), CallID: c.CallID, Partial: c.Partial, CloseReason: c.CloseReason,
+		UUID: writeq.UUID(c.UUID), CallID: clean(c.CallID, maxCallID), Partial: c.Partial, CloseReason: c.CloseReason,
 		FirstAt: nsTime(c.FirstNS), LastAt: nsTime(c.LastNS),
-		Caller: opt(assembly.UserPart(c.FromURI)), Callee: opt(assembly.UserPart(c.ToURI)),
-		FromURI: opt(c.FromURI), ToURI: opt(c.ToURI),
-		Nodes: append([]string{}, c.Nodes...), Hops: len(c.Hops), Flows: len(c.Flows),
-		ReleaseReason: opt(c.Reason), Q850Cause: q850(c.Reason),
+		Caller: text(assembly.UserPart(c.FromURI), maxUser), Callee: text(assembly.UserPart(c.ToURI), maxUser),
+		FromURI: text(c.FromURI, maxURI), ToURI: text(c.ToURI, maxURI),
+		Nodes: nodeIDs(c.Nodes), Hops: len(c.Hops), Flows: len(c.Flows),
+		ReleaseReason: text(c.Reason, maxReason), Q850Cause: q850(c.Reason),
 	}
 	for _, h := range c.Hops {
 		if h.Retransmission {
@@ -88,42 +106,18 @@ func (cl *Closer) Record(c *assembly.Call) *writeq.CallRecord {
 		st := c.FinalStatus
 		r.ReleaseStatus = &st
 	}
-	if len(c.Overflow) > 0 {
-		r.Overflow = make(map[string]uint64, len(c.Overflow))
-		for k, v := range c.Overflow {
-			r.Overflow[k] = v
-		}
-	}
+	r.Overflow = bounded(c.Overflow)
 	corr := corrections(c)
-	for _, k := range corr {
-		r.Corrections = append(r.Corrections, writeq.Correction{Node: k.NodeID, OffsetNS: k.OffsetNS, Source: string(k.Source), Confidence: k.Confidence})
-	}
-	b, err := proto.MarshalOptions{Deterministic: true}.Marshal(Detail(c, corr))
+	r.Corrections = stored(corr)
+	r.Day, _ = cl.day(c)
+	summary(r, c)
+	b, err := cl.enc.Detail(Detail(c, corr))
 	if err != nil { // only invalid UTF-8 in a string field; raw bytes are bytes
 		panic(fmt.Sprintf("closer: detail of call %s: %v", c.UUID, err))
 	}
-	r.Detail = cl.enc.EncodeAll(b, nil)
+	r.Detail, r.DetailDictID = b.Data, b.DictID
 	return r
 }
-
-// Decode decompresses and decodes a detail block, rejecting an unknown
-// schema (contracts/call-sink.md).
-func Decode(detail []byte) (*callv1.CallDetail, error) {
-	b, err := decoder.DecodeAll(detail, nil)
-	if err != nil {
-		return nil, fmt.Errorf("closer: detail: %w", err)
-	}
-	d := &callv1.CallDetail{}
-	if err := proto.Unmarshal(b, d); err != nil {
-		return nil, fmt.Errorf("closer: detail: %w", err)
-	}
-	if d.GetSchema() != callv1.Schema_SCHEMA_V1 {
-		return nil, fmt.Errorf("closer: detail schema %d is not known", d.GetSchema())
-	}
-	return d, nil
-}
-
-var decoder, _ = zstd.NewReader(nil, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(256<<20))
 
 // corrections returns the last correction used per node, in node order.
 func corrections(c *assembly.Call) []clockcorr.Record {

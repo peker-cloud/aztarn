@@ -22,7 +22,7 @@ flowchart LR
   Q --> ST[Storage]
 ```
 
-The storage feature is not available yet: closed calls go to a bounded store in memory and are lost when the collector stops.
+Closed calls go to PostgreSQL, or to local files in [standalone mode](../installation/standalone.md). While the storage does not answer, they wait in the write queue and live events continue. How long they are kept is described in [Retention and archive](../administration/retention.md).
 
 ## Assembly
 

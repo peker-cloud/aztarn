@@ -49,6 +49,8 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_agent_handshake_refused_total` | counter | `reason` | Agent sessions refused at the handshake, by reason. |
 | `collector_agent_ignored_frames_total` | counter | `kind` | Agent frames counted and ignored: unknown frames, and instruction results and media chunks while no instruction handler exists, by kind. |
 | `collector_agents_connected` | gauge | - | Agents with an open session. |
+| `collector_archive_bytes_total` | counter | - | Bytes uploaded to the archive. |
+| `collector_archive_pending_age_seconds` | gauge | - | Age of the oldest complete day that is not archived; 0 when none waits or the archive is off. |
 | `collector_calls_closed_total` | counter | `reason` | Calls closed, by close reason. |
 | `collector_drops_total` | counter | `reason` | Items, hops or records dropped by the collector, by reason. |
 | `collector_enrollments_total` | counter | `result` | Enrollment attempts, by result. |
@@ -64,6 +66,18 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_process_cpu_seconds_total` | counter | - | CPU time used by the collector process. |
 | `collector_process_resident_bytes` | gauge | - | Resident memory of the collector process. |
 | `collector_shard_inbox_items` | gauge | `shard` | Items waiting in each shard's inbox. |
+| `collector_storage_bytes` | gauge | `type` | Size of the stored data with its indexes, by data type. |
+| `collector_storage_bytes_per_call` | gauge | - | Encoded size of a call's row and detail block, average of the last 10,000 calls. |
+| `collector_storage_free_ratio` | gauge | - | Free space of the storage volume, 0 to 1; absent when it is not measured. |
+| `collector_storage_job_seconds` | histogram | `kind`, `result` | Duration of maintenance steps, by kind and result. |
+| `collector_storage_last_success_timestamp_seconds` | gauge | `kind` | Time of the last maintenance step that succeeded, by kind. |
+| `collector_storage_partitions` | gauge | `type`, `state` | Days stored, by data type and state. |
+| `collector_storage_paused` | gauge | - | 1 while writes are paused by the free-space or size limit. |
+| `collector_storage_prepared_days` | gauge | - | Days prepared after today. |
+| `collector_storage_read_seconds` | histogram | `op`, `result` | Duration of storage reads, by operation and result. |
+| `collector_storage_redirected_total` | counter | `reason` | Records stored under another day than the one they started, by reason. |
+| `collector_storage_retries_total` | counter | `reason` | Batches written again, by reason. |
+| `collector_storage_rows_total` | counter | `type` | Rows stored, by data type. |
 | `collector_write_batch_records` | histogram | - | Records per write to the storage sink. |
 | `collector_write_queue_bytes` | gauge | - | Bytes of closed calls waiting to be written. |
 | `collector_write_seconds` | histogram | `result` | Duration of writes to the storage sink, by result. |

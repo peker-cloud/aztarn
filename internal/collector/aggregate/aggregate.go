@@ -24,8 +24,8 @@ import (
 
 // Kinds of data-model.md `Per-minute aggregate.kind`.
 const (
-	KindMethod  = "method"  // non-INVITE messages
-	KindOutcome = "outcome" // calls
+	KindMethod  = writeq.KindMethod  // non-INVITE messages
+	KindOutcome = writeq.KindOutcome // calls
 )
 
 // ParseKind accepts only the values of data-model.md.
@@ -75,7 +75,9 @@ func New(push func(writeq.Record), keyCap int, clk clock.Clock, reg *metrics.Reg
 	if reg == nil {
 		reg = metrics.New()
 	}
-	return &Aggregator{push: push, reg: reg, clk: clk, open: map[int64]map[key]uint64{}, fixes: map[int64]map[key]uint64{}, keyCap: keyCap}
+	// Row IDs contain seq: it begins with the time, so that a collector
+	// that restarts within a minute does not repeat the IDs of the last run.
+	return &Aggregator{push: push, reg: reg, clk: clk, seq: uint64(clk.Now().UnixNano()), open: map[int64]map[key]uint64{}, fixes: map[int64]map[key]uint64{}, keyCap: keyCap}
 }
 
 // SetKeyCap changes limits.aggregate_keys (SIGHUP).

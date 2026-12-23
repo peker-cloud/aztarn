@@ -2,7 +2,7 @@
 title: "Agentes: enrolamiento y estado"
 section: 8
 status: complete
-source_sha256: cc88b2b00630c0237ad476123d92b652433f1f23452d422cb82b1b651d296232
+source_sha256: 56c5733c74bfa131ec9dae855495abbd7b579884428e0d8c960e27a19caeb159
 ---
 
 # Agentes: enrolamiento y estado
@@ -72,6 +72,7 @@ La vista muestra si el colector está listo y qué condición no se cumple, los 
 | `sink` | El almacenamiento no acepta escrituras |
 | `write_queue` | La cola de escritura supera `observe.ready_queue_pct` |
 | `agent_listener` | El puerto de agentes no está abierto |
+| `storage_paused` | El espacio libre o el tamaño de los datos guardados llegó a su límite y la escritura está en pausa |
 
 Las mismas condiciones las sirve `/readyz` en `observe.listen`, con 503 mientras alguna no se cumpla.
 

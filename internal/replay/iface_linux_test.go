@@ -8,6 +8,7 @@ package replay
 import (
 	"context"
 	"net"
+	"os"
 	"strconv"
 	"testing"
 	"time"
@@ -25,6 +26,13 @@ import (
 func TestIfaceSinkSendsOnLoopback(t *testing.T) {
 	if !netns.Run(t) {
 		return
+	}
+	// The kernel drops frames with a loopback source that come in through a
+	// packet socket, unless the interface allows them.
+	for name, v := range map[string]string{"all/rp_filter": "0", "lo/rp_filter": "0", "lo/accept_local": "1", "lo/route_localnet": "1"} {
+		if err := os.WriteFile("/proc/sys/net/ipv4/conf/"+name, []byte(v), 0); err != nil {
+			t.Fatal(err)
+		}
 	}
 	conn, err := net.ListenPacket("udp4", "127.0.0.1:0")
 	if err != nil {

@@ -131,6 +131,7 @@ func TestNoJavaScriptInOutput(t *testing.T) {
 	for name, body := range map[string]string{
 		"script tag":    "<script>alert(1)</script>",
 		"event handler": `<img src="x.png" onerror="alert(1)">`,
+		"after a sign":  `<img alt="a > b" onerror="alert(1)">`,
 		"js url":        `[x](javascript:alert(1))`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -140,6 +141,14 @@ func TestNoJavaScriptInOutput(t *testing.T) {
 				t.Errorf("err = %v", err)
 			}
 		})
+	}
+}
+
+// Requirements: 012/FR-012
+func TestTextIsNotAnEventHandler(t *testing.T) {
+	root := siteTree(t, map[string]string{"en/testing/run.md": "---\ntitle: Running\nsection: 2\nstatus: complete\n---\n\n# Running\n\n```ini\n[Timer]\nOnCalendar=*-*-* 03:30\n```\n"})
+	if _, err := Build(root, filepath.Join(t.TempDir(), "site"), &stubRenderer{}); err != nil {
+		t.Error(err)
 	}
 }
 

@@ -31,6 +31,9 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `search.1d_p95` | below 500 ms at p95 over one day of 2.4 million calls |
 | `collector.idle_rss` | below 100 MiB when idle |
 | `storage.bytes_per_call` | measured and documented, never failing |
+| `storage.call_size` | at most 8192 bytes for a typical call, with indexes |
+| `storage.queue_fill` | write queue below 10 % at 50 calls closing per second |
+| `storage.write_rate` | at most 6 MB/s written by the database at 50 calls closing per second |
 
 ## Micro and system benchmarks
 
@@ -44,8 +47,26 @@ unshare -rn make bench-system BENCH_PROFILE=collector-sustain
 unshare -rn make bench-system BENCH_PROFILE=collector-idle
 ```
 
-- `collector-sustain` holds 5,000 concurrent calls at 50 new calls per second, sent by synthetic agents over the agent protocol, for ten minutes. `AZTARN_BENCH_COLLECTOR_WINDOW_S` changes the time measured. The run fails instead of reporting a result when the load was not reached. Until storage exists, closed calls go to memory with a simulated write latency.
+- `collector-sustain` holds 5,000 concurrent calls at 50 new calls per second, sent by synthetic agents over the agent protocol, for ten minutes. `AZTARN_BENCH_COLLECTOR_WINDOW_S` changes the time measured. `AZTARN_BENCH_COLLECTOR_LOG` names a file for the log of the collector, with the live delay of each minute. The run fails instead of reporting a result when the load was not reached. Closed calls go to memory with a simulated write latency, or to PostgreSQL with `BENCH_SINK=postgres`.
 - `collector-idle` reads the resident memory of the collector after 60 seconds without input.
+
+With `BENCH_SINK=postgres` the run also reports how full the write queue was and how much the database server wrote. Run it as root without `unshare`, because a network namespace of its own reaches the database only through a Unix socket. `AZTARN_BENCH_STORAGE_CALLS` stores that many calls in the current day first, because writes grow with the size of the indexes.
+
+Four profiles measure storage, on every platform:
+
+```bash
+make bench-system BENCH_PROFILE=storage-size
+make bench-system BENCH_PROFILE=storage-open
+make bench-system BENCH_PROFILE=storage-retention
+make bench-system BENCH_PROFILE=storage-outage
+```
+
+- `storage-size` stores typical calls and the calls of the golden corpus, and reports the bytes on disk per call with every index.
+- `storage-open` fills 30 days and opens calls chosen at random, with and without their day. The full data set needs about 20 GB; `AZTARN_BENCH_STORAGE_CALLS` sets a smaller fullest day, and the run states the size it used.
+- `storage-retention` applies the retention to a day of 2.4 million calls and reports the time and the rows deleted one by one, which must be none. The full day needs about 7 GB; `AZTARN_BENCH_STORAGE_CALLS` sets a smaller one.
+- `storage-outage` takes the database away for five minutes while 50 calls close per second, and reports the calls that are missing or repeated afterwards, which must be none. `AZTARN_BENCH_OUTAGE_S` sets a shorter outage.
+
+They use the database server of the storage tests (see [prerequisites](prerequisites.md)), started so that it writes to the disk as a production one does.
 
 Without a systemd user manager, the collector is pinned to 2 CPUs and its peak memory is checked against the limit.
 
