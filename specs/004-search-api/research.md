@@ -35,6 +35,7 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
   - **Every** step has a limit of a fifth of the time that the search has when its turn comes (2 s without a wait). One that reaches it is discarded and tried again eight times shorter, down to one minute; the last try gets all the time that is left. From one day that takes four cuts, so a page always reaches the smallest step. The cursor carries the size of the step, so the next page does not begin again with long ones.
   - If no step of a page ends even so, it is refused with AZ-1309 and not answered with the same cursor.
   - A page first reads the start times of the stored days. No statement runs for time in which no call starts, so an exact number over 400 days of range costs only the days that are stored.
+  - **A requester with a limit to nodes** gets that shortcut only from which days are stored, never from when their calls start: otherwise the number of pages, `complete_from`, the cursor and the time would tell that calls exist which this requester may not see. Its steps run over whole stored days, also where no call starts. Which days are stored is no secret: every answer states `oldest_stored`.
   - A day dropped before the first step ended makes the page read the days again, at most three times; later it ends the page as partial (`day_dropped`).
   - A page that is full exactly at the end of a step has a cursor, although the rest of the range may have no match. Looking for one more would read the rest of the range.
 - **Why the limit applies to indexed searches too**: `code:200 ua:"zzz"` has an indexed condition that matches most of a day. With fixed steps of one day it would never finish one under load, and continuing would repeat it forever.
@@ -55,10 +56,19 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
   | Node that never matches, whole day | 1.6 s | 1.2 s |
   | Duration that never matches, whole day | 0.8 s | 0.8 s |
   | User-Agent that never matches, whole day | 1.9 s | 1.3 s |
+  | Exact number over 400 days, with a limit to a node | 13 ms | 3 ms |
+  | Codec of most calls | 10 ms | 4 ms |
+  | Every code but a frequent one | 9 ms | 3 ms |
+  | Codec that never matches, whole day | 1.5 s | 1.1 s |
+  | Port that never matches, whole day | 1.1 s | 0.9 s |
+  | Calls without a node, whole day | 1.2 s | 0.9 s |
+  | Node outside the limit of the requester, whole day | 1.4 s | 1.2 s |
+  | User-Agent beginning with a text that no element begins with, but lists contain, whole day | 5.0 s | 2.1 s |
 
   With a timeout of 1 s and three broad searches at a time, a search ended at most 0.11 s after its limit. The same conditions as in R-22 apply: a development machine, a warm cache and no calls arriving. Before the product existed, `unnest` over the User-Agents took 11 s for the day, and testing the list as text first 2.6 s.
 
-- **What it changes**: "Contains" on a list first tests the whole list as text and only then its elements. Seven days of a broad search without matches would take about 13 s, so it ends as partial at 10 s and can continue. That is the behavior FR-003 asks for.
+- **The quick test for lists stays**: "Contains" on a list first tests the whole list as text and only then its elements. Its worst case is a text that is in the lists, but not where the condition asks for it: both tests run on every call, and the day takes 5.0 s in PostgreSQL and 2.1 s in SQLite instead of 1.9 s and 1.3 s. That is still one page. In the usual case of a text that is nowhere, it saves the test of the elements.
+- **What it changes**: Seven days of a broad search without matches would take about 13 s, so it ends as partial at 10 s and can continue. That is the behavior FR-003 asks for.
 - **A day dropped during a step**: the transaction still lists the day while PostgreSQL silently reads the others. After the statement the table of every chosen day is looked up in the present state; one that is gone or being detached gives `ErrDayDropped`.
 - **Rejected**: A server-side cursor kept open between pages (holds a connection and a snapshot per reader); counting all matches (a total is never given; the answer says whether there are more).
 
@@ -152,6 +162,9 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 ## R-18. Tokens (FR-034 to FR-037)
 
 - **Decision**: `aztapi_<id>_<secret>`: 8 bytes of public ID and 32 random bytes. The SHA-256 of the secret is stored, which is enough for a random secret of that size, and compared in constant time. `aztarn collector api-token create | list | revoke` works through the admin socket, for root, with the audit written before the action as for enrollment tokens.
+- Both parts are written in hexadecimal, so the text has a fixed form that a search in files or logs can find.
+- **Records**: a revoked token is kept until its original expiry, at least 90 days after its end, because a restored backup could otherwise bring it back valid. At 1,000 records the oldest expired ones go first and then the oldest revoked ones. An expired token can still be revoked. A token file that cannot be read stops the start of the collector; a damaged file of last uses is ignored.
+- **The ID in `revoke`** can be the whole token by mistake. The audit then has no target, so that no secret reaches it.
 - **Revocation** is immediate, because the running collector applies it and holds the list in memory. Streams and jobs of the token end through the same call; a sweep every second covers expiry.
 - **Last use** is kept in memory and written every 5 minutes to a file of its own, so that reading never rewrites the file with the hashes. After a crash it can be 5 minutes old.
 - **A restore over an installation** (`--replace`) reads its token file first and marks as revoked every restored token that was revoked there.
@@ -173,11 +186,14 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 
 ## R-21. Access record (FR-030)
 
-- **Decision**: Files of JSON lines beside the audit, chained like it, one per UTC day and per 16 MiB, 90 days and 256 MiB. Whole files are deleted; the event names the period lost.
+- **Decision**: Files of JSON lines beside the audit, chained like it, one per UTC day and per 16 MiB, 90 days and 256 MiB. Whole files are deleted, never the one in use; the event names the period lost. Audit and access record share the chain in `internal/chain`.
+- **The chain after a deletion** begins with what the first file that is left says of the line before it. A changed line or a missing file in between shows; that the oldest ones are gone cannot be told from a deletion by age.
+- **After a stop of the machine** a line can be incomplete. Every start begins a new file, the chain goes on from the last complete line, and the check passes over the incomplete one. The same applies after a write that failed: what was written of the line is taken back, or a new file begins.
+- **A clock that goes back** does not open a file of an earlier day: the order of the files is that of the chain.
 - The record is written before the answer. It is forced to disk once per second and not per record: a synchronous write per search costs more than the search. A power failure can lose the last second; a crash of the collector loses nothing. Administrative actions keep their immediate write.
 - **Which reads**: also `GET /live/calls`, which is a search, and the matches of a deep search, which contain raw SIP. Each first page is one record.
 - **A restore over an installation** sets the access record aside under another name, as 003 does with the audit. Without this it would be deleted with the rest of the state directory.
-- **Access failures**: the first of an address in a minute is recorded, the others are counted and written as one record when the minute ends. At most 10,000 addresses at a time, the rest under one entry.
+- **Access failures**: the first of an address in a minute is recorded, the others are counted and written as one record when the minute ends. At most 10,000 addresses at a time, the rest under one entry. IPv6 addresses count by their block of 64 bits, because one host can use all of them. A stop of the collector writes what was counted.
 - **Rejected**: The audit files (they refuse when full, and many searches would block revoking a node); the call database (its reader cannot write, FR-033).
 
 ## R-22. Tests, benchmarks and what this machine can prove

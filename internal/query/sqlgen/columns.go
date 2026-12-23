@@ -30,8 +30,9 @@ func callColumns(d Dialect) map[string]column {
 	callee := place{value: "callee", digits: "callee_digits", rev: "callee_rev"}
 	group := sql("correlation_group::text")
 	if d == SQLite {
-		group = "lower(substr(hex(correlation_group), 1, 8) || '-' || substr(hex(correlation_group), 9, 4) || '-' || substr(hex(correlation_group), 13, 4)" +
-			" || '-' || substr(hex(correlation_group), 17, 4) || '-' || substr(hex(correlation_group), 21))"
+		// hex(NULL) is an empty text, not NULL.
+		group = "(CASE WHEN correlation_group IS NOT NULL THEN lower(substr(hex(correlation_group), 1, 8) || '-' || substr(hex(correlation_group), 9, 4) || '-' || substr(hex(correlation_group), 13, 4)" +
+			" || '-' || substr(hex(correlation_group), 17, 4) || '-' || substr(hex(correlation_group), 21)) END)"
 	}
 	return map[string]column{
 		"from":     {inNumber, []place{caller}},

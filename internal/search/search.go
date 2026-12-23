@@ -183,9 +183,13 @@ type walk struct {
 
 	calls   []storage.CallRow
 	covered bool // a step of this page ended
+	cut     bool // a step of this page reached its limit
 	floor   time.Time
 	oldest  *time.Time
-	spans   []query.Range // where stored calls start
+	// spans is where stored calls start or, for a scope of some nodes, the
+	// stored days: when the calls of other nodes start must not show in where
+	// a page ends, nor in whether another one follows.
+	spans []query.Range
 }
 
 func (s *Searcher) prepare(r *Request, now time.Time) (*walk, error) {
@@ -226,7 +230,7 @@ func (s *Searcher) prepare(r *Request, now time.Time) (*walk, error) {
 	return w, nil
 }
 
-// look reads which days are stored: nothing is searched where no call
+// look reads which days are stored: little is searched where no call
 // starts.
 func (w *walk) look(ctx context.Context) error {
 	days, err := w.s.o.Storage.Days(ctx)
@@ -242,6 +246,10 @@ func (w *walk) look(ctx context.Context) error {
 		if at := d.Day.Time(); w.oldest == nil || at.Before(*w.oldest) {
 			w.oldest = &at
 		}
+		if !w.scope.All() {
+			w.spans = append(w.spans, query.Range{From: d.Day.Time(), To: d.Day.Add(1).Time()})
+			continue
+		}
 		if d.MinStart == nil || d.MaxStart == nil {
 			continue
 		}
@@ -254,7 +262,7 @@ func (w *walk) look(ctx context.Context) error {
 	if w.oldest != nil && !w.pos.Range.From.Before(*w.oldest) {
 		w.oldest = nil
 	}
-	if w.floor.Before(w.pos.Range.From) {
+	if w.floor.Before(w.pos.Range.From) || !w.scope.All() {
 		w.floor = w.pos.Range.From
 	}
 	return nil
@@ -262,6 +270,9 @@ func (w *walk) look(ctx context.Context) error {
 
 // skip moves the position over the time in which no stored call starts.
 func (w *walk) skip() {
+	if !w.scope.All() {
+		return
+	}
 	to := w.floor
 	for _, s := range w.spans {
 		if s.From.Before(w.pos.Upper) && s.To.After(to) {
@@ -271,6 +282,34 @@ func (w *walk) skip() {
 	if to.Before(w.pos.Upper) {
 		w.move(to)
 	}
+}
+
+// begin returns where the next step begins, and whether it covers time of
+// which no day is stored. Only calls with a wrong clock start there, so one
+// step covers all of it unless a step was cut.
+func (w *walk) begin() (from time.Time, gap bool) {
+	from = w.pos.Upper.Add(-w.pos.Step)
+	low := w.floor
+	if !w.scope.All() {
+		gap = true
+		for _, s := range w.spans {
+			switch {
+			case s.From.Before(w.pos.Upper) && !s.To.Before(w.pos.Upper):
+				gap = false
+			case s.To.Before(w.pos.Upper) && s.To.After(low):
+				low = s.To // of the day before, which only ends a gap
+			}
+		}
+		if !gap {
+			low = w.floor
+		} else if !w.cut {
+			from = low
+		}
+	}
+	if from.Before(low) {
+		from = low
+	}
+	return from, gap
 }
 
 // move sets the position to t: every match from there on was returned.
@@ -298,10 +337,7 @@ func (w *walk) run(ctx context.Context, deadline time.Time) (*Page, error) {
 		if left = deadline.Sub(clk.Now()); left <= 0 {
 			return w.stopped(ctx, storage.ErrTimeout, ReasonTimeout)
 		}
-		from := w.pos.Upper.Add(-w.pos.Step)
-		if from.Before(w.floor) {
-			from = w.floor
-		}
+		from, gap := w.begin()
 		length := w.pos.Upper.Sub(from)
 		limit := left // the shortest step may use all of it
 		if length > minStep {
@@ -319,7 +355,7 @@ func (w *walk) run(ctx context.Context, deadline time.Time) (*Page, error) {
 		case errors.Is(err, storage.ErrTimeout) && length > minStep:
 			w.s.o.Metrics.Counter("collector_search_steps_cut_total").Inc()
 			w.pos.Step = max(length/stepCut, minStep)
-			w.indexed = false // from now on the time decides
+			w.cut, w.indexed = true, false // from now on the time decides
 			continue
 		case errors.Is(err, storage.ErrDayDropped):
 			if drops++; !w.covered && drops < maxDrops {
@@ -334,7 +370,9 @@ func (w *walk) run(ctx context.Context, deadline time.Time) (*Page, error) {
 		}
 		w.covered = true
 		w.calls = append(w.calls, found.Rows...)
-		w.adapt(length, clk.Now().Sub(began))
+		if !gap {
+			w.adapt(length, clk.Now().Sub(began))
+		}
 		if found.More {
 			last := &w.calls[len(w.calls)-1]
 			w.move(last.FirstAt.Add(time.Microsecond))

@@ -35,7 +35,7 @@ An empty query matches every call of the range.
 
 | Field | Type | Rules |
 |---|---|---|
-| id | 8 random bytes | Unique, public |
+| id | 8 random bytes, in hexadecimal | Unique, public |
 | secret_sha256 | 32 bytes | The secret itself is never stored |
 | name | string | 1 to 64 printable characters; unique among valid tokens |
 | permissions | set | At least one of `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`; default `calls.view` |
@@ -48,7 +48,8 @@ An empty query matches every call of the range.
 No permission includes another. `calls.view_raw` needs `calls.view`, and `deep_search` needs both; creating a token without them is refused.
 
 - **State**: `valid` → `expired` (time) or `revoked` (command). Neither goes back.
-- **Bound**: 200 valid tokens. Expired and revoked ones are kept 90 days, then removed; at most 1,000 records.
+- **Bound**: 200 valid tokens. Expired and revoked ones are kept 90 days after their end, and revoked ones at least until their original expiry; at most 1,000 records, of which the oldest expired ones go first and then the oldest revoked ones.
+- **Text**: `aztapi_<id>_<secret>`, both in hexadecimal.
 - **Restore over an installation**: a token revoked there stays revoked.
 
 ## Identity and scope *(memory)*
@@ -119,13 +120,13 @@ At most 100 per owner and 2,000 in total. When the token of an owner is removed,
 | Field | Rules |
 |---|---|
 | at, id | UTC time and request ID |
-| who | Token id and name; absent for a failed authentication |
+| who | Kind of identity (`token`), id and name; absent for a failed authentication |
 | from | Client address |
 | action | `search`, `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches`, `call.read_raw`, `live.search`, `live.subscribe`, `live.end`, `transactions.search`, `access.denied` |
 | object | Query and absolute range, call UUID or job ID |
-| result | `ok`, `partial`, `refused`, `error`, with the AZ code and the number of calls returned |
-| count, until | Only for summarized failures |
-| prev | SHA-256 of the previous line |
+| result | `ok`, `partial`, `refused`, `error`, with the AZ code in `code` and the number of calls returned in `calls` |
+| count, until | Only for summarized failures: how many, and the time of the last one. `at` is that of the first one counted |
+| prev | SHA-256 of the previous line, written as `prev_sha256` like in the audit |
 
 A presented token that is not valid is never written, not even in part.
 

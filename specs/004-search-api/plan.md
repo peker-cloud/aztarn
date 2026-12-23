@@ -94,6 +94,7 @@ internal/
 │   └── sqlgen/                  # statements for PostgreSQL and SQLite
 ├── access/                      # identity, scope, the access decision, API tokens
 ├── accesslog/                   # access record: files, deletion, summaries of failures
+├── chain/                       # hash chain of lines that audit and access record share
 ├── search/                      # steps, cursor, limits, counts per minute
 │   ├── deep/                    # jobs, worker, matching, pause
 │   └── saved/                   # saved searches

@@ -6,6 +6,7 @@ package admin
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -18,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
@@ -49,6 +51,12 @@ type Request struct {
 	Node    string `json:"node,omitempty"`
 	TTL     string `json:"ttl,omitempty"`
 	Address string `json:"address,omitempty"`
+	// Of API tokens.
+	ID          string   `json:"id,omitempty"`
+	Name        string   `json:"name,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
+	Nodes       []string `json:"nodes,omitempty"`
+	All         bool     `json:"all,omitempty"`
 }
 
 // ErrorReply carries an AZ code and its message arguments.
@@ -110,8 +118,10 @@ type Deps struct {
 	Status func() any
 	Diag   func() any
 	Tokens *state.Tokens
-	Store  *state.NodeStore
-	Nodes  nodes.Nodes
+	// APITokens are those of the API (spec 004).
+	APITokens *access.Tokens
+	Store     *state.NodeStore
+	Nodes     nodes.Nodes
 	// Disconnect ends the session of a revoked node at once.
 	Disconnect func(node string)
 	// Pin is the CA pin embedded in tokens.
@@ -222,10 +232,10 @@ func (s *Server) Handle(p Peer, line []byte) any {
 			return s.d.Status()
 		}
 		return s.d.Diag()
-	case CmdTokenCreate, CmdAgentRevoke, CmdAgentList:
+	case CmdTokenCreate, CmdAgentRevoke, CmdAgentList, CmdAPITokenCreate, CmdAPITokenList, CmdAPITokenRevoke:
 		if !p.Root {
-			if req.Cmd != CmdAgentList {
-				s.audit(p, req.Cmd, req.Node, errcode.CollectorAdminDenied)
+			if req.Cmd != CmdAgentList && req.Cmd != CmdAPITokenList {
+				s.audit(p, req.Cmd, cmp.Or(req.Node, idOnly(req.ID)), errcode.CollectorAdminDenied)
 			}
 			return errReply(errcode.New(errcode.CollectorAdminDenied))
 		}
@@ -240,6 +250,12 @@ func (s *Server) Handle(p Peer, line []byte) any {
 		reply, err = s.agentRevoke(p, req.Node)
 	case CmdAgentList:
 		reply = s.agentList()
+	case CmdAPITokenCreate:
+		reply, err = s.apiTokenCreate(p, req)
+	case CmdAPITokenList:
+		reply = s.apiTokenList(req.All)
+	case CmdAPITokenRevoke:
+		reply, err = s.apiTokenRevoke(p, req.ID)
 	}
 	if err != nil {
 		return errReply(err)
@@ -320,10 +336,9 @@ func (s *Server) agentList() any {
 // audit records a refused action; a record that cannot be written turns
 // the answer into AZ-1152.
 func (s *Server) audit(p Peer, cmd, target string, code errcode.Code) error {
-	action := ActionTokenCreate
-	if cmd == CmdAgentRevoke {
-		action = ActionAgentRevoke
-	}
+	action := map[string]string{
+		CmdTokenCreate: ActionTokenCreate, CmdAgentRevoke: ActionAgentRevoke, CmdAPITokenCreate: ActionAPITokenCreate, CmdAPITokenRevoke: ActionAPITokenRevoke,
+	}[cmd]
 	err := s.d.Audit.Write(Record{At: s.d.Clock.Now(), Actor: p.actor(), Action: action, Target: target, Result: ResultRefused, Code: code.ID()})
 	if err != nil {
 		s.d.Log.Error("audit record not written", "action", action, "error", err)

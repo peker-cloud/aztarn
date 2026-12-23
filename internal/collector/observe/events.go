@@ -35,12 +35,16 @@ const (
 	EventEarlyDrop          EventType = "storage_early_drop"          // AZ-1214
 	EventMaintenanceOverdue EventType = "storage_maintenance_overdue" // AZ-1216
 	EventArchiveFailed      EventType = "storage_archive_failed"      // AZ-1213
+
+	// Search and API (spec 004).
+	EventAccessLogDeleted EventType = "access_log_deleted" // AZ-1340
 )
 
 // EventTypes lists every type.
 var EventTypes = []EventType{
 	EventClockOffset, EventClockStep, EventWriteQueueFull, EventCapReached, EventNodeReplaced, EventSinkFailing,
 	EventDaysNotPrepared, EventStorageStepFailed, EventDropUnarchived, EventMaintenanceOverdue, EventStoragePaused, EventEarlyDrop, EventArchiveFailed,
+	EventAccessLogDeleted,
 }
 
 // Code returns the error code of the type.
@@ -70,6 +74,8 @@ func (t EventType) Code() errcode.Code {
 		return errcode.StorageArchiveFailed
 	case EventMaintenanceOverdue:
 		return errcode.StorageMaintenanceOverdue
+	case EventAccessLogDeleted:
+		return errcode.AccessLogDeleted
 	}
 	return errcode.CollectorSinkFailing
 }

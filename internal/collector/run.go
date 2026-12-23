@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
@@ -70,6 +71,7 @@ type Runtime struct {
 	// listener, the admin socket and its audit file.
 	Authority *pki.Authority
 	Tokens    *state.Tokens
+	APITokens *access.Tokens
 	NodeStore *state.NodeStore
 	Audit     *admin.FileSink
 	Agents    *agentsrv.Server
@@ -145,6 +147,9 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
 	}
 	rt.Tokens = state.NewTokens(st, clk.Now)
+	if rt.APITokens, err = access.OpenTokens(st, func() int { return rt.Config().API.MaxTokens }, clk, rt.Metrics); err != nil {
+		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
+	}
 	rt.loadNodes()
 	rt.Router = ingest.NewRouter(ingest.LocalOwner{N: cfg.Assembly.Shards}, cfg.Assembly.Shards, cfg.Assembly.Inbox, FlowCap(cfg))
 	rt.Corrector = clockcorr.New(ClockConfig(cfg), rt.Events.Add, rt.Metrics)
@@ -188,7 +193,7 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	}
 	rt.Admin = admin.New(admin.Deps{
 		Status: func() any { return rt.StatusView() }, Diag: func() any { return rt.DiagView() },
-		Tokens: rt.Tokens, Store: rt.NodeStore, Nodes: rt.Nodes, Disconnect: rt.Agents.Disconnect, Pin: rt.Authority.Pin,
+		Tokens: rt.Tokens, APITokens: rt.APITokens, Store: rt.NodeStore, Nodes: rt.Nodes, Disconnect: rt.Agents.Disconnect, Pin: rt.Authority.Pin,
 		TokenDefaults: rt.tokenDefaults, Audit: rt.Audit, Clock: clk, Log: rt.Log,
 	})
 	return rt, nil
@@ -319,6 +324,9 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 		shards.Go(func() { rt.Shard(ctx, rt, i) })
 	}
 	go rt.gauges(ctx)
+	var tokens sync.WaitGroup
+	defer tokens.Wait()
+	tokens.Go(func() { rt.APITokens.Run(ctx) })
 	// Maintenance stops with ctx; closing the storage waits for it.
 	var maintenance sync.WaitGroup
 	defer maintenance.Wait()

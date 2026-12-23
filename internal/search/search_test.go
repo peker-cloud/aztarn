@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"sort"
 	"testing"
@@ -460,5 +461,95 @@ func TestScopeOnEveryPage(t *testing.T) {
 	r.Identity.Scope = access.Scope{}
 	if p := b.page(t, r); len(p.Calls) != 0 || p.Next != "" {
 		t.Errorf("%d calls outside the scope", len(p.Calls))
+	}
+}
+
+// Nothing in the pages of a reader of some nodes depends on the calls of the
+// others, also when the time ends: not the point from which a page is
+// complete, not whether another one follows, not the cursor.
+//
+// Requirements: 004/FR-026, 004/FR-035
+func TestPagesTellNothingOfHiddenCalls(t *testing.T) {
+	seen := calls(60, t0.Add(-50*time.Hour), 3*time.Minute)
+	hidden := append(calls(40, t0.Add(-3*time.Hour), 7*time.Minute), calls(40, t0.Add(-100*time.Hour-123*time.Microsecond), 11*time.Minute)...)
+	hidden = append(hidden, calls(2, t0.Add(-300*24*time.Hour), time.Minute)...) // the clock of a node was wrong
+	hidden = append(hidden, calls(2, t0.Add(20*24*time.Hour), time.Minute)...)
+	for i := range hidden {
+		hidden[i].UUID[2], hidden[i].Nodes = 8, []string{"edge-b"}
+	}
+	scope, err := access.Nodes("edge-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type answer struct {
+		page *Page
+		err  string
+	}
+	pages := func(rows []storage.CallRow, r Request, perHour time.Duration) (out []answer) {
+		b := newBench(slices.Clone(rows))
+		for i := range 9 {
+			d := storage.Day{Type: storage.TypeCall, Day: storage.DateOf(t0).Add(-i), State: storage.DayPrepared}
+			for _, c := range rows {
+				if first := c.FirstAt; c.Day == d.Day || i == 0 && c.Day.Time().Before(storage.DateOf(t0).Add(-9).Time()) || i == 0 && c.FirstAt.After(t0) {
+					if d.MinStart == nil || first.Before(*d.MinStart) {
+						d.MinStart = &first
+					}
+					if d.MaxStart == nil || first.After(*d.MaxStart) {
+						d.MaxStart = &first
+					}
+				}
+			}
+			b.days = append(b.days, d)
+		}
+		b.cost = func(q *storage.SearchStep) time.Duration { // of the stored days
+			from := storage.DateOf(t0).Add(-8).Time()
+			if q.From.After(from) {
+				from = q.From
+			}
+			return time.Duration(max(0, q.To.Sub(from).Hours()) * float64(perHour))
+		}
+		r.Identity.Scope = scope
+		for range 200 {
+			p, err := b.s.Calls(t.Context(), r)
+			if err != nil {
+				return append(out, answer{err: err.Error()})
+			}
+			out = append(out, answer{page: p})
+			if r.Cursor = p.Next; p.Next == "" {
+				return out
+			}
+		}
+		t.Fatal("the pages do not end")
+		return nil
+	}
+	partial := 0
+	for _, perHour := range []time.Duration{0, 10 * time.Millisecond, 400 * time.Millisecond, 3 * time.Second} {
+		for _, r := range []Request{ask("", "7d", 20), ask("ua:x", "7d", 20), ask("code:486", "7d", 60), ask("from:5550001", "400d", 20), {
+			Identity: who("1"), Endpoint: "calls", Query: "callid:x", Range: query.RangeText{From: "2026-01-01", To: "2027-02-01"},
+		}} {
+			if perHour > time.Second && r.Range.Last != "7d" {
+				continue // hundreds of pages
+			}
+			want, got := pages(seen, r, perHour), pages(append(slices.Clone(seen), hidden...), r, perHour)
+			if !reflect.DeepEqual(got, want) {
+				for i := range min(len(got), len(want)) {
+					if !reflect.DeepEqual(got[i], want[i]) {
+						t.Errorf("%q over %+v, %s per hour: page %d is\n%+v %s, without the others\n%+v %s", r.Query, r.Range, perHour, i, got[i].page, got[i].err, want[i].page, want[i].err)
+						break
+					}
+				}
+				if len(got) != len(want) {
+					t.Errorf("%q over %+v, %s per hour: %d pages, without the others %d", r.Query, r.Range, perHour, len(got), len(want))
+				}
+			}
+			for _, a := range got {
+				if a.page != nil && a.page.Partial {
+					partial++
+				}
+			}
+		}
+	}
+	if partial == 0 {
+		t.Error("no page was partial")
 	}
 }

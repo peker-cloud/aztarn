@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/i18n"
@@ -18,7 +19,10 @@ import (
 
 func init() {
 	cli.CollectorAdmin = func(ctx context.Context, socket string, req cli.AdminRequest) ([]byte, error) {
-		return admin.Query(ctx, socket, admin.Request{Cmd: req.Cmd, Node: req.Node, TTL: req.TTL, Address: req.Address})
+		return admin.Query(ctx, socket, admin.Request{
+			Cmd: req.Cmd, Node: req.Node, TTL: req.TTL, Address: req.Address,
+			ID: req.ID, Name: req.Name, Permissions: req.Permissions, Nodes: req.Nodes, All: req.All,
+		})
 	}
 	cli.CollectorPrint = printReply
 }
@@ -52,6 +56,21 @@ func printReply(env *cli.Env, cmd string, reply []byte) int {
 		var r admin.RevokeReply
 		if err = json.Unmarshal(reply, &r); err == nil {
 			out = env.Loc.T(view+"revoked", r.Node, stamp(r.RevokedAt)) + "\n"
+		}
+	case admin.CmdAPITokenCreate:
+		var t admin.APITokenReply
+		if err = json.Unmarshal(reply, &t); err == nil {
+			out = RenderAPIToken(env.Loc, &t)
+		}
+	case admin.CmdAPITokenList:
+		var a admin.APITokensReply
+		if err = json.Unmarshal(reply, &a); err == nil {
+			out = RenderAPITokens(env.Loc, &a)
+		}
+	case admin.CmdAPITokenRevoke:
+		var r admin.APITokenRevokeReply
+		if err = json.Unmarshal(reply, &r); err == nil {
+			out = RenderAPITokenRevoked(env.Loc, &r)
 		}
 	default:
 		out = string(reply) + "\n"
@@ -155,4 +174,64 @@ func RenderAgents(loc i18n.Localizer, a *admin.AgentsReply) string {
 		b.WriteByte('\n')
 	}
 	return b.String()
+}
+
+// apiTokenNodes are the nodes of an API token, or that it has every one.
+func apiTokenNodes(loc i18n.Localizer, t *admin.APIToken) string {
+	if len(t.Nodes) == 0 {
+		return loc.T(view + "api_token.every_node")
+	}
+	return strings.Join(t.Nodes, ", ")
+}
+
+func apiTokenPermissions(t *admin.APIToken) string {
+	var out []string
+	for _, p := range t.Permissions {
+		out = append(out, string(p))
+	}
+	return strings.Join(out, ", ")
+}
+
+// RenderAPIToken shows a new API token once, with what it allows.
+func RenderAPIToken(loc i18n.Localizer, t *admin.APITokenReply) string {
+	var b strings.Builder
+	b.WriteString(loc.T(view+"api_token.header", t.Name) + "\n\n  " + t.Token + "\n\n")
+	b.WriteString(loc.T(view+"api_token.id", t.ID) + "\n")
+	b.WriteString(loc.T(view+"api_token.permissions", apiTokenPermissions(&t.APIToken)) + "\n")
+	b.WriteString(loc.T(view+"api_token.nodes", apiTokenNodes(loc, &t.APIToken)) + "\n")
+	b.WriteString(loc.T(view+"api_token.expires", stamp(t.ExpiresAt)) + "\n")
+	if len(t.Nodes) > 0 {
+		b.WriteString("\n" + loc.T(view+"api_token.scope") + "\n")
+	}
+	for _, n := range t.NotEnrolled {
+		b.WriteString(loc.T(view+"api_token.not_enrolled", n) + "\n")
+	}
+	return b.String()
+}
+
+// RenderAPITokens is the list of API tokens.
+func RenderAPITokens(loc i18n.Localizer, a *admin.APITokensReply) string {
+	if len(a.Tokens) == 0 {
+		return loc.T(view+"api_tokens.none") + "\n"
+	}
+	var b strings.Builder
+	b.WriteString(loc.T(view+"api_tokens.header") + "\n")
+	for _, t := range a.Tokens {
+		used := "-"
+		if t.LastUsedAt != nil {
+			used = stamp(*t.LastUsedAt)
+		}
+		b.WriteString(loc.T(view+"api_tokens.row", t.ID, t.Name, loc.T(view+"api_tokens.state."+string(t.State)), apiTokenPermissions(&t), apiTokenNodes(loc, &t), stamp(t.CreatedAt), used, stamp(t.ExpiresAt)) + "\n")
+	}
+	return b.String()
+}
+
+// RenderAPITokenRevoked confirms a revocation, with what it ended.
+func RenderAPITokenRevoked(loc i18n.Localizer, r *admin.APITokenRevokeReply) string {
+	var at time.Time
+	if r.RevokedAt != nil {
+		at = *r.RevokedAt
+	}
+	return loc.T(view+"api_token.revoked", r.ID, r.Name, stamp(at)) + "\n" +
+		loc.T(view+"api_token.ended", r.Ended[access.EndedStreams], r.Ended[access.EndedDeepSearches]) + "\n"
 }

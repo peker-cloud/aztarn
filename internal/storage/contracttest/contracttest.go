@@ -76,10 +76,13 @@ func Run(t *testing.T, f Factory) {
 		{"9_Paused", paused},
 		{"InvalidRequests", invalid},
 		{"Search_1_7_EveryField", searchFields},
+		{"Search_1_7_Expected", searchExpected},
+		{"Search_1_7_Random", searchRandom},
 		{"Search_1_Pages", searchPages},
 		{"Search_2_OtherDays", searchOtherDays},
 		{"Search_3_Limits", searchLimits},
 		{"Search_5_Scope", searchScope},
+		{"Search_5_HiddenCalls", searchHidden},
 		{"Search_6_DroppedDay", searchDropped},
 		{"Search_InvalidSteps", searchInvalid},
 	} {

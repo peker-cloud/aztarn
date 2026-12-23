@@ -53,6 +53,8 @@ type searchKind struct {
 	name     string
 	wildcard bool
 	broad    bool
+	node     string // the reader may only see calls of this node
+	days     int    // range before the day, without calls
 	text     func(calls int) string
 }
 
@@ -70,6 +72,15 @@ func searchKinds() []searchKind {
 		{name: "code 200, most calls", text: func(int) string { return "code:200" }},
 		{name: "code 200 and a number", text: func(n int) string { return "code:200 from:*" + digits(n)[8:] }},
 		{name: "node, 1 of 3 calls", text: func(int) string { return "node:edge-b" }},
+		{name: "exact number, one node, 400 days", node: "edge-b", days: 399, text: func(n int) string { return "number:" + digits(n) }},
+		{name: "most calls, one node", node: "edge-b", text: func(int) string { return "code:200" }},
+		{name: "codec, most calls", text: func(int) string { return "codec:pcma" }},
+		{name: "not a frequent code", text: func(int) string { return "-code:200" }},
+		{name: "node outside the scope", node: "edge-z", broad: true, text: func(int) string { return "" }},
+		{name: "codec that never matches", broad: true, text: func(int) string { return "codec:opus" }},
+		{name: "port that never matches", broad: true, text: func(int) string { return "port:>6000" }},
+		{name: "call without a node", broad: true, text: func(int) string { return "node:none" }},
+		{name: "User-Agent beginning with, never matches", broad: true, text: func(int) string { return "ua:4.2*" }},
 		{name: "node that never matches", broad: true, text: func(int) string { return "node:edge-z" }},
 		{name: "duration that never matches", broad: true, text: func(int) string { return "duration:>20h" }},
 		{name: "User-Agent that never matches", broad: true, text: func(int) string { return "ua:zzz" }},
@@ -250,11 +261,18 @@ func measureSearch(ctx context.Context, s search.Storage, day storage.Date, call
 	cfg := config.Defaults().Search
 	reg := metrics.New()
 	sr := search.New(search.Options{Storage: s, Config: func() config.Search { return cfg }, Clock: clock.Real(), Metrics: reg})
-	run := func(who, text string) (*search.Page, float64, error) {
+	run := func(who, text string, k searchKind) (*search.Page, float64, error) {
+		scope := access.Everything()
+		if k.node != "" {
+			var err error
+			if scope, err = access.Nodes(k.node); err != nil {
+				return nil, 0, err
+			}
+		}
 		start := time.Now()
 		p, err := sr.Calls(ctx, search.Request{
-			Identity: &access.Identity{Kind: access.KindToken, ID: who, Scope: access.Everything()}, Endpoint: "calls", Query: text,
-			Range: query.RangeText{From: day.String(), To: day.Add(1).String()},
+			Identity: &access.Identity{Kind: access.KindToken, ID: who, Scope: scope}, Endpoint: "calls", Query: text,
+			Range: query.RangeText{From: day.Add(-k.days).String(), To: day.Add(1).String()},
 		})
 		return p, float64(time.Since(start).Microseconds()) / 1000, err
 	}
@@ -266,7 +284,7 @@ func measureSearch(ctx context.Context, s search.Storage, day storage.Date, call
 		var took []float64
 		var last *search.Page
 		for range n + 1 {
-			p, ms, err := run("1", k.text(calls))
+			p, ms, err := run("1", k.text(calls), k)
 			if err != nil {
 				return 0, 0, 0, fmt.Errorf("%s: %w", k.name, err)
 			}
@@ -297,7 +315,7 @@ func measureSearch(ctx context.Context, s search.Storage, day storage.Date, call
 	for i := range 6 {
 		wg.Go(func() {
 			for range 5 {
-				_, ms, err := run(fmt.Sprint(i%3), "ua:zzz")
+				_, ms, err := run(fmt.Sprint(i%3), "ua:zzz", searchKind{})
 				mu.Lock()
 				over = max(over, ms-1000)
 				if errcode.Is(err, errcode.SearchBusy) || errcode.Is(err, errcode.SearchNoProgress) {

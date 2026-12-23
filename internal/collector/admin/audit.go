@@ -4,15 +4,10 @@
 package admin
 
 import (
-	"bufio"
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/chain"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/filelock"
@@ -34,6 +31,9 @@ const (
 	// These run in a command beside the collector (003 R-20).
 	ActionStorageRehydrate = "storage_rehydrate"
 	ActionStorageRestore   = "storage_restore"
+	// API tokens (004 contracts/cli.md).
+	ActionAPITokenCreate = "api_token.create"
+	ActionAPITokenRevoke = "api_token.revoke"
 
 	ResultOK      = "ok"
 	ResultRefused = "refused"
@@ -65,7 +65,17 @@ type Record struct {
 	// Changes are the settings that a reload changed and that decide which
 	// data is kept, as "key: old -> new".
 	Changes []string `json:"changes,omitempty"`
-	Prev    string   `json:"prev_sha256"` // hex SHA-256 of the previous line; zeros first
+	// APIToken is what an API token allows.
+	APIToken *AuditedToken `json:"api_token,omitempty"`
+	Prev     string        `json:"prev_sha256"` // hex SHA-256 of the previous line; zeros first
+}
+
+// AuditedToken is an API token without anything of its secret.
+type AuditedToken struct {
+	Name        string              `json:"name"`
+	Permissions []access.Permission `json:"permissions"`
+	Nodes       []string            `json:"nodes"` // empty: every node
+	ExpiresAt   time.Time           `json:"expires_at"`
 }
 
 // AuditSink receives every token and revocation action. 008 takes over
@@ -94,7 +104,7 @@ type FileSink struct {
 	dir  string
 	idx  int
 	size int64
-	prev [sha256.Size]byte
+	prev chain.Link
 }
 
 // OpenAudit opens the audit directory under the state directory, creating
@@ -116,7 +126,7 @@ func (s *FileSink) sync() error {
 		return err
 	}
 	if len(files) == 0 {
-		s.idx, s.size, s.prev = 1, 0, [sha256.Size]byte{}
+		s.idx, s.size, s.prev = 1, 0, chain.Link{}
 		return nil
 	}
 	last := files[len(files)-1]
@@ -128,27 +138,16 @@ func (s *FileSink) sync() error {
 	if err != nil {
 		return err
 	}
-	s.idx, s.size, s.prev = last.n, int64(len(b)), [sha256.Size]byte{}
-	if lastLine(b) == nil && len(files) > 1 {
+	s.idx, s.size = last.n, int64(len(b))
+	link, ok := chain.Last(b)
+	if !ok && len(files) > 1 {
 		if b, err = os.ReadFile(filepath.Join(s.dir, files[len(files)-2].name)); err != nil {
 			return err
 		}
+		link, _ = chain.Last(b)
 	}
-	if line := lastLine(b); line != nil {
-		s.prev = sha256.Sum256(line)
-	}
+	s.prev = link
 	return nil
-}
-
-func lastLine(b []byte) []byte {
-	b = bytes.TrimRight(b, "\n")
-	if len(b) == 0 {
-		return nil
-	}
-	if i := bytes.LastIndexByte(b, '\n'); i >= 0 {
-		return b[i+1:]
-	}
-	return b
 }
 
 type auditFile struct {
@@ -192,7 +191,7 @@ func (s *FileSink) Write(r Record) error {
 	if err := s.sync(); err != nil {
 		return errcode.Wrap(errcode.CollectorAuditUnwritable, err, err.Error())
 	}
-	r.Prev = hex.EncodeToString(s.prev[:])
+	r.Prev = s.prev.String()
 	line, err := json.Marshal(r)
 	if err != nil {
 		return errcode.Wrap(errcode.CollectorAuditUnwritable, err, err.Error())
@@ -224,7 +223,7 @@ func (s *FileSink) Write(r Record) error {
 		s.idx, s.size = idx, 0
 	}
 	s.size += int64(len(line)) + 1
-	s.prev = sha256.Sum256(line)
+	s.prev = chain.Of(line)
 	return nil
 }
 
@@ -248,7 +247,7 @@ func VerifyAudit(stateDir string) Verification {
 		return Verification{Error: err.Error()}
 	}
 	v := Verification{Files: len(files)}
-	var prev [sha256.Size]byte
+	var prev chain.Link
 	for i, af := range files {
 		if af.n != i+1 {
 			v.Error = fmt.Sprintf("%s: file %s missing", af.name, fileName(i+1))
@@ -259,7 +258,7 @@ func VerifyAudit(stateDir string) Verification {
 			v.Error = err.Error()
 			return v
 		}
-		msg := verifyFile(f, af.name, &prev, &v.Records)
+		msg := chain.Verify(f, af.name, AuditFileMax, prevOf, &prev, &v.Records)
 		f.Close()
 		if msg != "" {
 			v.Error = msg
@@ -270,23 +269,8 @@ func VerifyAudit(stateDir string) Verification {
 	return v
 }
 
-func verifyFile(r io.Reader, name string, prev *[sha256.Size]byte, records *int) string {
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 64<<10), AuditFileMax)
-	for n := 1; sc.Scan(); n++ {
-		line := sc.Bytes()
-		var rec Record
-		if err := json.Unmarshal(line, &rec); err != nil {
-			return fmt.Sprintf("%s:%d: record does not decode", name, n)
-		}
-		if rec.Prev != hex.EncodeToString(prev[:]) {
-			return fmt.Sprintf("%s:%d: chain broken (a record was removed or edited)", name, n)
-		}
-		*prev = sha256.Sum256(line)
-		*records++
-	}
-	if err := sc.Err(); err != nil {
-		return fmt.Sprintf("%s: %v", name, err)
-	}
-	return ""
+func prevOf(line []byte) (string, error) {
+	var r Record
+	err := json.Unmarshal(line, &r)
+	return r.Prev, err
 }

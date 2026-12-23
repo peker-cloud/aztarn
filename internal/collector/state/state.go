@@ -29,9 +29,13 @@ const (
 	FileServerKey  = "server.key"
 	FileServerCert = "server.crt"
 	FileCursorKey  = "cursor.key" // signs the cursors of searches (004 R-08)
-	fileNodes      = "nodes.json"
-	fileTokens     = "tokens.json"
-	tempPrefix     = ".tmp-"
+	// API tokens, with the hashes of their secrets, and when each was last
+	// used (004 R-18).
+	FileAPITokens   = "api-tokens.json"
+	FileAPITokenUse = "api-token-use.json"
+	fileNodes       = "nodes.json"
+	fileTokens      = "tokens.json"
+	tempPrefix      = ".tmp-"
 )
 
 // ErrDirMode: the directory is missing or readable by others (AZ-1101).

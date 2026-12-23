@@ -106,15 +106,15 @@ description: "Task list for search and API (004)"
 
 ### Tests for User Story 2
 
-- [ ] T035 [P] [US2] Golden expectations per field and for the combinations of the reference page in `internal/storage/contracttest/fields.go`, run by both backends (FR-001, FR-016, FR-018; SC-007)
-- [ ] T036 [P] [US2] Random queries with a fixed seed in `internal/storage/contracttest/random.go`: reference, evaluator, PostgreSQL and SQLite agree; under a minute per run (FR-018; SC-007)
-- [ ] T037 [P] [US2] Scope tests over a data set of three nodes in `internal/storage/contracttest/scope.go`: no answer, count, error or `oldest_stored` tells that a call outside the scope exists (FR-026, FR-035)
+- [X] T035 [P] [US2] Golden expectations per field and for the combinations of the reference page in `internal/storage/contracttest/fields.go`, run by both backends (FR-001, FR-016, FR-018; SC-007)
+- [X] T036 [P] [US2] Random queries with a fixed seed in `internal/storage/contracttest/random.go`: reference, evaluator, PostgreSQL and SQLite agree; under a minute per run (FR-018; SC-007)
+- [X] T037 [P] [US2] Scope tests over a data set of three nodes in `internal/storage/contracttest/scope.go`: no answer, count, error or `oldest_stored` tells that a call outside the scope exists (FR-026, FR-035)
 
 ### Implementation for User Story 2
 
-- [ ] T038 [US2] Complete the fields that T035 to T037 show missing or different in `internal/query/sqlgen/`, `internal/query/eval.go`, `internal/storage/postgres/search.go` and `internal/storage/sqlite/search.go`: lists, loss and jitter of either direction, release by name and cause, address blocks in SQLite (FR-001, R-03, R-07)
-- [ ] T039 [US2] Report `not_measured` in `internal/search/search.go`, from the catalog (FR-016)
-- [ ] T040 [US2] Measure the broad filters with the profile of T034 and record them in research.md R-05; decide there on the quick test for lists (R-06)
+- [X] T038 [US2] Complete the fields that T035 to T037 show missing or different in `internal/query/sqlgen/`, `internal/query/eval.go`, `internal/storage/postgres/search.go` and `internal/storage/sqlite/search.go`: lists, loss and jitter of either direction, release by name and cause, address blocks in SQLite (FR-001, R-03, R-07)
+- [X] T039 [US2] Report `not_measured` in `internal/search/search.go`, from the catalog (FR-016)
+- [X] T040 [US2] Measure the broad filters with the profile of T034 and record them in research.md R-05; decide there on the quick test for lists (R-06)
 
 **Checkpoint**: the language is complete for stored calls.
 
@@ -128,10 +128,10 @@ description: "Task list for search and API (004)"
 
 ### Tests for User Story 3
 
-- [ ] T041 [P] [US3] Token tests in `internal/access/tokens_test.go`: the secret appears once and never in the files, logs or errors; every rule of `data-model.md` "API token"; states with the fake clock; atomic writes and damaged files; last use written apart; constant-time comparison (FR-034, FR-036, FR-037)
-- [ ] T042 [P] [US3] Decision tests in `internal/access/decide_test.go`: every permission with and without those it needs, `deep_search` without `calls.view_raw` refused; a token with nodes on endpoints of the whole installation (FR-026, FR-035)
-- [ ] T043 [P] [US3] Access record tests in `internal/accesslog/accesslog_test.go`: fields, chain, rotation by day and size, retention and size limit with the event and the period lost, a full disk refuses (AZ-1341) and leaves the audit untouched, failures summarized per address, 10,000 addresses, no part of a token that is not valid (FR-030)
-- [ ] T044 [P] [US3] Command tests in `internal/cli/collector_api_token_test.go`: outputs in en and es, JSON, exit codes, the notice for `--node`, the warning for a node that is not enrolled, refusal without audit (FR-034, FR-035, FR-036)
+- [X] T041 [P] [US3] Token tests in `internal/access/tokens_test.go`: the secret appears once and never in the files, logs or errors; every rule of `data-model.md` "API token"; states with the fake clock; atomic writes and damaged files; last use written apart; constant-time comparison (FR-034, FR-036, FR-037)
+- [X] T042 [P] [US3] Decision tests in `internal/access/decide_test.go`: every permission with and without those it needs, `deep_search` without `calls.view_raw` refused; a token with nodes on endpoints of the whole installation (FR-026, FR-035)
+- [X] T043 [P] [US3] Access record tests in `internal/accesslog/accesslog_test.go`: fields, chain, rotation by day and size, retention and size limit with the event and the period lost, a full disk refuses (AZ-1341) and leaves the audit untouched, failures summarized per address, 10,000 addresses, no part of a token that is not valid (FR-030)
+- [X] T044 [P] [US3] Command tests in `internal/cli/collector_api_token_test.go`: outputs in en and es, JSON, exit codes, the notice for `--node`, the warning for a node that is not enrolled, refusal without audit (FR-034, FR-035, FR-036)
 - [ ] T045 [P] [US3] Authorization matrix in `internal/api/matrix_test.go`, generated from the endpoint table: without identity, expired, revoked, without permission, outside the scope, node limit; an endpoint without a declared permission fails (FR-012, FR-026; SC-010)
 - [ ] T046 [P] [US3] Server tests in `internal/api/server_test.go`: error structure and request ID, headers of every answer, no CORS, sizes, connections and times, unknown parameters refused, rates per token and address, neither failures nor refused requests of one token affect another token of the same address, `Retry-After` (FR-012, FR-013, FR-028)
 - [ ] T047 [P] [US3] Network tests in `internal/api/tls_test.go`: renewal without restart, a pair that does not load keeps the previous one (AZ-1311), events at 14 days and after expiry (AZ-1312), TLS 1.1 refused; proxies: connections from elsewhere closed, client address from the header, a forged header ignored, HTTPS stated by the proxy (FR-027)
@@ -141,11 +141,11 @@ description: "Task list for search and API (004)"
 
 ### Implementation for User Story 3
 
-- [ ] T051 [US3] Implement the token store in `internal/access/tokens.go`, with its files through `internal/collector/state`: `data-model.md` `API token.id`, `API token.secret_sha256`, `API token.name`, `API token.permissions`, `API token.nodes`, `API token.created_at`, `API token.created_by`, `API token.expires_at`, `API token.revoked` and `API token.last_used_at`; calls registered functions when a token ends, with a sweep every second (FR-034, FR-036, R-18)
-- [ ] T052 [US3] Implement the decision in `internal/access/decide.go` (FR-026) (depends on T051)
-- [ ] T053 [US3] Implement the access record in `internal/accesslog/accesslog.go` with `data-model.md` `Access record.at`, `Access record.id`, `Access record.who`, `Access record.from`, `Access record.action`, `Access record.object`, `Access record.result`, `Access record.count`, `Access record.until` and `Access record.prev`; share the chain of lines with `internal/collector/admin/audit.go` instead of copying it (FR-030, R-21)
-- [ ] T054 [US3] Add the actions `api_token.create`, `api_token.list` and `api_token.revoke` to `internal/collector/admin/server.go` and `client.go`, audit before action (FR-034, FR-036) (depends on T051)
-- [ ] T055 [US3] Add the commands of [contracts/cli.md](./contracts/cli.md) in `internal/cli/collector_api_token.go`, registered in `internal/cli/collector.go` (FR-034) (depends on T054)
+- [X] T051 [US3] Implement the token store in `internal/access/tokens.go`, with its files through `internal/collector/state`: `data-model.md` `API token.id`, `API token.secret_sha256`, `API token.name`, `API token.permissions`, `API token.nodes`, `API token.created_at`, `API token.created_by`, `API token.expires_at`, `API token.revoked` and `API token.last_used_at`; calls registered functions when a token ends, with a sweep every second (FR-034, FR-036, R-18)
+- [X] T052 [US3] Implement the decision in `internal/access/decide.go` (FR-026) (depends on T051)
+- [X] T053 [US3] Implement the access record in `internal/accesslog/accesslog.go` with `data-model.md` `Access record.at`, `Access record.id`, `Access record.who`, `Access record.from`, `Access record.action`, `Access record.object`, `Access record.result`, `Access record.count`, `Access record.until` and `Access record.prev`; share the chain of lines with `internal/collector/admin/audit.go` instead of copying it (FR-030, R-21)
+- [X] T054 [US3] Add the actions `api_token.create`, `api_token.list` and `api_token.revoke` to `internal/collector/admin/server.go` and `client.go`, audit before action (FR-034, FR-036) (depends on T051)
+- [X] T055 [US3] Add the commands of [contracts/cli.md](./contracts/cli.md) in `internal/cli/collector_api_token.go`, registered in `internal/cli/collector.go` (FR-034) (depends on T054)
 - [ ] T056 [P] [US3] Implement `SumAggregates` and `Transactions` in `internal/storage/postgres/sums.go` and `internal/storage/sqlite/sums.go`, and their steps and bounds in `internal/search/sums.go` (FR-021, R-11, R-24)
 - [ ] T057 [US3] Implement the endpoint table and the router made from it in `internal/api/routes.go`, and the server with its limits, headers, errors and rates in `internal/api/{server,errors,ratelimit}.go` (FR-012, FR-013, FR-026, FR-028, R-16) (depends on T052, T053)
 - [ ] T058 [US3] Implement certificate and proxies in `internal/api/tls.go` with `data-model.md` `Certificate.cert_modified`, `Certificate.key_modified`, `Certificate.not_after` and `Certificate.load_error` (FR-027, R-20) (depends on T057)

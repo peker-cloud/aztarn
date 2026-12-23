@@ -164,27 +164,34 @@ func searchFields(t *testing.T, s *suite) {
 	recs := s.population(600)
 	useful, total := 0, 0
 	for _, text := range querytest.Queries {
-		q := s.step(text)
-		s.found(text, q, recs)
-		want, _ := Expected(recs, q)
 		total++
-		if len(want) > 0 && len(want) < len(recs) {
+		if n := s.agree(text, s.step(text), recs); n > 0 && n < len(recs) {
 			useful++
-		}
-		match := map[writeq.UUID]bool{}
-		for _, r := range want {
-			match[r.UUID] = true
-		}
-		for _, r := range recs {
-			if got := q.Query.Match(storage.QueryValues(r)); got != match[r.UUID] {
-				t.Errorf("%s: the evaluator says %t for %s", text, got, textOf(r))
-				break
-			}
 		}
 	}
 	if useful*4 < total*3 {
 		t.Errorf("only %d of %d queries tell calls apart", useful, total)
 	}
+}
+
+// agree compares a step and the evaluator with the reference, and returns
+// how many calls match the query, wherever they are.
+func (s *suite) agree(what string, q storage.SearchStep, recs []*writeq.CallRecord) int {
+	s.t.Helper()
+	s.found(what, q, recs)
+	every := storage.SearchStep{Query: q.Query, Scope: access.Everything(), From: day1.Add(-10_000).Time(), To: day2.Add(1000).Time(), Limit: len(recs)}
+	want, _ := Expected(recs, every)
+	match := map[writeq.UUID]bool{}
+	for _, r := range want {
+		match[r.UUID] = true
+	}
+	for _, r := range recs {
+		if got := q.Query.Match(storage.QueryValues(r)); got != match[r.UUID] {
+			s.t.Errorf("%s: the evaluator says %t for %s", what, got, textOf(r))
+			break
+		}
+	}
+	return len(want)
 }
 
 func textOf(r *writeq.CallRecord) string { return text(*r) }

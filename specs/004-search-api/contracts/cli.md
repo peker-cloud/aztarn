@@ -11,8 +11,9 @@ Under the rules of [002](../../002-collector-ingest/contracts/cli.md): text thro
 - `--permission`: `calls.view` (default), `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`. They are the names of 008 FR-007 in the form that the API uses.
 - `calls.view_raw` needs `calls.view`, and `deep_search` needs both. The command refuses an incomplete set and names what is missing (AZ-1153).
 - With `--node`, the command prints: "This token sees every call that at least one of these nodes observed, complete, including what other nodes observed. It does not keep customers apart."
-- A node that is not enrolled is accepted with a warning.
+- A node that the collector does not know, as an agent or as a HEP source, is accepted with a warning.
+- `--ttl`: 1h to 365d, 90d by default. `--json` of `create` adds `nodes_not_enrolled`; of `list`, each token has `id`, `name`, `permissions`, `nodes` (empty: every node), `created_at`, `created_by`, `expires_at`, `last_used_at`, `state` (`valid`, `expired`, `revoked`) and `revoked_at`.
 - `aztarn collector status` adds the address of the API, its certificate and expiry, valid tokens, streams, and deep searches by state.
 - `aztarn restore` ends with the number of valid API tokens that came back and, with `--replace`, of those that stay revoked. It says where the previous access record was kept.
 
-Actions of the audit files: `api_token.create`, `api_token.revoke`, with ID, name, permissions, nodes and expiry, never the secret. `enrollment_token.create` and `node.revoke` through the API use the actions of 002, with the API token as who.
+Actions of the audit files: `api_token.create`, `api_token.revoke`, with ID as the target and name, permissions, nodes and expiry in `api_token`, never the secret. Refused attempts are recorded as well. `enrollment_token.create` and `node.revoke` through the API use the actions of 002, with the API token as who.
