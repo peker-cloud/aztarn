@@ -66,7 +66,7 @@ All text and status colors must meet WCAG 2.1 AA contrast in both themes; status
 
 ## Layout
 
-- A centered window (max width about 1384 px) on the desktop background, with a left sidebar (210–240 px) and the content area.
+- A window on the desktop background, with a left sidebar (210–240 px) and the content area. The work screens (live panel, search, call detail, call comparison) use the full width of the browser, with a small margin; the others are centered with a max width of about 1384 px. The sidebar does not move between both.
 - Sidebar: app icon and name, navigation (Live, Search, Quality, Nodes and alerts), contextual lists (trunks with status and active count, nodes with clock offset, saved searches, configuration sections), user and "About" at the bottom.
 - Wording follows `docs/speckit/terminology.md`: measurements and observations, thresholds next to values, no judgments.
 - Toolbar: page title and subtitle (for example "Updated 1 s ago · 7 of 7 nodes"), segmented control for views, search field, actions (default buttons, one primary).

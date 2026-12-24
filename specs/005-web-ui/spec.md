@@ -23,6 +23,9 @@ Related specifications: 002 (live events), 003 (storage), 004 (search, API, toke
 
 - Q: Users and passwords belong to spec 008, which is not built. How do people sign in to the web interface until then? → A: With an API token of 004, exchanged for a browser session. The token is the identity and its permissions take the place of a role until 008 adds users. The order becomes 005, 006, 007, 008 (decision D19).
 - Q: Is renewing a token needed now or later? → A: Now, in this feature. No specification had it, and a token that expires takes its private saved searches with it; from this feature on it would also take the preferences of a person (FR-032).
+- Q: When someone opens a call, does the raw SIP load right away or when a message is selected? → A: When the first message is selected. The raw SIP of the call then loads and is recorded once for that visit; opening a call to see its diagram and measurements is not a reading of raw SIP.
+- Q: How long does a browser stay signed in? → A: Until 12 hours without use, and 7 days at most; an open live panel alone is not use. A person can choose "monitoring screen" when signing in: that session shows only the live panel and lasts until its token expires.
+- Q: Do the screens use the whole width of a large monitor? → A: Live panel, search, call detail and call comparison do. The other screens stay as a centered window of at most about 1384 px.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -41,7 +44,8 @@ A person opens the address of the collector, identifies themselves, and gets the
 3. **Given** a live panel is open, **When** the identity behind it is revoked, **Then** no more data arrives after 5 seconds and the sign-in screen appears.
 4. **Given** a person without the permission to view raw SIP, **When** they open a call, **Then** they see its flow and measurements, and a notice where the raw messages would be.
 5. **Given** a token that expires in 10 days, **When** its owner signs in, **Then** a notice says the date and what to ask the administrator for; after the renewal they sign in with the new secret and find their saved searches and preferences.
-6. **Given** another website open in the same browser, **When** it tries to make the browser act on Aztarn, **Then** the action is refused.
+6. **Given** a normal session with the live panel open and nobody using it, **When** 12 hours pass, **Then** the updates end and the sign-in screen appears; **Given** a monitoring screen, **Then** the panel stays, and opening a call or another screen from it asks to sign in.
+7. **Given** another website open in the same browser, **When** it tries to make the browser act on Aztarn, **Then** the action is refused.
 
 ---
 
@@ -66,7 +70,7 @@ A support engineer receives a complaint with a number and an approximate time. T
 
 ### User Story 3 - Call detail tells the story of one call (Priority: P1)
 
-An engineer opens a call and sees its ladder diagram with one lane per node, each message in causal order, duplicates merged, and time corrections marked (for example "+4 ms, clock offset of node ast03"). Selecting a message shows its raw SIP. Beside it: a summary (parties, times, setup delay, final status, release initiator and cause), and the media path analysis table, which puts the network measurements of each observation point next to the RTCP reports of each stream.
+An engineer opens a call and sees its ladder diagram with one lane per node, each message in causal order, duplicates merged, and time corrections marked (for example "+4 ms, clock offset of node ast03"). Selecting a message shows its raw SIP, which is loaded at that moment. Beside it: a summary (parties, times, setup delay, final status, release initiator and cause), and the media path analysis table, which puts the network measurements of each observation point next to the RTCP reports of each stream.
 
 **Why this priority**: This is the core diagnostic tool.
 
@@ -79,7 +83,8 @@ An engineer opens a call and sees its ladder diagram with one lane per node, eac
 3. **Given** a call in progress, **When** its detail is open, **Then** new messages and media counters appear live, the selected message stays selected, and the screen says when the call ends.
 4. **Given** a call whose detail expired, is only in the archive or was never stored, **When** it is opened, **Then** the summary is shown with the reason, not an error.
 5. **Given** a stream without RTCP reports, **When** the media table is shown, **Then** the missing values read as not observed, never as zero.
-6. **Given** a correction that was estimated and not measured, **When** it is marked, **Then** the mark says so, with its confidence.
+6. **Given** a call that was opened, **When** no message is selected, **Then** the access record has no reading of raw SIP; **When** several messages are selected during the same visit, **Then** it has exactly one.
+7. **Given** a correction that was estimated and not measured, **When** it is marked, **Then** the mark says so, with its confidence.
 
 ---
 
@@ -210,7 +215,7 @@ Numbers FR-001 to FR-020 are stable; later requirements continue the sequence in
 - **FR-003**: Live updates MUST use Server-Sent Events with server-side filtering and at most one update per call per second; WebSocket MUST be used only for audio (spec 010). A page that is not visible MUST stop receiving them.
 - **FR-004**: All captured content (SIP, SDP, headers, numbers, user agents, node names) MUST be rendered as escaped text. The UI MUST work under a strict Content Security Policy without inline scripts or styles, MUST NOT be embeddable in other sites, and MUST NOT send captured data in addresses to other sites.
 - **FR-005**: Every visible string MUST come from the message catalogs (`en`, `es`); dates, times and numbers MUST be formatted by user locale and time zone. Errors MUST show their stable code with the translated text.
-- **FR-006**: The UI MUST follow `docs/design/ui-reference.md` (layout, tokens, components, states) and the terminology in `docs/speckit/terminology.md`, meet WCAG 2.1 AA contrast, be fully keyboard operable, and provide accessible names for icon-only controls. State MUST never be told by color alone.
+- **FR-006**: The UI MUST follow `docs/design/ui-reference.md` (layout, tokens, components, states) and the terminology in `docs/speckit/terminology.md`, meet WCAG 2.1 AA contrast, be fully keyboard operable, and provide accessible names for icon-only controls. State MUST never be told by color alone. The live panel, search, call detail and call comparison MUST use the full width of the browser; the other screens keep the maximum width of the reference.
 - **FR-007**: The UI MUST offer optional keyboard shortcuts inspired by sngrep (navigate calls, open call, toggle raw view, search) documented in a help overlay.
 - **FR-008**: The UI MUST provide light and dark themes, defaulting to the operating system preference.
 - **FR-018**: Each screen MUST be reachable by URL with its filters encoded, so links can be shared (subject to permissions). A shared link MUST open the same period for everybody, also when it was written as a relative range, unless the person chooses to share the relative one.
@@ -220,7 +225,7 @@ Numbers FR-001 to FR-020 are stable; later requirements continue the sequence in
 
 - **FR-009**: Sign-in MUST use generic error messages that do not reveal whether an identity exists. Until 008 exists, a person signs in with an API token of 004, typed once: the browser receives a session, and the token MUST NOT be kept in the browser or appear in an address. The session has the permissions, node limits and expiry of the token. 008 adds users who sign in to the same kind of session, and decides whether signing in with a token remains possible. Local credentials, second factor and SSO buttons are defined by 008.
 - **FR-022**: Every screen, live stream and action MUST go through the access decision of 004 (FR-026) with the permissions and data scope of the signed-in person, and MUST leave the same records as the API (004 FR-030). A screen without a declared permission MUST fail the build's tests.
-- **FR-023**: A session MUST end on sign-out, when idle for longer than a configurable time (default 12 hours), at an absolute limit (default 7 days), and when the identity behind it expires or is revoked, which MUST also end its live streams within 5 seconds. An open live panel counts as activity, so that a monitoring screen is not signed out before the absolute limit. The number of sessions MUST be bounded, and session secrets MUST NOT be readable by scripts, stored in clear text or written to logs.
+- **FR-023**: A session MUST end on sign-out, when idle for longer than a configurable time (default 12 hours), at an absolute limit (default 7 days), and when the identity behind it expires or is revoked, which MUST also end its live streams within 5 seconds. Only what the person does counts as use; live updates do not. When signing in, a person MAY choose a monitoring screen: that session gives access only to the live panel, whatever the permissions of the identity, has neither of the two limits, and ends when the identity expires or is revoked, or on sign-out. The server MUST refuse it anything else. The number of sessions MUST be bounded, and session secrets MUST NOT be readable by scripts, stored in clear text or written to logs.
 - **FR-024**: Actions that change something MUST be refused when they come from another site. The rules of 004 FR-027 for opening the API to the network apply to the UI, without exceptions.
 - **FR-032**: Those allowed to administer the collector MUST be able to renew a token with a command on the server, also when it has expired and is still listed. Renewing gives a new secret, shown once, and a new expiry within the limits of 004 FR-034, and keeps the identity: name, permissions, nodes, saved searches, deep searches and preferences. The previous secret MUST stop working at once, and its sessions and live streams MUST end within 5 seconds. A revoked token MUST NOT be renewable. Renewing MUST leave an audit record like creating (004 FR-036), and restoring a backup MUST NOT make a previous secret valid again. What belongs only to a token MUST be deleted when the token is revoked or is no longer listed, and not on the day it expires, which changes the behavior of 004.
 - **FR-033**: The UI MUST tell a signed-in person when their token expires in 14 days or less.
@@ -229,7 +234,7 @@ Numbers FR-001 to FR-020 are stable; later requirements continue the sequence in
 **Screens**
 
 - **FR-010**: Live panel: calls in progress, calls today, calls per minute of the last hour by outcome with the same hour last week, list of active calls with state, parties, nodes, duration and per-direction RTP bars, a filter in the search language, and a sidebar with nodes (status, active calls, clock offset). What is counted, and in which time zone "today" begins, MUST be stated on the screen. Trunks, ASR, NER, rate of calls with one-way media, highest finding severity and the per-trunk quality strip are added by 006.
-- **FR-011**: Call detail: summary with release initiator and cause, ladder diagram with lanes per node, causal order, merged duplicates that can be unfolded, retransmissions and late messages marked, correction markers with source and size, raw SIP pane with copy, media path analysis table with addresses announced and observed, and a copyable link. The diagnostics panel, the packets-per-second chart and re-evaluation are added by 006, leg styles with confidence by 007, audio, capture and exports by 010, notes, pins and expiring links by 013.
+- **FR-011**: Call detail: summary with release initiator and cause, ladder diagram with lanes per node, causal order, merged duplicates that can be unfolded, retransmissions and late messages marked, correction markers with source and size, raw SIP pane with copy (the raw SIP of the call loads when the first message is selected, and is recorded as one reading for each visit), media path analysis table with addresses announced and observed, and a copyable link. The diagnostics panel, the packets-per-second chart and re-evaluation are added by 006, leg styles with confidence by 007, audio, capture and exports by 010, notes, pins and expiring links by 013.
 - **FR-012**: Search: query field with tokens, assisted filters built from the field catalog of 004, inline errors, time range with common choices, saved searches, deep search panel with progress and cancel, results with cursor pagination, notice of partial results with "continue", counts per minute for long ranges, selection, and compare two calls. Bulk export is added by 010.
 - **FR-026**: The search MUST show the total only when it is known without additional work; otherwise it says that there are more. It MUST NOT start searches while the user is typing.
 - **FR-027**: Comparing two calls MUST align their messages and mark the differences in headers, SDP, codecs and timing, leaving out by default the values that are unique to each call.
@@ -255,7 +260,7 @@ Numbers FR-001 to FR-020 are stable; later requirements continue the sequence in
 ### Key Entities
 
 - **API token** (004): the identity until 008. Gains renewal: a new secret and expiry for the same identity.
-- **Session**: the signed-in identity, start, last activity, limits, source address. It holds no permissions of its own.
+- **Session**: the signed-in identity, kind (normal or monitoring screen), start, last activity, limits, source address. It holds no permissions of its own.
 - **View state** (screen, filters, range, selection), encoded in URLs.
 - **User preferences** (language, time zone, theme, page size, shortcuts on or off). Spec 006 adds the assistance level.
 
