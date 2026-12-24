@@ -19,7 +19,7 @@ curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(api|search|deep_sear
 | `collector_search_seconds` | Time of the searches. `kind="indexed"` are those that an index leads |
 | `collector_search_total` | Searches by result. `partial` reached the time limit or lost a day while reading; `refused` had a query that is not valid, or found the limit of simultaneous searches |
 | `collector_api_request_seconds` | Time to answer, by endpoint |
-| `collector_api_refused_total` | Refused requests: `unauthenticated`, `permission`, `scope`, `rate`, `streams`, `connections`, `size` |
+| `collector_api_refused_total` | Refused requests: `unauthenticated`, `permission`, `scope`, `rate`, `streams`, `connections`, `size`, `site` (a change sent from another site) and `monitoring` (not available to a monitoring screen) |
 | `collector_api_certificate_expiry_timestamp_seconds` | End of the certificate |
 | `collector_deep_search_jobs`, `collector_deep_search_busy_seconds_total` | Deep searches by state, and the processor time that they used |
 | `collector_access_log_records_total` | Records of the access record. When `failed` grows, searches are being refused |

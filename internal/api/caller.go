@@ -45,6 +45,8 @@ type Caller struct {
 	who   *access.Identity // nil for a public endpoint
 	scope access.Scope
 
+	session string // ID, for a request with a session
+
 	place   string // the endpoint or page, never the address of a request
 	records []accesslog.Action
 }
@@ -55,17 +57,35 @@ type Request struct {
 	From    netip.Addr
 	Who     *access.Identity
 	Rule    access.Rule
+	Anyone  bool               // instead of Rule: whoever is signed in, without data
+	Session string             // ID; empty without one
 	Place   string             // the path in the page table
 	Records []accesslog.Action // that it may write; others are refused
 }
 
 // Caller decides about a request of a page, as the API does about its own.
 func (s *Server) Caller(ctx context.Context, r Request) (*Caller, error) {
-	scope, err := access.Decide(r.Who, r.Rule)
+	var scope access.Scope
+	var err error
+	if !r.Anyone {
+		scope, err = access.Decide(r.Who, r.Rule)
+	} else if r.Who == nil {
+		err = errcode.New(errcode.APIUnauthenticated)
+	}
 	if err != nil {
 		return nil, err
 	}
-	return &Caller{s: s, ctx: ctx, id: r.ID, from: r.From, who: r.Who, scope: scope, place: r.Place, records: r.Records}, nil
+	return &Caller{s: s, ctx: ctx, id: r.ID, from: r.From, who: r.Who, scope: scope, session: r.Session, place: r.Place, records: r.Records}, nil
+}
+
+// current tells whether who asked is still who they were, for a stream: its
+// end can come before the stream is counted.
+func (c *Caller) current() bool {
+	if c.who.Kind != access.KindToken {
+		return true
+	}
+	now, ok := c.s.o.Token(c.who.ID)
+	return ok && now.Generation == c.who.Generation && (c.session == "" || c.s.o.Sessions.Open(c.session))
 }
 
 // record writes what the request did, before its answer. Without the

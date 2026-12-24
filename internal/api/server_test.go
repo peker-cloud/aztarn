@@ -161,7 +161,7 @@ func newRig(t *testing.T, extra ...endpoint) *rig {
 		t.Fatal(err)
 	}
 	if o.Saved, err = saved.Open(saved.Options{
-		State: files, MaxPerOwner: func() int { return r.savedMost }, MaxRange: func() time.Duration { return r.savedRange }, Token: o.Token, Clock: r.clk,
+		State: files, MaxPerOwner: func() int { return r.savedMost }, MaxRange: func() time.Duration { return r.savedRange }, Token: o.Token, Gone: func(string) bool { return false }, Clock: r.clk,
 	}); err != nil {
 		t.Fatal(err)
 	}

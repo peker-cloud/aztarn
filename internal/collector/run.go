@@ -44,6 +44,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ratelog"
 	"github.com/peker-cloud/aztarn/internal/search/deep"
+	"github.com/peker-cloud/aztarn/internal/session"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/maintain"
 )
@@ -84,6 +85,7 @@ type Runtime struct {
 	// and AccessLog its record.
 	API       *api.Server
 	AccessLog *accesslog.Log
+	Sessions  *session.Store // nil without the web interface
 	// Deep has the deep searches: nil without the API or without a database.
 	Deep *deep.Manager
 

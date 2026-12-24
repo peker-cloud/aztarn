@@ -16,6 +16,12 @@ type Address struct{ s string }
 // String returns the address as it is written.
 func (a Address) String() string { return a.s }
 
+// Path returns the address without its parameters.
+func (a Address) Path() string {
+	path, _, _ := strings.Cut(a.s, "?")
+	return path
+}
+
 // With returns the address with a parameter, instead of an earlier one of
 // the same name.
 func (a Address) With(name, value string) Address {

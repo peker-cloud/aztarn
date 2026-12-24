@@ -6,7 +6,7 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 |---|---|---|---|---|---|---|
 | `GET /` | – (session) | no | yes | no | – | To the first screen that the person may open |
 | `GET /sign-in` | public | – | yes | – | – | Form: token, monitoring screen, language; source code link |
-| `POST /sign-in` | public | – | yes | – | `session.begin` | Session and the page that was asked for |
+| `POST /sign-in` | public | – | yes | – | `session.begin`, `session.end` | Session and the page that was asked for |
 | `POST /sign-out` | – (session) | no | yes | no | `session.end` | |
 | `GET /live` | `calls.view` | no | yes | no | `live.search` | Live panel; `q` |
 | `GET /live/panel` | `calls.view` | no | yes | yes | `live.subscribe`, `live.end` | Stream, see [live-panel.md](./live-panel.md) |

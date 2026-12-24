@@ -35,9 +35,12 @@ const (
 	FileAPITokenUse = "api-token-use.json"
 	// FileSavedSearches has the saved searches (004 FR-009).
 	FileSavedSearches = "saved-searches.json"
-	fileNodes         = "nodes.json"
-	fileTokens        = "tokens.json"
-	tempPrefix        = ".tmp-"
+	// FileSessions has the sessions of the web interface, with the hashes of
+	// their secrets (005 R-04). It is in no backup.
+	FileSessions = "sessions.json"
+	fileNodes    = "nodes.json"
+	fileTokens   = "tokens.json"
+	tempPrefix   = ".tmp-"
 )
 
 // ErrDirMode: the directory is missing or readable by others (AZ-1101).

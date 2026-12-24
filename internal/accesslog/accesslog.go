@@ -58,6 +58,8 @@ const (
 	LiveEnd            Action = "live.end"
 	TransactionsSearch Action = "transactions.search"
 	AccessDenied       Action = "access.denied"
+	SessionBegin       Action = "session.begin"
+	SessionEnd         Action = "session.end"
 )
 
 // Result is how it ended.
@@ -99,6 +101,9 @@ type Object struct {
 	Job    string `json:"job,omitempty"`
 	// Transaction is the UUID of a request outside calls.
 	Transaction string `json:"transaction,omitempty"`
+	// Session is the kind of a session, and Reason why it ended (005).
+	Session string `json:"session,omitempty"`
+	Reason  string `json:"reason,omitempty"`
 }
 
 // Record is data-model.md Access record.

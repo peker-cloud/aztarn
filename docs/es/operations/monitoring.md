@@ -2,7 +2,7 @@
 title: Monitoreo del propio Aztarn
 section: 8
 status: stub
-source_sha256: 27e844bec3ad83aa3d2724383a0f5fb5ea7dc0723b9e9b9fee990c3d93040009
+source_sha256: 3d37d194d447c68d901487d4840346e7b40151537754acdf9911d2db100b6912
 ---
 
 # Monitoreo del propio Aztarn
@@ -20,7 +20,7 @@ curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(api|search|deep_sear
 | `collector_search_seconds` | Tiempo de las búsquedas. `kind="indexed"` son las que guía un índice |
 | `collector_search_total` | Búsquedas por resultado. `partial` llegó al límite de tiempo o perdió un día mientras leía; `refused` tenía una consulta no válida, o encontró el límite de búsquedas simultáneas |
 | `collector_api_request_seconds` | Tiempo de respuesta, por endpoint |
-| `collector_api_refused_total` | Solicitudes rechazadas: `unauthenticated`, `permission`, `scope`, `rate`, `streams`, `connections`, `size` |
+| `collector_api_refused_total` | Solicitudes rechazadas: `unauthenticated`, `permission`, `scope`, `rate`, `streams`, `connections`, `size`, `site` (un cambio enviado desde otro sitio) y `monitoring` (no disponible para una pantalla de monitoreo) |
 | `collector_api_certificate_expiry_timestamp_seconds` | Fin del certificado |
 | `collector_deep_search_jobs`, `collector_deep_search_busy_seconds_total` | Búsquedas profundas por estado, y el tiempo de procesador que usaron |
 | `collector_access_log_records_total` | Registros del registro de acceso. Cuando crece `failed`, se están rechazando búsquedas |

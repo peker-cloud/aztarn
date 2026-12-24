@@ -2,7 +2,7 @@
 title: Respaldo y restauración
 section: 8
 status: complete
-source_sha256: 84eace14a0433ba99e1cc75b4cba01b5a2e5e6c6a14672c227de7946740de1ef
+source_sha256: e35589ac9cdf29e543ef946f4d85ad020d4a36cb305d3e332fe8f51653c2e290
 ---
 
 # Respaldo y restauración
@@ -86,10 +86,18 @@ Lee el archivo completo, compara cada parte con el manifiesto y no cambia nada. 
 
 6. Los agentes se reconectan solos si el equipo nuevo tiene el nombre o la dirección que usan. Conservan sus certificados.
 
-7. Mire los tokens de la API que listó el comando. Un equipo nuevo no puede saber qué se revocó después del respaldo: esos tokens vuelven a ser válidos. Revóquelos:
+7. Mire los tokens de la API que listó el comando. Un equipo nuevo no puede saber qué se revocó o se renovó después del respaldo, así que todos los tokens vuelven vencidos. Renueve los que se siguen usando y entregue el token nuevo a su dueño. Sus búsquedas guardadas se conservan:
 
    ```bash
-   sudo aztarn collector api-token revoke ID
+   sudo aztarn collector api-token renew ID
+   ```
+
+   Las personas inician sesión de nuevo en la interfaz web: un respaldo no tiene sesiones.
+
+   Para verlos todos:
+
+   ```bash
+   sudo aztarn collector api-token list --all
    ```
 
 ## Restaurar sobre datos existentes
@@ -106,7 +114,7 @@ sudo systemctl start aztarn-collector
 - Las llamadas guardadas ahora se eliminan, también cuando el respaldo no tiene ninguna.
 - El archivo de configuración del equipo queda. Si el del respaldo es distinto, se escribe al lado como `collector.yaml.from-backup`.
 - Los archivos de auditoría y el registro de acceso que había se conservan; vea [Registro de auditoría](../security/audit-log.md#después-de-una-restauración).
-- Los tokens de la API que se revocaron aquí siguen revocados, también cuando el respaldo los tiene como válidos. Los tokens creados después del respaldo desaparecen.
+- Los tokens de la API que se revocaron aquí siguen revocados, también cuando el respaldo los tiene como válidos. Los que se renovaron aquí desde entonces conservan su secreto más nuevo. Los tokens creados después del respaldo desaparecen, y todos inician sesión de nuevo en la interfaz web.
 
 ## Versiones e interrupciones
 

@@ -2,7 +2,7 @@
 title: Guía de endurecimiento
 section: 9
 status: stub
-source_sha256: 822faef7176321316ddeed1cac9867ba6d12f0cf195d8e2ab3276cb1f7599f38
+source_sha256: 8c3b008ba2d3424e33fd6dd403456a7b71763c25f329a738ce1649aac8ddd926
 ---
 
 # Guía de endurecimiento
@@ -29,3 +29,13 @@ sudo aztarn collector api-token list
 El primero muestra la dirección, si el colector cifra, hasta cuándo vale el certificado y cuántos tokens son válidos.
 
 Los límites de solicitudes, conexiones, transmisiones y búsquedas de `api` y `search` acotan lo que un token puede tomar del servidor. Súbalos solo para un programa que lo necesite.
+
+## La interfaz web
+
+Usa la dirección, el certificado y los límites de la API. Si nadie la usa, `ui.enabled: false` la apaga.
+
+- **Un token por persona**, nunca uno compartido: el [registro de acceso](audit-log.md#registro-de-acceso) nombra el token, y revocarlo cierra la sesión solo de esa persona. Vea [Un token para una persona](../administration/sso-and-tokens.md#un-token-para-una-persona).
+- **Sesiones**: el navegador guarda una cookie que los scripts no pueden leer y que otros sitios no pueden usar. El colector guarda solo su hash. Acorte `ui.session_idle` donde se comparten computadoras.
+- **Una pantalla de monitoreo** queda con la sesión abierta sin límite de tiempo. Quien esté delante ve números y direcciones. Abre solo el panel en vivo, pero dele su propio token con `calls.view` y nada más, limitado a nodos si alcanza.
+- **Las direcciones tienen lo que se buscó**: `/search?q=from:5550100` queda en el historial del navegador y en el registro de accesos de un proxy inverso. Trate ese registro como el registro de acceso: limite quién lo lee y cuánto se conserva, o deje la consulta afuera. En nginx, lo hace un `log_format` con `$uri` en lugar de `$request`.
+- **Otro sitio** no puede hacer que el navegador de una persona cambie algo aquí: esa solicitud se rechaza (AZ-1401) y se cuenta en `collector_api_refused_total{reason="site"}`. Detrás de un proxy, conserve el encabezado `Host` que envió el navegador; si no, se rechazan los navegadores más viejos.

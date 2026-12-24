@@ -195,7 +195,7 @@ func admin(ctx context.Context, env *Env, socket string, req AdminRequest) ([]by
 			exit = CollectorExitDenied
 		case errcode.CollectorTokenLimit.Number, errcode.APITokenLimit.Number:
 			exit = CollectorExitLimit
-		case errcode.CollectorNodeUnknown.Number, errcode.APITokenUnknown.Number:
+		case errcode.CollectorNodeUnknown.Number, errcode.APITokenUnknown.Number, errcode.APITokenNoRenewal.Number:
 			exit = CollectorExitUnknown
 		case errcode.CollectorAuditUnwritable.Number:
 			exit = CollectorExitAudit

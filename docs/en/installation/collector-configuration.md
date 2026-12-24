@@ -115,10 +115,11 @@ server {
     ssl_certificate     /etc/nginx/collector.crt;
     ssl_certificate_key /etc/nginx/collector.key;
 
-    location /api/ {
+    location / {
         proxy_pass http://127.0.0.1:9063;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
+        proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_buffering off;

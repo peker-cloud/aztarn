@@ -23,7 +23,7 @@ of a backup, unknown here ──► expired
 
 | Field | Type | Rules |
 |---|---|---|
-| id | 8 random bytes, hexadecimal | Public; appears in no record |
+| id | 8 random bytes, hexadecimal | Public; appears in no record and no log |
 | secret_sha256 | 32 bytes | The secret itself is never stored |
 | kind | `normal`, `monitoring` | Set at sign-in |
 | identity | kind and id | `token` and its ID; 008 adds `user` |
@@ -104,7 +104,7 @@ The first reading of raw SIP of a visit leaves one `call.read_raw`; the followin
 | Action | When | Object |
 |---|---|---|
 | `session.begin` | Sign-in | Kind of session |
-| `session.end` | Sign-out, or the end by a limit | Reason |
+| `session.end` | Sign-out, or any other end of a session | Kind and reason: `sign_out`, `idle`, `max`, `token`, `limit` |
 
 A sign-in that fails is an `access.denied` with AZ-1400, summarized as in 004. The text that was typed is never written.
 

@@ -17,6 +17,9 @@
   "security": [
     {
       "token": []
+    },
+    {
+      "session": []
     }
   ],
   "paths": {
@@ -1576,6 +1579,12 @@
         "type": "http",
         "scheme": "bearer",
         "description": "A token of aztarn collector api-token create."
+      },
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-aztarn",
+        "description": "The session of a person in the web interface; aztarn-local on this host without encryption. A request with a token does not use it."
       }
     },
     "responses": {
@@ -3444,7 +3453,7 @@
         "properties": {
           "reason": {
             "type": "string",
-            "description": "`expired` or `revoked` (the token), `max_duration` or `shutdown`."
+            "description": "`expired`, `revoked` or `renewed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`."
           }
         }
       },
@@ -4439,6 +4448,14 @@
             ],
             "description": "Absent while the API is turned off."
           },
+          "ui": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UIStatus"
+              }
+            ],
+            "description": "Absent while the API is turned off."
+          },
           "events": {
             "type": "array",
             "items": {
@@ -4675,6 +4692,27 @@
           "took_ms": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "UIStatus": {
+        "type": "object",
+        "description": "The web interface in the status view.",
+        "required": [
+          "enabled",
+          "sessions"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "sessions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Counts the open ones by kind, `normal` and `monitoring`."
           }
         }
       },

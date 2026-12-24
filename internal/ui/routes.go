@@ -31,6 +31,7 @@ type page struct {
 	passive    bool // it does not count as use of the session
 	records    []accesslog.Action
 	params     []string // of the address; every other one is refused
+	form       []string // fields of the body of a POST; every other one is refused
 	title      string   // catalog key
 	file       bool     // it answers something that is not a page: a file, data or a stream
 	wide       bool     // it uses the full width
@@ -41,13 +42,8 @@ type page struct {
 // entry is a place in the navigation.
 type entry struct {
 	order int
-}
-
-// request is what a page answers.
-type request struct {
-	w    http.ResponseWriter
-	r    *http.Request
-	vars map[string]string // of the path
+	icon  string
+	keys  string // its shortcut, such as "g l"
 }
 
 // pages is the table.
@@ -94,7 +90,9 @@ func newPages(rows []page) (*pages, error) {
 			return nil, fmt.Errorf("ui: %s: without title or code", name)
 		case r.file && (r.wide || r.title != ""):
 			return nil, fmt.Errorf("ui: %s: is not a page, and has a title or width of one", name)
-		case r.navigation != nil && (r.method != http.MethodGet || r.file || strings.Contains(r.path, "{")):
+		case len(r.form) > 0 && r.method != http.MethodPost:
+			return nil, fmt.Errorf("ui: %s: only a POST has a form", name)
+		case r.navigation != nil && (r.navigation.icon == "" || r.method != http.MethodGet || r.file || strings.Contains(r.path, "{")):
 			return nil, fmt.Errorf("ui: %s: cannot be in the navigation", name)
 		}
 		seen[shape] = true
@@ -156,8 +154,8 @@ func (p *pages) next(raw string) (html.Address, bool) {
 	if !ok {
 		return html.Address{}, false
 	}
-	path, query, _ := strings.Cut(a.String(), "?")
-	r, _, _ := p.find(http.MethodGet, path)
+	_, query, _ := strings.Cut(a.String(), "?")
+	r, _, _ := p.find(http.MethodGet, a.Path())
 	if r == nil || r.file || r.rule.Public {
 		return html.Address{}, false
 	}

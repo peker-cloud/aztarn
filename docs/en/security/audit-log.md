@@ -17,7 +17,7 @@ The collector writes a record of every action that changes who may connect or wh
 | `config_reload` | The configuration was read again. `changes` lists each retention that changed, with its old and new value | The configuration file |
 | `storage_rehydrate` | A day was brought back from the archive | The day |
 | `storage_restore` | A backup was restored | The storage and the time of the backup |
-| `api_token.create`, `api_token.revoke` | An API token was created or revoked. `api_token` has its name, permissions, nodes and expiry | The token ID, never its secret |
+| `api_token.create`, `api_token.renew`, `api_token.revoke` | An API token was created, renewed or revoked. `api_token` has its name, permissions, nodes and expiry | The token ID, never its secret |
 
 **The record comes first.** If it cannot be written, the action does not take place (AZ-1152) and the command says so.
 
@@ -78,7 +78,8 @@ sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @t
 | `call.read_raw` | A call was opened with its raw SIP |
 | `live.subscribe`, `live.end` | A live stream began and ended |
 | `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches` | Deep searches |
-| `access.denied` | A request without a valid token, or without the permission. The first of an address in a minute has its own record; the others are one record with `count` and `until` |
+| `session.begin`, `session.end` | Somebody signed in to the web interface, and the session ended. `object` has its kind and the reason of the end: `sign_out`, `idle`, `max`, `token` (expired, revoked or renewed) or `limit` |
+| `access.denied` | A sign-in that was not accepted (AZ-1400), a request without a valid token, or without the permission. The first of an address in a minute has its own record; the others are one record with `count` and `until` |
 
 | Field | Content |
 |---|---|

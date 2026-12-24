@@ -119,6 +119,8 @@ One line per message that matches, of the first node whose capture of it does. A
 
 At most 100 per owner (`saved_searches.max_per_owner`) and 2,000 in total (AZ-1334). When the token of an owner ends, revoked or expired, its shared searches stay and can be deleted by a token with `settings.manage` that is not limited to nodes; private ones are deleted, because nobody could read them any more. The start of the collector does the same for tokens that ended meanwhile. The private searches of another token are never shown, also not to `settings.manage`: they are not found.
 
+> **Changed by 005**: an expiry no longer deletes the private searches of a token. They go when it is revoked or no longer listed ([research R-06](../005-web-ui/research.md)).
+
 ## Access record (`access/access-YYYY-MM-DD-NNNN.jsonl`)
 
 | Field | Rules |
@@ -126,7 +128,7 @@ At most 100 per owner (`saved_searches.max_per_owner`) and 2,000 in total (AZ-13
 | at, id | UTC time and request ID |
 | who | Kind of identity (`token`), id and name; absent for a failed authentication |
 | from | Client address |
-| action | `search`, `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches`, `call.read_raw`, `live.search`, `live.subscribe`, `live.end`, `transactions.search`, `access.denied` |
+| action | `search`, `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches`, `call.read_raw`, `live.search`, `live.subscribe`, `live.end`, `transactions.search`, `access.denied`; 005 adds `session.begin` and `session.end` |
 | object | Query and absolute range, with the ID of the saved search that was run (`saved`), with `text` and `header` for a deep search, or the UUID of a call (`call`) or of a request outside calls (`transaction`), or job ID |
 | result | `ok`, `partial`, `refused`, `error`, with the AZ code in `code` and the number of calls returned in `calls` |
 | count, until | Only for summarized failures: how many, and the time of the last one. `at` is that of the first one counted |

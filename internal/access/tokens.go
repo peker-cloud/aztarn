@@ -35,8 +35,10 @@ const (
 	// TokenRetention is how long a token is listed after its end.
 	TokenRetention  = 90 * 24 * time.Hour
 	MaxTokenRecords = 1000
-	maxTokenName    = 64
-	maxNodeName     = 255
+	// TokenNotice is how long before its end a token is pointed out.
+	TokenNotice  = 14 * 24 * time.Hour
+	maxTokenName = 64
+	maxNodeName  = 255
 
 	tokenPrefix = "aztapi_"
 	idBytes     = 8
@@ -57,6 +59,13 @@ const (
 	TokenRevoked TokenState = "revoked"
 )
 
+// Reasons of OnEnd that are not states: the secret was replaced and the
+// token goes on, or an expired token is no longer listed.
+const (
+	TokenRenewed   TokenState = "renewed"
+	TokenForgotten TokenState = "forgotten"
+)
+
 // Token is an API token. Its secret is not kept anywhere.
 type Token struct {
 	ID           string            `json:"id"` // 8 bytes in hexadecimal
@@ -68,6 +77,9 @@ type Token struct {
 	CreatedBy    state.Actor       `json:"created_by"`
 	ExpiresAt    time.Time         `json:"expires_at"`
 	Revoked      *state.Revocation `json:"revoked,omitempty"`
+	Generation   int               `json:"generation,omitempty"` // one more for each renewal
+	RenewedAt    *time.Time        `json:"renewed_at,omitempty"`
+	RenewedBy    *state.Actor      `json:"renewed_by,omitempty"`
 
 	LastUsedAt *time.Time `json:"-"`
 
@@ -90,6 +102,9 @@ func (t *Token) State(now time.Time) TokenState {
 func (t *Token) check() error {
 	if b, err := hex.DecodeString(t.ID); err != nil || len(b) != idBytes || len(t.SecretSHA256) != sha256.Size {
 		return errors.New("the ID or the hash of a token is not valid")
+	}
+	if t.Generation < 0 {
+		return errors.New("the generation of a token is not valid")
 	}
 	if n := utf8.RuneCountInString(t.Name); n < 1 || n > maxTokenName || strings.TrimSpace(t.Name) != t.Name || strings.ContainsFunc(t.Name, func(r rune) bool { return !unicode.IsPrint(r) || r == utf8.RuneError }) {
 		return fmt.Errorf("the name must have 1 to %d printable characters", maxTokenName)
@@ -128,7 +143,7 @@ func (t *Token) check() error {
 }
 
 func (t *Token) identity() *Identity {
-	return &Identity{Kind: KindToken, ID: t.ID, Name: t.Name, Permissions: slices.Clone(t.Permissions), Scope: t.scope}
+	return &Identity{Kind: KindToken, ID: t.ID, Name: t.Name, Permissions: slices.Clone(t.Permissions), Scope: t.scope, Generation: t.Generation, ExpiresAt: t.ExpiresAt}
 }
 
 func (t *Token) copy() Token {
@@ -148,6 +163,7 @@ type Tokens struct {
 	mu    sync.Mutex
 	all   []*Token // in the order of their creation
 	used  bool     // a time of use is not written yet
+	gone  []string // no longer listed, and OnEnd does not know yet
 	onEnd []ending
 }
 
@@ -215,12 +231,19 @@ type Restored struct {
 	File         []byte  // nil when there are no records
 	Valid        []Token // of the backup, which can be used from now on
 	StillRevoked []Token // valid in the backup and revoked here since
+	KeptNewer    []Token // renewed here since: the secret of the backup is not valid
+	Expired      []Token // valid in the backup, and expired because this server did not know them
 }
 
 // MergeRestored joins the token file of a backup with the one of the
 // installation that it replaces; nil is a file that does not exist. What was
 // revoked here stays revoked, also what the backup does not know: a later
 // restore of another one could bring it back otherwise (research R-18).
+//
+// A backup never makes a secret valid: of a token that both know, the record
+// of this server stays, unless the backup has a later generation. That one,
+// and a token that only the backup knows, come back expired, because nobody
+// can tell whether they were renewed or revoked since (005 R-06).
 func MergeRestored(here, backup []byte, now time.Time) (*Restored, error) {
 	var known, all []*Token
 	var err error
@@ -235,20 +258,34 @@ func MergeRestored(here, backup []byte, now time.Time) (*Restored, error) {
 		}
 	}
 	r := &Restored{}
+	for i, b := range all {
+		j := slices.IndexFunc(known, func(t *Token) bool { return t.ID == b.ID })
+		if j >= 0 && known[j].Generation >= b.Generation {
+			k := known[j]
+			switch {
+			case k.Revoked != nil && b.State(now) == TokenValid:
+				r.StillRevoked = append(r.StillRevoked, k.copy())
+			case k.Generation > b.Generation && b.Revoked == nil:
+				r.KeptNewer = append(r.KeptNewer, k.copy())
+			}
+			if k.Revoked == nil {
+				k.Revoked = b.Revoked // which is final
+			}
+			all[i] = k
+			continue
+		}
+		if j >= 0 && known[j].Revoked != nil && b.State(now) == TokenValid {
+			b.Revoked = known[j].Revoked
+			r.StillRevoked = append(r.StillRevoked, b.copy())
+		}
+		if b.State(now) == TokenValid {
+			b.ExpiresAt = now.UTC().Truncate(time.Second)
+			r.Expired = append(r.Expired, b.copy())
+		}
+	}
 	for _, k := range known {
-		if k.Revoked == nil {
-			continue
-		}
-		i := slices.IndexFunc(all, func(t *Token) bool { return t.ID == k.ID })
-		if i < 0 {
+		if k.Revoked != nil && !slices.ContainsFunc(all, func(t *Token) bool { return t.ID == k.ID }) {
 			all = append(all, k)
-			continue
-		}
-		if all[i].State(now) == TokenValid {
-			r.StillRevoked = append(r.StillRevoked, k.copy())
-		}
-		if all[i].Revoked == nil {
-			all[i].Revoked = k.Revoked
 		}
 	}
 	all = keep(all, now, MaxTokenRecords)
@@ -268,12 +305,13 @@ func MergeRestored(here, backup []byte, now time.Time) (*Restored, error) {
 const (
 	EndedStreams      = "streams"
 	EndedDeepSearches = "deep_searches"
+	EndedSessions     = "sessions"       // of the web interface
 	EndedSaved        = "saved_searches" // the private ones, which are deleted
 )
 
 // OnEnd registers what a token leaves running: fn ends it and returns how
-// many there were. It runs when a token is revoked or expires. kind names
-// them.
+// many there were. It runs when a token is revoked, expires, is renewed, or
+// is no longer listed. kind names them.
 func (t *Tokens) OnEnd(kind string, fn func(id string, why TokenState) int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -293,24 +331,21 @@ type NewToken struct {
 // before the token is saved; when it fails there is no token. What is not
 // valid is refused with AZ-1153, and too many with AZ-1351.
 func (t *Tokens) Create(n NewToken, audit func(Token) error) (Token, string, error) {
-	refuse := func(err error) (Token, string, error) {
-		return Token{}, "", errcode.Wrap(errcode.CollectorAdminBadRequest, err, err.Error())
+	refuse := func(err error) (Token, string, error) { return Token{}, "", badRequest(err) }
+	ttl, err := lifetime(n.TTL)
+	if err != nil {
+		return Token{}, "", err
 	}
-	ttl := cmp.Or(n.TTL, DefaultTokenTTL)
-	if ttl < MinTokenTTL || ttl > MaxTokenTTL {
-		return refuse(errors.New("the lifetime must be between 1 hour and 365 days"))
-	}
-	var id [idBytes]byte
-	var secret [secretBytes]byte
-	_, _ = rand.Read(id[:])
-	_, _ = rand.Read(secret[:])
-	sum := sha256.Sum256(secret[:])
+	var random [idBytes]byte
+	_, _ = rand.Read(random[:])
+	id := hex.EncodeToString(random[:])
+	text, hash := newSecret(id)
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := t.clk.Now().UTC().Truncate(time.Second)
 	r := &Token{
-		ID: hex.EncodeToString(id[:]), SecretSHA256: sum[:], Name: n.Name, Permissions: slices.Clone(n.Permissions), Nodes: slices.Clone(n.Nodes),
+		ID: id, SecretSHA256: hash, Name: n.Name, Permissions: slices.Clone(n.Permissions), Nodes: slices.Clone(n.Nodes),
 		CreatedAt: now, CreatedBy: n.By, ExpiresAt: now.Add(ttl),
 	}
 	if len(r.Permissions) == 0 {
@@ -336,23 +371,115 @@ func (t *Tokens) Create(n NewToken, audit func(Token) error) (Token, string, err
 			return Token{}, "", err
 		}
 	}
-	if err := t.save(append(keep(t.all, now, MaxTokenRecords-1), r)); err != nil {
+	kept, gone := t.keep(now, MaxTokenRecords-1)
+	if err := t.save(append(kept, r)); err != nil {
 		return Token{}, "", err
 	}
-	return r.copy(), tokenPrefix + r.ID + "_" + hex.EncodeToString(secret[:]), nil
+	t.gone = append(t.gone, gone...)
+	return r.copy(), text, nil
 }
 
-// keep returns the records without those that ended TokenRetention ago, and
-// at most limit. One that was revoked stays until it would have expired: a
-// restored backup could bring it back valid otherwise.
-func keep(all []*Token, now time.Time, limit int) []*Token {
-	out := slices.DeleteFunc(slices.Clone(all), func(t *Token) bool {
-		end := t.ExpiresAt
-		if t.Revoked != nil && t.Revoked.At.Before(end) {
-			end = t.Revoked.At
+func badRequest(err error) error {
+	return errcode.Wrap(errcode.CollectorAdminBadRequest, err, err.Error())
+}
+
+func lifetime(ttl time.Duration) (time.Duration, error) {
+	ttl = cmp.Or(ttl, DefaultTokenTTL)
+	if ttl < MinTokenTTL || ttl > MaxTokenTTL {
+		return 0, badRequest(errors.New("the lifetime must be between 1 hour and 365 days"))
+	}
+	return ttl, nil
+}
+
+// newSecret returns the text of a token with a new secret, and its hash.
+func newSecret(id string) (text string, hash []byte) {
+	var secret [secretBytes]byte
+	_, _ = rand.Read(secret[:])
+	sum := sha256.Sum256(secret[:])
+	return tokenPrefix + id + "_" + hex.EncodeToString(secret[:]), sum[:]
+}
+
+// Renew gives a token another secret and expiry, and returns its text. The
+// identity stays, and the previous secret ends at once with what it left
+// running. An expired token can be renewed, a revoked one cannot (AZ-1404).
+// audit runs before; when it fails nothing changes.
+func (t *Tokens) Renew(id string, ttl time.Duration, by state.Actor, audit func(Token) error) (tok Token, text string, ended map[string]int, err error) {
+	if ttl, err = lifetime(ttl); err != nil {
+		return Token{}, "", nil, err
+	}
+	fns, r, text, err := t.renew(id, ttl, by, audit)
+	if err != nil {
+		return Token{}, "", nil, err
+	}
+	return r, text, end(fns, id, TokenRenewed), nil
+}
+
+func (t *Tokens) renew(id string, ttl time.Duration, by state.Actor, audit func(Token) error) ([]ending, Token, string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	now := t.clk.Now().UTC().Truncate(time.Second)
+	i := slices.IndexFunc(t.all, func(r *Token) bool { return r.ID == id })
+	if i < 0 {
+		return nil, Token{}, "", errcode.New(errcode.APITokenUnknown, id)
+	}
+	r := t.all[i].copy()
+	if r.Revoked != nil {
+		return nil, Token{}, "", errcode.New(errcode.APITokenNoRenewal, id, "it was revoked")
+	}
+	valid := 0
+	for _, o := range t.all {
+		if o.ID == id || o.State(now) != TokenValid {
+			continue
 		}
-		return !now.Before(t.ExpiresAt) && now.Sub(end) >= TokenRetention
-	})
+		if valid++; o.Name == r.Name {
+			return nil, Token{}, "", errcode.New(errcode.APITokenNoRenewal, id, "the valid token "+o.ID+" has its name")
+		}
+	}
+	if limit := t.max(); r.State(now) != TokenValid && valid >= limit {
+		return nil, Token{}, "", errcode.New(errcode.APITokenLimit, limit)
+	}
+	text, hash := newSecret(id)
+	r.SecretSHA256, r.ExpiresAt, r.RenewedAt, r.RenewedBy, r.ended = hash, now.Add(ttl), &now, &by, false
+	r.Generation++
+	if audit != nil {
+		if err := audit(r.copy()); err != nil {
+			return nil, Token{}, "", err
+		}
+	}
+	next := slices.Clone(t.all)
+	next[i] = &r
+	if err := t.save(next); err != nil {
+		return nil, Token{}, "", err
+	}
+	return slices.Clone(t.onEnd), r.copy(), text, nil
+}
+
+// keep returns the records that stay listed, and the IDs of the others whose
+// end OnEnd has to know: those that were not revoked.
+func (t *Tokens) keep(now time.Time, limit int) (kept []*Token, gone []string) {
+	kept = keep(t.all, now, limit)
+	for _, r := range t.all {
+		if r.Revoked == nil && !slices.Contains(kept, r) {
+			gone = append(gone, r.ID)
+		}
+	}
+	return kept, gone
+}
+
+// unlisted tells whether a record ended TokenRetention ago. One that was
+// revoked stays until it would have expired: a restored backup could bring
+// it back valid otherwise.
+func (t *Token) unlisted(now time.Time) bool {
+	end := t.ExpiresAt
+	if t.Revoked != nil && t.Revoked.At.Before(end) {
+		end = t.Revoked.At
+	}
+	return !now.Before(t.ExpiresAt) && now.Sub(end) >= TokenRetention
+}
+
+// keep returns the records that are listed, at most limit.
+func keep(all []*Token, now time.Time, limit int) []*Token {
+	out := slices.DeleteFunc(slices.Clone(all), func(t *Token) bool { return t.unlisted(now) })
 	over := len(out) - limit
 	for _, s := range []TokenState{TokenExpired, TokenRevoked} { // the oldest first
 		out = slices.DeleteFunc(out, func(t *Token) bool {
@@ -474,6 +601,29 @@ func (t *Tokens) Identity(id string) (*Identity, bool) {
 	return nil, false
 }
 
+// Used is Identity for a request that does not bring the token itself but a
+// session that began with it. It counts as a use of the token.
+func (t *Tokens) Used(id string) (*Identity, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	now := t.clk.Now()
+	for _, r := range t.all {
+		if r.ID == id && r.State(now) == TokenValid {
+			r.LastUsedAt, t.used = &now, true
+			return r.identity(), true
+		}
+	}
+	return nil, false
+}
+
+// Gone tells whether what belongs only to a token is of nobody: it was
+// revoked, or is no longer listed. An expired one can be renewed.
+func (t *Tokens) Gone(id string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return !slices.ContainsFunc(t.all, func(r *Token) bool { return r.ID == id && r.Revoked == nil })
+}
+
 // Run ends what expired tokens left running, and writes the times of use,
 // until ctx ends.
 func (t *Tokens) Run(ctx context.Context) {
@@ -502,13 +652,24 @@ func (t *Tokens) sweep() {
 			ids = append(ids, r.ID)
 		}
 	}
+	now := t.clk.Now()
+	if slices.ContainsFunc(t.all, func(r *Token) bool { return r.unlisted(now) }) {
+		if kept, gone := t.keep(now, MaxTokenRecords); t.save(kept) == nil {
+			t.gone = append(t.gone, gone...)
+		}
+	}
 	if len(ids) > 0 {
 		t.count()
 	}
+	gone := t.gone
+	t.gone = nil
 	fns := slices.Clone(t.onEnd)
 	t.mu.Unlock()
 	for _, id := range ids {
 		end(fns, id, TokenExpired)
+	}
+	for _, id := range gone {
+		end(fns, id, TokenForgotten)
 	}
 }
 

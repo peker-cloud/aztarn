@@ -28,3 +28,13 @@ sudo aztarn collector api-token list
 The first one shows the address, whether the collector encrypts, until when the certificate is valid, and how many tokens are valid.
 
 The limits of requests, connections, streams and searches in `api` and `search` bound what one token can take from the server. Raise them only for a program that needs it.
+
+## The web interface
+
+It uses the address, the certificate and the limits of the API. If nobody uses it, `ui.enabled: false` turns it off.
+
+- **One token per person**, never a shared one: the [access record](audit-log.md#access-record) names the token, and revoking it signs out only that person. See [A token for a person](../administration/sso-and-tokens.md#a-token-for-a-person).
+- **Sessions**: the browser keeps a cookie that scripts cannot read and that other sites cannot use. The collector keeps only its hash. Shorten `ui.session_idle` where people share computers.
+- **A monitoring screen** stays signed in without a limit of time. Whoever stands in front of it sees numbers and addresses. It opens only the live panel, but give it a token of its own with `calls.view` and nothing else, limited to nodes if that is enough.
+- **Addresses have what was searched**: `/search?q=from:5550100` stays in the history of the browser and in the access log of a reverse proxy. Treat that log like the access record: limit who reads it and how long it is kept, or leave the query out. In nginx, a `log_format` with `$uri` in place of `$request` does it.
+- **Another site** cannot make the browser of a person change something here: such a request is refused (AZ-1401) and counted in `collector_api_refused_total{reason="site"}`. Behind a proxy, keep the `Host` header that the browser sent; otherwise older browsers are refused.

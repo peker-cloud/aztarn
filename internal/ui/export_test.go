@@ -1,0 +1,49 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package ui
+
+import (
+	"slices"
+
+	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accesslog"
+)
+
+// Row is what a row of the table declares, for the tests from outside, which
+// run a whole collector.
+type Row struct {
+	Method, Path             string
+	Rule                     access.Rule
+	Anyone, Monitoring, File bool
+	Records                  []accesslog.Action
+	Params                   []string
+}
+
+// Pages are pages that exist only in a test, and answer with their path.
+func Pages(rows ...Row) (out []page) {
+	for _, r := range rows {
+		p := page{
+			method: r.Method, path: r.Path, rule: r.Rule, anyone: r.Anyone, monitoring: r.Monitoring, file: r.File, records: r.Records, params: r.Params,
+			serve: func(q *request) error { return q.Send(200, "text/plain", []byte(r.Path)) },
+		}
+		if !r.File {
+			p.title = "ui.home.title"
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// NewWith is New with more pages.
+func NewWith(o Options, more ...page) (*Server, error) {
+	return newServer(o, slices.Concat(table(), more))
+}
+
+// Rows returns the table of a server.
+func (s *Server) Rows() (out []Row) {
+	for _, p := range s.pages.rows {
+		out = append(out, Row{p.method, p.path, p.rule, p.anyone, p.monitoring, p.file, p.records, p.params})
+	}
+	return out
+}

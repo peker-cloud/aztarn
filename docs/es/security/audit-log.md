@@ -2,7 +2,7 @@
 title: Registro de auditoría
 section: 9
 status: complete
-source_sha256: b2bec8aec70d0a7eefbfa9b171122df6cc4e5489e57f8b76dadb50b71fe4aacb
+source_sha256: 1ab244b5ddd5584389d891f35afeff58d5f7091d5e2262ebc51c7d37fc0c3311
 ---
 
 # Registro de auditoría
@@ -18,7 +18,7 @@ El colector escribe un registro de cada acción que cambia quién puede conectar
 | `config_reload` | Se volvió a leer la configuración. `changes` lista cada retención que cambió, con su valor anterior y el nuevo | El archivo de configuración |
 | `storage_rehydrate` | Se trajo un día de vuelta del archivo | El día |
 | `storage_restore` | Se restauró un respaldo | El almacenamiento y la hora del respaldo |
-| `api_token.create`, `api_token.revoke` | Se creó o se revocó un token de la API. `api_token` tiene su nombre, permisos, nodos y vencimiento | El ID del token, nunca su secreto |
+| `api_token.create`, `api_token.renew`, `api_token.revoke` | Se creó, se renovó o se revocó un token de la API. `api_token` tiene su nombre, permisos, nodos y vencimiento | El ID del token, nunca su secreto |
 
 **El registro va primero.** Si no puede escribirse, la acción no se realiza (AZ-1152) y el comando lo indica.
 
@@ -79,7 +79,8 @@ sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @t
 | `call.read_raw` | Se abrió una llamada con su SIP sin procesar |
 | `live.subscribe`, `live.end` | Empezó y terminó una transmisión en vivo |
 | `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches` | Búsquedas profundas |
-| `access.denied` | Una solicitud sin un token válido, o sin el permiso. La primera de una dirección en un minuto tiene su propio registro; las otras son un solo registro con `count` y `until` |
+| `session.begin`, `session.end` | Alguien inició sesión en la interfaz web, y la sesión terminó. `object` tiene su tipo y el motivo del fin: `sign_out`, `idle`, `max`, `token` (vencido, revocado o renovado) o `limit` |
+| `access.denied` | Un inicio de sesión que no se aceptó (AZ-1400), una solicitud sin un token válido, o sin el permiso. La primera de una dirección en un minuto tiene su propio registro; las otras son un solo registro con `count` y `until` |
 
 | Campo | Contenido |
 |---|---|

@@ -20,6 +20,8 @@ import (
 	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/search/deep"
 	"github.com/peker-cloud/aztarn/internal/search/saved"
+	"github.com/peker-cloud/aztarn/internal/session"
+	"github.com/peker-cloud/aztarn/internal/ui"
 )
 
 // apiStop bounds how long a stop waits for answers in progress: the calls
@@ -63,24 +65,65 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 	}
 	if o.Saved, err = saved.Open(saved.Options{
 		State: rt.State, MaxPerOwner: func() int { return rt.Config().SavedSearches.MaxPerOwner }, MaxRange: func() time.Duration { return rt.Config().Search.MaxRange.D() },
-		Token: rt.APITokens.Identity, Clock: rt.Clock,
+		Token: rt.APITokens.Identity, Gone: rt.APITokens.Gone, Clock: rt.Clock,
 	}); err != nil {
 		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
 	}
-	s, err := api.New(o)
-	if err != nil {
+	var s *api.Server
+	if cfg.ServesUI() {
+		if o.Sessions, err = session.Open(session.Options{
+			State: rt.State, Config: func() config.UI { return rt.Config().UI }, Identity: rt.APITokens.Identity, Used: rt.APITokens.Used,
+			Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log,
+			Ended: func(x session.Session, who *access.Identity, why session.Reason) {
+				s.EndSession(x.ID, why)
+				rt.recordEnd(log, x, who, why)
+			},
+		}); err != nil {
+			return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
+		}
+	}
+	if s, err = api.New(o); err != nil {
 		return nil, err
+	}
+	if o.Sessions != nil {
+		pages, err := ui.New(ui.Options{API: s, SourceURL: cfg.Server.SourceURL, Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log})
+		if err != nil {
+			return nil, err
+		}
+		s.Pages(pages)
 	}
 	if err := s.Listen(); err != nil {
 		return nil, err
 	}
-	rt.API, rt.AccessLog, rt.Deep = s, log, o.Deep
+	rt.API, rt.AccessLog, rt.Deep, rt.Sessions = s, log, o.Deep, o.Sessions
 	rt.APITokens.OnEnd(access.EndedStreams, s.EndStreams)
 	rt.APITokens.OnEnd(access.EndedSaved, o.Saved.EndToken)
+	if rt.Sessions != nil {
+		rt.APITokens.OnEnd(access.EndedSessions, rt.Sessions.EndToken)
+	}
 	if rt.Deep != nil {
 		rt.APITokens.OnEnd(access.EndedDeepSearches, rt.Deep.EndToken)
 	}
 	return s.Close, nil
+}
+
+// recordEnd writes the end of a session that no request asked for; signing
+// out leaves the record of its request. The session is over whether or not
+// it can be recorded.
+func (rt *Runtime) recordEnd(log *accesslog.Log, x session.Session, who *access.Identity, why session.Reason) {
+	if why == session.SignOut {
+		return
+	}
+	r := accesslog.Record{
+		Action: accesslog.SessionEnd, Who: accesslog.WhoIs(who), Result: accesslog.OK,
+		Object: &accesslog.Object{Session: string(x.Kind), Reason: string(why)},
+	}
+	if r.Who == nil { // its token is not valid any more
+		r.Who = &accesslog.Who{Kind: x.Identity.Kind, ID: x.Identity.ID}
+	}
+	if err := log.Write(r); err != nil {
+		rt.Log.Error("the end of a session was not recorded", "error", err)
+	}
 }
 
 // pressure is what makes deep searches yield to the calls that arrive: only
@@ -111,6 +154,9 @@ func (rt *Runtime) serveAPI(ctx context.Context) <-chan struct{} {
 	var record, serving sync.WaitGroup
 	record.Go(func() { rt.AccessLog.Run(logCtx) })
 	serving.Go(func() { rt.API.Run(ctx) })
+	if rt.Sessions != nil {
+		serving.Go(func() { rt.Sessions.Run(ctx) })
+	}
 	serving.Go(func() {
 		if err := rt.API.Serve(); err != nil {
 			rt.Log.Error("API listener", "error", err)

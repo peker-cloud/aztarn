@@ -1,0 +1,111 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package ui
+
+import (
+	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/ui/assets"
+	"github.com/peker-cloud/aztarn/internal/ui/html"
+)
+
+func (q *request) asset(name string) html.Address {
+	return q.to("/assets/{hash}/{file}", assets.Hash(), name)
+}
+
+// view is a page inside the frame.
+type view struct {
+	title html.Text
+	body  []html.Part
+}
+
+// show sends a page inside the frame, for who is signed in.
+func (q *request) show(status int, v view) error {
+	class := "window"
+	if q.page != nil && q.page.wide {
+		class = "window wide"
+	}
+	content := append([]html.Part{html.Class("content"), html.ID("content")}, q.notices()...)
+	return q.document(status, html.Document{Title: v.title, Body: []html.Part{
+		html.A(html.Class("skip"), html.Href(q.here().At("content")), html.T("ui.skip")),
+		html.Div(
+			html.Class(class),
+			html.Div(html.Class("sidebar"), q.brand(), q.navigation(), q.footer()),
+			html.Div(
+				html.Header(html.Class("toolbar"), html.H1(html.Class("title"), v.title)),
+				html.Main(append(content, v.body...)...),
+			),
+		),
+		html.P(html.ID("said"), html.Class("unseen"), html.Role("status")),
+	}})
+}
+
+// here is the address of this page, or the first one when it is not one that
+// can be asked for again.
+func (q *request) here() html.Address {
+	if a, ok := q.s.pages.next(q.r.URL.RequestURI()); ok {
+		return a
+	}
+	return q.to("/")
+}
+
+func (q *request) brand() html.Node {
+	return html.A(html.Class("brand"), html.Href(q.to("/")), html.Img(html.Src(q.asset("aztarn-icon.svg")), html.Alt(html.Data(""))), html.T("ui.brand"))
+}
+
+// navigation lists the pages that this person may open.
+func (q *request) navigation() html.Part {
+	list := q.s.pages.navigation(q.Who, q.monitoring())
+	if len(list) == 0 {
+		return nil
+	}
+	return html.Nav(html.AriaLabel(html.T("ui.navigation")), html.Ul(html.Each(list, func(p *page) html.Node {
+		link := []html.Part{html.Href(q.to(p.path)), html.Icon(p.navigation.icon), html.T(p.title)}
+		if p == q.page {
+			link = append(link, html.Aria("current", "page"))
+		}
+		if p.navigation.keys != "" {
+			link = append(link, html.DataAttr("key", p.navigation.keys))
+		}
+		return html.Li(html.A(link...))
+	})))
+}
+
+func (q *request) footer() html.Node {
+	return html.Footer(
+		html.P(html.Class("who"), html.Icon("key"), html.Span(html.Class("unseen"), html.T("ui.signed_in_as")), html.Span(html.Data(q.Who.Name))),
+		q.source(),
+		html.Form(html.Method("post"), html.Action(q.to("/sign-out")), html.Button(html.Type("submit"), html.Class("plain"), html.Icon("sign-out"), html.T("ui.sign_out"))),
+	)
+}
+
+// source is the link that the license asks for (FR-017a).
+func (q *request) source() html.Node {
+	return html.A(html.Href(html.External(q.s.o.SourceURL)), html.T("ui.source"))
+}
+
+// notices are what a person has to know on every page.
+func (q *request) notices() []html.Part {
+	now, end := q.s.o.Clock.Now(), q.Who.ExpiresAt
+	if q.Who.Kind != access.KindToken || end.Sub(now) > access.TokenNotice {
+		return nil
+	}
+	return []html.Part{notice("warning", "warning", html.T("ui.token.expires", q.Who.Name, q.format.Date(end), q.Who.ID))}
+}
+
+// notice says something with an icon and words.
+func notice(class, icon string, parts ...html.Part) html.Node {
+	return html.Div(html.Class("notice "+class), html.Icon(icon), html.Div(parts...))
+}
+
+// alone sends a page without the frame.
+func (q *request) alone(status int, title html.Text, parts ...html.Part) error {
+	card := append([]html.Part{
+		html.Class("card"),
+		html.Img(html.Class("mark"), html.Src(q.asset("aztarn-icon.svg")), html.Alt(html.Data(""))),
+		html.H1(title),
+	}, parts...)
+	return q.document(status, html.Document{Title: title, Body: []html.Part{
+		html.Div(html.Class("alone"), html.Main(append(card, html.Footer(q.source()))...)),
+	}})
+}

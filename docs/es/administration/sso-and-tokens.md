@@ -2,12 +2,12 @@
 title: SSO y tokens
 section: 7
 status: complete
-source_sha256: 2918cef1f8707102424a51c825b352ad470081f46abb4b2f2d6ecebf0dd9e1d7
+source_sha256: b55f9cce2c2b7d4ed5053f355ded4e7f3ceeb07a0f9e4cfdd6c998a464ca59ef
 ---
 
 # SSO y tokens
 
-Los programas usan la [API](../integrations/api-guide.md) con un token. Los tokens se administran con comandos en el equipo del colector, como root o como miembro del grupo de su socket de administración. Los usuarios, los roles y el inicio de sesión único llegan con la especificación 008.
+Los programas usan la [API](../integrations/api-guide.md) con un token, y las personas inician sesión en la interfaz web con uno. Los tokens se administran con comandos en el equipo del colector, como root o como miembro del grupo de su socket de administración. Los usuarios, los roles y el inicio de sesión único llegan con la especificación 008.
 
 ## Crear un token
 
@@ -16,7 +16,7 @@ sudo aztarn collector api-token create --name wallboard
 sudo aztarn collector api-token create --name support-tool --permission calls.view --permission calls.view_raw --node edge-a --ttl 30d
 ```
 
-El token se muestra una sola vez y no se puede recuperar: el colector guarda solo un hash. Dé a cada programa su propio token, con un nombre que diga qué programa es. Así puede revocar uno sin tocar los demás, y el registro de acceso los distingue.
+El token se muestra una sola vez y no se puede recuperar: el colector guarda solo un hash. Dé a cada programa y a cada persona su propio token, con un nombre que diga de quién es. Así puede revocar uno sin tocar los demás, y el registro de acceso los distingue.
 
 | Permiso | Permite |
 |---|---|
@@ -34,6 +34,39 @@ Sin `--ttl`, un token es válido por 90 días. Puede ser desde 1 hora hasta 365 
 
 **Esto no separa clientes.** Una llamada que pasa por un nodo permitido se ve entera, sea de quien sea.
 
+## Un token para una persona
+
+Una persona inicia sesión en la interfaz web con su propio token. Sus permisos deciden qué pantallas tiene:
+
+| La persona | Permisos |
+|---|---|
+| Busca y sigue llamadas | `calls.view` |
+| Además lee los mensajes SIP | `calls.view`, `calls.view_raw` |
+| Busca dentro de los mensajes | Los dos anteriores y `deep_search` |
+| Enrola y revoca nodos | `nodes.manage`, y los de las llamadas si los necesita |
+| Mira el estado del colector | `settings.manage` |
+
+```bash
+sudo aztarn collector api-token create --name maria --permission calls.view --permission calls.view_raw --ttl 180d
+```
+
+Después abre la dirección del colector, que es la de la API sin `/api/v1` (`http://127.0.0.1:9063` en el equipo mismo), e ingresa el token. Envíelo por un canal que otros no lean.
+
+- **La sesión dura** 12 horas sin uso y 7 días en total (`ui.session_idle`, `ui.session_max`). Un panel en vivo que se actualiza solo no cuenta como uso.
+- **Pantalla de monitoreo**: esta opción del formulario es para una pantalla de pared. No tiene límite de tiempo y abre solo el panel en vivo. Termina con su token, así que dele uno propio con `calls.view`.
+- Una persona puede tener 20 sesiones. Una más termina la que se usó hace más tiempo.
+- `ui.enabled: false` apaga la interfaz web y deja la API.
+
+## Renovar un token
+
+```bash
+sudo aztarn collector api-token renew TOKEN_ID --ttl 180d
+```
+
+El comando muestra un token nuevo una sola vez. El anterior deja de funcionar en el momento, y terminan sus sesiones y transmisiones en vivo. El ID, el nombre, los permisos, los nodos y las búsquedas guardadas se conservan.
+
+Desde 14 días antes del fin, la interfaz web le dice a la persona la fecha y el ID que tiene que pedir, y `api-token list` marca el token. Un token vencido se puede renovar durante 90 días, mientras `list --all` lo muestra. Uno revocado no (AZ-1404): cree otro.
+
 ## Ver los tokens
 
 ```bash
@@ -49,9 +82,9 @@ La lista tiene los permisos, el vencimiento y el último uso de cada token, pero
 sudo aztarn collector api-token revoke TOKEN_ID
 ```
 
-Tiene efecto inmediato: la próxima solicitud se rechaza. Crear y revocar dejan un registro en la [auditoría](../security/audit-log.md); si el registro no se puede escribir, no se hace nada.
+Tiene efecto inmediato: la próxima solicitud se rechaza, y terminan las sesiones y transmisiones en vivo. Crear, renovar y revocar dejan un registro en la [auditoría](../security/audit-log.md); si el registro no se puede escribir, no se hace nada.
 
-Para reemplazar un token antes de que venza, cree el nuevo, cambie el programa, y revoque el viejo cuando la lista muestre que ya no se usa. Sus [búsquedas guardadas](../user-guide/search.md#guardar-una-búsqueda) privadas se borran con él: comparta las que quiere conservar. Después de restaurar un respaldo en un equipo nuevo, mire los tokens que volvieron: vea [Respaldo y restauración](../operations/backup-and-restore.md).
+Sus [búsquedas guardadas](../user-guide/search.md#guardar-una-búsqueda) privadas se borran con él: comparta las que quiere conservar. Si un programa no puede detenerse mientras cambia su token, no lo renueve: cree un segundo token, cambie el programa, y revoque el primero cuando la lista muestre que ya no se usa. Después de restaurar un respaldo en un equipo nuevo, renueve los tokens que se siguen usando, que vuelven vencidos: vea [Respaldo y restauración](../operations/backup-and-restore.md).
 
 ## Si un token quedó expuesto
 

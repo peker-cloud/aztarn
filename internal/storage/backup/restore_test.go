@@ -566,13 +566,71 @@ func TestRestoreTokensAndAccessRecord(t *testing.T) {
 			t.Errorf("%v %v", hashes(a, "state/access-replaced-"), err)
 		}
 
-		// A new server cannot know of the revocation: the caller is told.
+		// A new server cannot know of the revocation: they come back expired,
+		// and the caller is told.
 		res, err = other.restore(t, b, false)
-		if err != nil || len(res.TokensValid) != 2 || len(res.TokensRevoked) != 0 || res.AccessKept != "" {
+		if err != nil || len(res.TokensValid) != 0 || len(res.TokensExpired) != 2 || len(res.TokensRevoked) != 0 || res.AccessKept != "" {
 			t.Errorf("on a new server: %+v %v", res, err)
 		}
 		verified(t, other)
 	})
+}
+
+// A backup has no sessions, and a restore ends those that there are. It
+// names the tokens that need something.
+//
+// Requirements: 005/FR-023, 005/FR-031, 005/FR-032
+func TestRestoreSessionsAndRenewedTokens(t *testing.T) {
+	t.Parallel()
+	h, other := newHost(t, engines["sqlite"]), newHost(t, engines["sqlite"])
+	h.fill(t, 1)
+	renewed, before := h.token(t, "renewed")
+	kept, keptText := h.token(t, "kept")
+	h.put(t, "state/"+state.FileSessions, `[{"id":"session-of-somebody"}]`)
+	b, _ := h.backup(t, nil)
+	a, err := Verify(t.Context(), bytes.NewReader(b), nil)
+	if err != nil || len(hashes(a, "state/"+state.FileAPITokens)) != 1 || len(hashes(a, "state/"+state.FileSessions)) != 0 {
+		t.Fatalf("%v %v", hashes(a, "state/"), err)
+	}
+	_, after, _, err := h.tokens(t).Renew(renewed, 0, state.Actor{User: "operator"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := func(list []access.Token) (out []string) {
+		for _, x := range list {
+			out = append(out, x.ID)
+		}
+		slices.Sort(out)
+		return out
+	}
+	res, err := h.restore(t, b, true)
+	if err != nil || !slices.Equal(ids(res.TokensRenewed), []string{renewed}) || len(res.TokensExpired) != 0 {
+		t.Errorf("over the installation: %+v %v", res, err)
+	}
+	if fileExists(filepath.Join(h.dir, "state", state.FileSessions)) {
+		t.Error("the sessions are still there")
+	}
+	tokens := h.tokens(t)
+	for text, want := range map[string]bool{before: false, after: true, keptText: true} {
+		if _, ok := tokens.Authenticate(text); ok != want {
+			t.Errorf("a token is valid: %t", ok)
+		}
+	}
+
+	both := []string{renewed, kept}
+	slices.Sort(both)
+	if res, err = other.restore(t, b, false); err != nil || !slices.Equal(ids(res.TokensExpired), both) || len(res.TokensValid)+len(res.TokensRenewed) != 0 {
+		t.Errorf("on a new server: %+v %v", res, err)
+	}
+	tokens = other.tokens(t)
+	if _, ok := tokens.Authenticate(keptText); ok {
+		t.Error("a token of the backup is valid on a new server")
+	}
+	if _, text, _, err := tokens.Renew(kept, 0, state.Actor{User: "operator"}, nil); err != nil {
+		t.Error(err)
+	} else if _, ok := tokens.Authenticate(text); !ok {
+		t.Error("not valid after its renewal")
+	}
 }
 
 // Requirements: 004/FR-030

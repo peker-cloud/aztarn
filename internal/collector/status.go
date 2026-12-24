@@ -25,6 +25,7 @@ type (
 	CallCounts      = statusview.CallCounts
 	WriteQueue      = statusview.WriteQueue
 	APIStatus       = statusview.APIStatus
+	UIStatus        = statusview.UIStatus
 	StorageStatus   = statusview.StorageStatus
 	MaintenanceDone = statusview.MaintenanceDone
 )
@@ -67,6 +68,12 @@ func (rt *Runtime) StatusView() Status {
 	if rt.API != nil {
 		s.API = rt.API.Status()
 		s.API.Tokens = len(rt.APITokens.List(false))
+		s.UI = &UIStatus{Enabled: rt.Sessions != nil, Sessions: map[string]int{}}
+		if rt.Sessions != nil {
+			for k, n := range rt.Sessions.Counts() {
+				s.UI.Sessions[string(k)] = n
+			}
+		}
 	}
 	for _, r := range rt.NodeStore.List() {
 		if r.Revoked != nil {

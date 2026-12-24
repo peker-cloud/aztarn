@@ -2,7 +2,7 @@
 title: Lenguaje de búsqueda
 section: 6
 status: complete
-source_sha256: b6a793b10aca90ca7f2af6051ec253780e3da06da5e9fc81c0963809f34dcdea
+source_sha256: 04ff14da4edb86006ddefa043cee6565b880fbbdd20b3b1159187878b1dcf0dd
 ---
 
 # Lenguaje de búsqueda
@@ -146,7 +146,7 @@ api -X DELETE http://127.0.0.1:9063/api/v1/saved-searches/SAVED_ID
 ```
 
 - Un token puede tener 100 (`saved_searches.max_per_owner`).
-- **Cuando un token vence o se revoca, sus búsquedas privadas se borran.** Las compartidas quedan, y un token con `settings.manage` puede borrarlas. Antes de reemplazar un token, comparta lo que quiere conservar, o guárdelo de nuevo con el nuevo.
+- **Cuando un token se revoca, sus búsquedas privadas se borran.** Cuando vence quedan por 90 días, y vuelven a estar cuando se lo [renueva](../administration/sso-and-tokens.md#renovar-un-token). Las compartidas quedan, y un token con `settings.manage` puede borrarlas. Antes de reemplazar un token, comparta lo que quiere conservar, o guárdelo de nuevo con el nuevo.
 - Cuando una versión posterior no puede leer una consulta guardada, la búsqueda queda como está y `error` dice por qué.
 
 ## Cuando una consulta no es válida

@@ -27,6 +27,7 @@ type Status struct {
 	WriteQ  WriteQueue      `json:"write_queue"`
 	Storage *StorageStatus  `json:"storage"`       // null without a database
 	API     *APIStatus      `json:"api,omitempty"` // absent while the API is turned off
+	UI      *UIStatus       `json:"ui,omitempty"`  // absent while the API is turned off
 	Events  []observe.Event `json:"events"`        // the latest ones
 }
 
@@ -84,6 +85,13 @@ type StorageStatus struct {
 type MaintenanceDone struct {
 	At     time.Time `json:"at"`
 	Result string    `json:"result"` // `ok` or `failed`
+}
+
+// UIStatus is the web interface in the status view (005 contracts/cli.md).
+type UIStatus struct {
+	Enabled bool `json:"enabled"`
+	// Sessions counts the open ones by kind, `normal` and `monitoring`.
+	Sessions map[string]int `json:"sessions"`
 }
 
 // APIStatus is the API part of the status view (004 contracts/cli.md).

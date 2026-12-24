@@ -74,6 +74,11 @@ func printReply(env *cli.Env, cmd string, reply []byte) int {
 		if err = json.Unmarshal(reply, &r); err == nil {
 			out = RenderAPITokenRevoked(env.Loc, &r)
 		}
+	case admin.CmdAPITokenRenew:
+		var r admin.APITokenRenewReply
+		if err = json.Unmarshal(reply, &r); err == nil {
+			out = RenderAPITokenRenewed(env.Loc, &r)
+		}
 	default:
 		out = string(reply) + "\n"
 	}
@@ -151,6 +156,9 @@ func RenderStatus(loc i18n.Localizer, s *Status) string {
 			line("status.api_certificate_error", a.CertificateError)
 		}
 	}
+	if u := s.UI; u != nil {
+		line("status.ui", yesNo(loc, u.Enabled), u.Sessions["normal"], u.Sessions["monitoring"])
+	}
 	if len(s.HEP) > 0 {
 		line("status.hep")
 		for _, h := range s.HEP {
@@ -210,14 +218,30 @@ func apiTokenPermissions(t *admin.APIToken) string {
 	return strings.Join(out, ", ")
 }
 
+// writeAPIToken shows a token once, with what it allows.
+func writeAPIToken(b *strings.Builder, loc i18n.Localizer, text string, t *admin.APIToken) {
+	b.WriteString("\n\n  " + text + "\n\n")
+	b.WriteString(loc.T(view+"api_token.id", t.ID) + "\n")
+	b.WriteString(loc.T(view+"api_token.permissions", apiTokenPermissions(t)) + "\n")
+	b.WriteString(loc.T(view+"api_token.nodes", apiTokenNodes(loc, t)) + "\n")
+	b.WriteString(loc.T(view+"api_token.expires", stamp(t.ExpiresAt)) + "\n")
+}
+
+// RenderAPITokenRenewed shows the new secret of a token, and what ended with
+// the previous one.
+func RenderAPITokenRenewed(loc i18n.Localizer, r *admin.APITokenRenewReply) string {
+	var b strings.Builder
+	b.WriteString(loc.T(view+"api_token.renewed", r.Name))
+	writeAPIToken(&b, loc, r.Token, &r.APIToken)
+	b.WriteString("\n" + loc.T(view+"api_token.previous", r.Ended[access.EndedSessions], r.Ended[access.EndedStreams]) + "\n")
+	return b.String()
+}
+
 // RenderAPIToken shows a new API token once, with what it allows.
 func RenderAPIToken(loc i18n.Localizer, t *admin.APITokenReply) string {
 	var b strings.Builder
-	b.WriteString(loc.T(view+"api_token.header", t.Name) + "\n\n  " + t.Token + "\n\n")
-	b.WriteString(loc.T(view+"api_token.id", t.ID) + "\n")
-	b.WriteString(loc.T(view+"api_token.permissions", apiTokenPermissions(&t.APIToken)) + "\n")
-	b.WriteString(loc.T(view+"api_token.nodes", apiTokenNodes(loc, &t.APIToken)) + "\n")
-	b.WriteString(loc.T(view+"api_token.expires", stamp(t.ExpiresAt)) + "\n")
+	b.WriteString(loc.T(view+"api_token.header", t.Name))
+	writeAPIToken(&b, loc, t.Token, &t.APIToken)
 	if len(t.Nodes) > 0 {
 		b.WriteString("\n" + loc.T(view+"api_token.scope") + "\n")
 	}
@@ -227,7 +251,8 @@ func RenderAPIToken(loc i18n.Localizer, t *admin.APITokenReply) string {
 	return b.String()
 }
 
-// RenderAPITokens is the list of API tokens.
+// RenderAPITokens is the list of API tokens. Those that expire soon are
+// marked.
 func RenderAPITokens(loc i18n.Localizer, a *admin.APITokensReply) string {
 	if len(a.Tokens) == 0 {
 		return loc.T(view+"api_tokens.none") + "\n"
@@ -239,7 +264,11 @@ func RenderAPITokens(loc i18n.Localizer, a *admin.APITokensReply) string {
 		if t.LastUsedAt != nil {
 			used = stamp(*t.LastUsedAt)
 		}
-		b.WriteString(loc.T(view+"api_tokens.row", t.ID, t.Name, loc.T(view+"api_tokens.state."+string(t.State)), apiTokenPermissions(&t), apiTokenNodes(loc, &t), stamp(t.CreatedAt), used, stamp(t.ExpiresAt)) + "\n")
+		b.WriteString(loc.T(view+"api_tokens.row", t.ID, t.Name, loc.T(view+"api_tokens.state."+string(t.State)), apiTokenPermissions(&t), apiTokenNodes(loc, &t), stamp(t.CreatedAt), used, stamp(t.ExpiresAt)))
+		if t.ExpiresSoon {
+			b.WriteString("  " + loc.T(view+"api_tokens.soon"))
+		}
+		b.WriteByte('\n')
 	}
 	return b.String()
 }
@@ -251,5 +280,5 @@ func RenderAPITokenRevoked(loc i18n.Localizer, r *admin.APITokenRevokeReply) str
 		at = *r.RevokedAt
 	}
 	return loc.T(view+"api_token.revoked", r.ID, r.Name, stamp(at)) + "\n" +
-		loc.T(view+"api_token.ended", r.Ended[access.EndedStreams], r.Ended[access.EndedDeepSearches], r.Ended[access.EndedSaved]) + "\n"
+		loc.T(view+"api_token.ended", r.Ended[access.EndedSessions], r.Ended[access.EndedStreams], r.Ended[access.EndedDeepSearches], r.Ended[access.EndedSaved]) + "\n"
 }

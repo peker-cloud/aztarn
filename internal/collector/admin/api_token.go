@@ -17,6 +17,7 @@ const (
 	CmdAPITokenCreate = "api_token_create"
 	CmdAPITokenList   = "api_token_list"
 	CmdAPITokenRevoke = "api_token_revoke"
+	CmdAPITokenRenew  = "api_token_renew" // spec 005
 )
 
 // APIToken is one API token in a reply.
@@ -31,6 +32,8 @@ type APIToken struct {
 	LastUsedAt  *time.Time          `json:"last_used_at"`
 	State       access.TokenState   `json:"state"`
 	RevokedAt   *time.Time          `json:"revoked_at"`
+	RenewedAt   *time.Time          `json:"renewed_at"`
+	ExpiresSoon bool                `json:"expires_soon"` // valid, for access.TokenNotice or less
 }
 
 // APITokenReply answers api_token_create. The token is shown once and never
@@ -56,10 +59,21 @@ type APITokenRevokeReply struct {
 	Ended map[string]int `json:"ended"`
 }
 
+// APITokenRenewReply answers api_token_renew: another secret for the same
+// token, shown once. Ended counts what the previous one left running.
+type APITokenRenewReply struct {
+	V     int    `json:"v"`
+	Token string `json:"token"`
+	APIToken
+	Ended map[string]int `json:"ended"`
+}
+
 func (s *Server) apiToken(t *access.Token) APIToken {
+	now := s.d.Clock.Now()
 	out := APIToken{
 		ID: t.ID, Name: t.Name, Permissions: t.Permissions, Nodes: append([]string{}, t.Nodes...), CreatedAt: t.CreatedAt, CreatedBy: t.CreatedBy.User,
-		ExpiresAt: t.ExpiresAt, LastUsedAt: t.LastUsedAt, State: t.State(s.d.Clock.Now()),
+		ExpiresAt: t.ExpiresAt, LastUsedAt: t.LastUsedAt, State: t.State(now),
+		RenewedAt: t.RenewedAt, ExpiresSoon: t.State(now) == access.TokenValid && t.ExpiresAt.Sub(now) <= access.TokenNotice,
 	}
 	if t.Revoked != nil {
 		out.RevokedAt = &t.Revoked.At
@@ -82,14 +96,9 @@ func (s *Server) apiTokenCreate(p Peer, req Request) (any, error) {
 	for _, v := range req.Permissions {
 		n.Permissions = append(n.Permissions, access.Permission(v))
 	}
-	if req.TTL != "" {
-		d, err := conf.ParseDuration(req.TTL)
-		if err != nil {
-			return nil, errcode.New(errcode.CollectorAdminBadRequest, "--ttl: "+err.Error())
-		}
-		if n.TTL = d; d == 0 { // 0 is not the default here
-			n.TTL = -1
-		}
+	var err error
+	if n.TTL, err = tokenTTL(req.TTL); err != nil {
+		return nil, err
 	}
 	t, text, err := s.d.APITokens.Create(n, s.auditToken(p, ActionAPITokenCreate))
 	if err != nil {
@@ -108,6 +117,41 @@ func (s *Server) apiTokenCreate(p Peer, req Request) (any, error) {
 	}
 	s.d.Log.Info("API token created", "token_id", t.ID, "expires_at", t.ExpiresAt, "actor", p.User)
 	return out, nil
+}
+
+// tokenTTL reads --ttl; 0 when it is absent, for the default.
+func tokenTTL(text string) (time.Duration, error) {
+	if text == "" {
+		return 0, nil
+	}
+	d, err := conf.ParseDuration(text)
+	if err != nil {
+		return 0, errcode.New(errcode.CollectorAdminBadRequest, "--ttl: "+err.Error())
+	}
+	if d == 0 { // which is not the default here
+		d = -1
+	}
+	return d, nil
+}
+
+func (s *Server) apiTokenRenew(p Peer, req Request) (any, error) {
+	ttl, err := tokenTTL(req.TTL)
+	if err != nil {
+		return nil, err
+	}
+	t, text, ended, err := s.d.APITokens.Renew(req.ID, ttl, p.actor(), s.auditToken(p, ActionAPITokenRenew))
+	if err != nil {
+		for _, c := range []errcode.Code{errcode.APITokenLimit, errcode.APITokenUnknown, errcode.APITokenNoRenewal} {
+			if errcode.Is(err, c) {
+				if aerr := s.audit(p, CmdAPITokenRenew, idOnly(req.ID), c); aerr != nil {
+					return nil, aerr
+				}
+			}
+		}
+		return nil, err
+	}
+	s.d.Log.Info("API token renewed", "token_id", t.ID, "expires_at", t.ExpiresAt, "actor", p.User)
+	return APITokenRenewReply{V: Version, Token: text, APIToken: s.apiToken(&t), Ended: ended}, nil
 }
 
 func (s *Server) apiTokenList(all bool) any {

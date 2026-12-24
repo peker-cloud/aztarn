@@ -460,7 +460,7 @@ func TestMergeRestored(t *testing.T) {
 	if m, err := MergeRestored(m.File, nil, here.clk.Now()); err != nil || len(m.Valid)+len(m.StillRevoked) != 0 || !strings.Contains(string(m.File), first.ID) || strings.Contains(string(m.File), second.ID) {
 		t.Errorf("without tokens in the backup: %+v %v", m, err)
 	}
-	if m, err := MergeRestored(nil, backup, here.clk.Now()); err != nil || !slices.Equal(names(m.Valid), []string{"first", "second"}) || len(m.StillRevoked) != 0 {
+	if m, err := MergeRestored(nil, backup, here.clk.Now()); err != nil || !slices.Equal(names(m.Expired), []string{"first", "second"}) || len(m.Valid)+len(m.StillRevoked) != 0 {
 		t.Errorf("on a new server: %+v %v", m, err)
 	}
 	if m, err := MergeRestored(nil, nil, here.clk.Now()); err != nil || m.File != nil {

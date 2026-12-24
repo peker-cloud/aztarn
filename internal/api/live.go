@@ -17,6 +17,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/query"
+	"github.com/peker-cloud/aztarn/internal/session"
 )
 
 // Bounds of a stream (research R-15).
@@ -32,7 +33,8 @@ const (
 	streamBuffer = 16 << 10
 )
 
-// Reasons for the end of a stream, besides those of access.TokenState.
+// Reasons for the end of a stream, besides those of access.TokenState and of
+// session.Reason.
 const (
 	endDuration = "max_duration"
 	endShutdown = "shutdown"
@@ -114,7 +116,7 @@ type LiveLeft struct {
 
 // LiveEnd is the last event of a stream.
 type LiveEnd struct {
-	Reason string `json:"reason"` // `expired` or `revoked` (the token), `max_duration` or `shutdown`
+	Reason string `json:"reason"` // `expired`, `revoked` or `renewed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`
 }
 
 // event is an event of a stream, for its document.
@@ -207,6 +209,7 @@ type streams struct {
 // liveStream is the connection of a subscriber.
 type liveStream struct {
 	who     *access.Identity
+	session string // ID, or empty
 	control *http.ResponseController
 	to      http.ResponseWriter
 	buffer  *bufio.Writer
@@ -232,7 +235,7 @@ func (s *Server) addStream(c *call) (*liveStream, error) {
 	if len(s.streams.open) >= cfg.MaxStreams || mine >= cfg.MaxStreamsPerIdentity {
 		return nil, errcode.New(errcode.APITooManyStreams)
 	}
-	st := &liveStream{who: c.who, control: http.NewResponseController(c.w), to: c.w, over: make(chan struct{})}
+	st := &liveStream{who: c.who, session: c.session, control: http.NewResponseController(c.w), to: c.w, over: make(chan struct{})}
 	st.buffer = bufio.NewWriterSize(st, streamBuffer)
 	if s.streams.stop {
 		st.end(endShutdown)
@@ -255,15 +258,20 @@ func (s *Server) removeStream(st *liveStream) {
 // EndStreams ends the streams of a token and returns how many there were
 // (access.Tokens OnEnd).
 func (s *Server) EndStreams(token string, why access.TokenState) int {
-	return s.endStreams(string(why), func(who *access.Identity) bool { return who.Kind == access.KindToken && who.ID == token })
+	return s.endStreams(string(why), func(st *liveStream) bool { return st.who.Kind == access.KindToken && st.who.ID == token })
 }
 
-func (s *Server) endStreams(why string, which func(*access.Identity) bool) int {
+// EndSession ends the streams of a session.
+func (s *Server) EndSession(id string, why session.Reason) {
+	s.endStreams(string(why), func(st *liveStream) bool { return st.session == id })
+}
+
+func (s *Server) endStreams(why string, which func(*liveStream) bool) int {
 	s.streams.mu.Lock()
 	defer s.streams.mu.Unlock()
 	n := 0
 	for st := range s.streams.open {
-		if which(st.who) {
+		if which(st) {
 			st.end(why)
 			n++
 		}
@@ -276,7 +284,7 @@ func (s *Server) stopStreams() {
 	s.streams.mu.Lock()
 	s.streams.stop = true
 	s.streams.mu.Unlock()
-	s.endStreams(endShutdown, func(*access.Identity) bool { return true })
+	s.endStreams(endShutdown, func(*liveStream) bool { return true })
 }
 
 // end tells the stream to end. A write that waits for a slow reader does not
@@ -350,11 +358,10 @@ func follow(c *call, o *Options) error {
 			defer sub.Close()
 		}
 	}
-	// A token that ended before the stream was counted did not end it.
-	if err == nil && c.who.Kind == access.KindToken {
-		if _, valid := o.Token(c.who.ID); !valid {
-			err = errcode.New(errcode.APIUnauthenticated)
-		}
+	// A token or session that ended before the stream was counted did not end
+	// it.
+	if err == nil && !c.current() {
+		err = errcode.New(errcode.APIUnauthenticated)
 	}
 	if err := c.recordOutcome(accesslog.Record{Action: accesslog.LiveSubscribe, Object: object}, err); err != nil {
 		return err

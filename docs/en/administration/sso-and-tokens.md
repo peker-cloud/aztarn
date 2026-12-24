@@ -6,7 +6,7 @@ status: complete
 
 # SSO and tokens
 
-Programs use the [API](../integrations/api-guide.md) with a token. Tokens are managed with commands on the host of the collector, by root or the members of the group of its admin socket. Users, roles and single sign-on arrive with specification 008.
+Programs use the [API](../integrations/api-guide.md) with a token, and people sign in to the web interface with one. Tokens are managed with commands on the host of the collector, by root or the members of the group of its admin socket. Users, roles and single sign-on arrive with specification 008.
 
 ## Create a token
 
@@ -15,7 +15,7 @@ sudo aztarn collector api-token create --name wallboard
 sudo aztarn collector api-token create --name support-tool --permission calls.view --permission calls.view_raw --node edge-a --ttl 30d
 ```
 
-The token is shown once and cannot be recovered: the collector keeps only a hash of it. Give each program a token of its own, with a name that tells which program it is. Then you can revoke one without touching the others, and the access record tells them apart.
+The token is shown once and cannot be recovered: the collector keeps only a hash of it. Give each program and each person a token of their own, with a name that tells who it is. Then you can revoke one without touching the others, and the access record tells them apart.
 
 | Permission | Allows |
 |---|---|
@@ -33,6 +33,39 @@ Without `--ttl` a token is valid for 90 days. It can be from 1 hour to 365 days.
 
 **This does not keep customers apart.** A call that passes through an allowed node is visible whole, whoever it belongs to.
 
+## A token for a person
+
+A person signs in to the web interface with a token of their own. Its permissions decide which screens they get:
+
+| The person | Permissions |
+|---|---|
+| Searches and follows calls | `calls.view` |
+| Reads the SIP messages as well | `calls.view`, `calls.view_raw` |
+| Searches inside the messages | The two above and `deep_search` |
+| Enrolls and revokes nodes | `nodes.manage`, and those of the calls if they need them |
+| Looks at the state of the collector | `settings.manage` |
+
+```bash
+sudo aztarn collector api-token create --name maria --permission calls.view --permission calls.view_raw --ttl 180d
+```
+
+Then they open the address of the collector, which is that of the API without `/api/v1` (`http://127.0.0.1:9063` on the host itself), and enter the token. Send it over a channel that others do not read.
+
+- **The session lasts** 12 hours without use and 7 days in total (`ui.session_idle`, `ui.session_max`). A live panel that updates by itself is no use.
+- **Monitoring screen**: this option of the sign-in form is for a wall display. It has no limit of time and opens only the live panel. It ends with its token, so give it one of its own with `calls.view`.
+- A person can have 20 sessions. One more ends the one that was used least recently.
+- `ui.enabled: false` turns the web interface off and leaves the API.
+
+## Renew a token
+
+```bash
+sudo aztarn collector api-token renew TOKEN_ID --ttl 180d
+```
+
+The command shows a new token once. The previous one stops working at once, and its sessions and live streams end. The ID, the name, the permissions, the nodes and the saved searches stay.
+
+From 14 days before the end, the web interface tells the person the date and the ID to ask for, and `api-token list` marks the token. An expired token can be renewed for 90 days, while `list --all` shows it. A revoked one cannot (AZ-1404): create another.
+
 ## See the tokens
 
 ```bash
@@ -48,9 +81,9 @@ The list has the permissions, the expiry and the last use of each token, but not
 sudo aztarn collector api-token revoke TOKEN_ID
 ```
 
-It takes effect at once: the next request is refused. Creating and revoking leave a record in the [audit log](../security/audit-log.md); if the record cannot be written, nothing is done.
+It takes effect at once: the next request is refused, and sessions and live streams end. Creating, renewing and revoking leave a record in the [audit log](../security/audit-log.md); if the record cannot be written, nothing is done.
 
-To replace a token before it expires, create the new one, change the program, and revoke the old one when the list shows that it is no longer used. Its private [saved searches](../user-guide/search.md#save-a-search) are deleted with it: share those that you want to keep. After restoring a backup on a new host, look at the tokens that came back: see [Backup and restore](../operations/backup-and-restore.md).
+Its private [saved searches](../user-guide/search.md#save-a-search) are deleted with it: share those that you want to keep. If a program cannot stop while its token changes, do not renew it: create a second token, change the program, and revoke the first one when the list shows that it is no longer used. After restoring a backup on a new host, renew the tokens that are still in use, which come back expired: see [Backup and restore](../operations/backup-and-restore.md).
 
 ## If a token was exposed
 

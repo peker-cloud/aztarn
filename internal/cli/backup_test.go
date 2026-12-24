@@ -192,7 +192,7 @@ func TestBackupForRecipient(t *testing.T) {
 	}
 }
 
-// Requirements: 004/FR-030, 004/FR-036
+// Requirements: 004/FR-030, 004/FR-036, 005/FR-032
 func TestRestoreNamesTheTokens(t *testing.T) {
 	answer(t, "", "")
 	dir, conf := populated(t)
@@ -228,14 +228,18 @@ func TestRestoreNamesTheTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	out = want(t, ExitOK, "access-replaced-", "en", "restore", "--config", conf, "--in", file, "--replace", "--yes")
-	for _, s := range []string{"API tokens of the backup that are valid here: 1", ids[0] + "  wallboard", "aztarn collector api-token revoke ID", "stay revoked: 1", ids[1] + "  script"} {
+	for _, s := range []string{"API tokens of the backup that are valid here: 1", ids[0] + "  wallboard", "stay revoked: 1", ids[1] + "  script"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("%q is missing in %s", s, out)
 		}
 	}
+	if strings.Contains(out, "renew") {
+		t.Errorf("output: %s", out)
+	}
+	// A server that does not know them.
 	_, other := installation(t)
-	out = want(t, ExitOK, "válidos aquí: 2", "es", "restore", "--config", other, "--in", file)
-	if strings.Contains(out, "revocados") || strings.Contains(out, "access-replaced-") {
+	out = want(t, ExitOK, "vencidos: 2", "es", "restore", "--config", other, "--in", file)
+	if !strings.Contains(out, "aztarn collector api-token renew ID") || strings.Contains(out, "válidos aquí") || strings.Contains(out, "revocados") || strings.Contains(out, "access-replaced-") {
 		t.Errorf("output: %s", out)
 	}
 }

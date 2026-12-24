@@ -82,6 +82,9 @@ type Options struct {
 	MaxRange    func() time.Duration
 	// Token tells whether the token of an owner can still be used.
 	Token func(id string) (*access.Identity, bool)
+	// Gone tells whether the token of an owner is revoked or not listed. One
+	// that expired can be renewed, and finds its searches again.
+	Gone  func(id string) bool
 	Clock clock.Clock
 }
 
@@ -94,7 +97,7 @@ type Store struct {
 }
 
 // Open reads the saved searches, and deletes the private ones of tokens that
-// ended while the collector was stopped.
+// are gone since the collector stopped.
 func Open(o Options) (*Store, error) {
 	s := &Store{o: o}
 	b, err := o.State.ReadSecret(state.FileSavedSearches)
@@ -107,7 +110,7 @@ func Open(o Options) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", state.FileSavedSearches, err)
 	}
-	kept := slices.DeleteFunc(slices.Clone(s.all), func(x Search) bool { return !x.Shared && s.ended(x.Owner) })
+	kept := slices.DeleteFunc(slices.Clone(s.all), func(x Search) bool { return !x.Shared && x.Owner.Kind == access.KindToken && o.Gone(x.Owner.ID) })
 	if len(kept) < len(s.all) {
 		if err := s.save(kept); err != nil {
 			return nil, err
@@ -313,10 +316,13 @@ func (s *Store) Delete(who *access.Identity, id string) (Search, error) {
 	return x, s.save(slices.Delete(slices.Clone(s.all), i, i+1))
 }
 
-// EndToken deletes the private searches of a token that ended, and returns
-// how many there were (access.Tokens OnEnd). When the file cannot be
-// written, the next start deletes them.
-func (s *Store) EndToken(id string, _ access.TokenState) int {
+// EndToken deletes the private searches of a token that was revoked or is no
+// longer listed, and returns how many there were (access.Tokens OnEnd). When
+// the file cannot be written, the next start deletes them.
+func (s *Store) EndToken(id string, why access.TokenState) int {
+	if why != access.TokenRevoked && why != access.TokenForgotten {
+		return 0
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	kept := slices.DeleteFunc(slices.Clone(s.all), func(x Search) bool {

@@ -158,7 +158,7 @@ data: {"calls": 1}
 | `call_closed` | A call that matched ended, with the reason |
 | `call_left` | The call goes on but no longer matches: take it off your list |
 | `gap` | Events are missing: this client read too slowly (`lost` says how many), or it connected again (`null`) |
-| `end` | The stream is over: `expired` or `revoked` (the token), `max_duration` or `shutdown` |
+| `end` | The stream is over: `expired`, `revoked` or `renewed` (the token), `max_duration` or `shutdown` |
 
 A call has at most one `call` event per second. After `max_duration`, one hour by default (`api.stream_max`), or a lost connection, connect again: a new stream begins with the current calls, so replace your list with them. After a `gap` in the middle of a stream, do the same, or ask `/live/calls`.
 

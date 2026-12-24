@@ -537,8 +537,11 @@ func (m *Manager) Cancel(who *access.Identity, id string) (Job, error) {
 }
 
 // EndToken cancels the jobs of a token that ended, and returns how many
-// there were (access.Tokens OnEnd).
+// there were (access.Tokens OnEnd). Those of a renewed one go on.
 func (m *Manager) EndToken(id string, why access.TokenState) int {
+	if why != access.TokenRevoked && why != access.TokenExpired {
+		return 0
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := 0

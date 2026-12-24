@@ -15,7 +15,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"math"
 	"mime"
 	"net"
 	"net/http"
@@ -38,9 +37,11 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/statusview"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/i18n"
 	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/search/deep"
 	"github.com/peker-cloud/aztarn/internal/search/saved"
+	"github.com/peker-cloud/aztarn/internal/session"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
@@ -84,6 +85,7 @@ type Options struct {
 	Live         *live.Hub
 	Deep         *deep.Manager // nil without a database
 	Saved        *saved.Store
+	Sessions     *session.Store // nil without the web interface
 	// Token returns who a token is now: false once it is not valid.
 	Token func(id string) (*access.Identity, bool)
 }
@@ -95,6 +97,7 @@ type Server struct {
 	srv    *http.Server
 	ln     *listener
 	cert   *certificate // nil when the API does not encrypt by itself
+	pages  http.Handler // of every other path; nil without the web interface
 
 	perIdentity, perAddress, failures *rate
 	streams                           streams
@@ -237,17 +240,15 @@ type call struct {
 
 // ServeHTTP implements http.Handler.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	began := s.o.Clock.Now()
-	control := http.NewResponseController(w)
-	if r.ContentLength != 0 {
-		_ = control.SetReadDeadline(time.Now().Add(s.answerWithin))
+	if s.pages != nil && !strings.HasPrefix(r.URL.Path, "/api/") {
+		s.pages.ServeHTTP(w, r)
+		return
 	}
-	_ = control.SetWriteDeadline(time.Now().Add(s.answerWithin + s.sendWithin))
-	ctx, cancel := context.WithCancelCause(r.Context())
+	began := s.o.Clock.Now()
+	ctx, timer, cancel := s.bound(w, r)
 	defer cancel(nil)
-	c := &call{Caller: Caller{s: s, ctx: ctx, id: requestID(began), place: "other"}, w: w, r: r}
-	c.timer = time.AfterFunc(s.answerWithin, func() { cancel(context.DeadlineExceeded) })
-	defer c.timer.Stop()
+	defer timer.Stop()
+	c := &call{Caller: Caller{s: s, ctx: ctx, id: requestID(began), place: "other"}, w: w, r: r, timer: timer}
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
@@ -301,7 +302,7 @@ func (c *call) run() (err error) {
 			return err
 		}
 	}
-	if err := c.limit(c.s.perAddress, host(from)); err != nil {
+	if err := c.s.take(c.s.perAddress, host(from)); err != nil {
 		return err
 	}
 	if ep == nil {
@@ -328,33 +329,47 @@ func (c *call) run() (err error) {
 }
 
 // authenticate finds the identity of the request and applies its rate. The
-// token is looked at before the limit of failures, so that the failures of
-// others behind the same address do not lock it out.
+// token or session is looked at before the limit of failures, so that the
+// failures of others behind the same address do not lock it out. A request
+// with a token in its header has no session.
 func (c *call) authenticate() error {
 	token := ""
-	if h := c.r.Header.Values("Authorization"); len(h) == 1 {
+	h := c.r.Header.Values("Authorization")
+	if len(h) == 0 {
+		site := SameSite(c.r)
+		by := c.r.Header.Get(HeaderPassive) != "" || c.ep != nil && len(c.ep.events) > 0
+		if x, who := c.s.identify(c.r, !by && site == nil); who != nil {
+			c.who, c.session = who, x.ID
+			if site != nil {
+				return site
+			}
+			if x.Kind == session.Monitoring {
+				return errcode.New(errcode.NotForMonitoring)
+			}
+			return c.s.take(c.s.perIdentity, rateKey(who))
+		}
+	}
+	if len(h) == 1 {
 		if scheme, rest, ok := strings.Cut(h[0], " "); ok && strings.EqualFold(scheme, "Bearer") {
 			token = strings.TrimSpace(rest)
 		}
 	}
 	who, ok := c.s.o.Authenticate(token)
 	if !ok {
-		if err := c.limit(c.s.failures, host(c.from)); err != nil {
+		if err := c.s.take(c.s.failures, host(c.from)); err != nil {
 			return err
 		}
 		return errcode.New(errcode.APIUnauthenticated)
 	}
 	c.who = who
-	return c.limit(c.s.perIdentity, string(who.Kind)+"/"+who.ID)
+	return c.s.take(c.s.perIdentity, rateKey(who))
 }
 
-func (c *call) limit(r *rate, key string) error {
-	wait := r.take(key)
-	if wait <= 0 {
-		return nil
+func (s *Server) take(r *rate, key string) error {
+	if wait := r.take(key); wait > 0 {
+		return waitError{errcode.New(errcode.APIRateLimit), wait}
 	}
-	c.w.Header().Set("Retry-After", strconv.Itoa(max(int(math.Ceil(wait.Seconds())), 1)))
-	return errcode.New(errcode.APIRateLimit)
+	return nil
 }
 
 func tooLarge() error {
@@ -363,37 +378,18 @@ func tooLarge() error {
 
 // refuse answers with an error.
 func (c *call) refuse(err error) {
-	if cause := context.Cause(c.ctx); cause != nil && errors.Is(err, context.Canceled) {
-		err = cause // 30 s passed
-	}
-	status, body, internal := describe(err, c.id)
-	if internal {
-		attrs := []any{"request_id", c.id, "endpoint", c.place, "error", err}
-		if p, ok := errors.AsType[*panicError](err); ok {
-			attrs = append(attrs, "stack", string(p.stack))
-		}
-		c.s.o.Log.Error("a request to the API failed", attrs...)
-	}
+	l := i18n.For(i18n.Fallback)
+	x := c.s.refused(c.ctx, err, refusedRequest{c.id, c.place, c.from, c.who}, l)
 	h := c.w.Header()
-	code := codeOf(err)
-	if reason := refusal(status, code); reason != "" {
-		c.s.o.Metrics.Counter("collector_api_refused_total", reason).Inc()
-	}
-	switch status {
-	case http.StatusUnauthorized:
+	if x.Status == http.StatusUnauthorized {
 		h.Set("WWW-Authenticate", "Bearer")
-		fallthrough
-	case http.StatusForbidden:
-		// It is refused whether or not it can be recorded.
-		_ = c.s.o.AccessLog.Failure(c.from, accesslog.Record{ID: c.id, Who: accesslog.WhoIs(c.who), Code: code.ID()})
-	case http.StatusServiceUnavailable, http.StatusTooManyRequests:
-		if h.Get("Retry-After") == "" {
-			h.Set("Retry-After", "2")
-		}
+	}
+	if x.Wait > 0 {
+		h.Set("Retry-After", strconv.Itoa(x.Wait))
 	}
 	c.status = 0
 	c.timer.Stop()
-	_ = c.write(status, &body)
+	_ = c.write(x.Status, &Error{ErrorBody{Code: x.Error.Code.ID(), Message: strings.TrimPrefix(x.Error.Localized(l), x.Error.Code.ID()+": "), RequestID: c.id, Details: x.Details}})
 }
 
 // body reads the JSON object of the request into v.

@@ -4,7 +4,7 @@ title: Referencia de la API
 section: 5
 status: complete
 generated: docgen:api
-source_sha256: 1cd08aa912409344a4daece75f7394e98161b3986030962e2c6635f738e70f99
+source_sha256: 0ed336b3d803a8c0375280c2b7d566fc396952ce4c3b871125bc38f395e9ac50
 ---
 
 # Referencia de la API
@@ -905,7 +905,7 @@ The last event of a stream.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `reason` | string | `expired` or `revoked` (the token), `max_duration` or `shutdown`. |
+| `reason` | string | `expired`, `revoked` or `renewed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`. |
 
 ### LiveGap
 
@@ -1237,6 +1237,7 @@ The status view of `aztarn collector status`. JSON field names are stable and ne
 | `write_queue` | [WriteQueue](#writequeue) |  |
 | `storage` | [StorageStatus](#storagestatus) o null | Null without a database. |
 | `api` | [APIStatus](#apistatus) | Absent while the API is turned off. Puede faltar. |
+| `ui` | [UIStatus](#uistatus) | Absent while the API is turned off. Puede faltar. |
 | `events` | lista de [Event](#event) | The latest ones. |
 
 ### StorageStatus
@@ -1302,6 +1303,15 @@ The answer of GET /transactions.
 | `not_measured` | lista de string | Fields of the query that this version does not measure. |
 | `next` | string o null | Cursor of the next page; null after the last one. |
 | `took_ms` | integer |  |
+
+### UIStatus
+
+The web interface in the status view.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `enabled` | boolean |  |
+| `sessions` | objeto con valores de tipo integer | Counts the open ones by kind, `normal` and `monitoring`. |
 
 ### Version
 

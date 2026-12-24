@@ -2,7 +2,7 @@
 title: Guía de la API
 section: 10
 status: complete
-source_sha256: 5fb6ce5cd3629a9b85956f8249dd05ac5cb9554ecf0f27c7405df2a22f93ef00
+source_sha256: f874545f08afc75442f4ae0c147de8f02505ebf49db4f109c67878f207323e54
 ---
 
 # Guía de la API
@@ -159,7 +159,7 @@ data: {"calls": 1}
 | `call_closed` | Terminó una llamada que coincidía, con el motivo |
 | `call_left` | La llamada sigue pero ya no coincide: quítela de su lista |
 | `gap` | Faltan eventos: este cliente leyó demasiado lento (`lost` dice cuántos), o se volvió a conectar (`null`) |
-| `end` | Terminó el flujo: `expired` o `revoked` (el token), `max_duration` o `shutdown` |
+| `end` | Terminó el flujo: `expired`, `revoked` o `renewed` (el token), `max_duration` o `shutdown` |
 
 Una llamada tiene como máximo un evento `call` por segundo. Después de `max_duration`, una hora de forma predeterminada (`api.stream_max`), o de una conexión perdida, vuelva a conectarse: un flujo nuevo empieza con las llamadas actuales, así que reemplace su lista por ellas. Después de un `gap` en medio de un flujo, haga lo mismo, o consulte `/live/calls`.
 

@@ -4,8 +4,6 @@
 package api
 
 import (
-	"cmp"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -214,11 +212,3 @@ func clip(s string) string {
 }
 
 func invalid(why string) error { return errcode.New(errcode.APIRequestInvalid, why) }
-
-// codeOf returns the code of an error, or that of an internal one.
-func codeOf(err error) errcode.Code {
-	if e, ok := errors.AsType[*errcode.Error](err); ok {
-		return cmp.Or(e.Code, errcode.APIInternal)
-	}
-	return errcode.APIInternal
-}

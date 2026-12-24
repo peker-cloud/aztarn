@@ -46,6 +46,7 @@ type tokenEnv struct {
 	peer   admin.Peer
 	tokens *access.Tokens
 	audit  *auditSink
+	clk    *clock.Fake
 	log    bytes.Buffer
 }
 
@@ -62,6 +63,7 @@ func newTokenEnv(t *testing.T) *tokenEnv {
 		t.Fatal(err)
 	}
 	clk := clock.NewFake(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+	e.clk = clk
 	if e.tokens, err = access.OpenTokens(st, func() int { return 2 }, clk, metrics.New()); err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +150,7 @@ func TestAPITokenCommands(t *testing.T) {
 		second[1]+"  soporte  valid  calls.view, calls.view_raw  edge-1, edge-9  2026-12-01T00:00:00Z  -  2026-12-01T01:00:00Z")
 
 	out, _ = e.run("en", 0, "revoke", first[1])
-	contains(t, out, "API token "+first[1]+" (dashboard) revoked at 2026-12-01T00:00:00Z", "Ended: 3 live streams, 1 deep searches. Deleted: 0 private saved searches.")
+	contains(t, out, "API token "+first[1]+" (dashboard) revoked at 2026-12-01T00:00:00Z", "Ended: 0 sessions, 3 live streams, 1 deep searches. Deleted: 0 private saved searches.")
 	if _, ok := e.tokens.Authenticate(first[0]); ok {
 		t.Error("the revoked token is accepted")
 	}
@@ -180,6 +182,77 @@ func TestAPITokenCommands(t *testing.T) {
 		`"api_token":{"name":"soporte","permissions":["calls.view","calls.view_raw"],"nodes":["edge-1","edge-9"],"expires_at":"2026-12-01T01:00:00Z"}`)
 	if v := admin.VerifyAudit(e.dir); !v.Verified || v.Records != 4 { // with the one above the limit
 		t.Errorf("%+v", v)
+	}
+}
+
+// Requirements: 005/FR-032
+func TestAPITokenRenew(t *testing.T) {
+	e := newTokenEnv(t)
+	e.tokens.OnEnd(access.EndedSessions, func(string, access.TokenState) int { return 2 })
+	out, _ := e.run("en", 0, "create", "--name", "ana", "--permission", "calls.view", "--node", "edge-1", "--ttl", "14d")
+	first := tokenText.FindStringSubmatch(out)
+	out, _ = e.run("en", 0, "list")
+	contains(t, out, "(expires in 14 days or less)")
+	out, _ = e.run("es", 0, "list")
+	contains(t, out, "(vence en 14 días o menos)")
+
+	out, _ = e.run("en", 0, "renew", first[1], "--ttl", "15d")
+	contains(t, out, "New secret of the API token ana, shown only now:", "ID: "+first[1], "Permissions: calls.view\n", "Nodes: edge-1", "Expires: 2026-12-16T00:00:00Z", "Ended: 2 sessions, 3 live streams.")
+	second := tokenText.FindStringSubmatch(out)
+	if second == nil || second[1] != first[1] || second[2] == first[2] {
+		t.Fatalf("not another secret of the token: %s", out)
+	}
+	if _, ok := e.tokens.Authenticate(first[0]); ok {
+		t.Error("the previous secret is accepted")
+	}
+	if out, _ = e.run("en", 0, "list"); strings.Contains(out, "14 days") || strings.Contains(out, second[2]) {
+		t.Errorf("%s", out)
+	}
+	out, _ = e.run("es", 0, "renew", "--json", first[1])
+	contains(t, out, `"token":"aztapi_`+first[1], `"ended":{`, `"renewed_at":"2026-12-01T00:00:00Z"`, `"expires_at":"2027-03-01T00:00:00Z"`)
+	third := tokenText.FindStringSubmatch(out)
+
+	// Every other answer.
+	e.run("en", cli.ExitUsage, "renew")
+	_, errOut := e.run("en", cli.CollectorExitRuntime, "renew", first[1], "--ttl", "1m")
+	contains(t, errOut, "AZ-1153")
+	_, errOut = e.run("en", cli.CollectorExitUnknown, "renew", "00112233445566aa")
+	contains(t, errOut, "AZ-1350")
+	_, errOut = e.run("en", cli.CollectorExitUnknown, "renew", third[0]) // the whole token
+	contains(t, errOut, "AZ-1350")
+	e.audit.err = errcode.New(errcode.CollectorAuditUnwritable, "x")
+	_, errOut = e.run("en", cli.CollectorExitAudit, "renew", first[1])
+	contains(t, errOut, "AZ-1152")
+	e.audit.err = nil
+	if _, ok := e.tokens.Authenticate(third[0]); !ok {
+		t.Error("renewed without its audit record")
+	}
+	e.peer = admin.Peer{User: "somebody", Group: true}
+	_, errOut = e.run("en", cli.CollectorExitDenied, "renew", first[1])
+	contains(t, errOut, "AZ-1151")
+	e.peer = admin.Peer{User: "root", Root: true, Group: true}
+	e.run("en", 0, "revoke", first[1])
+	_, errOut = e.run("en", cli.CollectorExitUnknown, "renew", first[1])
+	contains(t, errOut, "AZ-1404", "revoked")
+	expired, _ := e.run("en", 0, "create", "--name", "short", "--ttl", "1h")
+	e.clk.Advance(2 * time.Hour)
+	e.run("en", 0, "create", "--name", "b")
+	e.run("en", 0, "create", "--name", "c")
+	_, errOut = e.run("en", cli.CollectorExitLimit, "renew", tokenText.FindStringSubmatch(expired)[1])
+	contains(t, errOut, "AZ-1351")
+
+	files, _ := filepath.Glob(filepath.Join(e.dir, admin.AuditDir, "*"))
+	all := e.log.String()
+	for _, f := range files {
+		if b, err := os.ReadFile(f); err == nil {
+			all += string(b)
+		}
+	}
+	contains(t, all, `"action":"api_token.renew","target":"`+first[1]+`","result":"ok"`, `"code":"AZ-1404"`, `"code":"AZ-1350"`, `"code":"AZ-1351"`)
+	for _, s := range []string{first[2], second[2], third[2]} {
+		if strings.Contains(all, s) {
+			t.Error("a secret was kept")
+		}
 	}
 }
 

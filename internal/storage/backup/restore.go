@@ -217,7 +217,9 @@ type Result struct {
 	AccessKept string
 	// TokensValid are the API tokens of the backup that can be used now, and
 	// TokensRevoked those that were revoked here since and stay so.
-	TokensValid, TokensRevoked []access.Token
+	// TokensRenewed keep the newer secret that they have here, and
+	// TokensExpired need a renewal because this server did not know them.
+	TokensValid, TokensRevoked, TokensRenewed, TokensExpired []access.Token
 }
 
 // ErrEngine tells that a backup is of another kind of storage.
@@ -447,8 +449,8 @@ func (t *Target) stageState(src *source, dir string) (*storage.Part, io.Reader, 
 	}
 }
 
-// tokens joins the API tokens of the backup with the revocations known here
-// (004 FR-036). Without them nothing is restored.
+// tokens joins the API tokens of the backup with what is known of them here
+// (004 FR-036, 005 FR-032). Without that nothing is restored.
 func (t *Target) tokens(staging string, at time.Time, res *Result) error {
 	var files [2][]byte
 	for i, dir := range []string{t.Config.State.Dir, staging} {
@@ -464,7 +466,7 @@ func (t *Target) tokens(staging string, at time.Time, res *Result) error {
 	if err != nil {
 		return err
 	}
-	res.TokensValid, res.TokensRevoked = m.Valid, m.StillRevoked
+	res.TokensValid, res.TokensRevoked, res.TokensRenewed, res.TokensExpired = m.Valid, m.StillRevoked, m.KeptNewer, m.Expired
 	path := filepath.Join(staging, state.FileAPITokens)
 	if m.File == nil {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {

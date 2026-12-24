@@ -24,9 +24,9 @@ func example(t *testing.T) *pages {
 	p, err := newPages([]page{
 		{method: "GET", path: "/", anyone: true, monitoring: true, title: "a", serve: nothing},
 		{method: "GET", path: "/sign-in", rule: access.Rule{Public: true}, params: []string{"next"}, title: "a", serve: nothing},
-		{method: "GET", path: "/system", rule: access.Rule{Permission: access.ManageSettings, Whole: true}, title: "a", navigation: &entry{order: 9}, serve: nothing},
-		{method: "GET", path: "/search", rule: calls, params: []string{"q", "from"}, title: "a", navigation: &entry{order: 2}, serve: nothing},
-		{method: "GET", path: "/live", rule: calls, monitoring: true, title: "a", navigation: &entry{order: 1}, serve: nothing},
+		{method: "GET", path: "/system", rule: access.Rule{Permission: access.ManageSettings, Whole: true}, title: "a", navigation: &entry{order: 9, icon: "system"}, serve: nothing},
+		{method: "GET", path: "/search", rule: calls, params: []string{"q", "from"}, title: "a", navigation: &entry{order: 2, icon: "search"}, serve: nothing},
+		{method: "GET", path: "/live", rule: calls, monitoring: true, title: "a", navigation: &entry{order: 1, icon: "live"}, serve: nothing},
 		{method: "GET", path: "/live/panel", rule: calls, monitoring: true, passive: true, file: true, serve: nothing},
 		{method: "GET", path: "/nodes/hep-source", rule: calls, title: "a", serve: nothing},
 		{method: "GET", path: "/nodes/{id}", rule: calls, title: "a", serve: nothing},
@@ -56,7 +56,9 @@ func TestTableIsChecked(t *testing.T) {
 		"method":                  func(p *page) { p.method = "PUT" },
 		"path of the API":         func(p *page) { p.path = "/api/v1/x" },
 		"path":                    func(p *page) { p.path = "/x//y" },
-		"navigation to a part":    func(p *page) { p.navigation = &entry{} },
+		"navigation to a part":    func(p *page) { p.navigation = &entry{icon: "live"} },
+		"navigation, no icon":     func(p *page) { p.path, p.navigation = "/x", &entry{} },
+		"a form to read":          func(p *page) { p.form = []string{"a"} },
 	} {
 		p := good
 		change(&p)

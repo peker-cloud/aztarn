@@ -232,7 +232,7 @@ func (s *Server) Handle(p Peer, line []byte) any {
 			return s.d.Status()
 		}
 		return s.d.Diag()
-	case CmdTokenCreate, CmdAgentRevoke, CmdAgentList, CmdAPITokenCreate, CmdAPITokenList, CmdAPITokenRevoke:
+	case CmdTokenCreate, CmdAgentRevoke, CmdAgentList, CmdAPITokenCreate, CmdAPITokenList, CmdAPITokenRevoke, CmdAPITokenRenew:
 		if !p.Root {
 			if req.Cmd != CmdAgentList && req.Cmd != CmdAPITokenList {
 				s.audit(p, req.Cmd, cmp.Or(req.Node, idOnly(req.ID)), errcode.CollectorAdminDenied)
@@ -256,6 +256,8 @@ func (s *Server) Handle(p Peer, line []byte) any {
 		reply = s.apiTokenList(req.All)
 	case CmdAPITokenRevoke:
 		reply, err = s.apiTokenRevoke(p, req.ID)
+	case CmdAPITokenRenew:
+		reply, err = s.apiTokenRenew(p, req)
 	}
 	if err != nil {
 		return errReply(err)
@@ -357,7 +359,7 @@ func (s *Server) agentList() any {
 // the answer into AZ-1152.
 func (s *Server) audit(p Peer, cmd, target string, code errcode.Code) error {
 	action := map[string]string{
-		CmdTokenCreate: ActionTokenCreate, CmdAgentRevoke: ActionAgentRevoke, CmdAPITokenCreate: ActionAPITokenCreate, CmdAPITokenRevoke: ActionAPITokenRevoke,
+		CmdTokenCreate: ActionTokenCreate, CmdAgentRevoke: ActionAgentRevoke, CmdAPITokenCreate: ActionAPITokenCreate, CmdAPITokenRevoke: ActionAPITokenRevoke, CmdAPITokenRenew: ActionAPITokenRenew,
 	}[cmd]
 	err := s.d.Audit.Write(Record{At: s.d.Clock.Now(), Actor: p.actor(), Action: action, Target: target, Result: ResultRefused, Code: code.ID()})
 	if err != nil {

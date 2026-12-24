@@ -145,7 +145,7 @@ api -X DELETE http://127.0.0.1:9063/api/v1/saved-searches/SAVED_ID
 ```
 
 - A token can have 100 (`saved_searches.max_per_owner`).
-- **When a token expires or is revoked, its private searches are deleted.** The shared ones stay, and a token with `settings.manage` can delete them. Before you replace a token, share what you want to keep, or save it again with the new one.
+- **When a token is revoked, its private searches are deleted.** When it expires they stay for 90 days, and are there again after it is [renewed](../administration/sso-and-tokens.md#renew-a-token). The shared ones stay, and a token with `settings.manage` can delete them. Before you replace a token, share what you want to keep, or save it again with the new one.
 - When a later version cannot read a saved query, the search stays as it is and `error` says why.
 
 ## When a query is not valid
