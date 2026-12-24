@@ -1,11 +1,125 @@
 ---
 title: Search language
 section: 6
-status: stub
+status: complete
 ---
 
 # Search language
 
-This page is written when the feature it documents is built (specification 004). It will cover:
+One line of text finds calls: conditions of the form `field:value`, side by side. The same language works for stored calls, for calls in progress and for requests outside calls. This page explains it; the [API guide](../integrations/api-guide.md) shows how to send it. The web interface, which arrives with specification 005, uses it too.
 
-- Filters, time ranges and examples
+## Start here
+
+| To find | Write |
+|---|---|
+| Calls to a number, by its last digits | `to:*0142` |
+| Calls from or to a number, whole | `number:1155550142` |
+| Calls that ended with an error of a server | `code:>=500` |
+| Calls through a node | `node:edge-a` |
+| Calls from an address or a network | `src:192.0.2.0/24` |
+| One call by its Call-ID | `callid:first@example.com` |
+| Answered calls shorter than 5 seconds | `duration:<5s` |
+| Calls that took long to ring | `srd:>3s` |
+
+An empty query finds every call of the time range.
+
+## Combine conditions
+
+```text
+to:*0142 code:486
+from:1155* -node:edge-b
+code:486 OR code:603
+(src:192.0.2.0/24 OR dst:192.0.2.0/24) release:network
+from:1155* code:>=500 duration:<3s -ua:"probe"
+```
+
+- Side by side: all of them must hold.
+- `OR`, in upper case: one of them is enough. It joins less than side by side, so use parentheses to group.
+- `-` before a condition or a parenthesis: it must not hold.
+- A value with spaces goes between quotes: `ua:"Example PBX"`. Inside quotes, write `\"` for a quote and `\\` for a backslash.
+
+A text without a field is refused, because guessing a field would hide what was searched.
+
+## Values
+
+**Numbers** are compared by their digits, so spaces, dashes and `+` make no difference. `*` stands for any digits, at the beginning, at the end or at both:
+
+```text
+from:54115555*
+to:*0142
+number:*5550*
+to:"+54 11 5555-0142"
+```
+
+For the user part exactly as it was captured, with letters and their case, use `from.raw` and `to.raw`.
+
+**Texts** ignore the case of the letters A to Z, except in `callid`, `from.raw` and `to.raw`. The whole value must be equal, unless there is a `*`. `ua` is different: a part of the User-Agent is enough.
+
+**Comparisons** work for whole numbers, decimals and durations. A range includes both of its ends:
+
+```text
+code:400..499
+loss:>1.5
+duration:1m..5m
+srd:>=250ms
+```
+
+Durations are written with `ms`, `s`, `m` or `h`. Without a unit they are seconds.
+
+**Addresses** can be a single one or a block, of IPv4 or IPv6:
+
+```text
+src:192.0.2.10
+ip:198.51.100.0/24
+dst:2001:db8::/32
+```
+
+## What was not measured
+
+A call can lack a value: a call without RTP has no loss, and one that was never answered has no duration. Such a call never matches a condition on that field, not even a negated one. `none` finds it:
+
+```text
+number:none
+-loss:none
+code:200 codec:none
+```
+
+Some fields are defined and not measured by this version, such as `mos`. A filter on them finds nothing, and the answer names them in `not_measured`, so an empty result is not taken for an absence of calls.
+
+## Requests outside calls
+
+Registrations and other requests outside calls have a search of their own, with fewer fields and with `method`. It finds what the collector stored in full: requests of HEP sources, with `non_invite.store_full`. Requests that agents observe are counted, not stored.
+
+```text
+method:REGISTER code:403
+method:OPTIONS src:192.0.2.0/24
+```
+
+## Time range
+
+A search covers a time range. Without one it is the last hour (`search.default_range`), and at most 7 days (`search.max_range`). A search that requires a whole number or a whole Call-ID, such as `number:1155550142`, can cover everything that is stored.
+
+Results are the newest calls first. A search has a time limit (`search.timeout`, 10 seconds). When it is reached, you get what was found, marked as partial, with the time from which on every match is there. The search can be continued from that point.
+
+## What is fast
+
+An index answers these alone, over any number of calls: `from`, `to` and `number`, whole or with one `*`; a whole `callid`; `src`, `dst` and `ip`; and `code`. Other conditions read the calls of the range one after the other. Beside a fast one they cost little:
+
+```text
+to:*0142 ua:"Example PBX"
+```
+
+To make a search faster, shorten the range or add a fast condition. The answer is the same either way.
+
+## When a query is not valid
+
+The error gives the position of the first part that is not valid, and what would be:
+
+| Query | Reason |
+|---|---|
+| `to:` | The value is missing |
+| `1155550142` | There is no field. Write `number:1155550142` |
+| `too:*0142` | Unknown field; the nearest names are listed |
+| `method:REGISTER` in a search of calls | The field belongs to another search |
+
+Every field, with its type, its operators and where it works, is in the [API reference](../reference/api.md#search-fields).

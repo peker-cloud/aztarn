@@ -43,6 +43,9 @@ import (
 // the real 001 agent, in its own process.
 const agentChildEnv = "AZTARN_IT_AGENT_CONFIG"
 
+// commandChildEnv runs this test binary as `aztarn` with its arguments.
+const commandChildEnv = "AZTARN_IT_COMMAND"
+
 func TestMain(m *testing.M) {
 	if path := os.Getenv(agentChildEnv); path != "" {
 		ctx, stop := context.WithCancel(context.Background())
@@ -53,6 +56,9 @@ func TestMain(m *testing.M) {
 			stop()
 		}()
 		os.Exit(cli.Main(ctx, &cli.Env{Stdout: os.Stdout, Stderr: os.Stderr, Loc: i18n.For("en")}, []string{"agent", "run", "--config", path}))
+	}
+	if os.Getenv(commandChildEnv) != "" {
+		os.Exit(cli.Main(context.Background(), &cli.Env{Stdout: os.Stdout, Stderr: os.Stderr, Loc: i18n.For("en")}, os.Args[1:]))
 	}
 	exec.Command("ip", "link", "set", "lo", "up").Run()
 	os.Exit(m.Run())

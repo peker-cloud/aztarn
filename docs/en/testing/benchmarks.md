@@ -74,7 +74,15 @@ make bench-system BENCH_PROFILE=search
 
 `search` fills one day with 2.4 million calls without their detail in PostgreSQL and 500,000 in SQLite, and searches them through the search service, one at a time. It reports the time of the first page for each kind of search, and how far broad searches go over their time limit when three run at a time. It needs about 5 GB; `AZTARN_BENCH_STORAGE_CALLS` sets a smaller day. No calls arrive during the run.
 
-These five use the database server of the storage tests (see [prerequisites](prerequisites.md)), started so that it writes to the disk as a production one does.
+Another measures the API:
+
+```bash
+make bench-system BENCH_PROFILE=api-open
+```
+
+`api-open` fills the same 30 days as `storage-open`, runs a collector on them, and opens calls chosen at random over HTTP with their raw SIP, one at a time. Each one checks the token and writes the access record. `AZTARN_BENCH_STORAGE_CALLS` sets a smaller fullest day.
+
+These six use the database server of the storage tests (see [prerequisites](prerequisites.md)), started so that it writes to the disk as a production one does.
 
 Without a systemd user manager, the collector is pinned to 2 CPUs and its peak memory is checked against the limit.
 

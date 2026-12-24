@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: a9db5320c29d2449b14fe656b4bd3bd566fe71e268425025be0e637f542b6804
+source_sha256: cbfba76a827af58df28317df68dd61113e8f824229f347ce489c68b017d97699
 ---
 
 # Benchmarks y hardware de referencia
@@ -75,7 +75,15 @@ make bench-system BENCH_PROFILE=search
 
 `search` carga un día con 2,4 millones de llamadas sin su detalle en PostgreSQL y 500.000 en SQLite, y las busca con el servicio de búsqueda, de a una por vez. Informa el tiempo de la primera página de cada tipo de búsqueda, y cuánto se exceden de su límite de tiempo las búsquedas amplias cuando corren tres a la vez. Necesita unos 5 GB; `AZTARN_BENCH_STORAGE_CALLS` define un día más chico. Durante la medición no llegan llamadas.
 
-Estos cinco usan el servidor de base de datos de las pruebas de almacenamiento (ver [requisitos](prerequisites.md)), iniciado de modo que escriba en disco como uno de producción.
+Otro mide la API:
+
+```bash
+make bench-system BENCH_PROFILE=api-open
+```
+
+`api-open` llena los mismos 30 días que `storage-open`, ejecuta un colector sobre ellos y abre por HTTP llamadas elegidas al azar con su SIP sin procesar, de a una por vez. Cada una comprueba el token y escribe el registro de acceso. `AZTARN_BENCH_STORAGE_CALLS` define un día más lleno de menor tamaño.
+
+Estos seis usan el servidor de base de datos de las pruebas de almacenamiento (ver [requisitos](prerequisites.md)), iniciado de modo que escriba en disco como uno de producción.
 
 Sin un gestor de usuario de systemd, el colector se fija a 2 CPU y su pico de memoria se compara con el límite.
 
