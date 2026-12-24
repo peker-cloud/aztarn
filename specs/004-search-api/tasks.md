@@ -237,15 +237,34 @@ description: "Task list for search and API (004)"
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T092 [P] Write exposing the API in `docs/en/installation/collector-configuration.md`, `docs/en/security/hardening.md` and `docs/en/security/firewall.md` (certificate, reverse proxy, port 9063), with their Spanish versions (FR-027)
-- [ ] T093 [P] Write the access record in `docs/en/security/audit-log.md` and the new surfaces in `docs/en/security/threat-model.md`, with their Spanish versions (FR-030)
-- [ ] T094 [P] Update `docs/en/operations/{backup-and-restore,capacity,monitoring,troubleshooting}.md` and `docs/en/testing/benchmarks.md` with the measured figures, revoked tokens after a restore, the additional database connection of deep searches and counts by first node, with their Spanish versions
-- [ ] T095 Load test in `internal/collector/integration_search_load_test.go`: searches, streams and a deep search together during heavy ingest, without drops, with every search inside its timeout plus one second (FR-019, FR-023; SC-003, SC-006)
-- [ ] T096 Check memory and size: the idle collector stays under 100 MB with the API open (`collector-idle`), and the growth of the binary is recorded in research.md R-23
-- [ ] T097 Run the fuzz targets `FuzzQuery`, `FuzzRange`, `FuzzCursor` and `FuzzMatch` for the configured time, and add what they find to `testdata/` (SC-005)
-- [ ] T098 Run every section of [quickstart.md](./quickstart.md) on Linux as written, generate a client from the document with an external tool in a container, and correct what differs
-- [ ] T099 Gates: `make check`, `make test`, `make bench` with the state of each success criterion recorded here. SC-001 to SC-003 with 30 days stay open until the reference hardware runs them. SC-011 needs a person who has never used Aztarn
-- [ ] T100 Compare the code with spec, contracts and data model, and correct the documents where the implementation decided something else
+- [X] T092 [P] Write exposing the API in `docs/en/installation/collector-configuration.md`, `docs/en/security/hardening.md` and `docs/en/security/firewall.md` (certificate, reverse proxy, port 9063), with their Spanish versions (FR-027)
+- [X] T093 [P] Write the access record in `docs/en/security/audit-log.md` and the new surfaces in `docs/en/security/threat-model.md`, with their Spanish versions (FR-030)
+- [X] T094 [P] Update `docs/en/operations/{backup-and-restore,capacity,monitoring,troubleshooting}.md` and `docs/en/testing/benchmarks.md` with the measured figures, revoked tokens after a restore, the additional database connection of deep searches and counts by first node, with their Spanish versions
+- [X] T095 Load test in `internal/collector/integration_search_load_test.go`: searches, streams and a deep search together during heavy ingest, without drops, with every search inside its timeout plus one second (FR-019, FR-023; SC-003, SC-006)
+- [X] T096 Check memory and size: the idle collector stays under 100 MB with the API open (`collector-idle`), and the growth of the binary is recorded in research.md R-23
+- [X] T097 Run the fuzz targets `FuzzQuery`, `FuzzRange`, `FuzzCursor` and `FuzzMatch` for the configured time, and add what they find to `testdata/` (SC-005)
+- [X] T098 Run every section of [quickstart.md](./quickstart.md) on Linux as written, generate a client from the document with an external tool in a container, and correct what differs
+- [X] T099 Gates: `make check`, `make test`, `make bench` with the state of each success criterion recorded here. SC-001 to SC-003 with 30 days stay open until the reference hardware runs them. SC-011 needs a person who has never used Aztarn
+- [X] T100 Compare the code with spec, contracts and data model, and correct the documents where the implementation decided something else
+
+### State of the success criteria (T099, 2026-12-24)
+
+Measured on the development machine, with the sizes stated in research.md R-22.
+
+| Criterion | State |
+|---|---|
+| SC-001, SC-002 | Met over one day of 2.4 million calls without detail (11 and 30 ms). **Open**: 30 days of that size, on the reference hardware |
+| SC-003 | Met: at most 49.6 % of a processor over 10 s, searches at most 9 % slower, no drops, at 50 short calls per second. **Open**: beside 5,000 simultaneous calls, on the reference hardware |
+| SC-004 | Met: a test compares the document with the endpoints. A client generated with an external tool compiles and works |
+| SC-005 | Met: `FuzzQuery`, `FuzzRange`, `FuzzCursor` and `FuzzMatch`, 60 s each, without findings, so nothing was added to `testdata/` |
+| SC-006 | Met: at most 0.11 s over the limit with three broad searches at a time |
+| SC-007 | Met, with PostgreSQL and SQLite |
+| SC-008 | Met: 25.9 ms, with 331,395 calls in 30 days. **Open**: the full size, as in 003 |
+| SC-009 | Met: 1.39 s with 100 subscribers, without the steps of the clock (R-22) |
+| SC-010, SC-012 | Met |
+| SC-011 | **Open**: needs a person who has never used Aztarn |
+
+What the last phase changed: two schemas of the document were renamed, because the generated Go client did not compile; `aztarn collector access-record verify` was added, because nothing could check the chain of the access record; and the benchmarks leave steps of the clock out of delays.
 
 ---
 

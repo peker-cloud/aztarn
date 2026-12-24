@@ -518,6 +518,10 @@ func Verify(stateDir string) Verification {
 	}
 	for _, f := range files {
 		b, err := os.ReadFile(filepath.Join(dir, f.name))
+		if !begun && errors.Is(err, os.ErrNotExist) { // deleted by the retention meanwhile
+			v.Files--
+			continue
+		}
 		if err != nil {
 			v.Error = err.Error()
 			return v

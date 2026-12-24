@@ -86,6 +86,8 @@ func runCollector(ctx context.Context, env *Env, args []string) int {
 		return ExitUsage
 	case "api-token":
 		return runCollectorAPIToken(ctx, env, args[1:])
+	case "access-record":
+		return runCollectorAccessRecord(ctx, env, args[1:])
 	case "agent":
 		if len(args) > 1 {
 			switch args[1] {

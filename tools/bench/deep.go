@@ -312,7 +312,7 @@ func arrive(ctx context.Context, rt *collector.Runtime, perSecond int, routed *i
 func startDeep(ctx context.Context, rt *collector.Runtime, token string, day storage.Date) (ids []string, err error) {
 	for range deepQueued {
 		var j api.DeepSearch
-		if err := post(ctx, rt, token, "/deep-searches", api.NewDeepSearch{From: day.String(), To: day.Add(1).String(), Text: "X-Campaign: 7731"}, http.StatusAccepted, &j); err != nil {
+		if err := post(ctx, rt, token, "/deep-searches", api.DeepSearchRequest{From: day.String(), To: day.Add(1).String(), Text: "X-Campaign: 7731"}, http.StatusAccepted, &j); err != nil {
 			return nil, err
 		}
 		ids = append(ids, j.ID)

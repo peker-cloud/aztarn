@@ -49,6 +49,8 @@ type liveClients struct {
 	wg     sync.WaitGroup
 	mu     sync.Mutex
 	all    delayHist
+	raw    delayHist // with the steps of the clock
+	clock  *clockSteps
 	events int
 	bytes  int
 	gaps   int
@@ -58,6 +60,8 @@ type liveClients struct {
 // start opens the streams and waits until each has its current calls.
 func (l *liveClients) start(ctx context.Context, c *benchCollector) error {
 	ctx, l.stop = context.WithCancel(ctx)
+	l.clock = newClockSteps()
+	l.wg.Go(func() { l.clock.run(ctx) })
 	client := &http.Client{Transport: &http.Transport{MaxConnsPerHost: 0}}
 	ready := make(chan struct{}, liveSubscribers)
 	for i := range liveTokens {
@@ -107,15 +111,13 @@ func (l *liveClients) follow(ctx context.Context, client *http.Client, addr, tok
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("live events: status %d", resp.StatusCode)
 	}
-	var h delayHist
+	var h, raw delayHist
 	events, size, gaps := 0, 0, 0
 	defer func() {
 		l.mu.Lock()
 		defer l.mu.Unlock()
-		for i, n := range h.Counts {
-			l.all.Counts[i] += n
-		}
-		l.all.N += h.N
+		l.all.join(&h)
+		l.raw.join(&raw)
 		l.events, l.bytes, l.gaps = l.events+events, l.bytes+size, l.gaps+gaps
 	}()
 	mark := []byte(`"corrected_at":"`)
@@ -154,10 +156,18 @@ func (l *liveClients) follow(ctx context.Context, client *http.Client, addr, tok
 				}
 			}
 			if !newest.IsZero() {
-				h.add(time.Since(newest))
+				h.add(l.clock.since(newest))
+				raw.add(time.Since(newest))
 			}
 		}
 	}
+}
+
+func (h *delayHist) join(o *delayHist) {
+	for i, n := range o.Counts {
+		h.Counts[i] += n
+	}
+	h.N += o.N
 }
 
 func (l *liveClients) measure(on bool) { l.on.Store(on) }
@@ -176,7 +186,7 @@ func (l *liveClients) result() ([]Measurement, error) {
 	if l.all.N == 0 {
 		return nil, errors.New("no subscriber saw a new message")
 	}
-	fmt.Fprintf(os.Stderr, "bench: live-api: %d subscribers of %d tokens got %d events of %d bytes on average, %d with new messages (p50 %.0f, p95 %.0f, p99 %.0f ms after the capture), %d gaps\n",
-		liveSubscribers, liveTokens, l.events, l.bytes/max(l.events, 1), l.all.N, l.all.percentile(50), l.all.percentile(95), l.all.percentile(99), l.gaps)
+	fmt.Fprintf(os.Stderr, "bench: live-api: %d subscribers of %d tokens got %d events of %d bytes on average, %d with new messages (p50 %.0f, p95 %.0f, p99 %.0f ms after the capture), %d gaps%s\n",
+		liveSubscribers, liveTokens, l.events, l.bytes/max(l.events, 1), l.all.N, l.all.percentile(50), l.all.percentile(95), l.all.percentile(99), l.gaps, l.clock.note(&l.raw))
 	return []Measurement{{BudgetID: "api.live_p95", Values: []float64{l.all.percentile(95)}}}, nil
 }

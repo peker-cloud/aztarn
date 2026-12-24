@@ -77,13 +77,39 @@ Storing a typical call writes 5,249 bytes to the disk: the row, its indexes and 
 
 Opening a call reads by its key in one day, so the time depends on the size of a day and on what is in memory, not on the number of days.
 
+## Searches and the API
+
+| First page, one day (p95) | PostgreSQL, 2.4 million calls | SQLite, 500,000 calls |
+|---|---|---|
+| Exact number, or Call-ID | 11 ms | 2 ms |
+| Number ending in 4 digits | 30 ms | 9 ms |
+| Source address | 52 ms | 33 ms |
+| Response code, node or codec that many calls have | 11 ms | 4 ms |
+| Node, duration, codec, port or User-Agent that no call has: the whole day is read | 0.8 to 1.9 s | 0.8 to 1.3 s |
+| The slowest found: the beginning of a User-Agent, without a result | 5.0 s | 2.1 s |
+
+These were measured one at a time, with the data in memory and no calls arriving. A day that is not in memory takes longer the first time. The User-Agent row and those that read the whole day are the slowest of 3.
+
+| Operation | Data set | Measured |
+|---|---|---|
+| Open a call through the API with its raw SIP | 331,395 calls in 30 days | p95 25.9 ms |
+| 100 live streams of 25 tokens | More than 5,000 simultaneous calls, 50 new ones per second on two nodes | p95 1.4 s from capture to client, no event lost. The collector went from 26 % to at most 73 % of one core, and from 276 to at most 353 MiB |
+| Deep search over 100,000 and 300,000 short calls | SQLite, PostgreSQL | 0.06 to 0.13 ms per call. At most 49.6 % of one core over 10 s |
+| Searches while a deep search works | 50 new calls per second | p95 from 4.3 to 4.7 ms with SQLite, no increase with PostgreSQL, nothing dropped |
+
+What to plan for:
+
+- **Processor**: half a core for deep searches (`deep_search.cpu_cores`) while one works, and half a core for 100 live streams.
+- **Connections**: with PostgreSQL the collector uses at most 7 at the same time. One of them is for deep searches and is open only while one works; with `deep_search.cpu_cores` above one there can be 10 in total.
+- **Disk of `state.dir`**: up to 256 MiB for the access record, and the matches of deep searches for 24 hours.
+
 ## The write queue
 
 The write queue holds closed calls while the database does not answer. Its size, `writeq.max_bytes` (256 MiB), is the outage that you can bridge: five minutes at 50 calls per second used 12 % of it, so the default lasts about 40 minutes. Real calls with larger details fill it sooner.
 
 ## Not measured yet
 
-- A day of 2.4 million calls, and 30 days of that size: opening a call, removing the day, and the writes late in the day. This needs the reference hardware described in [Benchmarks](../testing/benchmarks.md#reference-hardware).
+- A day of 2.4 million calls with its detail, and 30 days of that size: opening a call, searching, removing the day, and the writes late in the day. This needs the reference hardware described in [Benchmarks](../testing/benchmarks.md#reference-hardware).
 - Standalone mode at high rates. It suits small installations; use PostgreSQL for tens of calls per second.
 
 To measure on your own hardware, see [Benchmarks](../testing/benchmarks.md#micro-and-system-benchmarks).

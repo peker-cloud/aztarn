@@ -840,7 +840,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewDeepSearch"
+                "$ref": "#/components/schemas/DeepSearchRequest"
               }
             }
           }
@@ -1126,7 +1126,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewSavedSearch"
+                "$ref": "#/components/schemas/SavedSearchRequest"
               }
             }
           }
@@ -2533,6 +2533,57 @@
           }
         }
       },
+      "DeepSearchRequest": {
+        "type": "object",
+        "description": "The body of POST /deep-searches. It needs text, header, or a header: condition in the query.",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "In the search language; it reduces the calls that are read. A header: condition needs a message with that header."
+          },
+          "from": {
+            "type": "string",
+            "description": "Start of the range: a time with its offset, or a local time with tz."
+          },
+          "to": {
+            "type": "string",
+            "description": "End of the range, which is not included; now by default."
+          },
+          "last": {
+            "type": "string",
+            "description": "A duration before now, such as 24h, instead of from and to."
+          },
+          "tz": {
+            "type": "string",
+            "description": "IANA name of the time zone of times without an offset; UTC by default."
+          },
+          "text": {
+            "type": "string",
+            "description": "What to find in the messages, at most 500 bytes."
+          },
+          "regex": {
+            "type": "boolean",
+            "description": "Text is a regular expression, in the syntax of Go (RE2)."
+          },
+          "case_sensitive": {
+            "type": "boolean",
+            "description": "Upper and lower case are not the same in text."
+          },
+          "header": {
+            "type": "string",
+            "description": "Name of a header that the message must have; text is then looked for only in its content."
+          },
+          "method": {
+            "type": "string",
+            "description": "Only requests with this method, and their answers."
+          },
+          "code": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Only answers with this status."
+          }
+        }
+      },
       "DeepSearches": {
         "type": "object",
         "description": "The answer of GET /deep-searches.",
@@ -3573,91 +3624,6 @@
           }
         }
       },
-      "NewDeepSearch": {
-        "type": "object",
-        "description": "The body of POST /deep-searches. It needs text, header, or a header: condition in the query.",
-        "properties": {
-          "query": {
-            "type": "string",
-            "description": "In the search language; it reduces the calls that are read. A header: condition needs a message with that header."
-          },
-          "from": {
-            "type": "string",
-            "description": "Start of the range: a time with its offset, or a local time with tz."
-          },
-          "to": {
-            "type": "string",
-            "description": "End of the range, which is not included; now by default."
-          },
-          "last": {
-            "type": "string",
-            "description": "A duration before now, such as 24h, instead of from and to."
-          },
-          "tz": {
-            "type": "string",
-            "description": "IANA name of the time zone of times without an offset; UTC by default."
-          },
-          "text": {
-            "type": "string",
-            "description": "What to find in the messages, at most 500 bytes."
-          },
-          "regex": {
-            "type": "boolean",
-            "description": "Text is a regular expression, in the syntax of Go (RE2)."
-          },
-          "case_sensitive": {
-            "type": "boolean",
-            "description": "Upper and lower case are not the same in text."
-          },
-          "header": {
-            "type": "string",
-            "description": "Name of a header that the message must have; text is then looked for only in its content."
-          },
-          "method": {
-            "type": "string",
-            "description": "Only requests with this method, and their answers."
-          },
-          "code": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Only answers with this status."
-          }
-        }
-      },
-      "NewSavedSearch": {
-        "type": "object",
-        "description": "The body of POST /saved-searches. It needs last, or both from and to.",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "1 to 100 characters; another search of the same owner cannot have it."
-          },
-          "query": {
-            "type": "string",
-            "description": "In the search language, for stored calls; empty for every call."
-          },
-          "last": {
-            "type": "string",
-            "description": "A duration before the moment in which it is run, such as 24h."
-          },
-          "from": {
-            "type": "string",
-            "description": "Start of a fixed range: a time with its offset, or a local time with tz."
-          },
-          "to": {
-            "type": "string",
-            "description": "End of a fixed range, which is not included."
-          },
-          "tz": {
-            "type": "string",
-            "description": "IANA name of the time zone of times without an offset; UTC by default."
-          },
-          "shared": {
-            "type": "boolean",
-            "description": "Every token that can view calls sees it and can run it; false by default."
-          }
-        }
-      },
       "Node": {
         "type": "object",
         "description": "An agent or a HEP source.",
@@ -4349,6 +4315,40 @@
             "format": "date-time",
             "nullable": true,
             "description": "Not included."
+          }
+        }
+      },
+      "SavedSearchRequest": {
+        "type": "object",
+        "description": "The body of POST /saved-searches. It needs last, or both from and to.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1 to 100 characters; another search of the same owner cannot have it."
+          },
+          "query": {
+            "type": "string",
+            "description": "In the search language, for stored calls; empty for every call."
+          },
+          "last": {
+            "type": "string",
+            "description": "A duration before the moment in which it is run, such as 24h."
+          },
+          "from": {
+            "type": "string",
+            "description": "Start of a fixed range: a time with its offset, or a local time with tz."
+          },
+          "to": {
+            "type": "string",
+            "description": "End of a fixed range, which is not included."
+          },
+          "tz": {
+            "type": "string",
+            "description": "IANA name of the time zone of times without an offset; UTC by default."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Every token that can view calls sees it and can run it; false by default."
           }
         }
       },

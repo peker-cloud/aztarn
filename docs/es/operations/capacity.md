@@ -2,7 +2,7 @@
 title: Planificación de capacidad y dimensionamiento
 section: 8
 status: complete
-source_sha256: c9e6c26d3235de97366ba7a612a4e4236aab69f79253f97a281de74fd62dd9fe
+source_sha256: c6d150b5ed6c274269797d3ed9d983bb58d59bbbb9129e10ab2548eefe95fe03
 ---
 
 # Planificación de capacidad y dimensionamiento
@@ -78,13 +78,39 @@ Guardar una llamada típica escribe 5.249 bytes en el disco: la fila, sus índic
 
 Abrir una llamada lee por su clave en un solo día, así que el tiempo depende del tamaño de un día y de lo que está en memoria, no de la cantidad de días.
 
+## Búsquedas y la API
+
+| Primera página, un día (p95) | PostgreSQL, 2,4 millones de llamadas | SQLite, 500.000 llamadas |
+|---|---|---|
+| Número exacto, o Call-ID | 11 ms | 2 ms |
+| Número que termina en 4 dígitos | 30 ms | 9 ms |
+| Dirección de origen | 52 ms | 33 ms |
+| Código de respuesta, nodo o códec que tienen muchas llamadas | 11 ms | 4 ms |
+| Nodo, duración, códec, puerto o User-Agent que no tiene ninguna llamada: se lee el día completo | 0,8 a 1,9 s | 0,8 a 1,3 s |
+| La más lenta que se encontró: el comienzo de un User-Agent, sin resultado | 5,0 s | 2,1 s |
+
+Se midieron de a una, con los datos en memoria y sin llamadas entrando. Un día que no está en memoria tarda más la primera vez. La fila del User-Agent y las que leen el día completo son la más lenta de 3.
+
+| Operación | Conjunto de datos | Medido |
+|---|---|---|
+| Abrir una llamada por la API con su SIP sin procesar | 331.395 llamadas en 30 días | p95 25,9 ms |
+| 100 transmisiones en vivo de 25 tokens | Más de 5.000 llamadas simultáneas, 50 nuevas por segundo en dos nodos | p95 1,4 s desde la captura hasta el cliente, ningún evento perdido. El colector pasó del 26 % a un máximo de 73 % de un núcleo, y de 276 a un máximo de 353 MiB |
+| Búsqueda profunda sobre 100.000 y 300.000 llamadas cortas | SQLite, PostgreSQL | 0,06 a 0,13 ms por llamada. Como máximo 49,6 % de un núcleo en 10 s |
+| Búsquedas mientras trabaja una búsqueda profunda | 50 llamadas nuevas por segundo | p95 de 4,3 a 4,7 ms con SQLite, sin aumento con PostgreSQL, nada descartado |
+
+Qué prever:
+
+- **Procesador**: medio núcleo para las búsquedas profundas (`deep_search.cpu_cores`) mientras una trabaja, y medio núcleo para 100 transmisiones en vivo.
+- **Conexiones**: con PostgreSQL el colector usa como máximo 7 a la vez. Una de ellas es para las búsquedas profundas y está abierta solo mientras una trabaja; con `deep_search.cpu_cores` por encima de uno puede haber 10 en total.
+- **Disco de `state.dir`**: hasta 256 MiB para el registro de acceso, y las coincidencias de las búsquedas profundas durante 24 horas.
+
 ## La cola de escritura
 
 La cola de escritura guarda las llamadas cerradas mientras la base de datos no responde. Su tamaño, `writeq.max_bytes` (256 MiB), es la interrupción que puede cubrir: cinco minutos a 50 llamadas por segundo usaron el 12 %, así que el valor por defecto dura unos 40 minutos. Las llamadas reales con detalles más grandes la llenan antes.
 
 ## Todavía sin medir
 
-- Un día de 2,4 millones de llamadas, y 30 días de ese tamaño: abrir una llamada, eliminar el día, y las escrituras al final del día. Hace falta el hardware de referencia descrito en [Benchmarks](../testing/benchmarks.md#hardware-de-referencia).
+- Un día de 2,4 millones de llamadas con su detalle, y 30 días de ese tamaño: abrir una llamada, buscar, eliminar el día, y las escrituras al final del día. Hace falta el hardware de referencia descrito en [Benchmarks](../testing/benchmarks.md#hardware-de-referencia).
 - El modo autónomo con tasas altas. Es para instalaciones chicas; use PostgreSQL para decenas de llamadas por segundo.
 
 Para medir en su propio hardware, vea [Benchmarks](../testing/benchmarks.md#benchmarks-micro-y-de-sistema).

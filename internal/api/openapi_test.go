@@ -4,6 +4,7 @@
 package api
 
 import (
+	"encoding/json"
 	"os"
 	"slices"
 	"strings"
@@ -35,6 +36,26 @@ func TestDocumentHasEveryEndpoint(t *testing.T) {
 	slices.Sort(want)
 	if got := parsed(t).Endpoints(); !slices.Equal(got, want) {
 		t.Errorf("the document has %v\nwant %v", got, want)
+	}
+}
+
+// Generators of clients write a constructor NewX for each schema X, so a
+// schema with such a name gives a client that does not compile.
+//
+// Requirements: 004/FR-011
+func TestSchemaNamesLeaveRoomForConstructors(t *testing.T) {
+	var d struct {
+		Components struct {
+			Schemas map[string]json.RawMessage `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(Document(), &d); err != nil || len(d.Components.Schemas) == 0 {
+		t.Fatalf("%d schemas, %v", len(d.Components.Schemas), err)
+	}
+	for name := range d.Components.Schemas {
+		if of, ok := strings.CutPrefix(name, "New"); ok && d.Components.Schemas[of] != nil {
+			t.Errorf("the schema %s has the name of the constructor of %s", name, of)
+		}
 	}
 }
 

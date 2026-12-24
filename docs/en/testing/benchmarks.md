@@ -34,6 +34,15 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `storage.call_size` | at most 8192 bytes for a typical call, with indexes |
 | `storage.queue_fill` | write queue below 10 % at 50 calls closing per second |
 | `storage.write_rate` | at most 6 MB/s written by the database at 50 calls closing per second |
+| `search.wildcard_p95` | below 500 ms at p95 for a number with a wildcard, over one day |
+| `search.overrun` | a search ends at most 1000 ms after its time limit |
+| `api.open_p95` | below 200 ms at p95 to open a stored call through the API |
+| `api.live_p95` | below 2000 ms at p95 from capture to one of 100 subscribers |
+| `deep.share` | deep searches at most 50% of one core, over 10 seconds |
+| `deep.search_p95` | searches at most 25% slower at p95 while a deep search works |
+| `deep.drops` | 0 drops while a deep search works |
+
+The results of the last runs, with the size of their data, are in [Capacity planning](../operations/capacity.md). Search over 30 days of 2.4 million calls, and deep searches beside 5,000 simultaneous calls, wait for the reference hardware.
 
 ## Micro and system benchmarks
 
@@ -50,7 +59,7 @@ unshare -rn make bench-system BENCH_PROFILE=live-api
 
 - `collector-sustain` holds 5,000 concurrent calls at 50 new calls per second, sent by synthetic agents over the agent protocol, for ten minutes. `AZTARN_BENCH_COLLECTOR_WINDOW_S` changes the time measured. `AZTARN_BENCH_COLLECTOR_LOG` names a file for the log of the collector, with the live delay of each minute. The run fails instead of reporting a result when the load was not reached. Closed calls go to memory with a simulated write latency, or to PostgreSQL with `BENCH_SINK=postgres`.
 - `collector-idle` reads the resident memory of the collector after 60 seconds without input.
-- `live-api` puts 100 subscribers of `GET /live/events`, from 25 tokens and with several queries, on the load of `collector-sustain`. It measures from the capture of the newest message of an event until the client has it (`api.live_p95`). The clock of a virtual machine that is corrected in jumps shows them as delay.
+- `live-api` puts 100 subscribers of `GET /live/events`, from 25 tokens and with several queries, on the load of `collector-sustain`. It measures from the capture of the newest message of an event until the client has it (`api.live_p95`). The clock of a virtual machine can be set forward in steps. `live-api` and `collector-sustain` leave them out of the delays, and report how many there were and the delays with them.
 
 With `BENCH_SINK=postgres` the run also reports how full the write queue was and how much the database server wrote. Run it as root without `unshare`, because a network namespace of its own reaches the database only through a Unix socket. `AZTARN_BENCH_STORAGE_CALLS` stores that many calls in the current day first, because writes grow with the size of the indexes.
 

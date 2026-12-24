@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/api"
+	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/testkit/openapi"
@@ -86,12 +87,15 @@ type apiRig struct {
 	secrets  []string // tokens of the run
 }
 
-func newAPIRig(t *testing.T) *apiRig {
+func newAPIRig(t *testing.T, change ...func(*config.Config)) *apiRig {
 	t.Helper()
 	cfg, path := standaloneConfig(t, filepath.Join(t.TempDir(), "data"))
 	cfg.API.Listen = "127.0.0.1:9063" // of the guides; the test has its own network
 	cfg.Log.Level = "debug"
 	cfg.NonInvite.StoreFull = true
+	for _, c := range change {
+		c(cfg)
+	}
 	r := &apiRig{bin: t.TempDir(), state: cfg.State.Dir}
 	r.rt, r.logs, _ = serve(t, cfg, path)
 	t.Cleanup(func() {
@@ -643,6 +647,22 @@ func (r *apiRig) used(t *testing.T, token string) string {
 	return who.ID
 }
 
+// found counts the calls of the last day that match, page by page.
+func (r *apiRig) found(t *testing.T, token, q string) (n int) {
+	t.Helper()
+	first := "/calls?limit=500&last=24h&q=" + url.QueryEscape(q)
+	for path := first; ; {
+		var page api.Calls
+		_, b := r.ask(t, token, path)
+		must(t, json.Unmarshal(b, &page))
+		n += len(page.Calls)
+		if page.Next == nil {
+			return n
+		}
+		path = first + "&cursor=" + url.QueryEscape(*page.Next)
+	}
+}
+
 func (r *apiRig) searchWhileCallsArrive(t *testing.T, token string) {
 	const calls, lasts = 1000, 5 * time.Second
 	var before api.Calls
@@ -693,21 +713,9 @@ func (r *apiRig) searchWhileCallsArrive(t *testing.T, token string) {
 	if slowest > time.Second || fill > 0.1 {
 		t.Errorf("a call waited %s to enter, and the write queue reached %.1f %%", slowest, 100*fill)
 	}
-	stored := func() (n int) {
-		for path := "/calls?limit=500&last=24h&q=code:486"; ; {
-			var page api.Calls
-			_, b := r.ask(t, token, path)
-			must(t, json.Unmarshal(b, &page))
-			n += len(page.Calls)
-			if page.Next == nil {
-				return n
-			}
-			path = "/calls?limit=500&last=24h&q=code:486&cursor=" + url.QueryEscape(*page.Next)
-		}
-	}
 	eventually(t, "every call is stored", func() bool {
 		time.Sleep(200 * time.Millisecond) //aztarn:allow-sleep stays under the rate of a token
-		return r.rt.Queue.Len() == 0 && stored() == calls+1
+		return r.rt.Queue.Len() == 0 && r.found(t, token, "code:486") == calls+1
 	})
 	for line := range strings.Lines(r.metrics(t)) {
 		if strings.HasPrefix(line, "collector_drops_total") && !strings.HasSuffix(line, " 0\n") {

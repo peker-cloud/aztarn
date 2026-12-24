@@ -4,7 +4,7 @@ title: Referencia de la API
 section: 5
 status: complete
 generated: docgen:api
-source_sha256: 4464b133f093c80cea713c88173d9157605b750f09a61d81a5b9c921bc8a4ba0
+source_sha256: 1cd08aa912409344a4daece75f7394e98161b3986030962e2c6635f738e70f99
 ---
 
 # Referencia de la API
@@ -205,7 +205,7 @@ Starts a search inside the captured messages, in the background. Permiso: `deep_
 POST /api/v1/deep-searches
 ```
 
-Cuerpo: [NewDeepSearch](#newdeepsearch).
+Cuerpo: [DeepSearchRequest](#deepsearchrequest).
 
 Respuesta 202: [DeepSearch](#deepsearch).
 
@@ -281,7 +281,7 @@ Saves a search. GET /calls runs it with the parameter saved. Permiso: `calls.vie
 POST /api/v1/saved-searches
 ```
 
-Cuerpo: [NewSavedSearch](#newsavedsearch).
+Cuerpo: [SavedSearchRequest](#savedsearchrequest).
 
 Respuesta 201: [SavedSearch](#savedsearch).
 
@@ -635,6 +635,24 @@ The range that is searched, by the start of the calls.
 | `from` | string (RFC 3339) |  |
 | `to` | string (RFC 3339) | Not included. |
 
+### DeepSearchRequest
+
+The body of POST /deep-searches. It needs text, header, or a header: condition in the query.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `query` | string | In the search language; it reduces the calls that are read. A header: condition needs a message with that header. Puede faltar. |
+| `from` | string | Start of the range: a time with its offset, or a local time with tz. Puede faltar. |
+| `to` | string | End of the range, which is not included; now by default. Puede faltar. |
+| `last` | string | A duration before now, such as 24h, instead of from and to. Puede faltar. |
+| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Puede faltar. |
+| `text` | string | What to find in the messages, at most 500 bytes. Puede faltar. |
+| `regex` | boolean | Text is a regular expression, in the syntax of Go (RE2). Puede faltar. |
+| `case_sensitive` | boolean | Upper and lower case are not the same in text. Puede faltar. |
+| `header` | string | Name of a header that the message must have; text is then looked for only in its content. Puede faltar. |
+| `method` | string | Only requests with this method, and their answers. Puede faltar. |
+| `code` | integer | Only answers with this status. Puede faltar. |
+
 ### DeepSearches
 
 The answer of GET /deep-searches.
@@ -958,38 +976,6 @@ A SIP message, once for every node that captured it.
 | `late` | boolean | It arrived after the call was stored. |
 | `observations` | lista de [Observation](#observation) |  |
 
-### NewDeepSearch
-
-The body of POST /deep-searches. It needs text, header, or a header: condition in the query.
-
-| Campo | Tipo | Descripción |
-|---|---|---|
-| `query` | string | In the search language; it reduces the calls that are read. A header: condition needs a message with that header. Puede faltar. |
-| `from` | string | Start of the range: a time with its offset, or a local time with tz. Puede faltar. |
-| `to` | string | End of the range, which is not included; now by default. Puede faltar. |
-| `last` | string | A duration before now, such as 24h, instead of from and to. Puede faltar. |
-| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Puede faltar. |
-| `text` | string | What to find in the messages, at most 500 bytes. Puede faltar. |
-| `regex` | boolean | Text is a regular expression, in the syntax of Go (RE2). Puede faltar. |
-| `case_sensitive` | boolean | Upper and lower case are not the same in text. Puede faltar. |
-| `header` | string | Name of a header that the message must have; text is then looked for only in its content. Puede faltar. |
-| `method` | string | Only requests with this method, and their answers. Puede faltar. |
-| `code` | integer | Only answers with this status. Puede faltar. |
-
-### NewSavedSearch
-
-The body of POST /saved-searches. It needs last, or both from and to.
-
-| Campo | Tipo | Descripción |
-|---|---|---|
-| `name` | string | 1 to 100 characters; another search of the same owner cannot have it. Puede faltar. |
-| `query` | string | In the search language, for stored calls; empty for every call. Puede faltar. |
-| `last` | string | A duration before the moment in which it is run, such as 24h. Puede faltar. |
-| `from` | string | Start of a fixed range: a time with its offset, or a local time with tz. Puede faltar. |
-| `to` | string | End of a fixed range, which is not included. Puede faltar. |
-| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Puede faltar. |
-| `shared` | boolean | Every token that can view calls sees it and can run it; false by default. Puede faltar. |
-
 ### Node
 
 An agent or a HEP source.
@@ -1211,6 +1197,20 @@ Relative (last) or fixed (from and to).
 | `last` | string o null | Before the moment in which it is run. |
 | `from` | string (RFC 3339) o null |  |
 | `to` | string (RFC 3339) o null | Not included. |
+
+### SavedSearchRequest
+
+The body of POST /saved-searches. It needs last, or both from and to.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `name` | string | 1 to 100 characters; another search of the same owner cannot have it. Puede faltar. |
+| `query` | string | In the search language, for stored calls; empty for every call. Puede faltar. |
+| `last` | string | A duration before the moment in which it is run, such as 24h. Puede faltar. |
+| `from` | string | Start of a fixed range: a time with its offset, or a local time with tz. Puede faltar. |
+| `to` | string | End of a fixed range, which is not included. Puede faltar. |
+| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Puede faltar. |
+| `shared` | boolean | Every token that can view calls sees it and can run it; false by default. Puede faltar. |
 
 ### SavedSearches
 

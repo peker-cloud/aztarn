@@ -13,9 +13,9 @@ import (
 	"github.com/peker-cloud/aztarn/internal/search/saved"
 )
 
-// NewSavedSearch is the body of POST /saved-searches. It needs last, or both
+// SavedSearchRequest is the body of POST /saved-searches. It needs last, or both
 // from and to.
-type NewSavedSearch struct {
+type SavedSearchRequest struct {
 	Name   string `json:"name"`             // 1 to 100 characters; another search of the same owner cannot have it
 	Query  string `json:"query"`            // in the search language, for stored calls; empty for every call
 	Last   string `json:"last,omitempty"`   // a duration before the moment in which it is run, such as 24h
@@ -28,7 +28,7 @@ type NewSavedSearch struct {
 // SavedSearchChange is the body of PUT /saved-searches/{id}. It replaces
 // every value: what is left out is not kept.
 type SavedSearchChange struct {
-	NewSavedSearch
+	SavedSearchRequest
 	Version int `json:"version"` // the one that was read; it is refused when somebody changed the search since
 }
 
@@ -97,10 +97,10 @@ func savedEndpoints(o *Options) []endpoint {
 			},
 		},
 		{
-			method: http.MethodPost, path: "/saved-searches", rule: rule, body: NewSavedSearch{}, answer: SavedSearch{}, status: http.StatusCreated,
+			method: http.MethodPost, path: "/saved-searches", rule: rule, body: SavedSearchRequest{}, answer: SavedSearch{}, status: http.StatusCreated,
 			doc: "Saves a search. GET /calls runs it with the parameter saved.",
 			serve: func(c *call) error {
-				var in NewSavedSearch
+				var in SavedSearchRequest
 				if err := c.body(&in); err != nil {
 					return err
 				}
@@ -138,7 +138,7 @@ func savedEndpoints(o *Options) []endpoint {
 	}
 }
 
-func (n *NewSavedSearch) values() saved.Values {
+func (n *SavedSearchRequest) values() saved.Values {
 	return saved.Values{Name: n.Name, Query: n.Query, Range: query.RangeText{From: n.From, To: n.To, Last: n.Last, Zone: n.TZ}, Shared: n.Shared}
 }
 

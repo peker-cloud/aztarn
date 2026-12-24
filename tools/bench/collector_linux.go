@@ -90,7 +90,8 @@ type liveResult struct {
 	P50    float64 `json:"p50_ms"`
 	P95    float64 `json:"p95_ms"`
 	P99    float64 `json:"p99_ms"`
-	Gaps   uint64  `json:"gaps"` // events the subscriber lost
+	Gaps   uint64  `json:"gaps"`  // events the subscriber lost
+	Clock  string  `json:"clock"` // the steps of the clock, if any
 }
 
 // collectorChild is the benchmarked collector process.
@@ -117,7 +118,9 @@ func collectorChild(path, result string) int {
 	sig := make(chan os.Signal, 2)
 	signal.Notify(sig, syscall.SIGUSR1, syscall.SIGUSR2)
 	go func() {
-		h, gaps, on := new(delayHist), uint64(0), false
+		h, raw, gaps, on := new(delayHist), new(delayHist), uint64(0), false
+		steps := newClockSteps()
+		go steps.run(context.Background())
 		minute, tick := new(delayHist), time.NewTicker(time.Minute)
 		defer tick.Stop()
 		for {
@@ -133,7 +136,7 @@ func collectorChild(path, result string) int {
 					continue
 				}
 				on = false
-				b, _ := json.Marshal(liveResult{Events: h.N, P50: h.percentile(50), P95: h.percentile(95), P99: h.percentile(99), Gaps: gaps})
+				b, _ := json.Marshal(liveResult{Events: h.N, P50: h.percentile(50), P95: h.percentile(95), P99: h.percentile(99), Gaps: gaps, Clock: steps.note(raw)})
 				if err := os.WriteFile(result+".tmp", b, 0o600); err == nil {
 					os.Rename(result+".tmp", result)
 				}
@@ -145,8 +148,10 @@ func collectorChild(path, result string) int {
 				case ev.Type == live.Gap:
 					gaps += ev.Lost
 				case ev.CaptureNS > 0:
-					d := time.Since(time.Unix(0, ev.CaptureNS))
+					at := time.Unix(0, ev.CaptureNS)
+					d := steps.since(at)
 					h.add(d)
+					raw.add(time.Since(at))
 					minute.add(d)
 				}
 			}
@@ -752,8 +757,8 @@ func sustain(ctx context.Context, env *SystemEnv, clients *liveClients) ([]Measu
 	for _, v := range u.CPUPercent {
 		cpu += v / float64(len(u.CPUPercent))
 	}
-	fmt.Fprintf(os.Stderr, "bench: collector-sustain: %v window, at least %.0f active calls, %.0f items, CPU %.0f %% of one core, peak memory %d MiB, %d live events (p50 %.0f, p95 %.0f, p99 %.0f ms, %d lost by the subscriber), %d sessions for %d agents\n",
-		window, lowest, m.sum("collector_ingest_items_total"), cpu, peak>>20, lr.Events, lr.P50, lr.P95, lr.P99, lr.Gaps, sessions.Load(), benchAgents)
+	fmt.Fprintf(os.Stderr, "bench: collector-sustain: %v window, at least %.0f active calls, %.0f items, CPU %.0f %% of one core, peak memory %d MiB, %d live events (p50 %.0f, p95 %.0f, p99 %.0f ms, %d lost by the subscriber), %d sessions for %d agents%s\n",
+		window, lowest, m.sum("collector_ingest_items_total"), cpu, peak>>20, lr.Events, lr.P50, lr.P95, lr.P99, lr.Gaps, sessions.Load(), benchAgents, lr.Clock)
 	// The result counts only when the load was there.
 	switch {
 	case lowest < 0.95*float64(r.CollectorConcurrentCalls):

@@ -15,9 +15,9 @@ import (
 	"github.com/peker-cloud/aztarn/internal/search/deep"
 )
 
-// NewDeepSearch is the body of POST /deep-searches. It needs text, header,
+// DeepSearchRequest is the body of POST /deep-searches. It needs text, header,
 // or a header: condition in the query.
-type NewDeepSearch struct {
+type DeepSearchRequest struct {
 	Query         string `json:"query,omitempty"`          // in the search language; it reduces the calls that are read. A header: condition needs a message with that header
 	From          string `json:"from,omitempty"`           // start of the range: a time with its offset, or a local time with tz
 	To            string `json:"to,omitempty"`             // end of the range, which is not included; now by default
@@ -118,13 +118,13 @@ func deepEndpoints(o *Options) []endpoint {
 	return []endpoint{
 		{
 			method: http.MethodPost, path: "/deep-searches", doc: "Starts a search inside the captured messages, in the background.", rule: rule,
-			body: NewDeepSearch{}, answer: DeepSearch{}, status: http.StatusAccepted, records: []accesslog.Action{accesslog.DeepSearchCreate},
+			body: DeepSearchRequest{}, answer: DeepSearch{}, status: http.StatusAccepted, records: []accesslog.Action{accesslog.DeepSearchCreate},
 			serve: func(c *call) error {
 				m, err := jobs()
 				if err != nil {
 					return err
 				}
-				var in NewDeepSearch
+				var in DeepSearchRequest
 				if err := c.body(&in); err != nil {
 					return err
 				}

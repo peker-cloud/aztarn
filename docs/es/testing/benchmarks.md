@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: dfe6b2280c0699894e0074a5fba63b8f3e500aded721bb553ee5aeb9fec99177
+source_sha256: 3ca4a9192d4a2653012d2697f50a64a130cd6cf68b6b60b4a2e4e0e49b672ad7
 ---
 
 # Benchmarks y hardware de referencia
@@ -35,6 +35,15 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `storage.call_size` | como máximo 8192 bytes para una llamada típica, con índices |
 | `storage.queue_fill` | cola de escritura por debajo del 10 % con 50 llamadas cerradas por segundo |
 | `storage.write_rate` | como máximo 6 MB/s escritos por la base de datos con 50 llamadas cerradas por segundo |
+| `search.wildcard_p95` | menos de 500 ms en el p95 para un número con comodín, sobre un día |
+| `search.overrun` | una búsqueda termina como máximo 1000 ms después de su límite de tiempo |
+| `api.open_p95` | menos de 200 ms en el p95 para abrir una llamada guardada por la API |
+| `api.live_p95` | menos de 2000 ms en el p95 desde la captura hasta uno de 100 suscriptores |
+| `deep.share` | búsquedas profundas como máximo 50% de un núcleo, en 10 segundos |
+| `deep.search_p95` | búsquedas como máximo 25% más lentas en el p95 mientras trabaja una búsqueda profunda |
+| `deep.drops` | 0 descartes mientras trabaja una búsqueda profunda |
+
+Los resultados de las últimas mediciones, con el tamaño de sus datos, están en [Planificación de capacidad](../operations/capacity.md). La búsqueda sobre 30 días de 2,4 millones de llamadas, y las búsquedas profundas junto a 5.000 llamadas simultáneas, esperan al hardware de referencia.
 
 ## Benchmarks micro y de sistema
 
@@ -51,7 +60,7 @@ unshare -rn make bench-system BENCH_PROFILE=live-api
 
 - `collector-sustain` mantiene 5.000 llamadas simultáneas a 50 llamadas nuevas por segundo, enviadas por agentes sintéticos con el protocolo del agente, durante diez minutos. `AZTARN_BENCH_COLLECTOR_WINDOW_S` cambia el tiempo medido. `AZTARN_BENCH_COLLECTOR_LOG` indica un archivo para el log del colector, con el retraso en vivo de cada minuto. La ejecución falla en lugar de informar un resultado cuando no se alcanzó la carga. Las llamadas cerradas van a memoria con una latencia de escritura simulada, o a PostgreSQL con `BENCH_SINK=postgres`.
 - `collector-idle` lee la memoria residente del colector tras 60 segundos sin entrada.
-- `live-api` pone 100 suscriptores de `GET /live/events`, con 25 tokens y varias consultas, sobre la carga de `collector-sustain`. Mide desde la captura del mensaje más nuevo de un evento hasta que el cliente lo tiene (`api.live_p95`). El reloj de una máquina virtual que se corrige a saltos los muestra como demora.
+- `live-api` pone 100 suscriptores de `GET /live/events`, con 25 tokens y varias consultas, sobre la carga de `collector-sustain`. Mide desde la captura del mensaje más nuevo de un evento hasta que el cliente lo tiene (`api.live_p95`). El reloj de una máquina virtual puede adelantarse a saltos. `live-api` y `collector-sustain` los dejan fuera de las demoras, e informan cuántos hubo y las demoras con ellos.
 
 Con `BENCH_SINK=postgres` la ejecución también informa cuánto se llenó la cola de escritura y cuánto escribió el servidor de base de datos. Hay que ejecutarla como root sin `unshare`, porque un espacio de red propio solo llega a la base de datos por un socket Unix. `AZTARN_BENCH_STORAGE_CALLS` guarda antes esa cantidad de llamadas en el día actual, porque las escrituras crecen con el tamaño de los índices.
 

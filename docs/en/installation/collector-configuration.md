@@ -70,6 +70,71 @@ The command exits with 0 when the file is valid and with 2 otherwise, listing ev
 | None | `hep.listen.udp`, `.tcp`, `.tls` | HEP, closed by default |
 | Unix socket | `admin.socket` | `aztarn collector status`, `token` and `agent` |
 
+## Open the API to the network
+
+The [API](../integrations/api-guide.md) listens only on the host of the collector. To reach it from others, its connections must be encrypted, because tokens and call data travel on them. There are two ways. With neither, the collector refuses to start on another address (AZ-1310).
+
+### With a certificate of its own
+
+```yaml
+api:
+  listen: 192.0.2.5:9063
+  tls:
+    cert_file: /etc/aztarn/api.crt
+    key_file: /etc/aztarn/api.key
+```
+
+```bash
+sudo chown aztarn:aztarn /etc/aztarn/api.key
+sudo chmod 0600 /etc/aztarn/api.key
+aztarn collector --check-config --config /etc/aztarn/collector.yaml
+sudo systemctl restart aztarn-collector
+curl https://collector.example.com:9063/api/v1/version
+```
+
+- `cert_file` holds the certificate and then the intermediate ones. Other accounts must not be able to read the key.
+- A renewed certificate is used within a minute, without a restart. If the new files do not load, the previous one stays in use and AZ-1311 is recorded. AZ-1312 is recorded 14 days before the end of a certificate.
+- TLS 1.2 is the oldest version accepted.
+- Changing `api.listen`, or going from no certificate to one, needs a restart.
+
+### Behind a reverse proxy
+
+The proxy encrypts, and the collector accepts connections only from the addresses in `api.trusted_proxies`. With the proxy on the same host, `api.listen` stays as it is:
+
+```yaml
+api:
+  trusted_proxies: [127.0.0.1/32]
+```
+
+For nginx:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name collector.example.com;
+    ssl_certificate     /etc/nginx/collector.crt;
+    ssl_certificate_key /etc/nginx/collector.key;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:9063;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_read_timeout 60s;
+    }
+}
+```
+
+- **`X-Forwarded-Proto`** must be `https`. The collector refuses a request that reached the proxy without encryption (AZ-1310).
+- **`X-Forwarded-For`** gives the address that the request limits and the [access record](../security/audit-log.md#access-record) use. The proxy must add the address that it saw at the end. What a client writes there itself is not believed.
+- **`proxy_buffering off`** and a read timeout above 15 seconds let [live events](../integrations/api-guide.md#follow-live-calls) through.
+- With a proxy on the same host, programs on that host have to use the proxy as well: a request that goes directly to 127.0.0.1:9063 is refused, because it does not say that it was encrypted.
+- With the proxy on another host, use an address of an internal network in `api.listen`: this part of the way is not encrypted. To encrypt it as well, set `api.tls` too.
+
+Then allow the port only for those who need it: see the [firewall guide](../security/firewall.md#the-api). [Hardening](../security/hardening.md#the-api) has the rest of the list.
+
 ## Run as a service
 
 ```ini

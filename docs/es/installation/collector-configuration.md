@@ -2,7 +2,7 @@
 title: Configuración del colector
 section: 4
 status: complete
-source_sha256: 8fcfe45c12296f85bdb0114572576145b83f01d8be663b288e6afc3810099e3f
+source_sha256: 220ae66b131cbbd09a081535c6ca7744c0232972258be54c837aded2b1beb356
 ---
 
 # Configuración del colector
@@ -70,6 +70,71 @@ El comando termina con 0 cuando el archivo es válido y con 2 en caso contrario,
 | 127.0.0.1:9063 | `api.listen` | API REST, con un token; `api.enabled: false` la cierra. Otra dirección necesita `api.tls` o `api.trusted_proxies` |
 | Ninguno | `hep.listen.udp`, `.tcp`, `.tls` | HEP, cerrado por defecto |
 | Socket Unix | `admin.socket` | `aztarn collector status`, `token` y `agent` |
+
+## Abrir la API a la red
+
+La [API](../integrations/api-guide.md) escucha solo en el equipo del colector. Para llegar a ella desde otros, sus conexiones tienen que estar cifradas, porque por ellas viajan los tokens y los datos de las llamadas. Hay dos formas. Sin ninguna de las dos, el colector se niega a iniciar en otra dirección (AZ-1310).
+
+### Con un certificado propio
+
+```yaml
+api:
+  listen: 192.0.2.5:9063
+  tls:
+    cert_file: /etc/aztarn/api.crt
+    key_file: /etc/aztarn/api.key
+```
+
+```bash
+sudo chown aztarn:aztarn /etc/aztarn/api.key
+sudo chmod 0600 /etc/aztarn/api.key
+aztarn collector --check-config --config /etc/aztarn/collector.yaml
+sudo systemctl restart aztarn-collector
+curl https://collector.example.com:9063/api/v1/version
+```
+
+- `cert_file` contiene el certificado y después los intermedios. Otras cuentas no deben poder leer la clave.
+- Un certificado renovado se usa en menos de un minuto, sin reiniciar. Si los archivos nuevos no cargan, el anterior sigue en uso y se registra AZ-1311. AZ-1312 se registra 14 días antes del vencimiento de un certificado.
+- TLS 1.2 es la versión más antigua que se acepta.
+- Cambiar `api.listen`, o pasar de no tener certificado a tenerlo, necesita un reinicio.
+
+### Detrás de un proxy inverso
+
+El proxy cifra, y el colector acepta conexiones solo desde las direcciones de `api.trusted_proxies`. Con el proxy en el mismo equipo, `api.listen` queda como está:
+
+```yaml
+api:
+  trusted_proxies: [127.0.0.1/32]
+```
+
+Para nginx:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name collector.example.com;
+    ssl_certificate     /etc/nginx/collector.crt;
+    ssl_certificate_key /etc/nginx/collector.key;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:9063;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_read_timeout 60s;
+    }
+}
+```
+
+- **`X-Forwarded-Proto`** debe ser `https`. El colector rechaza una solicitud que llegó al proxy sin cifrar (AZ-1310).
+- **`X-Forwarded-For`** da la dirección que usan los límites de solicitudes y el [registro de acceso](../security/audit-log.md#registro-de-acceso). El proxy debe agregar al final la dirección que vio. No se cree lo que un cliente escriba ahí.
+- **`proxy_buffering off`** y un tiempo de lectura de más de 15 segundos dejan pasar los [eventos en vivo](../integrations/api-guide.md#seguir-llamadas-en-vivo).
+- Con un proxy en el mismo equipo, los programas de ese equipo también tienen que usar el proxy: una solicitud que va directamente a 127.0.0.1:9063 se rechaza, porque no dice que se cifró.
+- Con el proxy en otro equipo, use en `api.listen` una dirección de una red interna: esa parte del camino no va cifrada. Para cifrarla también, defina además `api.tls`.
+
+Después, permita el puerto solo a quienes lo necesitan: vea la [guía de firewall](../security/firewall.md#la-api). El resto de la lista está en [Endurecimiento](../security/hardening.md#la-api).
 
 ## Ejecutar como servicio
 

@@ -30,7 +30,7 @@ Base `/api/v1`. The OpenAPI document generated from the code is authoritative on
 | 405 | Method not accepted for the path (AZ-1308), with `Allow` |
 | 409 | Changed meanwhile (AZ-1333), a limit is reached (AZ-1334, AZ-1112), or not possible in this state |
 | 413, 431 | Request too large |
-| 429 | Rate or concurrency limit (AZ-1324), with `Retry-After` |
+| 429 | Rate (AZ-1324, with `Retry-After`) or number of live streams (AZ-1327) |
 | 503 | Storage not available (AZ-1325), access or audit record not writable (AZ-1341, AZ-1152), too many searches (AZ-1307), a search that cannot cover even one minute in its time (AZ-1309); with `Retry-After` |
 
 An error of the server is 500 with AZ-1326 and the request ID; the cause is only in the log.
@@ -57,7 +57,7 @@ An error of the server is 500 with AZ-1326 and the request ID; the cause is only
 | `GET /deep-searches/{id}/matches` | `deep_search` | yes | access, first page |
 | `POST /deep-searches/{id}/cancel` | `deep_search` | yes | access |
 | `GET`, `POST /saved-searches` | `calls.view` | yes | – |
-| `GET`, `PUT`, `DELETE /saved-searches/{id}` | `calls.view` | yes | – |
+| `GET /saved-searches/{id}`, `PUT /saved-searches/{id}`, `DELETE /saved-searches/{id}` | `calls.view` | yes | – |
 | `GET /nodes` | `calls.view` | yes, its nodes | – |
 | `POST /enrollment-tokens` | `nodes.manage` | no | audit |
 | `POST /nodes/{id}/revoke` | `nodes.manage` | no | audit |

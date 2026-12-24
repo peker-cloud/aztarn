@@ -204,7 +204,7 @@ Starts a search inside the captured messages, in the background. Permission: `de
 POST /api/v1/deep-searches
 ```
 
-Body: [NewDeepSearch](#newdeepsearch).
+Body: [DeepSearchRequest](#deepsearchrequest).
 
 Answer 202: [DeepSearch](#deepsearch).
 
@@ -280,7 +280,7 @@ Saves a search. GET /calls runs it with the parameter saved. Permission: `calls.
 POST /api/v1/saved-searches
 ```
 
-Body: [NewSavedSearch](#newsavedsearch).
+Body: [SavedSearchRequest](#savedsearchrequest).
 
 Answer 201: [SavedSearch](#savedsearch).
 
@@ -634,6 +634,24 @@ The range that is searched, by the start of the calls.
 | `from` | string (RFC 3339) |  |
 | `to` | string (RFC 3339) | Not included. |
 
+### DeepSearchRequest
+
+The body of POST /deep-searches. It needs text, header, or a header: condition in the query.
+
+| Field | Type | Description |
+|---|---|---|
+| `query` | string | In the search language; it reduces the calls that are read. A header: condition needs a message with that header. Can be absent. |
+| `from` | string | Start of the range: a time with its offset, or a local time with tz. Can be absent. |
+| `to` | string | End of the range, which is not included; now by default. Can be absent. |
+| `last` | string | A duration before now, such as 24h, instead of from and to. Can be absent. |
+| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Can be absent. |
+| `text` | string | What to find in the messages, at most 500 bytes. Can be absent. |
+| `regex` | boolean | Text is a regular expression, in the syntax of Go (RE2). Can be absent. |
+| `case_sensitive` | boolean | Upper and lower case are not the same in text. Can be absent. |
+| `header` | string | Name of a header that the message must have; text is then looked for only in its content. Can be absent. |
+| `method` | string | Only requests with this method, and their answers. Can be absent. |
+| `code` | integer | Only answers with this status. Can be absent. |
+
 ### DeepSearches
 
 The answer of GET /deep-searches.
@@ -957,38 +975,6 @@ A SIP message, once for every node that captured it.
 | `late` | boolean | It arrived after the call was stored. |
 | `observations` | list of [Observation](#observation) |  |
 
-### NewDeepSearch
-
-The body of POST /deep-searches. It needs text, header, or a header: condition in the query.
-
-| Field | Type | Description |
-|---|---|---|
-| `query` | string | In the search language; it reduces the calls that are read. A header: condition needs a message with that header. Can be absent. |
-| `from` | string | Start of the range: a time with its offset, or a local time with tz. Can be absent. |
-| `to` | string | End of the range, which is not included; now by default. Can be absent. |
-| `last` | string | A duration before now, such as 24h, instead of from and to. Can be absent. |
-| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Can be absent. |
-| `text` | string | What to find in the messages, at most 500 bytes. Can be absent. |
-| `regex` | boolean | Text is a regular expression, in the syntax of Go (RE2). Can be absent. |
-| `case_sensitive` | boolean | Upper and lower case are not the same in text. Can be absent. |
-| `header` | string | Name of a header that the message must have; text is then looked for only in its content. Can be absent. |
-| `method` | string | Only requests with this method, and their answers. Can be absent. |
-| `code` | integer | Only answers with this status. Can be absent. |
-
-### NewSavedSearch
-
-The body of POST /saved-searches. It needs last, or both from and to.
-
-| Field | Type | Description |
-|---|---|---|
-| `name` | string | 1 to 100 characters; another search of the same owner cannot have it. Can be absent. |
-| `query` | string | In the search language, for stored calls; empty for every call. Can be absent. |
-| `last` | string | A duration before the moment in which it is run, such as 24h. Can be absent. |
-| `from` | string | Start of a fixed range: a time with its offset, or a local time with tz. Can be absent. |
-| `to` | string | End of a fixed range, which is not included. Can be absent. |
-| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Can be absent. |
-| `shared` | boolean | Every token that can view calls sees it and can run it; false by default. Can be absent. |
-
 ### Node
 
 An agent or a HEP source.
@@ -1210,6 +1196,20 @@ Relative (last) or fixed (from and to).
 | `last` | string or null | Before the moment in which it is run. |
 | `from` | string (RFC 3339) or null |  |
 | `to` | string (RFC 3339) or null | Not included. |
+
+### SavedSearchRequest
+
+The body of POST /saved-searches. It needs last, or both from and to.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | 1 to 100 characters; another search of the same owner cannot have it. Can be absent. |
+| `query` | string | In the search language, for stored calls; empty for every call. Can be absent. |
+| `last` | string | A duration before the moment in which it is run, such as 24h. Can be absent. |
+| `from` | string | Start of a fixed range: a time with its offset, or a local time with tz. Can be absent. |
+| `to` | string | End of a fixed range, which is not included. Can be absent. |
+| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Can be absent. |
+| `shared` | boolean | Every token that can view calls sees it and can run it; false by default. Can be absent. |
 
 ### SavedSearches
 

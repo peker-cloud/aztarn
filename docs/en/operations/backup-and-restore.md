@@ -18,7 +18,7 @@ status: complete
 | Stored calls | With `--with-calls` |
 | Credential files that the configuration names | With `--with-secrets`; without it, the command lists them |
 
-Everything stored is from one moment, also while calls are being written.
+Everything stored is from one moment, also while calls are being written. Deep searches and their matches are not included.
 
 ## Make a backup
 
