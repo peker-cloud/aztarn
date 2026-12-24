@@ -31,10 +31,10 @@ The numbering groups features by domain. The order below builds an installable, 
 4. **003** Storage, retention and archive (archive can land at the end of this feature).
 5. **011** (first pass): Makefile, automatic versioning and changelog, images, Docker Compose, installers, enrollment, hardened units. From here every feature is installable.
 6. **004** Search and API, with basic API tokens (decision D18).
-7. **008** Users, access control and audit, extending those tokens.
-8. **005** Web UI.
-9. **006** Quality metrics, call diagnostics and analytics.
-10. **007** Leg correlation.
+7. **005** Web UI, signing in with those tokens (decision D19).
+8. **006** Quality metrics, call diagnostics and analytics.
+9. **007** Leg correlation.
+10. **008** Users, access control and audit, extending the tokens and sessions. Needed before one installation serves several customers.
 11. **009** Alerts and integrations.
 12. **010** Export, on-demand capture and audio.
 13. **014** Registrations, trunk reachability and signaling security.

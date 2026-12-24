@@ -9,6 +9,8 @@
 
 Carriers and providers often refuse unfamiliar tools and ask for "a pcap". Aztarn stores raw SIP with addresses and timestamps, so it can regenerate captures. RTP payload is not stored by default (Principle II), so audio requires explicit, bounded on-demand capture.
 
+This feature delivers its own screens inside the frame of 005 (005 FR-021): export, capture and audio actions.
+
 Related specifications: 001 (agent capture and live forward commands), 003 (storage and retention of captures), 005 (actions), 008 (permissions and audit).
 
 ## User Scenarios & Testing *(mandatory)*

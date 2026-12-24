@@ -9,6 +9,8 @@
 
 A call crossing an SBC, a PBX and a contact-center media server produces several SIP dialogs with different Call-IDs. Some B2BUAs strip custom correlation headers (such as `X-CID`) and anchor media, so the trace is lost. Aztarn correlates legs with a ladder of methods from certain to probable (Principle I: probable results are always labeled).
 
+This feature delivers its own screens inside the frame of 005 (005 FR-021): legs and their links in the call detail, and the correlation settings.
+
 Related specifications: 001 (payload fingerprints), 002 (published call summaries), 003 (storage; this feature adds its own `leg_links` table there), 005 (display), 006 (normalized numbers).
 
 ## User Scenarios & Testing *(mandatory)*
