@@ -128,12 +128,14 @@ As the search and the detail of calls. A row has `transaction_uuid`, `method`, `
 |---|---|
 | `gap` | `lost` (a number, or `null` after a reconnection): ask again or rely on the calls that follow |
 | `call` | A row that matches: at the start, one for each current call; later, each new or changed one. `change` names what changed, with new messages (`method` or `status`, no raw SIP) or counters |
-| `ready` | The current calls have been sent |
+| `ready` | The current calls have been sent; `calls` says how many |
 | `call_closed` | Final row and the reason |
-| `call_left` | The call goes on but no longer matches |
+| `call_left` | The call goes on but no longer matches; `call_uuid` |
 | `end` | `expired`, `revoked`, `max_duration` or `shutdown` |
 
-At most one `call` event per call and second. A comment line every 15 s keeps the connection open.
+At most one `call` event per call and second. A comment line every 15 s keeps the connection open. Events have an `id`; a client that connects again names the last one in `Last-Event-ID`, as browsers do, and gets a `gap` first.
+
+A row has `call_uuid`, `call_id`, `state`, `partial`, `first_at`, `caller`, `callee`, `from_uri`, `to_uri`, `src`, `dst`, `node_ids`, `messages` and `flows`, with the meaning they have in a stored call. The document describes the events in `x-aztarn-events`, because OpenAPI 3.0 has no place for them.
 
 ## Deep searches
 

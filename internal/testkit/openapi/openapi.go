@@ -124,16 +124,33 @@ func (d *Document) Check(method, path string, status int, body []byte) error {
 	if schema == nil {
 		return fmt.Errorf("%s %s: the answer %d has no schema", method, name, status)
 	}
-	e := json.NewDecoder(bytes.NewReader(body))
-	e.UseNumber()
-	var v any
-	if err := e.Decode(&v); err != nil {
-		return fmt.Errorf("%s %s: %w", method, name, err)
-	}
-	if err := d.value(schema, v, "answer"); err != nil {
+	if err := d.body(schema, body); err != nil {
 		return fmt.Errorf("%s %s %d: %w", method, name, status, err)
 	}
 	return nil
+}
+
+// CheckEvent compares the data of an event of a stream with its schema.
+func (d *Document) CheckEvent(path, name string, data []byte) error {
+	op, _ := d.operation(http.MethodGet, path)
+	schema := sub(op, "x-aztarn-events", name, "schema")
+	if schema == nil {
+		return fmt.Errorf("the event %s of %s is not in the document", name, path)
+	}
+	if err := d.body(schema, data); err != nil {
+		return fmt.Errorf("the event %s of %s: %w", name, path, err)
+	}
+	return nil
+}
+
+func (d *Document) body(schema object, b []byte) error {
+	e := json.NewDecoder(bytes.NewReader(b))
+	e.UseNumber()
+	var v any
+	if err := e.Decode(&v); err != nil {
+		return err
+	}
+	return d.value(schema, v, "answer")
 }
 
 func (d *Document) operation(method, path string) (object, string) {

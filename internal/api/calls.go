@@ -332,23 +332,33 @@ func (c *call) search(action accesslog.Action, run func(Searcher, search.Request
 		return p, err
 	}
 	rec := accesslog.Record{Action: action, Object: &accesslog.Object{Query: &r.Query}}
-	if err != nil {
-		status, body, _ := describe(err, c.id)
-		rec.Code, rec.Result = body.Error.Code, accesslog.Refused
-		if status >= http.StatusInternalServerError {
-			rec.Result = accesslog.Failed
-		}
-	} else {
+	if err == nil {
 		n := len(p.Calls) + len(p.Transactions)
 		rec.Object.From, rec.Object.To, rec.Calls = &p.Range.From, &p.Range.To, &n
 		if p.Partial {
 			rec.Result = accesslog.Partial
 		}
 	}
-	if werr := c.record(rec); werr != nil {
-		return nil, werr
+	if err := c.recordOutcome(rec, err); err != nil {
+		return nil, err
 	}
-	return p, err
+	return p, nil
+}
+
+// recordOutcome records an action that failed with err, or that did not. It
+// returns err, or why there is no record.
+func (c *call) recordOutcome(rec accesslog.Record, err error) error {
+	if err != nil {
+		status, body, _ := describe(err, c.id)
+		rec.Code, rec.Result = body.Error.Code, accesslog.Refused
+		if status >= http.StatusInternalServerError {
+			rec.Result = accesslog.Failed
+		}
+	}
+	if werr := c.record(rec); werr != nil {
+		return werr
+	}
+	return err
 }
 
 func pageInfo(p *search.Page) PageInfo {

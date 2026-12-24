@@ -4,26 +4,26 @@ The internal interface between the collector and the web layer (005). 005 serves
 
 ## Subscription
 
-> **Changed by 004** ([R-15](../../004-search-api/research.md#r-15-live-calls-fr-015-sc-009)): `Filter` becomes a compiled query of the search language, `Scope` comes from the access decision of 004 (extended by 008), and an event carries the row before the change, so that a call that stops matching can be reported. The code below is the version of 002.
+> **Changed by 004** ([R-15](../../004-search-api/research.md#r-15-live-calls-fr-015-sc-009)): `Filter` becomes a compiled query of the search language, `Scope` comes from the access decision of 004 (extended by 008), and an event carries the row before the change, so that a call that stops matching can be reported.
+>
+> New messages and counters of the same second are one event, `hop_added`, with both. When only the row changed, for example because another node saw the call, it is a `hop_added` without hops.
 
 ```go
 // Package live
-type Filter struct {
-	Text     string     // matched against Call-ID, From/To user parts and URIs
-	NodeIDs  []string
-	Addr     netip.Prefix
-	States   []State
-	Partial  *bool
-}
-
-type Scope func(e *Event) bool // supplied by 008; evaluated in the hub
-
 type Hub interface {
-	Subscribe(f Filter, s Scope) (*Subscription, error) // AZ-1163 beyond live.max_subscribers
-	Query(f Filter, s Scope, limit int) (rows []IndexRow, more bool) // limit ≤ 1,000
+	// A nil query matches every call; the zero scope allows none.
+	Subscribe(q *query.Query, s access.Scope) (*Subscription, error) // AZ-1163 beyond live.max_subscribers
+	Query(q *query.Query, s access.Scope, limit int) (rows []*IndexRow, more bool) // limit ≤ 1,000
+	Current(q *query.Query, s access.Scope) []*IndexRow // all of them
+	Seq() uint64 // number of the latest event
 }
 
-type Subscription struct{ C <-chan Event; /* Close() */ }
+type Delivery struct {
+	*Event    // shared by every subscriber
+	Left bool // the call goes on, but its new row no longer matches
+}
+
+type Subscription struct{ C <-chan Delivery; /* Lost(), Close() */ }
 ```
 
 ## Events
@@ -31,14 +31,14 @@ type Subscription struct{ C <-chan Event; /* Close() */ }
 | Type | Sent | Payload |
 |---|---|---|
 | `call_started` | At once | Index row |
-| `hop_added` | Coalesced, ≤ 1 per call per second | New hops (seq, node, corrected time, summary line) and changed positions |
+| `hop_added` | Coalesced, ≤ 1 per call per second | New hops (seq, node, corrected time, summary line, method or status), and the counters when they changed |
 | `counters_updated` | Coalesced, ≤ 1 per call per second | Flow counters changed since the last event |
 | `call_closed` | At once | Close reason, final index row |
 | `call_linked` | When 007 links legs | Linked call UUIDs, method, confidence (probable links labeled as such) |
-| `gap` | When the subscriber's ring overflowed | Number of events lost; the client should re-query |
+| `gap` | When the subscriber's ring overflowed, once there is room for it; `Lost()` tells it before | Number of events lost; the client should re-query |
 
 Every event carries `call_uuid`, `node_ids`, `trunk` (empty until 006/008 provide trunk mapping) and the collector time it was emitted. Out-of-scope events are never delivered (008 scope evaluated in the hub).
 
 ## Index row
 
-`call_uuid`, `call_id`, `state`, `partial`, `caller`, `callee`, `from_uri`, `to_uri`, `node_ids`, `src`, `dst` (first INVITE), `first_at` (corrected), `hops`, `flows`. The same field names as the 004 search API, so one filter expression serves both.
+`call_uuid`, `call_id`, `state`, `partial`, `caller`, `callee`, `from_uri`, `to_uri`, `node_ids`, `src`, `dst` (as in a stored call: the first sender and the last receiver), `first_at` (corrected), `hops`, `flows`. The same field names as the 004 search API, so one filter expression serves both.

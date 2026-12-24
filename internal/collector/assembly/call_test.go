@@ -5,8 +5,10 @@ package assembly
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 )
@@ -225,8 +227,50 @@ func TestLiveEventsCoalesced(t *testing.T) {
 	if evs := e.events(); len(evs) != 1 || evs[0].Type != live.CallClosed || evs[0].Reason != "bye" {
 		t.Errorf("close: %+v", evs)
 	}
-	rows, _ := e.index.Query(live.Filter{}, nil, 0)
+	rows, _ := e.index.Query(nil, access.Everything(), 0)
 	if len(rows) != 0 {
 		t.Error("closed call still indexed")
+	}
+}
+
+// Requirements: 002/FR-018, 004/FR-015
+func TestOneUpdatePerSecond(t *testing.T) {
+	e := newEnv(t)
+	c := answered(e)
+	tick := func() []live.Delivery {
+		e.clk.Advance(EmitEvery)
+		e.sh.Tick(e.clk.Now())
+		return e.events()
+	}
+	tick()
+	// A message and media of the same second are one event.
+	e.send("node-a", 1000, alice, bob, msg{req: "ACK", cseq: 1, cseqMethod: "ACK", branch: "b2", fromTag: "f1", toTag: "t1"})
+	e.flow("node-a", callID, key("192.0.2.10:4000", "203.0.113.20:5000"), 10)
+	evs := tick()
+	if len(evs) != 1 || evs[0].Type != live.HopAdded || len(evs[0].Hops) != 1 || evs[0].Hops[0].Method != "ACK" || evs[0].Counters == nil || evs[0].Counters.Packets != 10 {
+		t.Fatalf("a message and media: %+v", evs)
+	}
+	if evs[0].Prev == nil || evs[0].Prev.Flows != 0 || evs[0].Row.Flows != 1 {
+		t.Errorf("before %+v, after %+v", evs[0].Prev, evs[0].Row)
+	}
+	e.flow("node-a", callID, key("192.0.2.10:4000", "203.0.113.20:5000"), 20)
+	if evs = tick(); len(evs) != 1 || evs[0].Type != live.CountersUpdated {
+		t.Errorf("only media: %+v", evs)
+	}
+	// Another node saw a known message: only the nodes change. The third
+	// time nothing does.
+	inv, ok := invite, resp(200, "t1")
+	inv.sdp, ok.sdp = "192.0.2.10:4000", "203.0.113.20:5000"
+	e.send("node-b", 1, alice, bob, inv)
+	if evs = tick(); len(evs) != 1 || len(evs[0].Hops) != 0 || !slices.Equal(evs[0].Row.NodeIDs, []string{"node-a", "node-b"}) || !slices.Equal(evs[0].Prev.NodeIDs, []string{"node-a"}) {
+		t.Errorf("another node: %+v, row %+v, before %+v", evs[0].Hops, evs[0].Row, evs[0].Prev)
+	}
+	e.send("node-b", 901, bob, alice, ok)
+	if evs = tick(); len(evs) != 0 {
+		t.Errorf("nothing new: %+v %+v row %+v, before %+v", evs[0].Hops, evs[0].Counters, evs[0].Row, evs[0].Prev)
+	}
+	e.sh.CloseCall(c, "bye", e.clk.Now())
+	if evs = e.events(); len(evs) != 1 || evs[0].Prev == nil || evs[0].Prev.State != live.Confirmed || evs[0].Row.State != live.Closed {
+		t.Errorf("close: %+v", evs)
 	}
 }

@@ -40,15 +40,17 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 - **Micro** benchmarks are Go `Benchmark` functions on hot paths (packet decoding, parsers). They run six times each, and the median is compared.
 - **System** benchmarks start real processes at the profile's traffic rates and read CPU, peak memory and disk writes from `/proc` over a steady window. The collector runs inside a cgroup of 2 vCPU and 4 GB. Each feature adds the system benchmarks for its budgets; until then a budget is reported as not measured yet.
 
-A profile can name its own system benchmarks. The collector has two, on Linux:
+A profile can name its own system benchmarks. The collector has three, on Linux:
 
 ```bash
 unshare -rn make bench-system BENCH_PROFILE=collector-sustain
 unshare -rn make bench-system BENCH_PROFILE=collector-idle
+unshare -rn make bench-system BENCH_PROFILE=live-api
 ```
 
 - `collector-sustain` holds 5,000 concurrent calls at 50 new calls per second, sent by synthetic agents over the agent protocol, for ten minutes. `AZTARN_BENCH_COLLECTOR_WINDOW_S` changes the time measured. `AZTARN_BENCH_COLLECTOR_LOG` names a file for the log of the collector, with the live delay of each minute. The run fails instead of reporting a result when the load was not reached. Closed calls go to memory with a simulated write latency, or to PostgreSQL with `BENCH_SINK=postgres`.
 - `collector-idle` reads the resident memory of the collector after 60 seconds without input.
+- `live-api` puts 100 subscribers of `GET /live/events`, from 25 tokens and with several queries, on the load of `collector-sustain`. It measures from the capture of the newest message of an event until the client has it (`api.live_p95`). The clock of a virtual machine that is corrected in jumps shows them as delay.
 
 With `BENCH_SINK=postgres` the run also reports how full the write queue was and how much the database server wrote. Run it as root without `unshare`, because a network namespace of its own reaches the database only through a Unix socket. `AZTARN_BENCH_STORAGE_CALLS` stores that many calls in the current day first, because writes grow with the size of the indexes.
 

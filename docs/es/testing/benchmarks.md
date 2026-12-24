@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: cbfba76a827af58df28317df68dd61113e8f824229f347ce489c68b017d97699
+source_sha256: e9555c7bb1b25fefde24cdbc43a597ba61ee1671c15839c1b51e1834fd173181
 ---
 
 # Benchmarks y hardware de referencia
@@ -41,15 +41,17 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 - Los benchmarks **micro** son funciones `Benchmark` de Go sobre las rutas críticas (decodificación de paquetes, analizadores). Cada uno se ejecuta seis veces y se compara la mediana.
 - Los benchmarks **de sistema** inician procesos reales con las tasas de tráfico del perfil y leen de `/proc` la CPU, la memoria máxima y las escrituras en disco durante una ventana estable. El colector se ejecuta dentro de un cgroup de 2 vCPU y 4 GB. Cada funcionalidad agrega los benchmarks de sistema de sus presupuestos; mientras tanto, el presupuesto figura como todavía no medido.
 
-Un perfil puede nombrar sus propios benchmarks de sistema. El colector tiene dos, en Linux:
+Un perfil puede nombrar sus propios benchmarks de sistema. El colector tiene tres, en Linux:
 
 ```bash
 unshare -rn make bench-system BENCH_PROFILE=collector-sustain
 unshare -rn make bench-system BENCH_PROFILE=collector-idle
+unshare -rn make bench-system BENCH_PROFILE=live-api
 ```
 
 - `collector-sustain` mantiene 5.000 llamadas simultáneas a 50 llamadas nuevas por segundo, enviadas por agentes sintéticos con el protocolo del agente, durante diez minutos. `AZTARN_BENCH_COLLECTOR_WINDOW_S` cambia el tiempo medido. `AZTARN_BENCH_COLLECTOR_LOG` indica un archivo para el log del colector, con el retraso en vivo de cada minuto. La ejecución falla en lugar de informar un resultado cuando no se alcanzó la carga. Las llamadas cerradas van a memoria con una latencia de escritura simulada, o a PostgreSQL con `BENCH_SINK=postgres`.
 - `collector-idle` lee la memoria residente del colector tras 60 segundos sin entrada.
+- `live-api` pone 100 suscriptores de `GET /live/events`, con 25 tokens y varias consultas, sobre la carga de `collector-sustain`. Mide desde la captura del mensaje más nuevo de un evento hasta que el cliente lo tiene (`api.live_p95`). El reloj de una máquina virtual que se corrige a saltos los muestra como demora.
 
 Con `BENCH_SINK=postgres` la ejecución también informa cuánto se llenó la cola de escritura y cuánto escribió el servidor de base de datos. Hay que ejecutarla como root sin `unshare`, porque un espacio de red propio solo llega a la base de datos por un socket Unix. `AZTARN_BENCH_STORAGE_CALLS` guarda antes esa cantidad de llamadas en el día actual, porque las escrituras crecen con el tamaño de los índices.
 

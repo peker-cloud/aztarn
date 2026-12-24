@@ -271,7 +271,7 @@ func (s *Shard) sip(it *ingest.Item) {
 		s.order(c)
 		row := c.Row()
 		s.part.Put(row)
-		s.publish(live.Event{Type: live.CallStarted, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, CaptureNS: corrected})
+		s.publish(&live.Event{Type: live.CallStarted, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: row, CaptureNS: corrected})
 		for _, h := range c.Hops {
 			h.emitted = true
 		}
@@ -694,26 +694,34 @@ func (s *Shard) Flush(now time.Time) {
 	}
 }
 
+// emit publishes what changed since the last time as one event: a call has
+// at most one update per second.
 func (s *Shard) emit(c *Call, now time.Time) {
 	c.dirty = false
 	c.lastEmitNS = now.UnixNano()
 	s.order(c)
 	row := c.Row()
-	s.part.Put(row)
-	var added []live.HopSummary
+	prev := s.part.Put(row)
+	e := &live.Event{Type: live.HopAdded, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: row, Prev: prev, At: now, CaptureNS: c.newestNS}
 	for _, h := range c.Hops {
 		if !h.emitted {
 			h.emitted = true
 			o := h.First()
-			added = append(added, live.HopSummary{Seq: h.Seq, Node: o.Node, CorrectedAt: time.Unix(0, o.CorrectedNS).UTC(), Line: h.Line})
+			e.Hops = append(e.Hops, live.HopSummary{
+				Seq: h.Seq, Node: o.Node, CorrectedAt: time.Unix(0, o.CorrectedNS).UTC(), Line: h.Line, Method: h.Key.Method, Status: h.Key.Status,
+			})
 		}
-	}
-	if len(added) > 0 {
-		s.publish(live.Event{Type: live.HopAdded, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, Hops: added, At: now, CaptureNS: c.newestNS})
 	}
 	if c.countersNew {
 		c.countersNew = false
-		s.publish(live.Event{Type: live.CountersUpdated, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, Counters: counters(c), At: now, CaptureNS: c.newestNS})
+		e.Counters = counters(c)
+		if len(e.Hops) == 0 {
+			e.Type = live.CountersUpdated
+		}
+	}
+	// Another node can have seen a known message: only the row changes.
+	if len(e.Hops) > 0 || e.Counters != nil || prev == nil || !row.Same(prev) {
+		s.publish(e)
 	}
 	if c.media {
 		c.media = false
@@ -721,7 +729,7 @@ func (s *Shard) emit(c *Call, now time.Time) {
 	}
 }
 
-func counters(c *Call) map[string]any {
+func counters(c *Call) *live.Counters {
 	var packets, lost uint64
 	for _, f := range c.Flows {
 		if st := f.Snapshot.GetStats(); st != nil {
@@ -729,10 +737,10 @@ func counters(c *Call) map[string]any {
 			lost += st.GetLost()
 		}
 	}
-	return map[string]any{"flows": len(c.Flows), "packets": packets, "lost": lost, "rtcp_reports": len(c.RTCP)}
+	return &live.Counters{Flows: len(c.Flows), Packets: packets, Lost: lost, RTCPReports: len(c.RTCP)}
 }
 
-func (s *Shard) publish(e live.Event) {
+func (s *Shard) publish(e *live.Event) {
 	if s.d.Hub != nil {
 		s.d.Hub.Publish(e)
 	}

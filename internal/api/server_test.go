@@ -26,6 +26,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
+	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/errcode"
@@ -42,6 +43,10 @@ type rig struct {
 	clk *clock.Fake
 	reg *metrics.Registry
 	log *bytes.Buffer
+	ix  *live.Index
+	hub *live.Hub
+
+	over bool // no token is valid any more, with mu
 
 	mu       sync.Mutex
 	cfg      config.API
@@ -101,6 +106,8 @@ func newRig(t *testing.T, extra ...endpoint) *rig {
 		"calls": {Kind: access.KindToken, ID: "calls", Permissions: []access.Permission{access.ViewCalls}, Scope: limitedTo(t, "edge-a")},
 	}}
 	r.cfg.Listen = "127.0.0.1:0"
+	r.ix = live.NewIndex(1)
+	r.hub = live.NewHub(256, 1024, r.ix, r.reg, r.clk.Now)
 	o := Options{
 		Config: func() config.API { r.mu.Lock(); defer r.mu.Unlock(); return r.cfg }, SourceURL: "https://git.example.com/aztarn",
 		Authenticate: func(token string) (*access.Identity, bool) {
@@ -108,6 +115,16 @@ func newRig(t *testing.T, extra ...endpoint) *rig {
 			defer r.mu.Unlock()
 			w, ok := r.who[token]
 			return w, ok
+		},
+		Live: r.hub, Token: func(id string) (*access.Identity, bool) {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			for _, w := range r.who {
+				if w.ID == id && !r.over {
+					return w, true
+				}
+			}
+			return nil, false
 		},
 		AccessLog: r, Clock: r.clk, Metrics: r.reg, Log: slog.New(slog.NewTextHandler(&locked{w: r.log, mu: &r.mu}, nil)),
 		Event: func(e observe.Event) { r.mu.Lock(); defer r.mu.Unlock(); r.events = append(r.events, e) },

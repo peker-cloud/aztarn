@@ -111,7 +111,7 @@ func (e *collectorEnv) open(t *testing.T, id writeq.UUID) *OpenedCall {
 func (e *collectorEnv) only(t *testing.T) (id writeq.UUID) {
 	t.Helper()
 	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) { //aztarn:allow-sleep the shard is another goroutine
-		if rows, _ := e.Index.Query(live.Filter{}, nil, 0); len(rows) == 1 {
+		if rows, _ := e.Index.Query(nil, access.Everything(), 0); len(rows) == 1 {
 			id, err := writeq.ParseUUID(rows[0].CallUUID)
 			if err != nil {
 				t.Fatal(err)

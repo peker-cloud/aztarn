@@ -160,7 +160,7 @@ Every configuration key, generated from the configuration structs. Every key can
 | `writeq.max_bytes` | `AZTARN_COLLECTOR_WRITEQ_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Memory for closed calls waiting to be written. |
 | `writeq.batch` | `AZTARN_COLLECTOR_WRITEQ_BATCH` | integer | `500` | `SIGHUP` | Records per write to the storage sink. |
 | `live.max_subscribers` | `AZTARN_COLLECTOR_LIVE_MAX_SUBSCRIBERS` | integer | `256` | `SIGHUP` | Maximum live event subscribers. |
-| `live.ring` | `AZTARN_COLLECTOR_LIVE_RING` | integer | `1024` | `SIGHUP` | Live events each subscriber can hold. |
+| `live.ring` | `AZTARN_COLLECTOR_LIVE_RING` | integer | `8192` | `SIGHUP` | Live events each subscriber can hold. |
 | `api.enabled` | `AZTARN_COLLECTOR_API_ENABLED` | bool | `true` | restart | Whether the API is served. |
 | `api.listen` | `AZTARN_COLLECTOR_API_LISTEN` | string | `127.0.0.1:9063` | restart | Address of the API. Another address than this host needs a certificate or a declared reverse proxy. |
 | `api.tls.cert_file` | `AZTARN_COLLECTOR_API_TLS_CERT_FILE` | string | - | `SIGHUP` | Certificate chain of the API, in PEM. It is read again when the file changes. |

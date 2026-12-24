@@ -171,15 +171,15 @@ description: "Task list for search and API (004)"
 
 ### Tests for User Story 5
 
-- [ ] T068 [P] [US5] Hub tests in `internal/collector/live/hub_test.go`: queries instead of the filter of 002, a call that begins and stops matching, scope by node that arrives later, overflow with its gap, one update per call and second (FR-015, FR-035)
-- [ ] T069 [P] [US5] Stream tests in `internal/api/live_test.go`: current calls and `ready`; reconnection with `gap`; heartbeat; a slow reader affects nobody; `end` for expiry, revocation within 5 s, duration and shutdown; streams per token and in total; a field without live meaning refused; access records for `/live/calls` and at start and end of a stream (FR-015, FR-028, FR-030, FR-036; SC-012)
+- [X] T068 [P] [US5] Hub tests in `internal/collector/live/hub_test.go`: queries instead of the filter of 002, a call that begins and stops matching, scope by node that arrives later, overflow with its gap, one update per call and second (FR-015, FR-035)
+- [X] T069 [P] [US5] Stream tests in `internal/api/live_test.go`: current calls and `ready`; reconnection with `gap`; heartbeat; a slow reader affects nobody; `end` for expiry, revocation within 5 s, duration and shutdown; streams per token and in total; a field without live meaning refused; access records for `/live/calls` and at start and end of a stream (FR-015, FR-028, FR-030, FR-036; SC-012)
 
 ### Implementation for User Story 5
 
-- [ ] T070 [US5] Replace `Filter` by a compiled query over the index row in `internal/collector/live/{hub,index}.go`, publish the row before the change from `internal/collector/assembly/shard.go` and `evict.go`, and adapt the tests of 002 that use the filter (FR-015, R-15)
-- [ ] T071 [US5] Implement `/live/calls` and `/live/events` in `internal/api/live.go`, ended by the token store of T051 (FR-015, FR-036) (depends on T070)
-- [ ] T072 [US5] Add the profile `live-api` in `bench/profiles/live-api.yaml` and `tools/bench/live.go`: 100 subscribers with filters, from at least 25 tokens, at the sustained load, delay up to the subscriber, with the budget of SC-009; measure it (depends on T071)
-- [ ] T073 [US5] Add the live part to `docs/en/integrations/api-guide.md` and its Spanish version, and regenerate the document (depends on T071)
+- [X] T070 [US5] Replace `Filter` by a compiled query over the index row in `internal/collector/live/{hub,index}.go`, publish the row before the change from `internal/collector/assembly/shard.go` and `evict.go`, and adapt the tests of 002 that use the filter (FR-015, R-15)
+- [X] T071 [US5] Implement `/live/calls` and `/live/events` in `internal/api/live.go`, ended by the token store of T051 (FR-015, FR-036) (depends on T070)
+- [X] T072 [US5] Add the profile `live-api` in `bench/profiles/live-api.yaml` and `tools/bench/live_linux.go`: 100 subscribers with filters, from at least 25 tokens, at the sustained load, delay up to the subscriber, with the budget of SC-009; measure it (depends on T071)
+- [X] T073 [US5] Add the live part to `docs/en/integrations/api-guide.md` and its Spanish version, and regenerate the document (depends on T071)
 
 **Checkpoint**: 005 can build its live panel.
 

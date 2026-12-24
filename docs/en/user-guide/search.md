@@ -122,4 +122,6 @@ The error gives the position of the first part that is not valid, and what would
 | `too:*0142` | Unknown field; the nearest names are listed |
 | `method:REGISTER` in a search of calls | The field belongs to another search |
 
+Calls in progress answer the same language, see [Follow live calls](../integrations/api-guide.md#follow-live-calls).
+
 Every field, with its type, its operators and where it works, is in the [API reference](../reference/api.md#search-fields).

@@ -83,7 +83,7 @@ func TestDefaults(t *testing.T) {
 		{"writeq.max_bytes", c.WriteQ.MaxBytes == 256<<20},
 		{"writeq.batch", c.WriteQ.Batch == 500},
 		{"live.max_subscribers", c.Live.MaxSubscribers == 256},
-		{"live.ring", c.Live.Ring == 1024},
+		{"live.ring", c.Live.Ring == 8192},
 		{"observe.listen", c.Observe.Listen == "127.0.0.1:9062"},
 		{"observe.ready_queue_pct", c.Observe.ReadyQueuePct == 80},
 		{"admin.socket", c.Admin.Socket == "/run/aztarn/collector.sock"},

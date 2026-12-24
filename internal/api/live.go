@@ -1,0 +1,516 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package api
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/collector/live"
+	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/query"
+)
+
+// Bounds of a stream (research R-15).
+const (
+	heartbeat  = 15 * time.Second
+	writeEvent = 10 * time.Second
+	writeEnd   = 3 * time.Second // of a stream that is over
+	// gather is how long events are collected after some were sent, for a
+	// ring of gatherRing events or more. A quiet stream sends at once.
+	gather     = 50 * time.Millisecond
+	gatherRing = 4096
+
+	streamBuffer = 16 << 10
+)
+
+// Reasons for the end of a stream, besides those of access.TokenState.
+const (
+	endDuration = "max_duration"
+	endShutdown = "shutdown"
+)
+
+// LiveCall is a call in progress. What is not known is null.
+type LiveCall struct {
+	CallUUID string    `json:"call_uuid"` // identifies the call in Aztarn
+	CallID   string    `json:"call_id"`   // Call-ID of its first dialog
+	State    string    `json:"state"`     // `trying`, `early`, `confirmed`, `terminating` or `failed`; `closed` when it ended
+	Partial  bool      `json:"partial"`   // seen from the middle on
+	FirstAt  time.Time `json:"first_at"`  // first message
+	Caller   *string   `json:"caller"`    // user part of the From header
+	Callee   *string   `json:"callee"`    // user part of the To header
+	FromURI  *string   `json:"from_uri"`
+	ToURI    *string   `json:"to_uri"`
+	Src      *string   `json:"src"`      // first sender, as address:port
+	Dst      *string   `json:"dst"`      // last receiver, as address:port
+	NodeIDs  []string  `json:"node_ids"` // every node that observed it
+	Messages int       `json:"messages"` // how many messages, retransmissions included
+	Flows    int       `json:"flows"`    // how many media flows
+}
+
+// LiveCalls is the answer of GET /live/calls.
+type LiveCalls struct {
+	Calls []LiveCall `json:"calls"` // the newest first
+	More  bool       `json:"more"`  // there are more calls that match
+}
+
+// LiveGap says that events are missing.
+type LiveGap struct {
+	Lost *uint64 `json:"lost"` // how many; null after a reconnection
+}
+
+// LiveUpdate is a call that matches.
+type LiveUpdate struct {
+	Call   LiveCall    `json:"call"`
+	Change *LiveChange `json:"change"` // null for a call that is new, or that was in progress when the stream began
+}
+
+// LiveChange is what changed since the last event of the call.
+type LiveChange struct {
+	Messages []LiveMessage `json:"messages"` // the new ones
+	Counters *LiveCounters `json:"counters"` // null when they did not change
+}
+
+// LiveMessage is a new SIP message, without its text.
+type LiveMessage struct {
+	Seq         uint32    `json:"seq"`          // position in the call; a message that arrives late can move others
+	Node        string    `json:"node"`         // the first that captured it
+	CorrectedAt time.Time `json:"corrected_at"` // by the clock of the collector
+	Method      *string   `json:"method"`       // of a request
+	Status      *int      `json:"status"`       // of an answer
+}
+
+// LiveCounters are the totals of the media of a call, over every node.
+type LiveCounters struct {
+	Flows       int    `json:"flows"`
+	Packets     uint64 `json:"packets"`
+	Lost        uint64 `json:"lost"`
+	RTCPReports int    `json:"rtcp_reports"`
+}
+
+// LiveReady says that the current calls were sent.
+type LiveReady struct {
+	Calls int `json:"calls"` // how many
+}
+
+// LiveClosed is a call that ended.
+type LiveClosed struct {
+	Call   LiveCall `json:"call"`
+	Reason string   `json:"reason"` // as close_reason of a stored call
+}
+
+// LiveLeft is a call that goes on but no longer matches.
+type LiveLeft struct {
+	CallUUID string `json:"call_uuid"`
+}
+
+// LiveEnd is the last event of a stream.
+type LiveEnd struct {
+	Reason string `json:"reason"` // `expired` or `revoked` (the token), `max_duration` or `shutdown`
+}
+
+// event is an event of a stream, for its document.
+type event struct {
+	name, doc string
+	data      any // zero value of its type
+}
+
+var liveEvents = []event{
+	{"gap", "Events are missing: ask for the calls again, or rely on those that follow.", LiveGap{}},
+	{"call", "A call that matches: at the start one for each current call, then each new or changed one, at most once per second for a call.", LiveUpdate{}},
+	{"ready", "The current calls were sent.", LiveReady{}},
+	{"call_closed", "A call that matched ended.", LiveClosed{}},
+	{"call_left", "A call goes on but no longer matches.", LiveLeft{}},
+	{"end", "The stream is over.", LiveEnd{}},
+}
+
+func liveEndpoints(o *Options) []endpoint {
+	view := access.Rule{Permission: access.ViewCalls}
+	params := []param{{name: "q", doc: "The query, in the search language, with the fields of live calls."}}
+	return []endpoint{
+		{
+			method: http.MethodGet, path: "/live/calls", doc: "The calls in progress that match, the newest first, at most 1,000.", rule: view,
+			params: params, answer: LiveCalls{}, records: []accesslog.Action{accesslog.LiveSearch},
+			serve: func(c *call) error {
+				q, text, err := c.liveQuery()
+				out := LiveCalls{Calls: []LiveCall{}}
+				rec := accesslog.Record{Action: accesslog.LiveSearch, Object: &accesslog.Object{Query: &text}}
+				if err == nil {
+					var rows []*live.IndexRow
+					rows, out.More = o.Live.Query(q, c.scope, live.MaxRows)
+					for _, r := range rows {
+						out.Calls = append(out.Calls, liveCall(r))
+					}
+					rec.Calls = new(len(rows))
+				}
+				if err := c.recordOutcome(rec, err); err != nil {
+					return err
+				}
+				return c.answer(http.StatusOK, &out)
+			},
+		},
+		{
+			method: http.MethodGet, path: "/live/events", doc: "Follows the calls in progress that match, as Server-Sent Events.", rule: view,
+			params: params, events: liveEvents, records: []accesslog.Action{accesslog.LiveSubscribe, accesslog.LiveEnd},
+			serve: func(c *call) error { return follow(c, o) },
+		},
+	}
+}
+
+func (c *call) liveQuery() (*query.Query, string, error) {
+	text := c.params.Get("q")
+	q, err := query.Parse(text, query.Live)
+	return q, text, err
+}
+
+func liveCall(r *live.IndexRow) LiveCall {
+	return LiveCall{
+		CallUUID: r.CallUUID, CallID: r.CallID, State: string(r.State), Partial: r.Partial, FirstAt: r.FirstAt.UTC(),
+		Caller: text(r.Caller), Callee: text(r.Callee), FromURI: text(r.FromURI), ToURI: text(r.ToURI), Src: address(r.Src), Dst: address(r.Dst),
+		NodeIDs: array(r.NodeIDs), Messages: r.Hops, Flows: r.Flows,
+	}
+}
+
+func liveChange(e *live.Event) *LiveChange {
+	if e.Type == live.CallStarted {
+		return nil
+	}
+	out := &LiveChange{Messages: []LiveMessage{}}
+	for _, h := range e.Hops {
+		m := LiveMessage{Seq: h.Seq, Node: h.Node, CorrectedAt: h.CorrectedAt.UTC(), Method: text(h.Method)}
+		if h.Status != 0 {
+			m.Status = &h.Status
+		}
+		out.Messages = append(out.Messages, m)
+	}
+	if k := e.Counters; k != nil {
+		out.Counters = &LiveCounters{k.Flows, k.Packets, k.Lost, k.RTCPReports}
+	}
+	return out
+}
+
+// sse writes an event. With an id, a client that connects again names it.
+func sse(name string, id uint64, data any) []byte {
+	b, err := json.Marshal(data)
+	if err != nil {
+		panic(err) // only types of this file
+	}
+	out := make([]byte, 0, len(b)+64)
+	if id > 0 {
+		out = append(strconv.AppendUint(append(out, "id: "...), id, 10), '\n')
+	}
+	out = append(append(append(out, "event: "...), name...), "\ndata: "...)
+	return append(append(out, b...), "\n\n"...)
+}
+
+// encodeLive writes an event that every subscriber gets alike.
+func encodeLive(e *live.Event) []byte {
+	if e.Type == live.CallClosed {
+		return sse("call_closed", e.Seq, LiveClosed{liveCall(e.Row), e.Reason})
+	}
+	return sse("call", e.Seq, LiveUpdate{liveCall(e.Row), liveChange(e)})
+}
+
+// streams are those that are open.
+type streams struct {
+	mu   sync.Mutex
+	open map[*liveStream]struct{}
+	stop bool
+}
+
+// liveStream is the connection of a subscriber.
+type liveStream struct {
+	who     *access.Identity
+	control *http.ResponseController
+	to      http.ResponseWriter
+	buffer  *bufio.Writer
+	over    chan struct{} // closed when it has to end
+
+	mu     sync.Mutex
+	reason string
+	done   bool // the connection is no longer ours
+	at     time.Time
+}
+
+// add counts a stream within the limits.
+func (s *Server) addStream(c *call) (*liveStream, error) {
+	cfg := s.o.Config()
+	s.streams.mu.Lock()
+	defer s.streams.mu.Unlock()
+	mine := 0
+	for x := range s.streams.open {
+		if x.who.Kind == c.who.Kind && x.who.ID == c.who.ID {
+			mine++
+		}
+	}
+	if len(s.streams.open) >= cfg.MaxStreams || mine >= cfg.MaxStreamsPerIdentity {
+		return nil, errcode.New(errcode.APITooManyStreams)
+	}
+	st := &liveStream{who: c.who, control: http.NewResponseController(c.w), to: c.w, over: make(chan struct{})}
+	st.buffer = bufio.NewWriterSize(st, streamBuffer)
+	if s.streams.stop {
+		st.end(endShutdown)
+	}
+	s.streams.open[st] = struct{}{}
+	s.o.Metrics.Gauge("collector_api_streams").Set(float64(len(s.streams.open)))
+	return st, nil
+}
+
+func (s *Server) removeStream(st *liveStream) {
+	st.mu.Lock()
+	st.done = true
+	st.mu.Unlock()
+	s.streams.mu.Lock()
+	defer s.streams.mu.Unlock()
+	delete(s.streams.open, st)
+	s.o.Metrics.Gauge("collector_api_streams").Set(float64(len(s.streams.open)))
+}
+
+// EndStreams ends the streams of a token and returns how many there were
+// (access.Tokens OnEnd).
+func (s *Server) EndStreams(token string, why access.TokenState) int {
+	return s.endStreams(string(why), func(who *access.Identity) bool { return who.Kind == access.KindToken && who.ID == token })
+}
+
+func (s *Server) endStreams(why string, which func(*access.Identity) bool) int {
+	s.streams.mu.Lock()
+	defer s.streams.mu.Unlock()
+	n := 0
+	for st := range s.streams.open {
+		if which(st.who) {
+			st.end(why)
+			n++
+		}
+	}
+	return n
+}
+
+// stopStreams ends every stream, and those that still begin.
+func (s *Server) stopStreams() {
+	s.streams.mu.Lock()
+	s.streams.stop = true
+	s.streams.mu.Unlock()
+	s.endStreams(endShutdown, func(*access.Identity) bool { return true })
+}
+
+// end tells the stream to end. A write that waits for a slow reader does not
+// delay it much.
+func (st *liveStream) end(why string) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.reason != "" || st.done {
+		return
+	}
+	st.reason = why
+	_ = st.control.SetWriteDeadline(time.Now().Add(writeEnd))
+	close(st.over)
+}
+
+// ending returns why the stream has to end, if it has to.
+func (st *liveStream) ending() string {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return st.reason
+}
+
+// Write sends to the connection within the time of an event.
+func (st *liveStream) Write(b []byte) (int, error) {
+	st.extend()
+	return st.to.Write(b)
+}
+
+// flush leaves nothing in a buffer.
+func (st *liveStream) flush() error {
+	if err := st.buffer.Flush(); err != nil {
+		return err
+	}
+	st.extend()
+	return st.control.Flush()
+}
+
+// extend gives the next write its time.
+func (st *liveStream) extend() {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if now := time.Now(); st.reason == "" && now.Sub(st.at) > time.Second {
+		st.at = now
+		_ = st.control.SetWriteDeadline(now.Add(writeEvent))
+	}
+}
+
+// send writes, and with flush at once.
+func (st *liveStream) send(b []byte, flush bool) error {
+	if _, err := st.buffer.Write(b); err != nil || !flush {
+		return err
+	}
+	return st.flush()
+}
+
+// follow answers GET /live/events.
+func follow(c *call, o *Options) error {
+	q, text, err := c.liveQuery()
+	object := &accesslog.Object{Query: &text}
+	var st *liveStream
+	if err == nil {
+		st, err = c.s.addStream(c)
+	}
+	var sub *live.Subscription
+	if err == nil {
+		defer c.s.removeStream(st)
+		if sub, err = o.Live.Subscribe(q, c.scope); err != nil {
+			err = errcode.Wrap(errcode.APITooManyStreams, err)
+		} else {
+			defer sub.Close()
+		}
+	}
+	// A token that ended before the stream was counted did not end it.
+	if err == nil && c.who.Kind == access.KindToken {
+		if _, valid := o.Token(c.who.ID); !valid {
+			err = errcode.New(errcode.APIUnauthenticated)
+		}
+	}
+	if err := c.recordOutcome(accesslog.Record{Action: accesslog.LiveSubscribe, Object: object}, err); err != nil {
+		return err
+	}
+	defer func() {
+		if err := c.record(accesslog.Record{Action: accesslog.LiveEnd, Object: object}); err != nil {
+			c.s.o.Log.Error("the end of a live stream was not recorded", "request_id", c.id, "error", err)
+		}
+	}()
+	c.timer.Stop()
+	c.status, c.answered = http.StatusOK, c.s.o.Clock.Now()
+	h := c.w.Header()
+	h.Set("Content-Type", "text/event-stream; charset=utf-8")
+	h.Set("X-Accel-Buffering", "no") // a proxy that collects events delays them
+	c.w.WriteHeader(http.StatusOK)
+	if err := c.follow(st, sub, o.Live, q); err != nil && !errors.Is(err, errOver) {
+		c.s.o.Log.Debug("a live stream was cut", "request_id", c.id, "error", err)
+	}
+	return nil // what was sent stands: each event is whole
+}
+
+var errOver = errors.New("api: the stream is over")
+
+// seen are the calls sent at the start, with their revision, until the
+// events that crossed with them have passed.
+type seen struct {
+	before, after uint64
+	revs          map[string]uint64
+}
+
+// crossed tells whether the subscriber already has what an event says, or
+// never heard of its call.
+func (s *seen) crossed(e *live.Event, left bool) bool {
+	if s.revs == nil {
+		return false
+	}
+	if e.Seq > s.after {
+		s.revs = nil
+		return false
+	}
+	rev, known := s.revs[e.CallUUID]
+	switch {
+	case e.Seq <= s.before:
+		return true
+	case e.Type == live.CallClosed:
+		return !known
+	case left:
+		return !known || e.Row.Rev <= rev
+	case known && e.Row.Rev <= rev:
+		return true
+	}
+	s.revs[e.CallUUID] = e.Row.Rev
+	return false
+}
+
+func (c *call) follow(st *liveStream, sub *live.Subscription, hub *live.Hub, q *query.Query) error {
+	if c.r.Header.Get("Last-Event-ID") != "" {
+		if err := st.send(sse("gap", 0, LiveGap{}), false); err != nil {
+			return err
+		}
+	}
+	start := seen{before: hub.Seq()}
+	rows := hub.Current(q, c.scope)
+	start.after, start.revs = hub.Seq(), make(map[string]uint64, len(rows))
+	for _, r := range rows {
+		if st.ending() != "" {
+			break
+		}
+		start.revs[r.CallUUID] = r.Rev
+		if err := st.send(sse("call", start.before, LiveUpdate{Call: liveCall(r)}), false); err != nil {
+			return err
+		}
+	}
+	n := len(rows)
+	rows = nil
+	if st.ending() == "" {
+		if err := st.send(sse("ready", start.before, LiveReady{n}), true); err != nil {
+			return err
+		}
+	}
+
+	clk := c.s.o.Clock
+	beat, longest := clk.NewTicker(heartbeat), clk.NewTimer(c.s.o.Config().StreamMax.D())
+	defer beat.Stop()
+	defer longest.Stop()
+	pause := time.NewTimer(0)
+	defer pause.Stop()
+	var events <-chan live.Delivery // nil while events are collected
+	for {
+		var err error
+		select {
+		case <-st.over:
+			_ = st.send(sse("end", 0, LiveEnd{st.ending()}), true)
+			return errOver
+		case <-longest.C():
+			st.end(endDuration)
+		case <-c.r.Context().Done():
+			return errOver
+		case <-beat.C():
+			err = st.send([]byte(":\n\n"), true)
+		case <-pause.C:
+			events = sub.C
+		case d := <-events:
+			if lost := sub.Lost(); lost > 0 {
+				err = st.send(sse("gap", 0, LiveGap{&lost}), false)
+			}
+			for more := len(sub.C); ; more-- {
+				if err == nil {
+					err = st.deliver(&start, d)
+				}
+				if err != nil || more == 0 || st.ending() != "" {
+					break
+				}
+				d = <-sub.C
+			}
+			if err == nil && st.ending() == "" {
+				err = st.flush()
+			}
+			events = nil
+			pause.Reset(gather * time.Duration(min(cap(sub.C), gatherRing)) / gatherRing)
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+func (st *liveStream) deliver(start *seen, d live.Delivery) error {
+	switch {
+	case d.Type == live.Gap:
+		return st.send(sse("gap", 0, LiveGap{&d.Lost}), false)
+	case d.Row == nil || start.crossed(d.Event, d.Left):
+		return nil
+	case d.Left:
+		return st.send(sse("call_left", d.Seq, LiveLeft{d.CallUUID}), false)
+	}
+	return st.send(d.Encoded(encodeLive), false)
+}

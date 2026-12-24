@@ -120,6 +120,48 @@ api -G http://127.0.0.1:9063/api/v1/aggregates/outside-calls -d last=24h -d by=m
 api -G http://127.0.0.1:9063/api/v1/transactions -d last=24h --data-urlencode 'q=method:REGISTER'
 ```
 
+## Follow live calls
+
+Calls in progress answer the same language, with the fields that a call has while it goes on and with `state`: `trying`, `early`, `confirmed`, `terminating` or `failed`. A field that is known only at the end, such as `duration`, is refused.
+
+```bash
+api -G http://127.0.0.1:9063/api/v1/live/calls --data-urlencode 'q=to:*0142 -state:trying'
+```
+
+```json
+{
+  "more": false,
+  "calls": [{"call_uuid": "0197e0b2-6c1e-4d3a-9f57-2a6b8c0d1e2f", "state": "confirmed", "caller": "1155550100", "callee": "1155550142", "node_ids": ["edge-a"], "messages": 2, "flows": 0}]
+}
+```
+
+`/live/events` sends the same calls and then what happens to them, as Server-Sent Events. It goes on until you press Ctrl+C:
+
+```bash
+api -N -G http://127.0.0.1:9063/api/v1/live/events --data-urlencode 'q=to:*0142 -state:trying'
+```
+
+```text
+event: call
+data: {"call": {"call_uuid": "0197e0b2-6c1e-4d3a-9f57-2a6b8c0d1e2f", "state": "confirmed"}, "change": null}
+
+event: ready
+data: {"calls": 1}
+```
+
+| Event | Meaning |
+|---|---|
+| `call` | A call that matches: first every current one, then each new or changed one. `change` has its new messages, without their text, and its media counters |
+| `ready` | The current calls were sent |
+| `call_closed` | A call that matched ended, with the reason |
+| `call_left` | The call goes on but no longer matches: take it off your list |
+| `gap` | Events are missing: this client read too slowly (`lost` says how many), or it connected again (`null`) |
+| `end` | The stream is over: `expired` or `revoked` (the token), `max_duration` or `shutdown` |
+
+A call has at most one `call` event per second. After `max_duration`, one hour by default (`api.stream_max`), or a lost connection, connect again: a new stream begins with the current calls, so replace your list with them. After a `gap` in the middle of a stream, do the same, or ask `/live/calls`.
+
+A token can have 4 streams (`api.max_streams_per_identity`). A comment line every 15 seconds keeps the connection open. A reverse proxy must not collect the answer before it passes it on, and must allow a connection to stay quiet for longer than that.
+
 ## Nodes and collector
 
 ```bash
@@ -169,4 +211,4 @@ curl -sS -o aztarn-openapi.json http://127.0.0.1:9063/api/v1/openapi.json
 
 ## What is recorded
 
-Searching calls and opening them with their messages leaves a record: which token, when, from which address, and the query. Counting does not. If the record cannot be written, the request is refused (AZ-1341).
+Searching calls, following live ones and opening calls with their messages leaves a record: which token, when, from which address, and the query. Counting does not. If the record cannot be written, the request is refused (AZ-1341).

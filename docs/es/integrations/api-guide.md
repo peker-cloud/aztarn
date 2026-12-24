@@ -2,7 +2,7 @@
 title: Guía de la API
 section: 10
 status: complete
-source_sha256: 0e0cfd76e4db03650908d821c4a1090361094580c0a98e0c4e22e7c22f53d004
+source_sha256: 89fda73cb8c0d77837cf02951a85ccc53a314233ab8f7be498b1ccdf4a45b88d
 ---
 
 # Guía de la API
@@ -121,6 +121,48 @@ api -G http://127.0.0.1:9063/api/v1/aggregates/outside-calls -d last=24h -d by=m
 api -G http://127.0.0.1:9063/api/v1/transactions -d last=24h --data-urlencode 'q=method:REGISTER'
 ```
 
+## Seguir llamadas en vivo
+
+Las llamadas en curso responden al mismo lenguaje, con los campos que tiene una llamada mientras sigue y con `state`: `trying`, `early`, `confirmed`, `terminating` o `failed`. Un campo que se conoce recién al final, como `duration`, se rechaza.
+
+```bash
+api -G http://127.0.0.1:9063/api/v1/live/calls --data-urlencode 'q=to:*0142 -state:trying'
+```
+
+```json
+{
+  "more": false,
+  "calls": [{"call_uuid": "0197e0b2-6c1e-4d3a-9f57-2a6b8c0d1e2f", "state": "confirmed", "caller": "1155550100", "callee": "1155550142", "node_ids": ["edge-a"], "messages": 2, "flows": 0}]
+}
+```
+
+`/live/events` envía las mismas llamadas y después lo que les pasa, como Server-Sent Events. Sigue hasta que presione Ctrl+C:
+
+```bash
+api -N -G http://127.0.0.1:9063/api/v1/live/events --data-urlencode 'q=to:*0142 -state:trying'
+```
+
+```text
+event: call
+data: {"call": {"call_uuid": "0197e0b2-6c1e-4d3a-9f57-2a6b8c0d1e2f", "state": "confirmed"}, "change": null}
+
+event: ready
+data: {"calls": 1}
+```
+
+| Evento | Significado |
+|---|---|
+| `call` | Una llamada que coincide: primero todas las actuales, después cada una nueva o que cambió. `change` tiene sus mensajes nuevos, sin su texto, y sus contadores de medios |
+| `ready` | Se enviaron las llamadas actuales |
+| `call_closed` | Terminó una llamada que coincidía, con el motivo |
+| `call_left` | La llamada sigue pero ya no coincide: quítela de su lista |
+| `gap` | Faltan eventos: este cliente leyó demasiado lento (`lost` dice cuántos), o se volvió a conectar (`null`) |
+| `end` | Terminó el flujo: `expired` o `revoked` (el token), `max_duration` o `shutdown` |
+
+Una llamada tiene como máximo un evento `call` por segundo. Después de `max_duration`, una hora de forma predeterminada (`api.stream_max`), o de una conexión perdida, vuelva a conectarse: un flujo nuevo empieza con las llamadas actuales, así que reemplace su lista por ellas. Después de un `gap` en medio de un flujo, haga lo mismo, o consulte `/live/calls`.
+
+Un token puede tener 4 flujos (`api.max_streams_per_identity`). Una línea de comentario cada 15 segundos mantiene abierta la conexión. Un proxy inverso no debe acumular la respuesta antes de pasarla, y debe permitir que una conexión quede en silencio por más tiempo que ese.
+
 ## Nodos y colector
 
 ```bash
@@ -170,4 +212,4 @@ curl -sS -o aztarn-openapi.json http://127.0.0.1:9063/api/v1/openapi.json
 
 ## Qué se registra
 
-Buscar llamadas y abrirlas con sus mensajes deja un registro: qué token, cuándo, desde qué dirección, y la consulta. Contar no lo deja. Si el registro no se puede escribir, la solicitud se rechaza (AZ-1341).
+Buscar llamadas, seguir las que están en vivo y abrirlas con sus mensajes deja un registro: qué token, cuándo, desde qué dirección, y la consulta. Contar no lo deja. Si el registro no se puede escribir, la solicitud se rechaza (AZ-1341).

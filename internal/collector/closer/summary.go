@@ -90,9 +90,10 @@ func summary(r *writeq.CallRecord, c *assembly.Call) {
 		st := c.FinalStatus
 		r.FinalStatus = &st
 	}
-	invites := initialInvites(c)
+	invites := c.InitialInvites()
 	times(r, c, invites)
-	path(r, invites)
+	src, dst := c.Path()
+	r.Src, r.Dst = address(src), address(dst)
 	caller := callerTag(c, invites)
 	r.ReleasedBy = releasedBy(c, r, invites, caller)
 	offeredByCaller := messages(r, c, caller)
@@ -105,25 +106,6 @@ func millis(ns int64) *int64 {
 	}
 	ms := ns / int64(time.Millisecond)
 	return &ms
-}
-
-// initialInvites returns the INVITE hops that open the call, in order.
-// After a challenge only those of the last attempt count.
-func initialInvites(c *assembly.Call) []*assembly.Hop {
-	var out []*assembly.Hop
-	for _, h := range c.Hops {
-		if h.Key.Method != "INVITE" || h.ToTag != "" || h.Retransmission {
-			continue
-		}
-		if len(out) > 0 && out[0].Key.CSeq != h.Key.CSeq {
-			if h.Key.CSeq < out[0].Key.CSeq {
-				continue
-			}
-			out = out[:0]
-		}
-		out = append(out, h)
-	}
-	return out
 }
 
 func times(r *writeq.CallRecord, c *assembly.Call, invites []*assembly.Hop) {
@@ -153,22 +135,6 @@ func times(r *writeq.CallRecord, c *assembly.Call, invites []*assembly.Hop) {
 
 func isResponse(h *assembly.Hop, method string) bool {
 	return !h.IsRequest && h.Key.CSeqMethod == method
-}
-
-// path sets the source and destination: the sender of the first INVITE and
-// the receiver of the last hop that continues it.
-func path(r *writeq.CallRecord, invites []*assembly.Hop) {
-	if len(invites) == 0 {
-		return
-	}
-	first := invites[0].First()
-	src, dst := first.Src, first.Dst
-	for _, h := range invites[1:] {
-		if o := h.First(); o.Src.Addr() == dst.Addr() && o.Dst.Addr() != src.Addr() {
-			dst = o.Dst
-		}
-	}
-	r.Src, r.Dst = address(src), address(dst)
 }
 
 func address(a netip.AddrPort) *netip.AddrPort {

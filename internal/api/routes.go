@@ -33,6 +33,7 @@ type endpoint struct {
 	params []param // of the query; every other one is refused
 	body   any     // zero value of its type; nil when it takes none
 	answer any     // zero value of its type
+	events []event // instead of an answer, those of a stream
 	status int     // of an answer that is not an error; 200 when 0
 	// records are the actions that it writes to the access record. Others
 	// are refused.
@@ -83,7 +84,7 @@ func newRoutes(table []endpoint) (*routes, error) {
 			return nil, fmt.Errorf("api: %s: unknown permission %q", name, e.rule.Permission)
 		case e.body != nil && (e.method == http.MethodGet || reflect.TypeOf(e.body).Kind() != reflect.Struct):
 			return nil, fmt.Errorf("api: %s: its body cannot be read", name)
-		case e.serve == nil || e.doc == "" || e.answer == nil || slices.ContainsFunc(e.params, func(p param) bool { return p.name == "" || p.doc == "" }):
+		case e.serve == nil || e.doc == "" || (e.answer == nil) == (len(e.events) == 0) || slices.ContainsFunc(e.params, func(p param) bool { return p.name == "" || p.doc == "" }):
 			return nil, fmt.Errorf("api: %s: not complete", name)
 		}
 		seen[key] = true

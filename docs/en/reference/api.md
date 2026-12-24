@@ -158,6 +158,43 @@ GET /api/v1/transactions/{uuid}
 
 Answer 200: [TransactionDetail](#transactiondetail).
 
+### GET /live/calls
+
+The calls in progress that match, the newest first, at most 1,000. Permission: `calls.view`. It leaves an access record: `live.search`.
+
+```text
+GET /api/v1/live/calls
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `q` | string | The query, in the search language, with the fields of live calls. |
+
+Answer 200: [LiveCalls](#livecalls).
+
+### GET /live/events
+
+Follows the calls in progress that match, as Server-Sent Events. Permission: `calls.view`. It leaves an access record: `live.subscribe`. It leaves an access record: `live.end`.
+
+```text
+GET /api/v1/live/events
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `q` | string | The query, in the search language, with the fields of live calls. |
+
+Answer 200: a stream (`text/event-stream`) with these events.
+
+| Event | Data | Description |
+|---|---|---|
+| `gap` | [LiveGap](#livegap) | Events are missing: ask for the calls again, or rely on those that follow. |
+| `call` | [LiveUpdate](#liveupdate) | A call that matches: at the start one for each current call, then each new or changed one, at most once per second for a call. |
+| `ready` | [LiveReady](#liveready) | The current calls were sent. |
+| `call_closed` | [LiveClosed](#liveclosed) | A call that matched ended. |
+| `call_left` | [LiveLeft](#liveleft) | A call goes on but no longer matches. |
+| `end` | [LiveEnd](#liveend) | The stream is over. |
+
 ### GET /nodes
 
 The nodes, with their connection and clock. Permission: `calls.view`.
@@ -552,6 +589,118 @@ One HEP node in the status view.
 | `name` | string |  |
 | `auth` | string | Known values: `certificate`, `hep_key`, `none`. |
 | `state` | string | Known values: `connected`, `disconnected`, `revoked`, `receiving`, `idle`. |
+
+### LiveCall
+
+A call in progress. What is not known is null.
+
+| Field | Type | Description |
+|---|---|---|
+| `call_uuid` | string | Identifies the call in Aztarn. |
+| `call_id` | string | Call-ID of its first dialog. |
+| `state` | string | `trying`, `early`, `confirmed`, `terminating` or `failed`; `closed` when it ended. |
+| `partial` | boolean | Seen from the middle on. |
+| `first_at` | string (RFC 3339) | First message. |
+| `caller` | string or null | User part of the From header. |
+| `callee` | string or null | User part of the To header. |
+| `from_uri` | string or null |  |
+| `to_uri` | string or null |  |
+| `src` | string or null | First sender, as address:port. |
+| `dst` | string or null | Last receiver, as address:port. |
+| `node_ids` | list of string | Every node that observed it. |
+| `messages` | integer | How many messages, retransmissions included. |
+| `flows` | integer | How many media flows. |
+
+### LiveCalls
+
+The answer of GET /live/calls.
+
+| Field | Type | Description |
+|---|---|---|
+| `calls` | list of [LiveCall](#livecall) | The newest first. |
+| `more` | boolean | There are more calls that match. |
+
+### LiveChange
+
+What changed since the last event of the call.
+
+| Field | Type | Description |
+|---|---|---|
+| `messages` | list of [LiveMessage](#livemessage) | The new ones. |
+| `counters` | [LiveCounters](#livecounters) or null | Null when they did not change. |
+
+### LiveClosed
+
+A call that ended.
+
+| Field | Type | Description |
+|---|---|---|
+| `call` | [LiveCall](#livecall) |  |
+| `reason` | string | As close_reason of a stored call. |
+
+### LiveCounters
+
+The totals of the media of a call, over every node.
+
+| Field | Type | Description |
+|---|---|---|
+| `flows` | integer |  |
+| `packets` | integer |  |
+| `lost` | integer |  |
+| `rtcp_reports` | integer |  |
+
+### LiveEnd
+
+The last event of a stream.
+
+| Field | Type | Description |
+|---|---|---|
+| `reason` | string | `expired` or `revoked` (the token), `max_duration` or `shutdown`. |
+
+### LiveGap
+
+Says that events are missing.
+
+| Field | Type | Description |
+|---|---|---|
+| `lost` | integer or null | How many; null after a reconnection. |
+
+### LiveLeft
+
+A call that goes on but no longer matches.
+
+| Field | Type | Description |
+|---|---|---|
+| `call_uuid` | string |  |
+
+### LiveMessage
+
+A new SIP message, without its text.
+
+| Field | Type | Description |
+|---|---|---|
+| `seq` | integer | Position in the call; a message that arrives late can move others. |
+| `node` | string | The first that captured it. |
+| `corrected_at` | string (RFC 3339) | By the clock of the collector. |
+| `method` | string or null | Of a request. |
+| `status` | integer or null | Of an answer. |
+
+### LiveReady
+
+Says that the current calls were sent.
+
+| Field | Type | Description |
+|---|---|---|
+| `calls` | integer | How many. |
+
+### LiveUpdate
+
+A call that matches.
+
+| Field | Type | Description |
+|---|---|---|
+| `call` | [LiveCall](#livecall) |  |
+| `change` | [LiveChange](#livechange) or null | Null for a call that is new, or that was in progress when the stream began. |
 
 ### MaintenanceDone
 

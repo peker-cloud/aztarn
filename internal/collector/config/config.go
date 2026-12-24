@@ -111,7 +111,7 @@ type Config struct {
 	} `yaml:"writeq"`
 	Live struct {
 		MaxSubscribers int `yaml:"max_subscribers" default:"256" reload:"sighup" doc:"cfg.collector.live.max_subscribers"`
-		Ring           int `yaml:"ring" default:"1024" reload:"sighup" doc:"cfg.collector.live.ring"`
+		Ring           int `yaml:"ring" default:"8192" reload:"sighup" doc:"cfg.collector.live.ring"`
 	} `yaml:"live"`
 	API           API        `yaml:"api"`
 	Search        Search     `yaml:"search"`

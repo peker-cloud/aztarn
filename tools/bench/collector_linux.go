@@ -27,6 +27,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
 	"github.com/peker-cloud/aztarn/internal/clock"
@@ -60,11 +61,11 @@ func init() {
 	if path := os.Getenv(benchCollectorConfig); path != "" {
 		os.Exit(collectorChild(path, os.Getenv(benchCollectorResult)))
 	}
-	sustain := []string{"collector.sustain_drops", "live.latency"}
+	budgets := []string{"collector.sustain_drops", "live.latency"}
 	if os.Getenv("BENCH_SINK") == "postgres" {
-		sustain = append(sustain, "storage.queue_fill", "storage.write_rate")
+		budgets = append(budgets, "storage.queue_fill", "storage.write_rate")
 	}
-	RegisterSystem(SystemBench{Name: "collector-sustain", Budgets: sustain, Run: runSustain})
+	RegisterSystem(SystemBench{Name: "collector-sustain", Budgets: budgets, Run: func(ctx context.Context, env *SystemEnv) ([]Measurement, error) { return sustain(ctx, env, nil) }})
 	RegisterSystem(SystemBench{Name: "collector-idle", Budgets: []string{"collector.idle_rss"}, Run: runIdle})
 }
 
@@ -109,7 +110,7 @@ func collectorChild(path, result string) int {
 	if cfg.Storage.Backend == config.BackendMemory {
 		rt.Queue.SetSink(&writeq.SlowSink{Sink: writeq.NewMemSink(collector.MemSinkRecords), Latency: benchSinkWait})
 	}
-	sub, err := rt.Hub.Subscribe(live.Filter{}, nil)
+	sub, err := rt.Hub.Subscribe(nil, access.Everything())
 	if err != nil {
 		return fail(err)
 	}
@@ -179,6 +180,7 @@ type benchCollector struct {
 	cmd                   *exec.Cmd
 	dir                   string
 	agents, observe, sock string
+	api                   string
 	limits                CollectorLimits
 	exited                chan struct{}
 }
@@ -203,8 +205,7 @@ func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(c
 	if c.observe, err = freePort(); err != nil {
 		return nil, err
 	}
-	api, err := freePort()
-	if err != nil {
+	if c.api, err = freePort(); err != nil {
 		return nil, err
 	}
 	state := filepath.Join(dir, "state")
@@ -213,7 +214,7 @@ func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(c
 	}
 	path := filepath.Join(dir, "collector.yaml")
 	y := fmt.Sprintf("storage: %s\nagents: {listen: %q, server_names: [collector.example.com]}\nstate: {dir: %q}\nobserve: {listen: %q}\napi: {listen: %q}\nadmin: {socket: %q}\n",
-		storageYAML, c.agents, state, c.observe, api, c.sock)
+		storageYAML, c.agents, state, c.observe, c.api, c.sock)
 	if err := os.WriteFile(path, []byte(y), 0o600); err != nil {
 		return nil, err
 	}
@@ -529,7 +530,8 @@ func (a *benchAgent) run(ctx context.Context, cfg transport.Config, start time.T
 	}
 }
 
-func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
+// sustain runs the load, followed by clients unless it is nil.
+func sustain(ctx context.Context, env *SystemEnv, clients *liveClients) ([]Measurement, error) {
 	var db *benchDB
 	switch s := os.Getenv("BENCH_SINK"); s {
 	case "", "mem":
@@ -665,6 +667,13 @@ func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 	if err := c.wait(ctx, time.Until(shape.Start.Add(benchRamp+benchSettle))); err != nil {
 		return nil, err
 	}
+	if clients != nil {
+		defer clients.end()
+		if err := clients.start(ctx, c); err != nil {
+			return nil, err
+		}
+		clients.measure(true)
+	}
 	c.cmd.Process.Signal(syscall.SIGUSR1)
 	proc := ProcOf(c.cmd.Process.Pid)
 	t := time.NewTicker(time.Second)
@@ -700,6 +709,10 @@ func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 		return nil, err
 	}
 	c.cmd.Process.Signal(syscall.SIGUSR2)
+	if clients != nil {
+		clients.measure(false)
+		clients.end()
+	}
 	var rate float64
 	if db != nil {
 		end, err := db.written(ctx)

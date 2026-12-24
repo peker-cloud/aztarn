@@ -284,12 +284,50 @@ func (c *Call) dialog(from, to string, limit int) (d *Dialog, ok bool) {
 	return d, true
 }
 
+// InitialInvites returns the INVITE hops that open the call, in order. After
+// a challenge only those of the last attempt count.
+func (c *Call) InitialInvites() []*Hop {
+	var out []*Hop
+	for _, h := range c.Hops {
+		if h.Key.Method != "INVITE" || h.ToTag != "" || h.Retransmission {
+			continue
+		}
+		if len(out) > 0 && out[0].Key.CSeq != h.Key.CSeq {
+			if h.Key.CSeq < out[0].Key.CSeq {
+				continue
+			}
+			out = out[:0]
+		}
+		out = append(out, h)
+	}
+	return out
+}
+
+// Path returns the sender of the first INVITE and the receiver of the last
+// hop that continues it, so that live and stored calls agree. Neither is
+// valid when no INVITE was seen.
+func (c *Call) Path() (src, dst netip.AddrPort) {
+	invites := c.InitialInvites()
+	if len(invites) == 0 {
+		return src, dst
+	}
+	first := invites[0].First()
+	src, dst = first.Src, first.Dst
+	for _, h := range invites[1:] {
+		if o := h.First(); o.Src.Addr() == dst.Addr() && o.Dst.Addr() != src.Addr() {
+			dst = o.Dst
+		}
+	}
+	return src, dst
+}
+
 // Row is the call's live index row.
-func (c *Call) Row() live.IndexRow {
-	return live.IndexRow{
+func (c *Call) Row() *live.IndexRow {
+	src, dst := c.Path()
+	return &live.IndexRow{
 		CallUUID: c.UUID.String(), CallID: c.CallID, State: c.State, Partial: c.Partial,
 		Caller: UserPart(c.FromURI), Callee: UserPart(c.ToURI), FromURI: c.FromURI, ToURI: c.ToURI,
-		NodeIDs: slices.Clone(c.Nodes), Src: c.Src, Dst: c.Dst, FirstAt: time.Unix(0, c.FirstNS).UTC(),
+		NodeIDs: slices.Clone(c.Nodes), Src: src, Dst: dst, FirstAt: time.Unix(0, c.FirstNS).UTC(),
 		Hops: len(c.Hops), Flows: len(c.Flows),
 	}
 }

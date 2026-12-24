@@ -427,9 +427,22 @@ func apiDocument(a *apiTypes, list []api.Described) ([]byte, error) {
 	seen := map[string]bool{}
 	for i := range list {
 		d := &list[i]
-		answer, err := a.kindOf(d.Answer)
-		if err != nil {
-			return nil, err
+		content, events := member{}, object{}
+		if d.Answer != nil {
+			answer, err := a.kindOf(d.Answer)
+			if err != nil {
+				return nil, err
+			}
+			content = jsonContent(answer.schema())
+		} else {
+			content = member{"content", object{{"text/event-stream", object{{"schema", object{{"type", "string"}}}}}}}
+			for _, e := range d.Events {
+				k, err := a.kindOf(e.Data)
+				if err != nil {
+					return nil, err
+				}
+				events = append(events, member{e.Name, object{{"description", e.Doc}, {"schema", k.schema()}}})
+			}
 		}
 		id := operationID(d)
 		if seen[id] {
@@ -469,7 +482,10 @@ func apiDocument(a *apiTypes, list []api.Described) ([]byte, error) {
 			}
 			op = append(op, member{"requestBody", object{{"required", true}, jsonContent(k.schema())}})
 		}
-		responses := object{{strconv.Itoa(d.Status), object{{"description", "The answer."}, jsonContent(answer.schema())}}}
+		if len(events) > 0 {
+			op = append(op, member{"x-aztarn-events", events})
+		}
+		responses := object{{strconv.Itoa(d.Status), object{{"description", "The answer."}, content}}}
 		for _, r := range refusals {
 			if r.applies(d) {
 				responses = append(responses, member{r.status, object{{"$ref", "#/components/responses/" + r.name}}})
@@ -581,6 +597,17 @@ func apiBody(src Sources, a *apiTypes, lang string) (string, error) {
 				return "", err
 			}
 			fmt.Fprintf(&b, "\n"+t["api.body"]+"\n", k.shown(t))
+		}
+		if d.Answer == nil {
+			fmt.Fprintf(&b, "\n"+t["api.stream"]+"\n\n%s\n%s\n", d.Status, t["api.events"], separator(t["api.events"]))
+			for _, e := range d.Events {
+				k, err := a.kindOf(e.Data)
+				if err != nil {
+					return "", err
+				}
+				fmt.Fprintf(&b, "| `%s` | %s | %s |\n", e.Name, k.shown(t), cell(e.Doc))
+			}
+			continue
 		}
 		k, err := a.kindOf(d.Answer)
 		if err != nil {

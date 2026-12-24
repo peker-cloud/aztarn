@@ -182,7 +182,7 @@ func (s *Shard) release(c *Call, reason string, now time.Time) {
 // live subscribers and the correlator that it ended.
 func (s *Shard) announceEnd(c *Call, reason string, now time.Time) {
 	row := c.Row()
-	s.part.Delete(row.CallUUID)
-	s.publish(live.Event{Type: live.CallClosed, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, Reason: reason, At: now})
+	prev := s.part.Delete(row.CallUUID)
+	s.publish(&live.Event{Type: live.CallClosed, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: row, Prev: prev, Reason: reason, At: now})
 	s.d.Correlator.Summary(c.summary(PhaseClose))
 }

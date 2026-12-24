@@ -4,7 +4,7 @@ title: Referencia de configuración
 section: 5
 status: complete
 generated: docgen:config
-source_sha256: 904f1ee4642760222eaeaa998b3cbd9c14f7e84c29135d57308d3ff2a4eb20c3
+source_sha256: ce5f1a2515807e45d5b0637aa4390fc798407c3fab21915866035ea8dc64bc99
 ---
 
 # Referencia de configuración
@@ -161,7 +161,7 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `writeq.max_bytes` | `AZTARN_COLLECTOR_WRITEQ_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Memoria para llamadas cerradas en espera de escritura. |
 | `writeq.batch` | `AZTARN_COLLECTOR_WRITEQ_BATCH` | integer | `500` | `SIGHUP` | Registros por escritura en el destino de almacenamiento. |
 | `live.max_subscribers` | `AZTARN_COLLECTOR_LIVE_MAX_SUBSCRIBERS` | integer | `256` | `SIGHUP` | Máximo de suscriptores de eventos en vivo. |
-| `live.ring` | `AZTARN_COLLECTOR_LIVE_RING` | integer | `1024` | `SIGHUP` | Eventos en vivo que puede retener cada suscriptor. |
+| `live.ring` | `AZTARN_COLLECTOR_LIVE_RING` | integer | `8192` | `SIGHUP` | Eventos en vivo que puede retener cada suscriptor. |
 | `api.enabled` | `AZTARN_COLLECTOR_API_ENABLED` | bool | `true` | restart | Si se sirve la API. |
 | `api.listen` | `AZTARN_COLLECTOR_API_LISTEN` | string | `127.0.0.1:9063` | restart | Dirección de la API. Otra dirección que no sea este host necesita un certificado o un proxy inverso declarado. |
 | `api.tls.cert_file` | `AZTARN_COLLECTOR_API_TLS_CERT_FILE` | string | - | `SIGHUP` | Cadena de certificados de la API, en PEM. Se vuelve a leer cuando cambia el archivo. |

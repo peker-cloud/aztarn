@@ -677,6 +677,147 @@
         }
       }
     },
+    "/live/calls": {
+      "get": {
+        "operationId": "getLiveCalls",
+        "summary": "The calls in progress that match, the newest first, at most 1,000.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "live.search"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "The query, in the search language, with the fields of live calls.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveCalls"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/live/events": {
+      "get": {
+        "operationId": "getLiveEvents",
+        "summary": "Follows the calls in progress that match, as Server-Sent Events.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "live.subscribe",
+          "live.end"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "The query, in the search language, with the fields of live calls.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-aztarn-events": {
+          "gap": {
+            "description": "Events are missing: ask for the calls again, or rely on those that follow.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveGap"
+            }
+          },
+          "call": {
+            "description": "A call that matches: at the start one for each current call, then each new or changed one, at most once per second for a call.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveUpdate"
+            }
+          },
+          "ready": {
+            "description": "The current calls were sent.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveReady"
+            }
+          },
+          "call_closed": {
+            "description": "A call that matched ended.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveClosed"
+            }
+          },
+          "call_left": {
+            "description": "A call goes on but no longer matches.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveLeft"
+            }
+          },
+          "end": {
+            "description": "The stream is over.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveEnd"
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
     "/nodes": {
       "get": {
         "operationId": "getNodes",
@@ -2225,6 +2366,304 @@
           "state": {
             "type": "string",
             "description": "Known values: `connected`, `disconnected`, `revoked`, `receiving`, `idle`."
+          }
+        }
+      },
+      "LiveCall": {
+        "type": "object",
+        "description": "A call in progress. What is not known is null.",
+        "required": [
+          "call_uuid",
+          "call_id",
+          "state",
+          "partial",
+          "first_at",
+          "caller",
+          "callee",
+          "from_uri",
+          "to_uri",
+          "src",
+          "dst",
+          "node_ids",
+          "messages",
+          "flows"
+        ],
+        "properties": {
+          "call_uuid": {
+            "type": "string",
+            "description": "Identifies the call in Aztarn."
+          },
+          "call_id": {
+            "type": "string",
+            "description": "Call-ID of its first dialog."
+          },
+          "state": {
+            "type": "string",
+            "description": "`trying`, `early`, `confirmed`, `terminating` or `failed`; `closed` when it ended."
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "Seen from the middle on."
+          },
+          "first_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "First message."
+          },
+          "caller": {
+            "type": "string",
+            "nullable": true,
+            "description": "User part of the From header."
+          },
+          "callee": {
+            "type": "string",
+            "nullable": true,
+            "description": "User part of the To header."
+          },
+          "from_uri": {
+            "type": "string",
+            "nullable": true
+          },
+          "to_uri": {
+            "type": "string",
+            "nullable": true
+          },
+          "src": {
+            "type": "string",
+            "nullable": true,
+            "description": "First sender, as address:port."
+          },
+          "dst": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last receiver, as address:port."
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every node that observed it."
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many messages, retransmissions included."
+          },
+          "flows": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many media flows."
+          }
+        }
+      },
+      "LiveCalls": {
+        "type": "object",
+        "description": "The answer of GET /live/calls.",
+        "required": [
+          "calls",
+          "more"
+        ],
+        "properties": {
+          "calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveCall"
+            },
+            "description": "The newest first."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are more calls that match."
+          }
+        }
+      },
+      "LiveChange": {
+        "type": "object",
+        "description": "What changed since the last event of the call.",
+        "required": [
+          "messages",
+          "counters"
+        ],
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveMessage"
+            },
+            "description": "The new ones."
+          },
+          "counters": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LiveCounters"
+              }
+            ],
+            "nullable": true,
+            "description": "Null when they did not change."
+          }
+        }
+      },
+      "LiveClosed": {
+        "type": "object",
+        "description": "A call that ended.",
+        "required": [
+          "call",
+          "reason"
+        ],
+        "properties": {
+          "call": {
+            "$ref": "#/components/schemas/LiveCall"
+          },
+          "reason": {
+            "type": "string",
+            "description": "As close_reason of a stored call."
+          }
+        }
+      },
+      "LiveCounters": {
+        "type": "object",
+        "description": "The totals of the media of a call, over every node.",
+        "required": [
+          "flows",
+          "packets",
+          "lost",
+          "rtcp_reports"
+        ],
+        "properties": {
+          "flows": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "packets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "rtcp_reports": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LiveEnd": {
+        "type": "object",
+        "description": "The last event of a stream.",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "`expired` or `revoked` (the token), `max_duration` or `shutdown`."
+          }
+        }
+      },
+      "LiveGap": {
+        "type": "object",
+        "description": "Says that events are missing.",
+        "required": [
+          "lost"
+        ],
+        "properties": {
+          "lost": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "description": "How many; null after a reconnection."
+          }
+        }
+      },
+      "LiveLeft": {
+        "type": "object",
+        "description": "A call that goes on but no longer matches.",
+        "required": [
+          "call_uuid"
+        ],
+        "properties": {
+          "call_uuid": {
+            "type": "string"
+          }
+        }
+      },
+      "LiveMessage": {
+        "type": "object",
+        "description": "A new SIP message, without its text.",
+        "required": [
+          "seq",
+          "node",
+          "corrected_at",
+          "method",
+          "status"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Position in the call; a message that arrives late can move others."
+          },
+          "node": {
+            "type": "string",
+            "description": "The first that captured it."
+          },
+          "corrected_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "By the clock of the collector."
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of a request."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Of an answer."
+          }
+        }
+      },
+      "LiveReady": {
+        "type": "object",
+        "description": "Says that the current calls were sent.",
+        "required": [
+          "calls"
+        ],
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many."
+          }
+        }
+      },
+      "LiveUpdate": {
+        "type": "object",
+        "description": "A call that matches.",
+        "required": [
+          "call",
+          "change"
+        ],
+        "properties": {
+          "call": {
+            "$ref": "#/components/schemas/LiveCall"
+          },
+          "change": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LiveChange"
+              }
+            ],
+            "nullable": true,
+            "description": "Null for a call that is new, or that was in progress when the stream began."
           }
         }
       },

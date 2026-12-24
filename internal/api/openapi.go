@@ -30,7 +30,8 @@ type Described struct {
 	Rule              access.Rule
 	Vars, Params      []DescribedParam // of the path and of the query
 	Body              reflect.Type     // nil without one
-	Answer            reflect.Type     // json.RawMessage for any object
+	Answer            reflect.Type     // json.RawMessage for any object; nil for a stream
+	Events            []DescribedEvent // of a stream
 	Status            int
 	Records           []accesslog.Action
 }
@@ -39,6 +40,12 @@ type Described struct {
 type DescribedParam struct {
 	Name, Doc, Kind string
 	Many            bool
+}
+
+// DescribedEvent is an event of a stream.
+type DescribedEvent struct {
+	Name, Doc string
+	Data      reflect.Type
 }
 
 // pathDocs describe the parts of paths that vary.
@@ -54,6 +61,9 @@ func Describe() []Described {
 		d := Described{
 			Method: e.method, Path: e.path, Doc: e.doc, Rule: e.rule, Records: e.records,
 			Answer: reflect.TypeOf(e.answer), Status: e.success(),
+		}
+		for _, x := range e.events {
+			d.Events = append(d.Events, DescribedEvent{x.name, x.doc, reflect.TypeOf(x.data)})
 		}
 		if e.body != nil {
 			d.Body = reflect.TypeOf(e.body)

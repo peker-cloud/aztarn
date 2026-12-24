@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -41,7 +42,7 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 		Config: func() config.API { return rt.Config().API }, SourceURL: cfg.Server.SourceURL,
 		Authenticate: rt.APITokens.Authenticate, AccessLog: log, Clock: rt.Clock, Metrics: rt.Metrics, Event: rt.Events.Add, Log: rt.Log,
 		Opener: &search.Opener{Index: rt.Index, Shards: rt.Shards, Closer: rt.Closer, Queue: rt.Queue, Clock: rt.Clock},
-		Nodes:  rt.Nodes, Admin: rt.Admin, Collector: rt,
+		Nodes:  rt.Nodes, Admin: rt.Admin, Collector: rt, Live: rt.Hub, Token: rt.APITokens.Identity,
 	}
 	if rt.store != nil {
 		o.Searcher = search.New(search.Options{Storage: rt.store, Key: key, Config: func() config.Search { return rt.Config().Search }, Clock: rt.Clock, Metrics: rt.Metrics})
@@ -55,6 +56,7 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 		return nil, err
 	}
 	rt.API, rt.AccessLog = s, log
+	rt.APITokens.OnEnd(access.EndedStreams, s.EndStreams)
 	return s.Close, nil
 }
 

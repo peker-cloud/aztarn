@@ -5,7 +5,7 @@ Labels have fixed sets of values. Queries, numbers, addresses, token names and t
 | Metric | Kind | Labels |
 |---|---|---|
 | `collector_api_requests_total` | counter | `endpoint` (path pattern, or `other`), `status` (499: the requester left) |
-| `collector_api_request_seconds` | histogram | `endpoint` |
+| `collector_api_request_seconds` (for a stream, until it begins) | histogram | `endpoint` |
 | `collector_api_connections` | gauge | – |
 | `collector_api_streams` | gauge | – |
 | `collector_api_refused_total` | counter | `reason`: `unauthenticated`, `permission`, `scope`, `rate`, `connections` (over the limit, or not from a declared proxy), `streams`, `size` |

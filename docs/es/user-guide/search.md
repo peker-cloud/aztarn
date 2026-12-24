@@ -2,7 +2,7 @@
 title: Lenguaje de búsqueda
 section: 6
 status: complete
-source_sha256: 3f1f7eb12ab8bf111ea23194635f654f284ad3eabc25896d40eb6b36d95c43fb
+source_sha256: da0badf85ce6ec280e020a4647828d07aea0b5facef27fee169f3d50e1b8ad51
 ---
 
 # Lenguaje de búsqueda
@@ -122,5 +122,7 @@ El error da la posición de la primera parte que no es válida, y qué lo sería
 | `1155550142` | No hay un campo. Escriba `number:1155550142` |
 | `too:*0142` | Campo desconocido; se listan los nombres más parecidos |
 | `method:REGISTER` en una búsqueda de llamadas | El campo pertenece a otra búsqueda |
+
+Las llamadas en curso responden al mismo lenguaje, vea [Seguir llamadas en vivo](../integrations/api-guide.md#seguir-llamadas-en-vivo).
 
 Todos los campos, con su tipo, sus operadores y dónde funcionan, están en la [referencia de la API](../reference/api.md#campos-de-búsqueda).

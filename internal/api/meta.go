@@ -46,7 +46,7 @@ func table(o *Options) []endpoint {
 				return c.answer(http.StatusOK, &out)
 			},
 		},
-	}, callEndpoints(o), aggregateEndpoints(), transactionEndpoints(o), nodeEndpoints(o), collectorEndpoints(o))
+	}, callEndpoints(o), aggregateEndpoints(), transactionEndpoints(o), liveEndpoints(o), nodeEndpoints(o), collectorEndpoints(o))
 }
 
 // Fields is the answer of GET /fields.

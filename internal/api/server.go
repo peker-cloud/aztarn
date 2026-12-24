@@ -32,6 +32,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
+	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
@@ -78,6 +79,9 @@ type Options struct {
 	Nodes        nodes.Nodes
 	Admin        Administrator
 	Collector    Collector
+	Live         *live.Hub
+	// Token returns who a token is now: false once it is not valid.
+	Token func(id string) (*access.Identity, bool)
 }
 
 // Server serves the API on its own listener.
@@ -89,6 +93,7 @@ type Server struct {
 	cert   *certificate // nil when the API does not encrypt by itself
 
 	perIdentity, perAddress, failures *rate
+	streams                           streams
 
 	answerWithin, sendWithin time.Duration
 }
@@ -101,7 +106,7 @@ func newServer(o Options, table []endpoint) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{o: o, routes: r, answerWithin: 30 * time.Second, sendWithin: 2 * time.Minute}
+	s := &Server{o: o, routes: r, answerWithin: 30 * time.Second, sendWithin: 2 * time.Minute, streams: streams{open: map[*liveStream]struct{}{}}}
 	perSecond := func(value func(config.API) int) func() (float64, float64) {
 		return func() (float64, float64) {
 			n := float64(value(o.Config()))
@@ -191,9 +196,10 @@ func (s *Server) Reload() {
 	}
 }
 
-// Shutdown waits for the requests in progress until ctx ends, and closes
+// Shutdown ends the live streams, waits for the requests in progress until ctx ends, and closes
 // the rest.
 func (s *Server) Shutdown(ctx context.Context) error {
+	s.stopStreams()
 	err := s.srv.Shutdown(ctx)
 	if err != nil {
 		_ = s.srv.Close()
@@ -215,7 +221,8 @@ type call struct {
 	who    *access.Identity // nil for a public endpoint
 	scope  access.Scope
 
-	status   int // 0 until the answer begins
+	status   int       // 0 until the answer begins
+	answered time.Time // when a stream began; an answer takes until its end
 	timer    *time.Timer
 	compress *gzip.Writer
 }
@@ -254,8 +261,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := c.end(cut); err != nil && !cut {
 		cut = true
 	}
+	if c.answered.IsZero() {
+		c.answered = s.o.Clock.Now()
+	}
 	s.o.Metrics.Counter("collector_api_requests_total", c.name(), strconv.Itoa(c.status)).Inc()
-	s.o.Metrics.Histogram("collector_api_request_seconds", c.name()).Observe(s.o.Clock.Now().Sub(began).Seconds())
+	s.o.Metrics.Histogram("collector_api_request_seconds", c.name()).Observe(c.answered.Sub(began).Seconds())
 	if cut {
 		panic(http.ErrAbortHandler) // so that the client does not take it for a whole answer
 	}

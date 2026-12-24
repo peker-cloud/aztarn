@@ -148,6 +148,12 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **A call that stops matching** (it changes state, for example) must leave the subscriber's list. Each event carries the row before and after; if only the first matched, the subscriber gets `call_left`. This needs no memory per subscriber.
 - **Reconnection**: a new stream always starts with the current calls. If the client names the last event it saw, a `gap` event comes first.
 - Heartbeat every 15 s, 10 s to write an event, at most one hour per stream, then `end` and the client connects again.
+- **No gap at the start**: the subscription begins before the current calls are read. What both contain is told apart by the number of the event and the revision of the row, so nothing is missing and nothing comes twice.
+- **Cost**: subscribers share an event, its values for the query and its JSON. A stream that sent events collects those of the next 50 ms, and a quiet one sends at once.
+- **Ring**: 8,192 events instead of 1,024. With 5,000 calls whose counters change every second, a burst filled the ring of a subscriber without a query, which then lost 5 to 6 % of the events. A place takes 16 bytes. A gap no longer pushes out other events.
+- **One event per call and second**: messages and counters of the same second were two events in 002.
+- **Source and destination** of the row are those of a stored call (the last receiver, not the first), so that `dst:` finds the same call before and after it closes.
+- **A token that ends** while its stream opens: the stream is counted first and the token looked at again, so one of the two sees the other.
 
 ## R-16. HTTP API (FR-010, FR-013, FR-028)
 
@@ -216,6 +222,8 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
   - *Benchmarks*: `search` (SC-001, SC-002, SC-006), `deep-search` (SC-003), `api-open` (SC-008) and `live-api` (SC-009), with budgets.
 - **Data**: `search` loads one full day of 2.4 million rows without detail (2 GB, about a minute). Thirty such days need more disk than this machine has free with detail. A search of one day reads the partitions of that day, so the number of days matters only for exact numbers over every day. The 30 days stay open until the reference hardware runs them, as in 003.
 - **Opening through the API** (`api-open`, SC-008): a real collector over the data of `storage-open`, asked over HTTP one call at a time, with the raw SIP, the check of the token and the access record. With 331,395 calls in 30 days, 150,000 of them in the fullest (789 MiB), 1,000 calls chosen at random took 18.1 ms at p50, 25.9 ms at p95 and 31.4 ms at p99, with 16 KB each. 003 measured 21.2 ms at p95 for the storage alone when the day is not known, on data of the same size, so the storage takes most of it. The day of 2.4 million calls stays open until the reference hardware runs it, as in 003.
+- **Live events through the API** (`live-api`, SC-009): the load of `collector-sustain` (more than 5,000 calls, 50 new ones per second, each on two nodes) with 100 subscribers of 25 tokens: 20 without a query, the others with nodes, a number suffix, a state or a block. In 60 s they got 11.5 million events of 558 bytes and lost none. From the capture of a message to the subscriber: 872 ms at p50 and 1,502 ms at p95. Up to two seconds of it are the batch of the agent and the coalescing per call, one second each. The collector used 73 % of one core and 332 MiB at the peak; without these subscribers, 26 % and 276 MiB.
+- **p99 of live events on this machine**: the clock of its virtual machine is set forward by about 2.5 s every 32 s, and each time the events under way look that much older. The p99 (2.9 s here, and 2.7 s for `collector-sustain`, with this change and without it) shows that and not the collector. It stays open until a Linux host runs both profiles.
 - **How the first numbers were taken** (those not marked with the profile `search`): PostgreSQL 17 in a container with 2 processors, 2.5 GB of memory and 512 MB of shared buffers, warm cache, one search at a time, no ingest at the same time. SQLite 3.38 through Python, not the driver of the product. They show the order of magnitude and guide the design; they do not close SC-001 or SC-002.
 
 ## R-23. Dependencies and size (Principles VII and XII)

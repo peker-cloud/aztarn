@@ -33,3 +33,4 @@ budgets:
   - {id: search.wildcard_p95,     metric: search_wildcard_p95,       comparator: lt, value: 500,  unit: ms,              source: spec 004 SC-002}
   - {id: search.overrun,          metric: search_over_timeout_max,   comparator: le, value: 1000, unit: ms,              source: spec 004 SC-006}
   - {id: api.open_p95,            metric: api_open_p95,              comparator: lt, value: 200,  unit: ms,              source: spec 004 SC-008}
+  - {id: api.live_p95,            metric: api_live_p95,              comparator: lt, value: 2000, unit: ms,              source: spec 004 SC-009}

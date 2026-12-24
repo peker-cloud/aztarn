@@ -187,7 +187,7 @@ Written to `state.dir/audit/`, append-only (research R-16).
 | Late index | 200,000 calls | `limits.late_index` | Evict oldest; later messages `late_dropped` |
 | Aggregate keys per minute | 100,000 | `limits.aggregate_keys` | Fold into `other`; count |
 | Live subscribers | 256 | `live.max_subscribers` | Refuse new subscriber |
-| Subscriber ring | 1,024 events | `live.ring` | Drop oldest; `gap` event |
+| Subscriber ring | 8,192 events | `live.ring` | Drop oldest; `gap` event |
 | Live query rows | 1,000 | fixed | Truncate with `more: true` |
 | Collector events | 1,000 | fixed | Drop oldest |
 | Unused tokens | 1,000 | fixed | AZ-1112 |

@@ -295,6 +295,25 @@ func hasFields(example, answer any, at string) error {
 	return nil
 }
 
+// hasEvent looks for an event of an example in a stream.
+func hasEvent(example, stream string) error {
+	name, data, _ := strings.Cut(example, "\n")
+	var want any
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(data, "data: ")), &want); err != nil {
+		return err
+	}
+	_, after, ok := strings.Cut(stream, name+"\ndata: ")
+	if !ok {
+		return fmt.Errorf("no %s", name)
+	}
+	line, _, _ := strings.Cut(after, "\n")
+	var got any
+	if err := json.Unmarshal([]byte(line), &got); err != nil {
+		return err
+	}
+	return hasFields(want, got, name)
+}
+
 // The API of a running collector does what its guides say: every command
 // and every query of them is run as written. While calls arrive, searches
 // neither delay nor lose them. A revoked token stops at once. What was
@@ -335,13 +354,30 @@ func (r *apiRig) apiGuide(t *testing.T, page guide, setup, token, every string) 
 	// command before.
 	replace := map[string]string{"CALL_UUID": found.Calls[0].CallUUID}
 	var last any
+	streamed := ""
 	commands := 0
+	uri := " sip:" + callee + "@example.org SIP/2.0"
+	must(t, route(r.rt, ingest.SourceAgent, "live@example.com", caller, callee,
+		message{at: time.Now(), first: "INVITE" + uri, cseq: "1 INVITE"},
+		message{at: time.Now(), back: true, first: "SIP/2.0 200 OK", cseq: "1 INVITE", tag: "t"}))
+	eventually(t, "the live call is answered", func() bool {
+		_, b := r.ask(t, token, "/live/calls?q=state:confirmed")
+		return strings.Contains(string(b), "live@example.com")
+	})
 	for _, block := range page {
 		if block.lang == "json" {
 			var example any
 			must(t, json.Unmarshal([]byte(block.text), &example))
 			if err := hasFields(example, last, "answer"); err != nil {
 				t.Errorf("%s: %v\n%s", block.section, err, block.text)
+			}
+			continue
+		}
+		if block.lang == "text" && strings.HasPrefix(block.text, "event: ") {
+			for ev := range strings.SplitSeq(strings.TrimSpace(block.text), "\n\n") {
+				if err := hasEvent(ev, streamed); err != nil {
+					t.Errorf("%s: %v\n%s", block.section, err, streamed)
+				}
 			}
 			continue
 		}
@@ -356,6 +392,10 @@ func (r *apiRig) apiGuide(t *testing.T, page guide, setup, token, every string) 
 			with := token
 			if block.section == "Nodes and collector" {
 				with = every
+			}
+			if strings.Contains(line, "/live/events") { // it goes on until it is stopped
+				streamed = r.bash(t, with, setup+strings.TrimSpace(line)+" --max-time 2 2>/dev/null || [ $? = 28 ]\n")
+				continue
 			}
 			out := r.bash(t, with, setup+line)
 			if strings.Contains(line, "-o aztarn-openapi.json") {

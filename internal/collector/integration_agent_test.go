@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	_ "github.com/peker-cloud/aztarn/internal/agent" // sets cli.AgentRun and cli.AgentEnroll
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
@@ -220,7 +221,7 @@ func TestRealAgents(t *testing.T) {
 
 	// SC-004: the calls replayed at once on both agents' interfaces reach
 	// a live subscriber with a p95 capture-to-subscriber delay under 2 s.
-	sub, err := rt.Hub.Subscribe(live.Filter{}, nil)
+	sub, err := rt.Hub.Subscribe(nil, access.Everything())
 	if err != nil {
 		t.Fatal(err)
 	}
