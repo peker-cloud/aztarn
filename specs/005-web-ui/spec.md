@@ -294,6 +294,13 @@ Numbers FR-001 to FR-020 are stable; later requirements continue the sequence in
 
 - User guide per screen with screenshots in English and Spanish (only synthetic or golden data); keyboard shortcuts; how to read the ladder diagram and the media path analysis table; signing in and ending sessions; creating and renewing the token of a person; opening the UI on the network safely, with the guide of 004. The guide to the diagnostics panel belongs to 006.
 
+## Delivery Passes
+
+These requirements describe screens whose data comes from later features, which deliver them (FR-021). Until this specification's status is `Implemented`, requirement coverage reports them as `pending`:
+
+- FR-013: quality and analytics, delivered by 006.
+- FR-015: alerts, delivered by 009.
+
 ## Assumptions
 
 - Until 008, each person needs their own token, because the access record names the token. Keeping customers apart needs the tenants of 008; until then an installation is for one organization.
