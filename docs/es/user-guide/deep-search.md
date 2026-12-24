@@ -2,7 +2,7 @@
 title: Búsqueda profunda
 section: 6
 status: complete
-source_sha256: 6e096a960c65f80b17039d4199d69bf52c7986a356b1b441f3a77a6c151876ae
+source_sha256: 44542424041cb9b783642e3d76c74578e2b08e9b3aa9e73d71feaf780024dfea
 ---
 
 # Búsqueda profunda
@@ -121,6 +121,6 @@ Termina en el momento y conserva las coincidencias que tiene. Un token ve y canc
 
 Todas las búsquedas profundas juntas usan como máximo la mitad de un procesador, incluido el trabajo de la base de datos, y leen como máximo 32 MiB por segundo. Una búsqueda profunda termina después de 30 minutos de trabajo o de 10.000 coincidencias. Estos límites están en la sección `deep_search` de la [configuración](../reference/configuration.md); `enabled: false` desactiva las búsquedas profundas y detiene las que trabajan.
 
-Con esta parte del procesador, un equipo de prueba miró 100.000 llamadas cortas en 10 a 25 segundos con SQLite. Las llamadas con muchos mensajes y los discos lentos toman más tiempo.
+Con esta parte del procesador, un equipo de prueba miró 100.000 llamadas cortas en 10 a 25 segundos, con PostgreSQL o SQLite. Las llamadas con muchos mensajes y los discos lentos toman más tiempo.
 
 Iniciar una, cancelarla y leer sus coincidencias deja un registro de quién lo hizo y qué buscó.

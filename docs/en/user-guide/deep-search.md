@@ -120,6 +120,6 @@ It ends at once and keeps the matches that it has. A token sees and cancels its 
 
 All deep searches together use at most half of one processor, the work of the database included, and read at most 32 MiB per second. A deep search ends after 30 minutes of work or 10,000 matches. These limits are in the section `deep_search` of the [configuration](../reference/configuration.md); `enabled: false` turns deep searches off and stops those that work.
 
-At this share, a test computer looked at 100,000 short calls in 10 to 25 seconds with SQLite. Calls with many messages and slow disks take longer.
+At this share, a test computer looked at 100,000 short calls in 10 to 25 seconds, with PostgreSQL or SQLite. Calls with many messages and slow disks take longer.
 
 Starting one, cancelling it and reading its matches leave a record of who did it and what was looked for.
