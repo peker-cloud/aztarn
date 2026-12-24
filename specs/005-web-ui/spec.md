@@ -2,7 +2,7 @@
 
 **Feature Branch**: `005-web-ui`
 **Created**: 2026-12-19
-**Status**: Draft (revised 2026-12-24)
+**Status**: Planned (2026-12-24)
 **Input**: A professional, modern web interface embedded in the binary: live panel, call detail with an exact call flow, search, nodes and alerts, administration, and an About screen, in English with a full Spanish translation, updated live without heavy frontend tooling.
 
 ## Context

@@ -42,3 +42,5 @@ Every event carries `call_uuid`, `node_ids`, `trunk` (empty until 006/008 provid
 ## Index row
 
 `call_uuid`, `call_id`, `state`, `partial`, `caller`, `callee`, `from_uri`, `to_uri`, `node_ids`, `src`, `dst` (as in a stored call: the first sender and the last receiver), `first_at` (corrected), `hops`, `flows`. The same field names as the 004 search API, so one filter expression serves both.
+
+> **Added by 005** ([R-07](../../005-web-ui/research.md#r-07-live-panel-one-board-per-filter-fr-003-fr-010-fr-030-sc-002-sc-009)): `media`, the RTP totals of each direction by the rule of a stored call. The shard replaces them when they change, without a new row.

@@ -16,6 +16,7 @@
 - Limits: header 1 MiB, configuration 4 MiB, a secret 1 MiB, a state file 64 MiB, a part of a table 64 MiB, manifest 64 MiB, 1,000,000 entries, 32 MiB of decompression memory.
 - A restore that replaces an installation keeps its audit files and, since 004, its access record under another name, and keeps revoked the API tokens that were revoked there. When it cannot read the API tokens there, it changes nothing.
 - The access record grows while the backup is made: each of its files ends with a whole record, and one that the retention deletes in the meantime is left out.
+- Since 005: preferences of the UI are in the backup, and its sessions are not. Of an API token that exists on both sides of a restore, the one that was renewed more times stays.
 - Not in the backup: lock files, temporary files, deep searches and their matches (004), and the backup itself when it is written into the state directory.
 - A key given for a file that is not encrypted is refused: the file could have been replaced.
 - A file without its manifest is incomplete and refused (AZ-1242).

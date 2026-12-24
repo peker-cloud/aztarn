@@ -121,7 +121,7 @@ An admin reviews who logged in, who searched for a number, who exported a pcap, 
 - **FR-001**: Local passwords MUST be hashed with argon2id using documented parameters; minimum length and breached-password checks against a bundled list of common passwords.
 - **FR-002**: TOTP second factor MUST be supported, optional or mandatory per role, with recovery codes shown once.
 - **FR-003**: OIDC (authorization code with PKCE) and LDAP/LDAPS (including Active Directory) MUST be supported with group-to-role and group-to-scope mapping.
-- **FR-004**: Sessions MUST use secure, HttpOnly, SameSite=Strict cookies, rotate on login and privilege change, expire on idle and absolute timeouts, and be revocable individually and per user.
+- **FR-004**: Sessions MUST use secure, HttpOnly, SameSite=Strict cookies (without the secure mark only on a local address without encryption, 005 R-04), rotate on login and privilege change, expire on idle and absolute timeouts, and be revocable individually and per user.
 - **FR-005**: Login MUST be rate limited per account and per source IP with temporary lockout; responses MUST not reveal whether an account exists.
 - **FR-006**: The installer MUST create the first admin with a one-time password that expires and forces a change.
 

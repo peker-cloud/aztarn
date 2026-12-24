@@ -135,6 +135,8 @@ As the search and the detail of calls. A row has `transaction_uuid`, `method`, `
 
 At most one `call` event per call and second. A comment line every 15 s keeps the connection open. Events have an `id`; a client that connects again names the last one in `Last-Event-ID`, as browsers do, and gets a `gap` first.
 
+> **Added by 005**: `rtp_from_caller` and `rtp_from_callee` in a row (`packets`, `lost`; `null` while the direction is not known). The API also accepts the session cookie of the UI ([contract](../../005-web-ui/contracts/pages.md#session-in-the-api)).
+
 A row has `call_uuid`, `call_id`, `state`, `partial`, `first_at`, `caller`, `callee`, `from_uri`, `to_uri`, `src`, `dst`, `node_ids`, `messages` and `flows`, with the meaning they have in a stored call. The document describes the events in `x-aztarn-events`, because OpenAPI 3.0 has no place for them.
 
 ## Deep searches

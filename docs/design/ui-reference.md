@@ -21,13 +21,14 @@ Avoid: orange accents, monospace fonts outside raw SIP and code, heavy gradients
 | `--divider` | `rgba(0,0,0,.05)` | Row separators |
 | `--text` | `#1C1F24` | Primary text |
 | `--text-secondary` | `#4B5260` | Secondary text |
-| `--text-tertiary` | `#6B7380` | Captions, labels |
-| `--accent` | `#1769E0` | Single accent (links, primary buttons, selection) |
+| `--text-tertiary` | `#5F6673` | Captions, labels |
+| `--accent` | `#1769E0` | Single accent (primary buttons, selection, shapes) |
+| `--accent-text` | `#145FCC` | Accent as text (links) |
 | `--accent-strong` | `#0F4FAE` | Selected text, hover |
 | `--accent-tint` | `rgba(23,105,224,.13)` | Selected sidebar item, badges (`#E7EFFC`) |
 | `--ok` | `#2BA84A` | Within threshold, node connected |
 | `--sev-critical` | `#E0362C` (text `#C4241B`, tint `#FDECEA`) | Critical findings, failed responses |
-| `--sev-warning` | `#E8A317` (text `#9A6500`, tint `#FDF3DC`) | Warning findings, values above a warning threshold |
+| `--sev-warning` | `#E8A317` (text `#8C5B00`, tint `#FDF3DC`) | Warning findings, values above a warning threshold |
 | `--sev-notice` | `#1769E0` (text `#0F4FAE`, tint `#E7EFFC`) | Notice findings |
 | `--sev-info` | `#8A94A3` (text `#4B5260`, tint `#EEF1F5`) | Info findings |
 
@@ -46,8 +47,9 @@ Red, amber and green are reserved for severity, status and quality scales; they 
 | `--row-alt` | `#232830` |
 | `--text` / `--text-secondary` / `--text-tertiary` | `#E6E9EE` / `#B4BAC4` / `#8E96A3` |
 | `--accent` | `#3D8BF2` |
+| `--accent-text` | `#6AA8F7` |
 
-All text and status colors must meet WCAG 2.1 AA contrast in both themes; status is never conveyed by color alone (always a word or icon as well).
+All text and status colors must meet WCAG 2.1 AA contrast in both themes, on every background where they are used (a test computes it); status is never conveyed by color alone (always a word or icon as well).
 
 ### Typography
 
@@ -60,7 +62,7 @@ All text and status colors must meet WCAG 2.1 AA contrast in both themes; status
 
 - Window: radius 16 px, border `rgba(0,0,0,.12)`, shadow `0 30px 60px rgba(16,24,40,.18), 0 2px 6px rgba(16,24,40,.08)`.
 - Cards: radius 14 px, shadow `0 1px 2px rgba(16,24,40,.05), 0 6px 18px rgba(16,24,40,.06)`.
-- Controls: radius 8 px. Default button: gradient `#FFFFFF` to `#F3F5F8`, border `rgba(0,0,0,.14)`, inner top highlight. Primary button: gradient `#3D8BF2` to `#1769E0`, border `#1459C2`, subtle inner highlight.
+- Controls: radius 8 px. Default button: gradient `#FFFFFF` to `#F3F5F8`, border `rgba(0,0,0,.14)`, inner top highlight. Primary button: gradient `#2872DB` to `#1769E0`, border `#1459C2`, subtle inner highlight.
 - Status dots: 10 px circles with a soft inner shadow (`inset 0 -1px 2px rgba(0,0,0,.25), inset 0 1px 1px rgba(255,255,255,.6)`).
 - Live indicator: green dot with a pulsing ring; no animation under reduced motion.
 

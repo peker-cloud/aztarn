@@ -1,0 +1,53 @@
+# Contract: Pages
+
+Every page is declared once ([research R-02](../research.md)). *Whole*: not for an identity limited to nodes. *M*: a monitoring screen may ask for it. *P*: passive, does not count as use. Answers are `text/html`, `no-store`, except where stated.
+
+| Method and path | Permission | Whole | M | P | Record | What |
+|---|---|---|---|---|---|---|
+| `GET /` | – (session) | no | yes | no | – | To the first screen that the person may open |
+| `GET /sign-in` | public | – | yes | – | – | Form: token, monitoring screen, language; source code link |
+| `POST /sign-in` | public | – | yes | – | `session.begin` | Session and the page that was asked for |
+| `POST /sign-out` | – (session) | no | yes | no | `session.end` | |
+| `GET /live` | `calls.view` | no | yes | no | `live.search` | Live panel; `q` |
+| `GET /live/panel` | `calls.view` | no | yes | yes | `live.subscribe`, `live.end` | Stream, see [live-panel.md](./live-panel.md) |
+| `GET /search` | `calls.view` | no | no | no | `search` | `q`, `from`, `to`, `last`, `cursor`, `saved` |
+| `GET /calls/{uuid}` | `calls.view` | no | no | no | – | Call detail without raw SIP; `m` selects a message, `page` without script |
+| `GET /calls/{uuid}/raw` | `calls.view_raw` | no | no | no | `call.read_raw`, once per visit | JSON as in the API; `visit` |
+| `GET /calls/{uuid}/messages/{seq}` | `calls.view_raw` | no | no | no | `call.read_raw` | One message, for browsers without script |
+| `GET /compare` | `calls.view` | no | no | no | `call.read_raw`, one per call | `a`, `b`, `all` |
+| `GET /deep-searches` | `deep_search` | no | no | no | – | List and form |
+| `POST /deep-searches` | `deep_search` | no | no | no | `deep_search.create` | |
+| `GET /deep-searches/{id}` | `deep_search` | no | no | no | `deep_search.read_matches` | State and matches; `cursor` |
+| `GET /deep-searches/{id}/state` | `deep_search` | no | no | yes | – | JSON of the job, for the progress |
+| `POST /deep-searches/{id}/cancel` | `deep_search` | no | no | no | `deep_search.cancel` | |
+| `POST /saved-searches` | `calls.view` | no | no | no | – | Create |
+| `POST /saved-searches/{id}` | `calls.view` | no | no | no | – | Change, with the version that was read |
+| `POST /saved-searches/{id}/delete` | `calls.view` | no | no | no | – | |
+| `GET /nodes` | `calls.view` | no | no | no | – | Its nodes |
+| `POST /nodes/enroll` | `nodes.manage` | yes | no | no | audit | Command with the token, once |
+| `GET /nodes/hep-source` | `nodes.manage` | yes | no | no | – | Command and configuration lines |
+| `GET /nodes/{id}/revoke` | `nodes.manage` | yes | no | no | – | Confirmation with the name |
+| `POST /nodes/{id}/revoke` | `nodes.manage` | yes | no | no | audit | |
+| `GET /system` | `settings.manage` | yes | no | no | – | Collector, storage, events |
+| `GET /preferences`, `POST /preferences` | – (session) | no | yes | no | – | |
+| `GET /about` | – (session) | no | yes | no | – | Also shown as a dialog |
+| `GET /license` | public | – | yes | – | – | Text of the license, embedded |
+| `GET /assets/{hash}/{file}` | public | – | yes | – | – | One year of cache |
+
+"– (session)" is any signed-in person. The navigation is made from the rows that the person may open.
+
+## Answers
+
+- Without a session: 303 to `/sign-in?next=…`, where `next` can only be a path of this table. A request for JSON or a stream gets 401.
+- Refused: 403, not found or outside the scope: 404 (the same page), busy: 503, rate: 429 with the time to wait. Each shows the AZ code, the translated text and the request ID.
+- An action that worked answers 303 to its result, so that reloading does not repeat it. The enrollment token is the exception: its page answers directly and is not kept.
+- An unknown parameter is refused (AZ-1308), as in the API.
+- A form that is refused comes back with what was typed, except a token.
+
+## Session in the API
+
+`/api/v1` accepts the session cookie where it accepts a token (004 FR-012). A request with an `Authorization` header ignores the cookie. What changes something must come from the same site (AZ-1401). A monitoring screen gets nothing from the API but `GET /version`.
+
+## Keyboard (FR-007)
+
+Off with the preference, and never while a field has the focus: `/` search, `j` `k` or arrows next and previous row, `Enter` open, `Esc` back, `r` raw SIP, `g l` live, `g s` search, `g n` nodes, `?` help. Every function has a visible control as well.
