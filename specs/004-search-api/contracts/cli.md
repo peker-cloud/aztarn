@@ -18,6 +18,6 @@ Under the rules of [002](../../002-collector-ingest/contracts/cli.md): text thro
 - `access-record verify` reads the files itself, also while the collector runs or is stopped, because they can be large and the collector must not spend its time on them. `--json` has `files`, `records`, `verified` and `error`.
 - `aztarn restore` ends with the number, IDs and names of the API tokens of the backup that are valid here and how to revoke one and, with `--replace`, of those that stay revoked. It says where the previous access record was kept. The warning of `aztarn backup` without encryption also names the hashes of the API tokens and the access record.
 
-> **Added by 005**: `api-token renew` ([contract](../../005-web-ui/contracts/cli.md)). An expiry no longer deletes private saved searches; a revocation does.
+> **Added by 005**: `api-token renew` ([contract](../../005-web-ui/contracts/cli.md)). An expiry no longer deletes private saved searches; a revocation does. `aztarn restore` names the tokens that came back expired, because this server did not know them, and how to renew them.
 
 Actions of the audit files: `api_token.create`, `api_token.revoke`, with ID as the target and name, permissions, nodes and expiry in `api_token`, never the secret. Refused attempts are recorded as well. `enrollment_token.create` and `node.revoke` through the API use the actions of 002, with the API token as who: `user` is its name and `api_token` its ID, without `uid`.

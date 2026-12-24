@@ -45,7 +45,7 @@ Open `http://127.0.0.1:9063/`. From another computer, `ssh -L 9063:127.0.0.1:906
 sudo aztarn collector api-token renew ID
 ```
 
-Expected: the open screen goes to sign-in within 5 s; the previous token is refused; with the new one, saved searches and preferences are there. After `revoke`, `renew` is refused with AZ-1404.
+Expected: the open screen goes to sign-in within 5 s; the previous token is refused; with the new one, saved searches and preferences are there. After `revoke`, `renew` is refused with AZ-1404. A backup restored on a new server lists the tokens as expired, and each one works after its `renew`.
 
 ## 5. Monitoring screen
 

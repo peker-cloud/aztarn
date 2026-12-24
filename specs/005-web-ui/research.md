@@ -24,10 +24,10 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 ## R-04. Sessions (FR-009, FR-023, FR-028)
 
 - **Decision**: Signing in checks a token exactly as the API does and creates a session: public ID and 32 random bytes, sent in a cookie; the SHA-256 of the secret is kept in `sessions.json`. Every request looks up the session **and** the token behind it, so expiry, revocation and renewal need no second mechanism.
-- **Cookie**: `HttpOnly`, `SameSite=Strict`, no `Domain`. With encryption it is `Secure` and named `__Host-aztarn`. Without encryption the listener accepts only this host (R-01), and the cookie is `aztarn-local` without `Secure`, because Safari does not send `Secure` cookies to a local address without encryption. This is the only exception to 008 FR-004.
+- **Cookie**: `HttpOnly`, `SameSite=Strict`, no `Domain`. With encryption it is `Secure` and named `__Host-aztarn`. A request that arrives through a declared proxy (`api.trusted_proxies`) is treated in the same way, because the browser speaks with the proxy. Without either, the listener accepts only this host (R-01), and the cookie is `aztarn-local` without `Secure`, because Safari does not send `Secure` cookies to a local address without encryption. This is the only exception to 008 FR-004.
 - **Opening a link from a ticket or a chat**: with `Strict` the browser does not send the cookie on the first request, so a signed-in person would see the sign-in screen. A request without a session that says it comes from another site gets a page without data that loads the same address again; that second request is of the same site and carries the cookie. Only then the sign-in screen is shown. It never repeats more than once.
-- **Use**: a request counts as use unless the table says that it is passive (streams, progress of a job). The last use is in memory and written every 5 minutes.
-- **Monitoring screen**: a kind of session. The table marks what it may ask for: the panel, its stream, preferences of display and sign-out. Everything else is refused with AZ-1402, on the server.
+- **Use**: a request counts as use unless the table says that it is passive (streams, progress of a job). In the API, live streams are passive, and so is a request that a script makes by itself, which it marks with the header `Aztarn-Passive: 1` (the detail of a call in progress, R-09). The mark can only shorten the session of who sends it. The last use is in memory and written every 5 minutes.
+- **Monitoring screen**: a kind of session. The table marks what it may ask for: the panel, its stream, preferences of display, About and sign-out. Everything else is refused with AZ-1402, on the server.
 - **Limits**: 1,000 sessions, 20 per identity. A new one over the limit of its identity ends the one of that identity that was used least recently.
 - **Failed sign-ins** (FR-025) use the limit of failures of 004, per address. A session is looked at before that limit, so the failures of others behind the same address do not sign anybody out.
 - **Backups** leave the file out: after a restore everybody signs in again.
@@ -35,7 +35,7 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 
 ## R-05. Requests from other sites, and what a page may load (FR-004, FR-024)
 
-- **Decision**: `http.CrossOriginProtection` of the standard library looks at every request that changes something and that is identified by a session, in the UI and in the API. A request with a token in its header does not need it.
+- **Decision**: `http.CrossOriginProtection` of the standard library looks at every request that changes something and that is identified by a session, in the UI and in the API, and at `POST /sign-in`, which has no session yet: another site could otherwise sign a person in with a token of its own, and see later what they searched for. A request with a token in its header does not need it.
 - **Policy of pages**: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`. Also `nosniff`, `Referrer-Policy: same-origin` and `Cache-Control: no-store`. `no-referrer` is not used, because it turns the origin of a form into `null` and the check above would refuse older browsers.
 - **No style attributes**: the length of a bar is an attribute of an SVG shape, which the policy does not concern.
 - **Texts for scripts** are a script file per language with its fingerprint, not inline data.
@@ -47,7 +47,8 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - A session keeps the generation of the token it began with; another one ends it. Streams end through the existing `OnEnd` call, with the new reason `renewed`.
 - **When it is refused**: a revoked token, and one that is no longer listed (AZ-1404). The name can belong to another valid token meanwhile (AZ-1404 too, naming it). An expired one that becomes valid counts for the limit of 004 (AZ-1351).
 - **What an expiry does now**: streams end and running deep searches are cancelled as before, but private saved searches and preferences stay while the token is listed (90 days). They are deleted when it is revoked or leaves the list.
-- **Restore over an installation**: of a token that exists on both sides, the record with the higher generation stays, so an earlier secret does not come back. On a new server the backup is all there is; `aztarn restore` already names the tokens that came back.
+- **Restore over an installation**: of a token that exists on both sides, the record with the higher generation stays, so an earlier secret does not come back.
+- **A token that this server does not know** (every one on a new server) comes back expired at the moment of the restore: nobody can tell whether it was renewed or revoked after the backup. It stays listed for 90 days with its saved searches and preferences, and `renew` makes it work. `aztarn restore` names these tokens and the command. This changes 004 R-18, where they came back valid.
 - **Audit**: `api_token.renew`, written before the change.
 
 ## R-07. Live panel: one board per filter (FR-003, FR-010, FR-030, SC-002, SC-009)
@@ -59,6 +60,8 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **RTP by direction**: the live row gets the totals of each direction. Today events carry only the sum, and a call whose media stopped sends no more events, so a new subscriber would not know them. The row points to totals that the shard replaces when they change. The rule is that of a stored call: of the node that saw most, never the sum of nodes. `closer` and the live row use one function.
 - **Bars**: the two totals are drawn against the larger one of the call. While the caller side of a flow is not known, the bars say *direction not known yet*.
 - **Limits**: a panel is a stream of 004 (`api.max_streams`, 4 per identity). A hidden tab closes its stream after 10 s and opens it again when it is seen. Over the limit, the panel shows its state of that moment and says why it does not move.
+- **Under pressure** (the same signals that pause a deep search: the write queue above its threshold, or drops) boards prepare an update every 5 s instead of every 250 ms, and the counts are not read again. The page says so. The normal pace returns after 10 s without pressure. The 2 s of SC-002 do not apply meanwhile.
+- **Calls of each node** are counted by the board of the scope without a filter, from the live rows: a call counts for each node that observed it.
 
 ## R-08. Calls today and per minute (FR-010, FR-026)
 
@@ -66,6 +69,7 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - *Today* begins at midnight in the time zone of the person. The sums are shared by scope and zone: the hours that are over are kept in memory, and only the last two hours are read again, once per minute. A correction for an older minute shows after at most 15 minutes.
 - The filter of the panel does not apply to these numbers, and the screen says so: the counts have no numbers or parties.
 - The same hour of last week is missing when that day is not stored; it is then absent from the chart, not zero (FR-029).
+- While the storage does not answer, the numbers that come from it are absent with the reason, and the list, the calls in progress and the nodes go on.
 
 ## R-09. Call detail and the ladder (FR-011, FR-020, SC-003)
 
@@ -73,7 +77,7 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **Ladder**: rows of a fixed height; only those on screen, and some around, exist as elements. 5,000 rows make a page of 140,000 px, which every browser accepts. Lanes and arrows are SVG. It is a list with position and size for assistive technology, and one row at a time has the focus.
 - **Lanes**: one per address that sent or received, grouped under the node that observed it; "a lane per node" of the spec is the group. An address that several nodes saw appears once, under the first.
 - **Raw SIP**: the first selection asks the UI for the raw text of the whole call, with an identifier of the visit. The server remembers the visits that it recorded (10,000, one hour), so later messages of a call in progress do not leave another record. A visit belongs to one session and one call.
-- **Call in progress**: the script follows it with the live events of 004 and asks again for the detail without raw text, at most every 2 s, when messages are added.
+- **Call in progress**: the script follows it with the live events of 004 and asks again for the detail without raw text, at most every 2 s, when messages are added. These requests are passive (R-04).
 - **Without JavaScript**, the raw text of one message is a page of its own, which is a reading each time.
 
 ## R-10. Search screen (FR-012, FR-018, FR-026)
@@ -131,6 +135,6 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 
 ## R-18. About, source code and what is not shown (FR-013, FR-015, FR-017, FR-017a, FR-021)
 
-- **Decision**: Version, commit and date come from what Go records in the binary (`vcs.revision`, `vcs.time`). The date is that of the commit and not of the build, so that two builds of the same source stay equal; the dialog says "source of" next to it. A build without that information says that it is not known.
+- **Decision**: Version, commit and date come from what Go records in the binary (`vcs.revision`, `vcs.time`). The date is that of the commit and not of the build, so that two builds of the same source stay equal; the dialog says "source of" next to it. A build without that information says that it is not known. The spec and the design reference say the same.
 - The address of the source code is the one that `GET /version` returns, and `aztarn version` prints it. The text of the license is embedded and served by the collector, so it opens without Internet access.
 - **Screens of later features** have no row in the page table, and therefore no address and no place in the navigation. A test compares the navigation with the table. Fields that are not measured are left out of the assisted filters; typed by hand, the search says that they are not measured (004 FR-016).

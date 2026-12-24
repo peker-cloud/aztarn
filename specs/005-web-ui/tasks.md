@@ -52,7 +52,7 @@ description: "Task list for the web UI (005)"
 
 - [ ] T009 [P] Builder tests in `internal/ui/html/html_test.go`: text and attributes escaped; invalid UTF-8 and control characters visible; no function takes markup, script, style or an event attribute (checked over the exported names); an address only from the page table; and `FuzzHTML`, which parses the result with `golang.org/x/net/html` and compares structure and text (FR-004, R-03; SC-006)
 - [ ] T010 [P] Format tests in `internal/ui/format/format_test.go` over one table of examples, `internal/ui/format/testdata/examples.json`: numbers with grouping, durations, bytes, percentages, dates and times in both languages, the zone always written, the repeated hour of a clock change told apart by its offset, a value that is absent never as zero (FR-005, FR-029, R-13)
-- [ ] T011 [P] Page table tests in `internal/ui/routes_test.go`: a row without permission, declared twice or without title stops the start; every row of [contracts/pages.md](./contracts/pages.md) exists and no other; navigation only from the table and only what the person may open; an unknown parameter is refused; `next` accepts only paths of the table (FR-018, FR-021, FR-022)
+- [ ] T011 [P] Page table tests in `internal/ui/routes_test.go`: a row without permission, declared twice or without title stops the start; no page outside [contracts/pages.md](./contracts/pages.md), and each one equal to its row there (that all of them exist is checked in the polish phase); navigation only from the table and only what the person may open; an unknown parameter is refused; `next` accepts only paths of the table (FR-018, FR-021, FR-022)
 - [ ] T012 [P] Asset tests in `internal/ui/assets/assets_test.go`: the directory of the fingerprint changes with any file, one year of cache, compression once, 404 for another fingerprint, no address of another server in any file, and the weight of each page under 300 KB compressed (FR-001, FR-002, FR-019, R-15)
 - [ ] T013 [P] Contrast test in `internal/ui/assets/contrast_test.go`: reads the tokens of `app.css`, computes every declared pair of text and background in both themes, and compares the tokens with `docs/design/ui-reference.md` (FR-006, FR-008, R-14; SC-005)
 - [ ] T014 [P] Text tests in `internal/ui/text_test.go`: walks the source and refuses a constant text given as data; every `ui.*` key is used and every used key exists; only `ui.js.*` keys go to the script file of a language (FR-005; SC-004)
@@ -79,23 +79,23 @@ description: "Task list for the web UI (005)"
 
 ### Tests (write first)
 
-- [ ] T022 [P] [US1] Session tests in `internal/session/session_test.go`: the end by each reason, 20 per identity with the least recently used one ended, 1,000 in total, last use only by requests that are not passive, a monitoring session without the two limits, the file without a secret, a start with a damaged file (FR-023; SC-012)
-- [ ] T023 [P] [US1] Renewal tests in `internal/access/tokens_test.go`: another secret with the same identity, the generation, an expired token that is still listed, a revoked one, a name taken meanwhile, the limit of valid tokens, no change without its audit record; private saved searches stay after an expiry and go with a revocation or when the token is no longer listed; `MergeRestored` keeps the higher generation (FR-032; SC-012)
+- [ ] T022 [P] [US1] Session tests in `internal/session/session_test.go`: the end by each reason, 20 per identity with the least recently used one ended, 1,000 in total, last use only by requests that are not passive, also with `Aztarn-Passive` and live streams of the API, a monitoring session without the two limits, the file without a secret, a start with a damaged file (FR-023; SC-012)
+- [ ] T023 [P] [US1] Renewal tests in `internal/access/tokens_test.go`: another secret with the same identity, the generation, an expired token that is still listed, a revoked one, a name taken meanwhile, the limit of valid tokens, no change without its audit record; a restored token that the server does not know is expired, keeps its saved searches and works after `renew`; private saved searches stay after an expiry and go with a revocation or when the token is no longer listed; `MergeRestored` keeps the higher generation (FR-032; SC-012)
 - [ ] T024 [P] [US1] Command tests in `internal/cli/collector_api_token_test.go`: `renew` with each exit code of [contracts/cli.md](./contracts/cli.md), the secret shown once, the notice of 14 days in `list` (FR-032)
-- [ ] T025 [P] [US1] Sign-in tests in `internal/ui/signin_test.go`: the same answer for an unknown, wrong, expired and revoked token; the cookie with and without encryption; a request that comes from another site gets the page that loads again, once; the limit of failures does not end open sessions; the token in no log, record or address (FR-009, FR-025, R-04)
-- [ ] T026 [P] [US1] API session tests in `internal/api/session_test.go`: the cookie where a token is accepted, a header that wins over it, a change from another site refused with AZ-1401, a monitoring screen refused with AZ-1402 (FR-024, FR-022)
+- [ ] T025 [P] [US1] Sign-in tests in `internal/ui/signin_test.go`: the same answer for an unknown, wrong, expired and revoked token; the cookie with encryption, behind a declared proxy and without either; a sign-in sent from another site is refused; `next` keeps the parameters; a request that comes from another site gets the page that loads again, once; the limit of failures does not end open sessions; the token in no log, record or address (FR-009, FR-025, R-04)
+- [ ] T026 [P] [US1] API session tests in `internal/api/session_test.go`: the cookie where a token is accepted, a header that wins over it, a passive request that does not prolong the session, a change from another site refused with AZ-1401, a monitoring screen refused with AZ-1402 (FR-024, FR-022)
 - [ ] T027 [US1] Access matrix in `internal/ui/access_test.go`, made from the page table: every page and action without identity, without its permission, limited to a node outside, from another site, and as a monitoring screen, compared with the declaration and with the records it leaves (FR-022, FR-024; SC-008) (depends on T011)
 
 ### Implementation
 
 - [ ] T028 [US1] Implement sessions in `internal/session/session.go` with `data-model.md` `Session.id`, `Session.secret_sha256`, `Session.kind`, `Session.identity`, `Session.generation`, `Session.began_at`, `Session.last_used_at`, `Session.from` and `Session.zone` (FR-023, R-04) (depends on T022)
-- [ ] T029 [US1] Implement `Renew` in `internal/access/tokens.go` with `data-model.md` `API token.secret_sha256`, `API token.expires_at`, `API token.generation`, `API token.renewed_at` and `API token.renewed_by`; `MergeRestored`; and delete what belongs only to a token when it is revoked or no longer listed, also in `internal/search/saved/saved.go` (FR-032, R-06) (depends on T023)
+- [ ] T029 [US1] Implement `Renew` in `internal/access/tokens.go` with `data-model.md` `API token.secret_sha256`, `API token.expires_at`, `API token.generation`, `API token.renewed_at` and `API token.renewed_by`; `MergeRestored`, also for tokens that the server does not know; and delete what belongs only to a token when it is revoked or no longer listed, also in `internal/search/saved/saved.go` (FR-032, R-06) (depends on T023)
 - [ ] T030 [US1] Add `api_token_renew` to the admin socket in `internal/collector/admin/` with the audit action `api_token.renew`, and the command in `internal/cli/collector_api_token.go` (FR-032) (depends on T024, T029)
 - [ ] T031 [US1] Accept the session as an identity in `internal/api/server.go`, with `http.CrossOriginProtection` for what changes something, and end the streams of a session in `internal/api/live.go`; add `session.begin` and `session.end` to `internal/accesslog/` (FR-022 to FR-024) (depends on T026, T028)
 - [ ] T032 [US1] Implement the handler of the UI in `internal/ui/server.go`: the same limits and request ID as the API, headers of R-05, answers of [contracts/pages.md](./contracts/pages.md#answers) with the page of an error, and metrics; join it to the listener in `internal/collector/api.go` (FR-001, FR-004, FR-024) (depends on T020, T031)
 - [ ] T033 [US1] Write the frame in `internal/ui/frame.go`: sidebar from the page table, toolbar, notice of a token that expires in 14 days or less, source code link; and the pages of sign-in, sign-out, errors and `GET /license` in `internal/ui/{signin,errors,about}.go` (FR-009, FR-017a, FR-021, FR-033) (depends on T032)
-- [ ] T034 [US1] Leave sessions out of the backup in `internal/storage/backup/`, name the tokens that kept a newer secret in the restore, and add `ui` to `aztarn collector status` in `internal/collector/statusview/` (FR-032, FR-031)
-- [ ] T035 [US1] Browser tests in `internal/ui/e2e/signin_test.go`, both languages and themes: scenarios 1 to 7 of the story, a link opened from another site, a revocation and a renewal with a page open, and `Accessible` on each page (FR-009, FR-023; SC-005, SC-008, SC-012) (depends on T007, T008, T033)
+- [ ] T034 [US1] Test in `internal/storage/backup/restore_test.go` that a backup has no sessions, and which tokens a restore names, on a new server and over an installation; then leave sessions out in `internal/storage/backup/`, name in the restore the tokens that came back expired and those that kept a newer secret, and add `ui` to `aztarn collector status` in `internal/collector/statusview/` (FR-023, FR-031, FR-032) (depends on T028, T029)
+- [ ] T035 [US1] Browser tests in `internal/ui/e2e/signin_test.go`, both languages and themes: scenarios 1, 2 and 7 of the story and the notice of scenario 5 (the rest needs later screens: 4 in T050, 3 and 6 in T065, the end of 5 in T071 and T081), a link opened from another site, a revocation and a renewal with a page open, and `Accessible` on each page (FR-009, FR-023; SC-005, SC-008, SC-012) (depends on T007, T008, T033)
 - [ ] T036 [P] [US1] Write the part of a person's token in `docs/{en,es}/administration/sso-and-tokens.md` (create, sign in, renew, revoke) and `docs/{en,es}/security/hardening.md` (sessions, monitoring screen, addresses in proxy logs); add the keys to the generated reference
 
 **Checkpoint**: a person signs in to an empty frame with their navigation; nothing answers without its permission.
@@ -111,7 +111,7 @@ description: "Task list for the web UI (005)"
 ### Tests (write first)
 
 - [ ] T037 [P] [US2] Parts tests in `internal/query/parts_test.go`: the text of a query divided into tokens with positions that join to the same text, also with mistakes; digits only as `number:`, a text with `@` as `callid:`, any other text unchanged with the fields that could be meant (FR-012, R-10)
-- [ ] T038 [P] [US2] Search page tests in `internal/ui/search_test.go`: every example of `docs/en/user-guide/search.md` gives the calls of the API; a relative range is redirected to an absolute one before any record; a mistake is marked and the text kept; partial with its covered range and "continue"; a range over the maximum with the counts; a field that is not measured; the total only when known; one record for each search and none for its next pages (FR-012, FR-018, FR-026, FR-029; SC-010)
+- [ ] T038 [P] [US2] Search page tests in `internal/ui/search_test.go`: every example of `docs/en/user-guide/search.md` gives the calls of the API; a relative range is redirected to an absolute one before any record; a mistake is marked and the text kept; partial with its covered range and "continue"; storage that does not answer, with the reason and the text kept; a range over the maximum with the counts; a field that is not measured; the total only when known; one record for each search and none for its next pages (FR-012, FR-018, FR-026, FR-029; SC-010)
 
 ### Implementation
 
@@ -138,11 +138,11 @@ description: "Task list for the web UI (005)"
 
 ### Implementation
 
-- [ ] T046 [US3] Implement visits and `GET /calls/{uuid}/raw` in `internal/ui/raw.go`, with `data-model.md` Visit (session, call UUID, identifier, time), and the page of one message for browsers without script (FR-011, R-09) (depends on T045)
+- [ ] T046 [US3] Implement visits and `GET /calls/{uuid}/raw` in `internal/ui/raw.go`, with `data-model.md` `Visit.session`, `Visit.call_uuid`, `Visit.id` and `Visit.recorded_at`, and the page of one message for browsers without script (FR-011, R-09) (depends on T045)
 - [ ] T047 [US3] Write the page in `internal/ui/call.go`: summary, media path table, list of messages in pages of 200, notices, copyable link (FR-011, FR-029) (depends on T044)
 - [ ] T048 [US3] Write the ladder in `internal/ui/assets/js/ladder.js`: rows of fixed height with only the visible ones as elements, lanes under their node, arrows in SVG, markers, duplicates that unfold, one focus, position and size for assistive technology (FR-011, FR-020, R-09) (depends on T047)
 - [ ] T049 [US3] Write `internal/ui/assets/js/call.js`: raw SIP pane with "show more", exact bytes and copy, the raw text asked for at the first selection, and a call in progress followed by the live events, with the detail asked again at most every 2 s and the selection kept (FR-003, FR-011) (depends on T046, T048)
-- [ ] T050 [US3] Browser tests in `internal/ui/e2e/call_test.go`, both languages and themes: the seven scenarios, 5,000 messages with the time to the first ones and no pause above 100 ms while scrolling, a call that ends while open, many nodes, very long headers, without JavaScript, keyboard only, `Accessible` (FR-011, FR-020; SC-003, SC-005) (depends on T049)
+- [ ] T050 [US3] Browser tests in `internal/ui/e2e/call_test.go`, both languages and themes: the seven scenarios, scenario 4 of User Story 1, a call in progress that does not prolong the session, 5,000 messages with the time to the first ones and no pause above 100 ms while scrolling, a call that ends while open, many nodes, very long headers, without JavaScript, keyboard only, `Accessible` (FR-011, FR-020; SC-003, SC-005) (depends on T049)
 - [ ] T051 [US3] Script corpus in `testdata/security/xss/` and tests in `internal/ui/security/xss_test.go`: each text through every captured field (URIs, display names, headers, SDP, User-Agent, node names, CNAME) and through every parameter, on every page that exists; nothing runs and no violation is reported; new pages join from the page table (FR-004; SC-006) (depends on T007, T042, T049)
 - [ ] T052 [P] [US3] Write `docs/{en,es}/user-guide/call-detail.md`: how to read the ladder, the corrections and the media table; the parts of 006, 007 and 010 stay named as not available
 
@@ -169,18 +169,18 @@ description: "Task list for the web UI (005)"
 ### Tests (write first)
 
 - [ ] T056 [P] [US4] Totals tests in `internal/collector/assembly/media_test.go` and `internal/collector/live/index_test.go`: the live totals of each direction equal those of the call once stored, over the golden calls; several nodes are not added; unknown direction is absent; a call whose media stopped keeps its totals; no data race (FR-010, R-07; SC-010)
-- [ ] T057 [P] [US4] Board tests in `internal/ui/panel/board_test.go`: one board for equal filters and scopes, and two for different scopes; only rows that changed; order; an update that was missed gives the whole view; at most 4 updates per second; the end without panels; 32 boards; rows outside the scope never appear (FR-003, FR-010, FR-030)
-- [ ] T058 [P] [US4] Count tests in `internal/ui/panel/counts_test.go`: today from midnight in the zone, also on a day of 23 hours; calls in progress by the minute in which they began; hours that are over read once; last week absent when not stored; an old correction appears; one read for equal scope and zone (FR-010, FR-029, FR-030, R-08)
+- [ ] T057 [P] [US4] Board tests in `internal/ui/panel/board_test.go`: one board for equal filters and scopes, and two for different scopes; only rows that changed; order; an update that was missed gives the whole view; at most 4 updates per second; the end without panels; 32 boards; rows outside the scope never appear; active calls of each node; an update every 5 s with its `pace` under pressure, and the normal pace 10 s after it (FR-003, FR-010, FR-030)
+- [ ] T058 [P] [US4] Count tests in `internal/ui/panel/counts_test.go`: today from midnight in the zone, also on a day of 23 hours; calls in progress by the minute in which they began; hours that are over read once; last week absent when not stored; an old correction appears; storage that does not answer gives absent numbers with the reason, and the panel goes on; one read for equal scope and zone (FR-010, FR-029, FR-030, R-08)
 
 ### Implementation
 
 - [ ] T059 [US4] Move `totals` of `internal/collector/closer/summary.go` to a function shared with `internal/collector/assembly/shard.go`, and add `data-model.md` `Live row.media` to `internal/collector/live/index.go` (FR-010, R-07) (depends on T056)
 - [ ] T060 [US4] Add `rtp_from_caller` and `rtp_from_callee` to `LiveCall` in `internal/api/live.go`; regenerate `internal/api/openapi.json`, its baseline and `docs/{en,es}/reference/api.md` (FR-010) (depends on T059)
-- [ ] T061 [US4] Implement boards in `internal/ui/panel/board.go` with `data-model.md` `Board.key`, `Board.rows`, `Board.views`, `Board.panels` and `Board.seq` (FR-010, FR-030) (depends on T057, T059)
+- [ ] T061 [US4] Implement boards in `internal/ui/panel/board.go` with `data-model.md` `Board.key`, `Board.rows`, `Board.views`, `Board.panels` and `Board.seq`, the active calls of each node, and the slower pace from `Runtime.pressure` in `internal/collector/api.go` (FR-010, FR-030) (depends on T057, T059)
 - [ ] T062 [P] [US4] Implement the counts in `internal/ui/panel/counts.go` (FR-010, R-08) (depends on T058)
 - [ ] T063 [US4] Write the stream of [contracts/live-panel.md](./contracts/live-panel.md) and the page in `internal/ui/live.go`: counters, chart as SVG with its table, list, filter, nodes in the sidebar, what is counted and since when; the state of the moment when no more streams are allowed (FR-003, FR-010, FR-018) (depends on T061, T062)
 - [ ] T064 [US4] Write `internal/ui/assets/js/live.js`: rows that do not move while in use, new calls announced, bars, chart steps that open the search, values marked as not current, announcements at most every 10 s, no animation when motion is reduced (FR-003, FR-006, FR-010, FR-029) (depends on T063)
-- [ ] T065 [US4] Browser tests in `internal/ui/e2e/live_test.go`, both languages and themes: the six scenarios, a hidden tab, five tabs of one person, a monitoring screen past the idle time, another version of the collector, keyboard only, `Accessible` (FR-003, FR-010, FR-023; SC-002, SC-005) (depends on T064)
+- [ ] T065 [US4] Browser tests in `internal/ui/e2e/live_test.go`, both languages and themes: the six scenarios, scenarios 3 and 6 of User Story 1, a hidden tab, five tabs of one person, a monitoring screen past the idle time, another version of the collector, keyboard only, `Accessible` (FR-003, FR-010, FR-023; SC-002, SC-005) (depends on T064)
 - [ ] T066 [US4] Benchmark `ui-panels` in `tools/bench/ui_linux.go` with its budgets in `bench/budgets.yaml`: 20 panels with 5 filters at 5,000 simultaneous calls against the same load without them; processor, memory, drops, delay to the panel (FR-030; SC-002, SC-009) (depends on T063)
 - [ ] T067 [P] [US4] Write the live panel and the monitoring screen in `docs/{en,es}/user-guide/screens.md`, and `docs/{en,es}/operations/capacity.md` with the result of T066
 
@@ -197,7 +197,7 @@ description: "Task list for the web UI (005)"
 - [ ] T068 [P] [US5] Page tests in `internal/ui/{saved,deep}_test.go`: private and shared, a change with an old version, one that cannot be interpreted; `header:` offers a deep search and starts nothing; each state and reason of a job; matches with their message; progress is passive; the owner and the manager (FR-012, FR-022, FR-023)
 - [ ] T069 [US5] Write saved searches in `internal/ui/saved.go`, in the sidebar and in the search page (FR-012) (depends on T068)
 - [ ] T070 [US5] Write deep searches in `internal/ui/deep.go` and `internal/ui/assets/js/deep.js`: form, list, progress, matches that open the call at their message, calls not looked into (FR-012, FR-029) (depends on T068)
-- [ ] T071 [US5] Browser tests in `internal/ui/e2e/searches_test.go`, both languages and themes: the four scenarios, `Accessible` (FR-012; SC-005) (depends on T069, T070)
+- [ ] T071 [US5] Browser tests in `internal/ui/e2e/searches_test.go`, both languages and themes: the four scenarios, saved searches found again after a renewal, `Accessible` (FR-012, FR-032; SC-005, SC-012) (depends on T069, T070)
 - [ ] T072 [P] [US5] Write the screens in `docs/{en,es}/user-guide/deep-search.md` and `docs/{en,es}/user-guide/search.md`
 
 ---
@@ -225,7 +225,8 @@ description: "Task list for the web UI (005)"
 - [ ] T078 [P] [US7] Preference tests in `internal/session/preferences_test.go`: values, defaults, a value of a later version kept, 1,000 at most, deleted with the token, inside the backup, the same after a renewal (FR-028, FR-032; SC-012)
 - [ ] T079 [US7] Implement preferences in `internal/session/preferences.go` with `data-model.md` `Preferences.identity`, `Preferences.language`, `Preferences.zone`, `Preferences.theme`, `Preferences.page_size` and `Preferences.shortcuts`, and include them in `internal/storage/backup/` (FR-028) (depends on T078)
 - [ ] T080 [US7] Write the page in `internal/ui/preferences.go`, the choice before signing in, and the help of the shortcuts in `internal/ui/assets/js/keys.js` (FR-007, FR-008, FR-028) (depends on T079)
-- [ ] T081 [US7] Browser tests in `internal/ui/e2e/preferences_test.go`: the three scenarios; every page of the table in both languages without a text of the other; the examples of T010 in the browser; every shortcut and its visible control (FR-005, FR-007, FR-028; SC-004) (depends on T080)
+- [ ] T081 [US7] Browser tests in `internal/ui/e2e/preferences_test.go`: the three scenarios; preferences found again after a renewal; every page of the table in both languages without a text of the other; the examples of T010 in the browser; every shortcut and its visible control (FR-005, FR-007, FR-028; SC-004) (depends on T080)
+- [ ] T082 [P] [US7] Write preferences, languages, themes and the table of keyboard shortcuts in `docs/{en,es}/user-guide/screens.md` (FR-007, FR-028)
 
 ---
 
@@ -235,11 +236,11 @@ description: "Task list for the web UI (005)"
 
 **Independent Test**: Golden pairs with known differences.
 
-- [ ] T082 [P] [US8] Tests in `internal/calldiff/calldiff_test.go`: golden pairs, a retransmission on one side, headers in another order, SDP by line, values of each call left out unless asked for, 500 messages, equal calls without a difference (FR-027, R-11)
-- [ ] T083 [US8] Implement the alignment in `internal/calldiff/calldiff.go` with `data-model.md` Comparison (rows, states `equal`, `different`, `only_first`, `only_second`, summary) (FR-027) (depends on T082)
-- [ ] T084 [US8] Write the page in `internal/ui/compare.go`, reached from the selection of the search; without raw SIP it compares what the person may see, and says so (FR-012, FR-027) (depends on T083)
-- [ ] T085 [US8] Browser tests in `internal/ui/e2e/compare_test.go`, both languages and themes: the two scenarios, two readings recorded, `Accessible` (FR-027; SC-005) (depends on T084)
-- [ ] T086 [P] [US8] Add the comparison to `docs/{en,es}/user-guide/call-detail.md`
+- [ ] T083 [P] [US8] Tests in `internal/calldiff/calldiff_test.go`: golden pairs, a retransmission on one side, headers in another order, SDP by line, values of each call left out unless asked for, 500 messages, equal calls without a difference (FR-027, R-11)
+- [ ] T084 [US8] Implement the alignment in `internal/calldiff/calldiff.go` with `data-model.md` `Comparison.first`, `Comparison.second`, `Comparison.rows`, `Comparison.rows.state`, `Comparison.rows.differences` and `Comparison.summary` (FR-027) (depends on T083)
+- [ ] T085 [US8] Write the page in `internal/ui/compare.go`, reached from the selection of the search; without raw SIP it compares what the person may see, and says so (FR-012, FR-027) (depends on T084)
+- [ ] T086 [US8] Browser tests in `internal/ui/e2e/compare_test.go`, both languages and themes: the two scenarios, two readings recorded, `Accessible` (FR-027; SC-005) (depends on T085)
+- [ ] T087 [P] [US8] Add the comparison to `docs/{en,es}/user-guide/call-detail.md`
 
 ---
 
@@ -249,23 +250,23 @@ description: "Task list for the web UI (005)"
 
 **Independent Test**: Each field, with the version of the build.
 
-- [ ] T087 [P] [US9] Tests in `internal/ui/about_test.go`: every field of FR-017 word for word in both languages, commit and date from the build and "not known" without them, the configured source address equal here, in `GET /version` and in `aztarn version` (FR-017, FR-017a, R-18)
-- [ ] T088 [US9] Write the dialog and its page in `internal/ui/about.go`, and print the source address in `aztarn version` in `internal/cli/` (FR-017, FR-017a) (depends on T087)
-- [ ] T089 [US9] Browser test in `internal/ui/e2e/about_test.go`: dialog and page, focus returned on closing, the source code link before signing in, `Accessible` (FR-017, FR-017a; SC-005) (depends on T088)
+- [ ] T088 [P] [US9] Tests in `internal/ui/about_test.go`: every field of FR-017 word for word in both languages, commit and date from the build and "not known" without them, the configured source address equal here, in `GET /version` and in `aztarn version` (FR-017, FR-017a, R-18)
+- [ ] T089 [US9] Write the dialog and its page in `internal/ui/about.go`, and print the source address in `aztarn version` in `internal/cli/` (FR-017, FR-017a) (depends on T088)
+- [ ] T090 [US9] Browser test in `internal/ui/e2e/about_test.go`: dialog and page, focus returned on closing, the source code link before signing in, `Accessible` (FR-017, FR-017a; SC-005) (depends on T089)
 
 ---
 
 ## Phase 13: Polish & Cross-Cutting Concerns
 
-- [ ] T090 [P] Benchmark `ui-open` in `tools/bench/ui_open.go`: weight of each page, time to the first live data, a call of 5,000 messages; and `collector-idle` with the UI, against the budgets (FR-019, FR-020; SC-001, SC-003, SC-011)
-- [ ] T091 [P] Snapshots of the key screens in `internal/ui/e2e/snapshot_test.go` with their tolerance and the references in `internal/ui/e2e/testdata/` (Testing Requirements)
-- [ ] T092 [P] Finish `docs/{en,es}`: `installation/collector-configuration.md`, `security/{threat-model,audit-log}.md`, `operations/{monitoring,troubleshooting,backup-and-restore}.md`, `testing/{prerequisites,benchmarks}.md`; images of T053 in the user guide
-- [ ] T093 Load test in `internal/collector/integration_ui_load_test.go`: panels, searches and a deep search while calls arrive; no drop, and an answer to every page (FR-030; SC-009)
-- [ ] T094 Run `FuzzHTML` and the fuzz targets of `internal/query` for the configured time; add what they find to `testdata/` (SC-006)
-- [ ] T095 Measure the binary, the resident memory of the agent and of the idle collector before and after, and record them in research.md R-17; the agent must not grow by more than 0.5 MiB (SC-011)
-- [ ] T096 Run [quickstart.md](./quickstart.md) from start to end in Chromium and by hand in Firefox; correct what differs
-- [ ] T097 Compare the code with spec, contracts and data model, and correct the documents or the code; update the amended contracts of 002, 003 and 004
-- [ ] T098 Gates: `make check`, `make test`, `make bench`, with the state of each success criterion recorded here. Open until somebody has them: Safari, the reference laptop (SC-001, SC-003), a person who has never used Aztarn (SC-007)
+- [ ] T091 [P] Benchmark `ui-open` in `tools/bench/ui_open.go`: weight of each page, time to the first live data, a call of 5,000 messages; and `collector-idle` with the UI, against the budgets (FR-019, FR-020; SC-001, SC-003, SC-011)
+- [ ] T092 [P] Snapshots of the key screens in `internal/ui/e2e/snapshot_test.go` with their tolerance and the references in `internal/ui/e2e/testdata/` (Testing Requirements)
+- [ ] T093 [P] Finish `docs/{en,es}`: `installation/collector-configuration.md`, `security/{threat-model,audit-log}.md`, `operations/{monitoring,troubleshooting,backup-and-restore}.md`, `testing/{prerequisites,benchmarks}.md`; images of T053 in the user guide
+- [ ] T094 Load test in `internal/collector/integration_ui_load_test.go`: panels, searches and a deep search while calls arrive; no drop, and an answer to every page (FR-030; SC-009)
+- [ ] T095 Run `FuzzHTML` and the fuzz targets of `internal/query` for the configured time; add what they find to `testdata/` (SC-006)
+- [ ] T096 Measure the binary, the resident memory of the agent and of the idle collector before and after, and record them in research.md R-17; the agent must not grow beyond the variation between runs without the change, measured with at least five of each (SC-011)
+- [ ] T097 Run [quickstart.md](./quickstart.md) from start to end in Chromium and by hand in Firefox; correct what differs
+- [ ] T098 Test in `internal/ui/routes_test.go` that every row of contracts/pages.md exists; compare the code with spec, contracts and data model, and correct the documents or the code; update the amended contracts of 002, 003 and 004
+- [ ] T099 Gates: `make check`, `make test`, `make bench`, with the state of each success criterion recorded here. Open until somebody has them: Safari, the reference laptop (SC-001, SC-003), a person who has never used Aztarn (SC-007)
 
 ---
 

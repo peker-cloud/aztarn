@@ -9,6 +9,6 @@
 - `revoke` also names the sessions that ended, and deletes private saved searches and preferences. An expiry no longer deletes them (changes [004 cli.md](../../004-search-api/contracts/cli.md)).
 - `create --permission` does not change. The help of `create` says which permissions a person needs to use the screens.
 - `aztarn collector status` adds `ui`: enabled, sessions by kind, open panels and boards.
-- `aztarn restore --replace` keeps, for a token on both sides, the record with the higher generation, and names those that kept a newer secret.
+- `aztarn restore --replace` keeps, for a token on both sides, the record with the higher generation, and names those that kept a newer secret. In any restore, a token that this server does not know comes back expired; the command names them and says how to renew them.
 
 Audit: `api_token.renew`, with the fields of `api_token.create`.

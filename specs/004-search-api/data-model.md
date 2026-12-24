@@ -51,6 +51,7 @@ No permission includes another. `calls.view_raw` needs `calls.view`, and `deep_s
 - **Bound**: 200 valid tokens. Expired and revoked ones are kept 90 days after their end, and revoked ones at least until their original expiry; at most 1,000 records, of which the oldest expired ones go first and then the oldest revoked ones.
 - **Text**: `aztapi_<id>_<secret>`, both in hexadecimal.
 - **Restore over an installation**: a token revoked there stays revoked.
+- **Changed by 005**: a restored token that the server does not know comes back expired until it is renewed.
 - **Added by 005**: renewal, which gives the same identity a new secret and expiry ([data model](../005-web-ui/data-model.md#api-token-what-005-adds-api-tokensjson)). Private saved searches are then deleted when the token is revoked or no longer listed, not when it expires.
 
 ## Identity and scope *(memory)*

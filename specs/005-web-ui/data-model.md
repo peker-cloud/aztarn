@@ -7,7 +7,7 @@ Nothing is added to the call database. Files are in the state directory of the c
 | Field | Type | Rules |
 |---|---|---|
 | secret_sha256 | 32 bytes | Replaced by each renewal |
-| expires_at | time | Set again by each renewal: 1 hour to 1 year, default 90 days |
+| expires_at | time | Set again by each renewal: 1 hour to 1 year, default 90 days. The time of the restore, for a token that the server did not know |
 | generation | integer ≥ 0 | 0 when created, one more for each renewal. Absent means 0 |
 | renewed_at, renewed_by | time, UID and user | Absent until the first renewal |
 
@@ -16,6 +16,7 @@ valid ──► expired ──► (no longer listed, 90 days after its end)
   ▲          │
   └── renew ─┘      valid ── renew ──► valid (another secret)
 valid, expired ──► revoked   (final; not renewable)
+of a backup, unknown here ──► expired
 ```
 
 ## Session (`sessions.json`)
@@ -77,11 +78,24 @@ At most 1,000. In backups. Deleted when the token is revoked or no longer listed
 
 ## Visit *(memory)*
 
-Session, call UUID, identifier given by the page (16 random bytes), time of its record. At most 10,000, one hour. The first reading of raw SIP of a visit leaves one `call.read_raw`.
+| Field | Type | Rules |
+|---|---|---|
+| session | id | A visit belongs to one session |
+| call_uuid | UUID | and to one call |
+| id | 16 random bytes | Given by the page each time it is opened |
+| recorded_at | time | Of its `call.read_raw`; forgotten one hour later |
+
+The first reading of raw SIP of a visit leaves one `call.read_raw`; the following ones none.
 
 ## Comparison *(memory)*
 
-Two calls; rows with the message of each side (either may be missing) and state `equal`, `different`, `only_first`, `only_second`; for each different header or SDP line, both values and whether it is *of each call*. Summary: codecs, times to ringing and answer, duration, final status, release.
+| Field | Type | Rules |
+|---|---|---|
+| first, second | UUID | Both visible to the person |
+| rows | list | At most 500 messages of each call |
+| rows.state | `equal`, `different`, `only_first`, `only_second` | |
+| rows.differences | list | Header or SDP line, value on each side, and `unique` when it is always different between calls (tags, branches, Call-ID and others of R-11) |
+| summary | object | Codecs, times to ringing and answer, duration, final status and release, of each side; absent when not observed |
 
 ## Access record: actions added (004)
 

@@ -187,6 +187,8 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **Revocation** is immediate, because the running collector applies it and holds the list in memory. Streams and jobs of the token end through the same call; a sweep every second covers expiry.
 - **Last use** is kept in memory and written every 5 minutes to a file of its own, so that reading never rewrites the file with the hashes. After a crash it can be 5 minutes old.
 - **A restore over an installation** (`--replace`) reads its token file first and marks as revoked every restored token that was revoked there. Revocations of tokens that the backup does not have are kept too, because a later restore of another backup could bring those back. The joined file replaces the previous one before anything else of the state directory changes. A token file that cannot be read stops the restore while nothing has changed.
+> **Changed by 005** ([R-06](../005-web-ui/research.md#r-06-renewing-a-token-fr-032-fr-033-sc-012)): those tokens now come back expired and need a renewal.
+
 - **A restore on a new server** cannot know what was revoked since the backup: those tokens are valid again. `aztarn restore` names how many valid API tokens came back and how to revoke them; the page on backups repeats it.
 
 ## R-19. One access decision (FR-026, FR-035)

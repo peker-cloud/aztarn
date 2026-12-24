@@ -38,7 +38,7 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 
 ## Answers
 
-- Without a session: 303 to `/sign-in?next=…`, where `next` can only be a path of this table. A request for JSON or a stream gets 401.
+- Without a session: 303 to `/sign-in?next=…`, where `next` can only be a path of this table, with its parameters, so that the filters are kept. A request for JSON or a stream gets 401.
 - Refused: 403, not found or outside the scope: 404 (the same page), busy: 503, rate: 429 with the time to wait. Each shows the AZ code, the translated text and the request ID.
 - An action that worked answers 303 to its result, so that reloading does not repeat it. The enrollment token is the exception: its page answers directly and is not kept.
 - An unknown parameter is refused (AZ-1308), as in the API.
@@ -46,7 +46,7 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 
 ## Session in the API
 
-`/api/v1` accepts the session cookie where it accepts a token (004 FR-012). A request with an `Authorization` header ignores the cookie. What changes something must come from the same site (AZ-1401). A monitoring screen gets nothing from the API but `GET /version`.
+`/api/v1` accepts the session cookie where it accepts a token (004 FR-012). A request with an `Authorization` header ignores the cookie. What changes something must come from the same site (AZ-1401), also `POST /sign-in`. The header `Aztarn-Passive: 1` says that a script asks by itself; that request, and live streams, do not count as use. A monitoring screen gets nothing from the API but `GET /version`.
 
 ## Keyboard (FR-007)
 

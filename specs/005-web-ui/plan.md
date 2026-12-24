@@ -32,7 +32,7 @@ Decisions are in [research.md](./research.md) (R-01 to R-18).
 
 **Performance Goals**: First live data under 1 s; live changes on screen under 2 s at p95; a call of 5,000 messages under 1 s.
 
-**Constraints**: 20 panels at 5,000 simultaneous calls within 25 % of a core and 64 MiB; idle collector under 100 MB; page weight under 300 KB. Strict content policy; nothing from other servers. The agent must not grow.
+**Constraints**: 20 panels at 5,000 simultaneous calls within 25 % of a core and 64 MiB; idle collector under 100 MB; page weight under 300 KB. Strict content policy; nothing from other servers. The agent must not grow: it uses 30 to 31 MiB against a budget of 30 (001 T110, open), so this feature may not add to it. Reducing it is decided before 011.
 
 **Scale/Scope**: About 15 screens in two languages and two themes; 1,000 sessions; 128 streams.
 
@@ -131,8 +131,9 @@ docs/{en,es}/
 - **002** `contracts/live-events.md`: totals by direction in the live row.
 - **003** `contracts/backup-format.md`: preferences inside, sessions outside, renewed tokens in a restore.
 - **004** `contracts/cli.md`, `rest-api.md`, `data-model.md`: renewal, what an expiry deletes, session cookie, new fields of a live call, new access actions.
+- **003**, **004**: a restored token that the server does not know comes back expired (R-06).
 - **008** FR-004: the cookie without `Secure` on a local address without encryption.
-- **`docs/design/ui-reference.md`**: five colors that did not reach the contrast that the same document requires (R-14).
+- **`docs/design/ui-reference.md`**: five colors that did not reach the contrast that the same document requires (R-14); neutral RTP bars until 006; date of the commit in About.
 
 ## Complexity Tracking
 

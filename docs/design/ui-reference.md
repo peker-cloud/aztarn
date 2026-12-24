@@ -80,15 +80,15 @@ All text and status colors must meet WCAG 2.1 AA contrast in both themes, on eve
 - **Segmented control**: track `--fill-subtle`, selected segment white with a small shadow.
 - **Search field with tokens**: filters render as blue chips inside the field (`to: *8888`, `trunk: carrier-a`), focus ring `0 0 0 3px rgba(23,105,224,.15)`.
 - **Tables**: header 11.5 px tertiary text, rows 13 px with alternating `--row-alt`, numeric columns right-aligned.
-- **RTP bars**: two thin capsules per call (6 px high), outbound and inbound, track `#E9ECF1`, fill blue gradient; a failing direction uses the red gradient and bold red count.
+- **RTP bars**: two thin capsules per call (6 px high), outbound and inbound, track `#E9ECF1`, fill blue gradient in both directions. The difference in length shows media in one direction; severity colors are added by 006, for a direction with a finding and always with its name.
 - **Quality strip / heatmap**: rounded 4 px cells, within threshold `#BFE3C8`, above warning threshold `#F6D58A`, above critical threshold `#EE7C73`, with a legend and tooltips.
 - **Concurrency chart**: area for active calls (accent with light fill), line for calls with active findings (red), dashed gray line for the same period last week; annotation of notable moments.
 - **Switch**: 36 × 20 px, blue gradient when on.
-- **Badges**: count badges in `--accent-tint`; state badges ("firing") in the bad tint.
+- **Badges**: count badges in `--accent-tint`; state badges ("firing") in the critical tint.
 - **Call flow ladder**: lanes per node with name and IP header row; messages as arrows with the label above; leg A solid accent, leg B `--leg-b` dashed when probable; duplicates in gray; time-correction marker "+4 ms" in the label; selected row tinted `rgba(23,105,224,.10)`; rows virtualized.
 - **Raw SIP pane**: light gray block (`#F4F6F9`) with monospace text, wrapped, scrollable.
 - **Diagnostics panel**: header with the analysis profile in use and a "Re-evaluate" control; findings list ordered by severity, each with severity dot, rule name, measured value against threshold, evidence links (jump to message, stream or time range), acknowledge and suppress actions; suggestions in a separate collapsible section shown only when the user's assistance level includes them.
-- **About dialog**: centered card with the 64 px icon, "Aztarn", version with commit and build date, the Wellington quotation in italics with its attribution, "Made by Benjamín Peker" and the link https://peker.cloud, "Free software · GNU AGPL v3 or later" with a link to the license text, a "Source code" link to the running version, and a Close button. The sidebar footer repeats the "Source code" link. It does not explain the name or the icon.
+- **About dialog**: centered card with the 64 px icon, "Aztarn", version with commit and its date, the Wellington quotation in italics with its attribution, "Made by Benjamín Peker" and the link https://peker.cloud, "Free software · GNU AGPL v3 or later" with a link to the license text, a "Source code" link to the running version, and a Close button. The sidebar footer repeats the "Source code" link. It does not explain the name or the icon.
 
 ## Screens
 
