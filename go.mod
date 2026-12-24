@@ -9,6 +9,8 @@ toolchain go1.27.5
 
 require (
 	filippo.io/age v1.4.0
+	github.com/chromedp/cdproto v0.161.4
+	github.com/chromedp/chromedp v0.24.8
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/klauspost/compress v1.21.0
 	github.com/parquet-go/parquet-go v0.34.1
@@ -25,6 +27,7 @@ require (
 	filippo.io/hpke v0.4.0 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
+	github.com/go-json-experiment/json v0.0.0-20260213210345-44df1a37e875 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect

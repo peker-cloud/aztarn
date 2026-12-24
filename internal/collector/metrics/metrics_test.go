@@ -11,8 +11,8 @@ import (
 	"testing"
 )
 
-// contractNames is the metric table of contracts/metrics.md of 002, 003
-// and 004, in order.
+// contractNames is the metric table of contracts/metrics.md of 002 to 005,
+// in order.
 var contractNames = []string{
 	"collector_ingest_items_total", "collector_drops_total", "collector_agent_drops_total", "collector_hep_refused_total",
 	"collector_active_calls", "collector_calls_closed_total", "collector_evicted_total", "collector_shard_inbox_items",
@@ -30,16 +30,18 @@ var contractNames = []string{
 	"collector_deep_search_jobs", "collector_deep_search_ended_total", "collector_deep_search_calls_total",
 	"collector_deep_search_busy_seconds_total", "collector_deep_search_read_bytes_total",
 	"collector_access_log_bytes", "collector_access_log_records_total", "collector_access_log_deleted_total",
+	"collector_ui_requests_total", "collector_ui_request_seconds", "collector_ui_sessions", "collector_ui_sign_ins_total",
+	"collector_ui_sessions_ended_total", "collector_ui_panels", "collector_ui_boards", "collector_ui_board_seconds",
 }
 
-// The labels of search and API have fixed sets of values: none of them can
+// The labels of search, API and web UI have fixed sets of values: none of them can
 // hold a query, a number, an address or a token.
 //
-// Requirements: 004/FR-031
+// Requirements: 004/FR-031, 005/FR-031
 func TestSearchLabels(t *testing.T) {
-	fixed := map[string]bool{"endpoint": true, "status": true, "reason": true, "state": true, "result": true, "kind": true}
+	fixed := map[string]bool{"endpoint": true, "status": true, "reason": true, "state": true, "result": true, "kind": true, "page": true}
 	for _, f := range Families {
-		if !strings.HasPrefix(f.Name, "collector_api_") && !strings.Contains(f.Name, "search") && !strings.HasPrefix(f.Name, "collector_access_") {
+		if !strings.HasPrefix(f.Name, "collector_api_") && !strings.Contains(f.Name, "search") && !strings.HasPrefix(f.Name, "collector_access_") && !strings.HasPrefix(f.Name, "collector_ui_") {
 			continue
 		}
 		for _, l := range f.Labels {
@@ -59,7 +61,7 @@ func TestSearchLabels(t *testing.T) {
 	}
 }
 
-// Requirements: 002/FR-022, 003/FR-024, 004/FR-031
+// Requirements: 002/FR-022, 003/FR-024, 004/FR-031, 005/FR-031
 func TestFamiliesMatchContract(t *testing.T) {
 	if len(Families) != len(contractNames) {
 		t.Fatalf("%d families, contract lists %d", len(Families), len(contractNames))

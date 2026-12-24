@@ -55,10 +55,12 @@ At most 1,000. In backups. Deleted when the token is revoked or no longer listed
 | Field | Rules |
 |---|---|
 | method, path | Path outside `/api/v1`; declared once |
-| rule | Permission and whether it needs the whole installation, or public |
+| rule | Permission and whether it needs the whole installation, public, or anyone who is signed in |
+| params | Of the address; every other one is refused |
 | monitoring | A monitoring screen may ask for it |
 | passive | It does not count as use |
 | records | Actions that it may write to the access record |
+| file | It answers a file, data or a stream, so it has no title and `next` never leads to it |
 | title, navigation | Catalog keys; navigation shows it only to who may open it |
 | wide | Uses the full width |
 

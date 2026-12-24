@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"io"
 	"iter"
 	"net/http"
@@ -18,16 +17,12 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
-	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
-	"github.com/peker-cloud/aztarn/internal/collector/writeq"
-	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ladder"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/search"
-	"github.com/peker-cloud/aztarn/internal/search/saved"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
@@ -273,34 +268,38 @@ func searchParams(more ...param) []param {
 
 var rawParam = []param{{name: "raw", doc: "false leaves the captured text out, and with it the access record. true by default.", kind: "boolean"}}
 
-func callEndpoints(o *Options) []endpoint {
+func callEndpoints() []endpoint {
 	view := access.Rule{Permission: access.ViewCalls}
 	return []endpoint{
 		{
 			method: http.MethodGet, path: "/calls", doc: "Searches the stored calls, the newest first.", rule: view,
 			params: searchParams(param{name: "saved", doc: "ID of a saved search to run, instead of q and a range. The next pages repeat it."}), answer: Calls{}, records: []accesslog.Action{accesslog.Search},
 			serve: func(c *call) error {
-				p, err := c.search(accesslog.Search, func(s Searcher, r search.Request) (*search.Page, error) { return s.Calls(c.ctx, r) })
+				r, err := c.searchRequest()
 				if err != nil {
 					return err
 				}
-				out := Calls{Calls: make([]FoundCall, len(p.Calls)), PageInfo: pageInfo(p)}
-				for i := range p.Calls {
-					r := &p.Calls[i]
-					f := FoundCall{Call: callRow(r, false), Detail: "expired"}
-					var stored bool
-					if stored, f.Rehydrated = p.Detail(r.Day); stored {
-						f.Detail = "stored"
-					}
-					out.Calls[i] = f
+				out, err := c.Search(r)
+				if err != nil {
+					return err
 				}
-				return c.answer(http.StatusOK, &out)
+				return c.answer(http.StatusOK, out)
 			},
 		},
 		{
 			method: http.MethodGet, path: "/calls/{uuid}", doc: "A call with its messages, wherever it is: in progress, waiting to be stored, or stored.", rule: view,
 			params: rawParam, answer: CallDetail{}, records: []accesslog.Action{accesslog.CallReadRaw},
-			serve: func(c *call) error { return openCall(c, o) },
+			serve: func(c *call) error {
+				raw, err := c.flag("raw", true)
+				if err != nil {
+					return err
+				}
+				found, err := c.OpenCall(c.vars["uuid"], raw)
+				if err != nil {
+					return err
+				}
+				return stream(c, &found.CallHead, "messages", found.Messages)
+			},
 		},
 	}
 }
@@ -316,63 +315,17 @@ func (c *call) rangeText() query.RangeText {
 	return query.RangeText{From: c.params.Get("from"), To: c.params.Get("to"), Last: c.params.Get("last"), Zone: c.params.Get("tz")}
 }
 
-// search runs a search and records its first page: every other page needs
-// the cursor that the first one gave.
-func (c *call) search(action accesslog.Action, run func(Searcher, search.Request) (*search.Page, error)) (*search.Page, error) {
-	s := c.s.o.Searcher
-	if s == nil {
-		return nil, errcode.New(errcode.APIStorageNotAvailable)
-	}
-	limit, err := c.number("limit", search.DefaultLimit, 1, search.MaxLimit)
-	if err != nil {
-		return nil, err
-	}
-	id, given, err := c.savedRequest()
-	if err != nil {
-		return nil, err
-	}
-	r := search.Request{Identity: c.who, Endpoint: c.ep.path, Query: c.params.Get("q"), Range: c.rangeText(), Limit: limit, Cursor: c.params.Get("cursor")}
-	if given {
-		var x saved.Search
-		if x, err = c.s.o.Saved.Get(c.who, id); err == nil {
-			r.Query, r.Range = x.Query, x.Range.Text()
-		}
-	}
-	var p *search.Page
+// searchRequest reads the parameters of a search.
+func (c *call) searchRequest() (SearchRequest, error) {
+	r := SearchRequest{Query: c.params.Get("q"), Range: c.rangeText(), Cursor: c.params.Get("cursor")}
+	_, err := c.searcher()
 	if err == nil {
-		p, err = run(s, r)
+		r.Limit, err = c.number("limit", search.DefaultLimit, 1, search.MaxLimit)
 	}
-	if r.Cursor != "" {
-		return p, err
-	}
-	rec := accesslog.Record{Action: action, Object: &accesslog.Object{Query: &r.Query, Saved: clip(id)}}
 	if err == nil {
-		n := len(p.Calls) + len(p.Transactions)
-		rec.Object.From, rec.Object.To, rec.Calls = &p.Range.From, &p.Range.To, &n
-		if p.Partial {
-			rec.Result = accesslog.Partial
-		}
+		r.Saved, err = c.savedRequest()
 	}
-	if err := c.recordOutcome(rec, err); err != nil {
-		return nil, err
-	}
-	return p, nil
-}
-
-// recordOutcome records an action that failed with err, or that did not. It
-// returns err, or why there is no record.
-func (c *call) recordOutcome(rec accesslog.Record, err error) error {
-	if err != nil {
-		status, body, _ := describe(err, c.id)
-		rec.Code, rec.Result = body.Error.Code, accesslog.Refused
-		if status >= http.StatusInternalServerError {
-			rec.Result = accesslog.Failed
-		}
-	}
-	if werr := c.record(rec); werr != nil {
-		return werr
-	}
-	return err
+	return r, err
 }
 
 func pageInfo(p *search.Page) PageInfo {
@@ -380,68 +333,6 @@ func pageInfo(p *search.Page) PageInfo {
 		Range: Range{p.Range.From, p.Range.To, p.DefaultRange}, Partial: p.Partial, Reason: text(p.Reason), CompleteFrom: p.CompleteFrom,
 		OldestStored: p.OldestStored, NotMeasured: array(p.NotMeasured), Next: text(p.Next), TookMS: p.Took.Milliseconds(),
 	}
-}
-
-func openCall(c *call, o *Options) error {
-	id, raw, withheld, err := c.opening()
-	if err != nil {
-		return err
-	}
-	found, err := o.Opener.Open(c.ctx, id, c.scope)
-	if errors.Is(err, assembly.ErrCopies) {
-		return errcode.Wrap(errcode.SearchBusy, err)
-	}
-	if err != nil {
-		return err
-	}
-	if found.State == storage.StateNotFound {
-		return errcode.New(errcode.APINotFound)
-	}
-	d := found.Detail
-	head := CallHead{
-		State: found.Where, Call: callRow(&found.Row, found.Where == search.CallLive), DetailState: string(found.State), Archived: found.Archived, Rehydrated: found.Rehydrated,
-		OrderConflict: d.GetOrderConflict(), Overflow: counts(d.GetOverflow()), RawWithheld: withheld,
-		Corrections: corrections(d.GetCorrections()), Flows: flows(d.GetFlows()), RTCP: rtcp(d.GetRtcp()),
-	}
-	for _, a := range found.Additions {
-		head.RTCP = append(head.RTCP, rtcp(a.GetRtcp())...)
-	}
-	return c.sendMessages(&head, d, found.Additions, raw, &accesslog.Object{Call: id.String()})
-}
-
-// opening reads what to open and whether with its captured text.
-func (c *call) opening() (id writeq.UUID, raw bool, withheld *string, err error) {
-	if raw, err = c.flag("raw", true); err != nil {
-		return id, false, nil, err
-	}
-	if id, err = writeq.ParseUUID(c.vars["uuid"]); err != nil {
-		return id, false, nil, errcode.New(errcode.APINotFound)
-	}
-	switch {
-	case !c.who.Can(access.ViewRaw):
-		return id, false, new("permission"), nil
-	case !raw:
-		return id, false, new("request"), nil
-	}
-	return id, true, nil, nil
-}
-
-// sendMessages sends head with the messages added to it. When they have
-// their captured text, the access record is written first.
-func (c *call) sendMessages(head any, d *callv1.CallDetail, late []*callv1.LateAddition, raw bool, object *accesslog.Object) error {
-	hops := ladder.Merge(d, late)
-	if raw && len(hops) > 0 {
-		if err := c.record(accesslog.Record{Action: accesslog.CallReadRaw, Object: object}); err != nil {
-			return err
-		}
-	}
-	return stream(c, head, "messages", func(yield func(Message) bool) {
-		for i, h := range hops {
-			if !yield(message(i+1, h, raw)) {
-				return
-			}
-		}
-	})
 }
 
 // stream sends the object head with a list added as its last field. The

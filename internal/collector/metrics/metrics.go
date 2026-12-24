@@ -126,6 +126,17 @@ var Families = []Family{
 	{Name: "collector_access_log_bytes", Kind: KindGauge},
 	{Name: "collector_access_log_records_total", Kind: KindCounter, Labels: []string{"result"}},
 	{Name: "collector_access_log_deleted_total", Kind: KindCounter, Labels: []string{"reason"}},
+
+	// Web UI (spec 005 contracts/metrics.md). No label holds an address, a
+	// query, a name or a token.
+	{Name: "collector_ui_requests_total", Kind: KindCounter, Labels: []string{"page", "status"}},
+	{Name: "collector_ui_request_seconds", Kind: KindHistogram, Labels: []string{"page"}, Buckets: secondsBuckets},
+	{Name: "collector_ui_sessions", Kind: KindGauge, Labels: []string{"kind"}},
+	{Name: "collector_ui_sign_ins_total", Kind: KindCounter, Labels: []string{"result"}},
+	{Name: "collector_ui_sessions_ended_total", Kind: KindCounter, Labels: []string{"reason"}},
+	{Name: "collector_ui_panels", Kind: KindGauge},
+	{Name: "collector_ui_boards", Kind: KindGauge},
+	{Name: "collector_ui_board_seconds", Kind: KindHistogram, Buckets: secondsBuckets},
 }
 
 // milliseconds names the counters that hold milliseconds and are written in

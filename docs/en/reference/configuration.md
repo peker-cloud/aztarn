@@ -193,6 +193,9 @@ Every configuration key, generated from the configuration structs. Every key can
 | `saved_searches.max_per_owner` | `AZTARN_COLLECTOR_SAVED_SEARCHES_MAX_PER_OWNER` | integer | `100` | `SIGHUP` | Saved searches per token. |
 | `access_log.retention` | `AZTARN_COLLECTOR_ACCESS_LOG_RETENTION` | duration | `90d` | `SIGHUP` | Time that the access record is kept. |
 | `access_log.max_bytes` | `AZTARN_COLLECTOR_ACCESS_LOG_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Largest size of the access record. The oldest files are deleted at the limit. |
+| `ui.enabled` | `AZTARN_COLLECTOR_UI_ENABLED` | bool | `true` | restart | Whether the web interface is served. It needs the API. |
+| `ui.session_idle` | `AZTARN_COLLECTOR_UI_SESSION_IDLE` | duration | `12h` | `SIGHUP` | Time without use after which a person is signed out. |
+| `ui.session_max` | `AZTARN_COLLECTOR_UI_SESSION_MAX` | duration | `7d` | `SIGHUP` | Longest time that a person stays signed in. |
 | `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Address of the source code of this version. Who serves a modified version must point it to the modified source. |
 | `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Address of /healthz, /readyz and /metrics. |
 | `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Write queue fill, in percent, above which /readyz reports not ready. |

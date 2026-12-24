@@ -1,0 +1,489 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package api
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"iter"
+	"net"
+	"net/http"
+	"net/netip"
+	"slices"
+	"time"
+
+	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/collector/assembly"
+	"github.com/peker-cloud/aztarn/internal/collector/live"
+	"github.com/peker-cloud/aztarn/internal/collector/observe"
+	"github.com/peker-cloud/aztarn/internal/collector/state"
+	"github.com/peker-cloud/aztarn/internal/collector/statusview"
+	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/conf"
+	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/ladder"
+	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
+	"github.com/peker-cloud/aztarn/internal/query"
+	"github.com/peker-cloud/aztarn/internal/search"
+	"github.com/peker-cloud/aztarn/internal/search/deep"
+	"github.com/peker-cloud/aztarn/internal/search/saved"
+	"github.com/peker-cloud/aztarn/internal/storage"
+)
+
+// Caller is a request that passed the access decision, of the API or of a
+// page. Its functions are everything that both can do: they limit the data
+// to what the caller may see and write the access record before they return
+// anything (spec 005 R-02).
+type Caller struct {
+	s     *Server
+	ctx   context.Context
+	id    string // of the request
+	from  netip.Addr
+	who   *access.Identity // nil for a public endpoint
+	scope access.Scope
+
+	place   string // the endpoint or page, never the address of a request
+	records []accesslog.Action
+}
+
+// Request is what a page knows about a request.
+type Request struct {
+	ID      string
+	From    netip.Addr
+	Who     *access.Identity
+	Rule    access.Rule
+	Place   string             // the path in the page table
+	Records []accesslog.Action // that it may write; others are refused
+}
+
+// Caller decides about a request of a page, as the API does about its own.
+func (s *Server) Caller(ctx context.Context, r Request) (*Caller, error) {
+	scope, err := access.Decide(r.Who, r.Rule)
+	if err != nil {
+		return nil, err
+	}
+	return &Caller{s: s, ctx: ctx, id: r.ID, from: r.From, who: r.Who, scope: scope, place: r.Place, records: r.Records}, nil
+}
+
+// record writes what the request did, before its answer. Without the
+// record there is no answer.
+func (c *Caller) record(r accesslog.Record) error {
+	if !slices.Contains(c.records, r.Action) {
+		return errors.New("api: " + c.place + " does not declare the record " + string(r.Action))
+	}
+	r.ID, r.Who = c.id, accesslog.WhoIs(c.who)
+	if c.from.IsValid() {
+		r.From = c.from.String()
+	}
+	if r.Result == "" {
+		r.Result = accesslog.OK
+	}
+	return c.s.o.AccessLog.Write(r)
+}
+
+// recordOutcome records an action that failed with err, or that did not. It
+// returns err, or why there is no record.
+func (c *Caller) recordOutcome(rec accesslog.Record, err error) error {
+	if err != nil {
+		status, body, _ := describe(err, c.id)
+		rec.Code, rec.Result = body.Error.Code, accesslog.Refused
+		if status >= http.StatusInternalServerError {
+			rec.Result = accesslog.Failed
+		}
+	}
+	if werr := c.record(rec); werr != nil {
+		return werr
+	}
+	return err
+}
+
+// SearchRequest is a page of a search.
+type SearchRequest struct {
+	Query  string
+	Range  query.RangeText
+	Saved  *string // ID of a saved search, instead of the query and range
+	Limit  int
+	Cursor string
+}
+
+func (c *Caller) searcher() (Searcher, error) {
+	if c.s.o.Searcher == nil {
+		return nil, errcode.New(errcode.APIStorageNotAvailable)
+	}
+	return c.s.o.Searcher, nil
+}
+
+// Search finds stored calls.
+func (c *Caller) Search(r SearchRequest) (*Calls, error) {
+	p, err := c.search(accesslog.Search, "/calls", r, func(s Searcher, r search.Request) (*search.Page, error) { return s.Calls(c.ctx, r) })
+	if err != nil {
+		return nil, err
+	}
+	out := Calls{Calls: make([]FoundCall, len(p.Calls)), PageInfo: pageInfo(p)}
+	for i := range p.Calls {
+		r := &p.Calls[i]
+		f := FoundCall{Call: callRow(r, false), Detail: "expired"}
+		var stored bool
+		if stored, f.Rehydrated = p.Detail(r.Day); stored {
+			f.Detail = "stored"
+		}
+		out.Calls[i] = f
+	}
+	return &out, nil
+}
+
+// SearchTransactions finds requests outside calls.
+func (c *Caller) SearchTransactions(r SearchRequest) (*Transactions, error) {
+	p, err := c.search(accesslog.TransactionsSearch, "/transactions", r, func(s Searcher, r search.Request) (*search.Page, error) { return s.Transactions(c.ctx, r) })
+	if err != nil {
+		return nil, err
+	}
+	out := Transactions{Transactions: make([]Transaction, len(p.Transactions)), PageInfo: pageInfo(p)}
+	for i := range p.Transactions {
+		out.Transactions[i] = transaction(&p.Transactions[i])
+	}
+	return &out, nil
+}
+
+// search runs a search and records its first page: every other page needs
+// the cursor that the first one gave. A cursor belongs to its endpoint.
+func (c *Caller) search(action accesslog.Action, endpoint string, in SearchRequest, run func(Searcher, search.Request) (*search.Page, error)) (*search.Page, error) {
+	s, err := c.searcher()
+	if err != nil {
+		return nil, err
+	}
+	r := search.Request{Identity: c.who, Endpoint: endpoint, Query: in.Query, Range: in.Range, Limit: in.Limit, Cursor: in.Cursor}
+	id := ""
+	if in.Saved != nil {
+		id = *in.Saved
+		var x saved.Search
+		if x, err = c.s.o.Saved.Get(c.who, id); err == nil {
+			r.Query, r.Range = x.Query, x.Range.Text()
+		}
+	}
+	var p *search.Page
+	if err == nil {
+		p, err = run(s, r)
+	}
+	if r.Cursor != "" {
+		return p, err
+	}
+	rec := accesslog.Record{Action: action, Object: &accesslog.Object{Query: &r.Query, Saved: clip(id)}}
+	if err == nil {
+		n := len(p.Calls) + len(p.Transactions)
+		rec.Object.From, rec.Object.To, rec.Calls = &p.Range.From, &p.Range.To, &n
+		if p.Partial {
+			rec.Result = accesslog.Partial
+		}
+	}
+	if err := c.recordOutcome(rec, err); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// Opened is a call with its messages, which are made one by one.
+type Opened struct {
+	CallHead
+	Count    int // of Messages
+	Messages iter.Seq[Message]
+}
+
+// OpenCall opens a call, wherever it is. With raw, and the permission for
+// it, the messages have their captured text, and it leaves a record.
+func (c *Caller) OpenCall(uuid string, raw bool) (*Opened, error) {
+	id, withheld, err := c.opening(uuid, raw)
+	if err != nil {
+		return nil, err
+	}
+	found, err := c.s.o.Opener.Open(c.ctx, id, c.scope)
+	if errors.Is(err, assembly.ErrCopies) {
+		return nil, errcode.Wrap(errcode.SearchBusy, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if found.State == storage.StateNotFound {
+		return nil, errcode.New(errcode.APINotFound)
+	}
+	d := found.Detail
+	out := &Opened{CallHead: CallHead{
+		State: found.Where, Call: callRow(&found.Row, found.Where == search.CallLive), DetailState: string(found.State), Archived: found.Archived, Rehydrated: found.Rehydrated,
+		OrderConflict: d.GetOrderConflict(), Overflow: counts(d.GetOverflow()), RawWithheld: withheld,
+		Corrections: corrections(d.GetCorrections()), Flows: flows(d.GetFlows()), RTCP: rtcp(d.GetRtcp()),
+	}}
+	for _, a := range found.Additions {
+		out.RTCP = append(out.RTCP, rtcp(a.GetRtcp())...)
+	}
+	out.Messages, out.Count, err = c.messages(d, found.Additions, withheld == nil, &accesslog.Object{Call: id.String()})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// opening reads what to open, and why it comes without its captured text,
+// if it does.
+func (c *Caller) opening(uuid string, raw bool) (id writeq.UUID, withheld *string, err error) {
+	if id, err = writeq.ParseUUID(uuid); err != nil {
+		return id, nil, errcode.New(errcode.APINotFound)
+	}
+	switch {
+	case !c.who.Can(access.ViewRaw):
+		return id, new("permission"), nil
+	case !raw:
+		return id, new("request"), nil
+	}
+	return id, nil, nil
+}
+
+// messages returns the messages of a detail and how many they are. When they
+// have their captured text, the access record is written first.
+func (c *Caller) messages(d *callv1.CallDetail, late []*callv1.LateAddition, raw bool, object *accesslog.Object) (iter.Seq[Message], int, error) {
+	hops := ladder.Merge(d, late)
+	if raw && len(hops) > 0 {
+		if err := c.record(accesslog.Record{Action: accesslog.CallReadRaw, Object: object}); err != nil {
+			return nil, 0, err
+		}
+	}
+	return func(yield func(Message) bool) {
+		for i, h := range hops {
+			if !yield(message(i+1, h, raw)) {
+				return
+			}
+		}
+	}, len(hops), nil
+}
+
+// LiveCalls returns the calls in progress that match a query.
+func (c *Caller) LiveCalls(text string) (*LiveCalls, error) {
+	q, err := query.Parse(text, query.Live)
+	out := LiveCalls{Calls: []LiveCall{}}
+	rec := accesslog.Record{Action: accesslog.LiveSearch, Object: &accesslog.Object{Query: &text}}
+	if err == nil {
+		var rows []*live.IndexRow
+		rows, out.More = c.s.o.Live.Query(q, c.scope, live.MaxRows)
+		for _, r := range rows {
+			out.Calls = append(out.Calls, liveCall(r))
+		}
+		rec.Calls = new(len(rows))
+	}
+	if err := c.recordOutcome(rec, err); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// Nodes returns the nodes that the caller may see.
+func (c *Caller) Nodes() *Nodes {
+	out := Nodes{Nodes: []Node{}}
+	for _, n := range c.s.o.Nodes.List() {
+		if c.scope.AllowsNode(n.ID) {
+			out.Nodes = append(out.Nodes, node(&n))
+		}
+	}
+	slices.SortFunc(out.Nodes, func(a, b Node) int { return cmp.Compare(a.ID, b.ID) })
+	return &out
+}
+
+// actor is who asked, for the audit.
+func (c *Caller) actor() state.Actor { return state.Actor{User: c.who.Name, APIToken: c.who.ID} }
+
+// CreateEnrollmentToken creates a token with which one agent can enroll.
+func (c *Caller) CreateEnrollmentToken(r EnrollmentRequest) (*EnrollmentToken, error) {
+	var ttl time.Duration
+	if r.TTL != "" {
+		var err error
+		if ttl, err = conf.ParseDuration(r.TTL); err != nil {
+			return nil, invalid("ttl: " + err.Error())
+		}
+		if ttl < state.MinTokenTTL || ttl > state.MaxTokenTTL {
+			return nil, invalid(state.ErrTokenTTL.Error())
+		}
+	}
+	if r.Node != "" && !state.ValidNodeID(r.Node) {
+		return nil, invalid("node is not a name of a-z, 0-9 and -")
+	}
+	if r.Address != "" {
+		if _, _, err := net.SplitHostPort(r.Address); err != nil {
+			return nil, invalid("address is not host:port")
+		}
+	}
+	t, err := c.s.o.Admin.CreateToken(c.actor(), r.Node, ttl, r.Address)
+	if err != nil {
+		return nil, err
+	}
+	return &EnrollmentToken{t.Token, t.TokenID, text(t.Node), t.Address, t.ExpiresAt.UTC()}, nil
+}
+
+// RevokeNode revokes a node and ends its session.
+func (c *Caller) RevokeNode(id string) (*RevokedNode, error) {
+	r, err := c.s.o.Admin.RevokeNode(c.actor(), id)
+	if errcode.Is(err, errcode.CollectorNodeUnknown) {
+		return nil, errors.Join(errcode.New(errcode.APINotFound), err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &RevokedNode{r.Node, r.RevokedAt.UTC()}, nil
+}
+
+func (c *Caller) savedSearch(x saved.Search, err error) (*SavedSearch, error) {
+	if errors.Is(err, saved.ErrNotOwner) {
+		return nil, statusError{err, http.StatusForbidden}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return new(savedSearch(c.s.o.Saved, &x)), nil
+}
+
+// SavedSearches returns those of the caller, and those that others share.
+func (c *Caller) SavedSearches() *SavedSearches {
+	out := SavedSearches{SavedSearches: []SavedSearch{}}
+	for _, x := range c.s.o.Saved.List(c.who) {
+		out.SavedSearches = append(out.SavedSearches, savedSearch(c.s.o.Saved, &x))
+	}
+	return &out
+}
+
+// SavedSearch returns a saved search.
+func (c *Caller) SavedSearch(id string) (*SavedSearch, error) {
+	return c.savedSearch(c.s.o.Saved.Get(c.who, id))
+}
+
+// CreateSavedSearch saves a search.
+func (c *Caller) CreateSavedSearch(r SavedSearchRequest) (*SavedSearch, error) {
+	return c.savedSearch(c.s.o.Saved.Create(c.who, r.values()))
+}
+
+// ChangeSavedSearch replaces a saved search, if it still is the version that
+// was read.
+func (c *Caller) ChangeSavedSearch(id string, r SavedSearchChange) (*SavedSearch, error) {
+	return c.savedSearch(c.s.o.Saved.Change(c.who, id, r.Version, r.values()))
+}
+
+// DeleteSavedSearch deletes a saved search and returns what it was.
+func (c *Caller) DeleteSavedSearch(id string) (*SavedSearch, error) {
+	return c.savedSearch(c.s.o.Saved.Delete(c.who, id))
+}
+
+func (c *Caller) jobs() (*deep.Manager, error) {
+	if c.s.o.Deep == nil {
+		return nil, errcode.New(errcode.APIStorageNotAvailable)
+	}
+	return c.s.o.Deep, nil
+}
+
+// CreateDeepSearch starts a deep search.
+func (c *Caller) CreateDeepSearch(in DeepSearchRequest) (*DeepSearch, error) {
+	m, err := c.jobs()
+	if err != nil {
+		return nil, err
+	}
+	rec := accesslog.Record{Action: accesslog.DeepSearchCreate, Object: &accesslog.Object{Query: &in.Query, Text: in.Text, Header: in.Header}}
+	recorded := false
+	j, err := m.Create(c.who, deep.Request{
+		Query: in.Query, Range: query.RangeText{From: in.From, To: in.To, Last: in.Last, Zone: in.TZ}, Text: in.Text, Regex: in.Regex,
+		CaseSensitive: in.CaseSensitive, Header: in.Header, Method: in.Method, Code: in.Code,
+	}, func(j deep.Job) error {
+		recorded = true
+		rec.Object.Job, rec.Object.From, rec.Object.To = j.ID, &j.From, &j.To
+		return c.record(rec)
+	})
+	if err != nil && !recorded {
+		return nil, c.recordOutcome(rec, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	// A token that ended before there was a job did not cancel it.
+	if c.who.Kind == access.KindToken {
+		if _, valid := c.s.o.Token(c.who.ID); !valid {
+			m.EndToken(c.who.ID, access.TokenRevoked)
+			return nil, errcode.New(errcode.APIUnauthenticated)
+		}
+	}
+	return new(deepSearch(&j)), nil
+}
+
+// DeepSearches returns those that the caller may see.
+func (c *Caller) DeepSearches() (*DeepSearches, error) {
+	m, err := c.jobs()
+	if err != nil {
+		return nil, err
+	}
+	out := DeepSearches{DeepSearches: []DeepSearch{}}
+	for _, j := range m.List(c.who) {
+		out.DeepSearches = append(out.DeepSearches, deepSearch(&j))
+	}
+	return &out, nil
+}
+
+// DeepSearch returns a deep search and its progress.
+func (c *Caller) DeepSearch(id string) (*DeepSearch, error) {
+	m, err := c.jobs()
+	if err != nil {
+		return nil, err
+	}
+	j, err := m.Get(c.who, id)
+	if err != nil {
+		return nil, err
+	}
+	return new(deepSearch(&j)), nil
+}
+
+// DeepSearchMatches returns a page of the matches of a deep search.
+func (c *Caller) DeepSearchMatches(id, cursor string, limit int) (*DeepSearchMatches, error) {
+	m, err := c.jobs()
+	if err != nil {
+		return nil, err
+	}
+	p, err := m.Matches(c.ctx, c.who, id, cursor, limit)
+	if cursor == "" { // the other pages need the cursor of this one
+		err = c.recordOutcome(accesslog.Record{Action: accesslog.DeepSearchMatches, Object: &accesslog.Object{Job: clip(id)}}, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := DeepSearchMatches{State: string(p.Job.State), Matches: make([]DeepSearchMatch, len(p.Matches)), Next: text(p.Next)}
+	for i := range p.Matches {
+		x := &p.Matches[i]
+		out.Matches[i] = DeepSearchMatch{
+			CallUUID: x.CallUUID.String(), FirstAt: x.FirstAt, Seq: x.Hop, Late: x.Late, Node: x.Node, Message: x.Message,
+			CapturedAt: x.CapturedAt, Offset: x.Offset, Context: x.Context, ContextEncoding: x.Encoding,
+		}
+	}
+	return &out, nil
+}
+
+// CancelDeepSearch ends a deep search.
+func (c *Caller) CancelDeepSearch(id string) (*DeepSearch, error) {
+	m, err := c.jobs()
+	if err != nil {
+		return nil, err
+	}
+	j, err := m.Cancel(c.who, id)
+	if err := c.recordOutcome(accesslog.Record{Action: accesslog.DeepSearchCancel, Object: &accesslog.Object{Job: clip(id)}}, err); err != nil {
+		return nil, err
+	}
+	return new(deepSearch(&j)), nil
+}
+
+// CollectorStatus returns the state of the collector.
+func (c *Caller) CollectorStatus() statusview.Status { return c.s.o.Collector.StatusView() }
+
+// CollectorStorage returns the state of the storage.
+func (c *Caller) CollectorStorage() *statusview.StorageStatus { return c.s.o.Collector.StorageView() }
+
+// CollectorEvents returns the latest events, the newest first.
+func (c *Caller) CollectorEvents(n int) *Events {
+	out := Events{Events: c.s.o.Collector.RecentEvents(n)}
+	if out.Events == nil {
+		out.Events = []observe.Event{}
+	}
+	return &out
+}

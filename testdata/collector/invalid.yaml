@@ -29,5 +29,7 @@ api:
   listen: 192.0.2.5:9063            # AZ-1140: not encrypted (AZ-1310)
 search:
   default_range: 30d                # AZ-1141: above search.max_range
+ui:
+  session_max: 1h                   # AZ-1141: below ui.session_idle
 log:
   level: verbose                    # AZ-1140: unknown level

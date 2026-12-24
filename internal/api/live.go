@@ -139,23 +139,7 @@ func liveEndpoints(o *Options) []endpoint {
 		{
 			method: http.MethodGet, path: "/live/calls", doc: "The calls in progress that match, the newest first, at most 1,000.", rule: view,
 			params: params, answer: LiveCalls{}, records: []accesslog.Action{accesslog.LiveSearch},
-			serve: func(c *call) error {
-				q, text, err := c.liveQuery()
-				out := LiveCalls{Calls: []LiveCall{}}
-				rec := accesslog.Record{Action: accesslog.LiveSearch, Object: &accesslog.Object{Query: &text}}
-				if err == nil {
-					var rows []*live.IndexRow
-					rows, out.More = o.Live.Query(q, c.scope, live.MaxRows)
-					for _, r := range rows {
-						out.Calls = append(out.Calls, liveCall(r))
-					}
-					rec.Calls = new(len(rows))
-				}
-				if err := c.recordOutcome(rec, err); err != nil {
-					return err
-				}
-				return c.answer(http.StatusOK, &out)
-			},
+			serve: func(c *call) error { return reply(c, http.StatusOK)(c.LiveCalls(c.params.Get("q"))) },
 		},
 		{
 			method: http.MethodGet, path: "/live/events", doc: "Follows the calls in progress that match, as Server-Sent Events.", rule: view,
@@ -163,12 +147,6 @@ func liveEndpoints(o *Options) []endpoint {
 			serve: func(c *call) error { return follow(c, o) },
 		},
 	}
-}
-
-func (c *call) liveQuery() (*query.Query, string, error) {
-	text := c.params.Get("q")
-	q, err := query.Parse(text, query.Live)
-	return q, text, err
 }
 
 func liveCall(r *live.IndexRow) LiveCall {
@@ -356,7 +334,8 @@ func (st *liveStream) send(b []byte, flush bool) error {
 
 // follow answers GET /live/events.
 func follow(c *call, o *Options) error {
-	q, text, err := c.liveQuery()
+	text := c.params.Get("q")
+	q, err := query.Parse(text, query.Live)
 	object := &accesslog.Object{Query: &text}
 	var st *liveStream
 	if err == nil {

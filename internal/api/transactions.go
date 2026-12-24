@@ -10,7 +10,6 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/errcode"
-	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
@@ -56,22 +55,26 @@ func transactionEndpoints(o *Options) []endpoint {
 			method: http.MethodGet, path: "/transactions", doc: "Searches the traffic outside calls that is stored in full, the newest first.", rule: view,
 			params: searchParams(), answer: Transactions{}, records: []accesslog.Action{accesslog.TransactionsSearch},
 			serve: func(c *call) error {
-				p, err := c.search(accesslog.TransactionsSearch, func(s Searcher, r search.Request) (*search.Page, error) { return s.Transactions(c.ctx, r) })
+				r, err := c.searchRequest()
 				if err != nil {
 					return err
 				}
-				out := Transactions{Transactions: make([]Transaction, len(p.Transactions)), PageInfo: pageInfo(p)}
-				for i := range p.Transactions {
-					out.Transactions[i] = transaction(&p.Transactions[i])
+				out, err := c.SearchTransactions(r)
+				if err != nil {
+					return err
 				}
-				return c.answer(http.StatusOK, &out)
+				return c.answer(http.StatusOK, out)
 			},
 		},
 		{
 			method: http.MethodGet, path: "/transactions/{uuid}", doc: "One request outside calls with its messages.", rule: view,
 			params: rawParam, answer: TransactionDetail{}, records: []accesslog.Action{accesslog.CallReadRaw},
 			serve: func(c *call) error {
-				id, raw, withheld, err := c.opening()
+				raw, err := c.flag("raw", true)
+				if err != nil {
+					return err
+				}
+				id, withheld, err := c.opening(c.vars["uuid"], raw)
 				if err != nil {
 					return err
 				}
@@ -86,7 +89,11 @@ func transactionEndpoints(o *Options) []endpoint {
 					return errcode.New(errcode.APINotFound)
 				}
 				head := TransactionHead{Transaction: transaction(&t.Row), DetailState: string(t.State), RawWithheld: withheld, Corrections: corrections(t.Detail.GetCorrections())}
-				return c.sendMessages(&head, t.Detail, nil, raw, &accesslog.Object{Transaction: id.String()})
+				messages, _, err := c.messages(t.Detail, nil, withheld == nil, &accesslog.Object{Transaction: id.String()})
+				if err != nil {
+					return err
+				}
+				return stream(c, &head, "messages", messages)
 			},
 		},
 	}

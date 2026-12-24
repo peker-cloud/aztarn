@@ -6,7 +6,7 @@ Under the rules of 002 (one file, `AZTARN_COLLECTOR_<PATH>`, `--check-config`, `
 |---|---|---|---|
 | `ui.enabled` | true | restart | Has no effect while `api.enabled` is false |
 | `ui.session_idle` | `12h` | sighup | 5 min to 30 d; not above `ui.session_max` |
-| `ui.session_max` | `7d` | sighup | 1 h to 1 y. Neither applies to a monitoring screen |
+| `ui.session_max` | `7d` | sighup | 1 h to 365 d. Neither applies to a monitoring screen |
 
 Address, certificate, proxies, streams and rates are those of `api.*` (004). A page and its assets are about 10 requests, inside the burst of the default rates.
 

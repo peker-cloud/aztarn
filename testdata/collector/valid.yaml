@@ -44,3 +44,6 @@ observe:
   listen: 127.0.0.1:9062
 log:
   level: info
+ui:
+  session_idle: 8h
+  session_max: 3d

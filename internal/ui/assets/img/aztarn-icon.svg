@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Aztarn">
+  <defs>
+    <linearGradient id="aztarn-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4A95F5"/>
+      <stop offset="1" stop-color="#1459C2"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="114" fill="url(#aztarn-bg)"/>
+  <g transform="translate(0 -22)" color="#FFFFFF">
+    <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M120 342H398Q438 342 438 302V280" stroke-width="30"/>
+      <path d="M436 276L420 214M440 278L462 222" stroke-width="12"/>
+      <circle cx="230" cy="250" r="90" stroke-width="22"/>
+      <path d="M236 256a14 14 0 1 0 -28 0a28 28 0 1 0 56 0a42 42 0 1 0 -84 0a56 56 0 1 0 112 0" stroke-width="16"/>
+      <path d="M40 372H100" stroke-width="12" stroke-dasharray="2 22"/>
+    </g>
+    <g fill="currentColor"><circle cx="419" cy="210" r="11"/><circle cx="463" cy="218" r="11"/></g>
+  </g>
+</svg>

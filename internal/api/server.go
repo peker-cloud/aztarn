@@ -221,17 +221,13 @@ func (s *Server) Shutdown(ctx context.Context) error {
 
 // call is a request in progress.
 type call struct {
-	s      *Server
+	Caller
+
 	w      http.ResponseWriter
 	r      *http.Request
-	ctx    context.Context
-	id     string
-	from   netip.Addr
 	ep     *endpoint
 	vars   map[string]string // of the path
 	params url.Values
-	who    *access.Identity // nil for a public endpoint
-	scope  access.Scope
 
 	status   int       // 0 until the answer begins
 	answered time.Time // when a stream began; an answer takes until its end
@@ -249,7 +245,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = control.SetWriteDeadline(time.Now().Add(s.answerWithin + s.sendWithin))
 	ctx, cancel := context.WithCancelCause(r.Context())
 	defer cancel(nil)
-	c := &call{s: s, w: w, r: r, ctx: ctx, id: requestID(began)}
+	c := &call{Caller: Caller{s: s, ctx: ctx, id: requestID(began), place: "other"}, w: w, r: r}
 	c.timer = time.AfterFunc(s.answerWithin, func() { cancel(context.DeadlineExceeded) })
 	defer c.timer.Stop()
 	h := w.Header()
@@ -266,7 +262,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c.status = 499 // the requester left
 	case c.status != 0: // the end of the answer cannot be sent
 		cut = true
-		s.o.Log.Error("an answer of the API was cut", "request_id", c.id, "endpoint", c.name(), "error", err)
+		s.o.Log.Error("an answer of the API was cut", "request_id", c.id, "endpoint", c.place, "error", err)
 	default:
 		c.refuse(err)
 	}
@@ -276,19 +272,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if c.answered.IsZero() {
 		c.answered = s.o.Clock.Now()
 	}
-	s.o.Metrics.Counter("collector_api_requests_total", c.name(), strconv.Itoa(c.status)).Inc()
-	s.o.Metrics.Histogram("collector_api_request_seconds", c.name()).Observe(c.answered.Sub(began).Seconds())
+	s.o.Metrics.Counter("collector_api_requests_total", c.place, strconv.Itoa(c.status)).Inc()
+	s.o.Metrics.Histogram("collector_api_request_seconds", c.place).Observe(c.answered.Sub(began).Seconds())
 	if cut {
 		panic(http.ErrAbortHandler) // so that the client does not take it for a whole answer
 	}
-}
-
-// name is the endpoint in metrics and logs, never the address of a request.
-func (c *call) name() string {
-	if c.ep == nil {
-		return "other"
-	}
-	return c.ep.path
 }
 
 // run answers a request, or returns why it was not.
@@ -305,7 +293,9 @@ func (c *call) run() (err error) {
 		return plain
 	}
 	ep, vars, allow := c.s.routes.find(c.r.Method, c.r.URL.EscapedPath())
-	c.ep, c.vars = ep, vars
+	if c.ep, c.vars = ep, vars; ep != nil {
+		c.place, c.records = ep.path, ep.records
+	}
 	if ep == nil || !ep.rule.Public {
 		if err := c.authenticate(); err != nil {
 			return err
@@ -378,7 +368,7 @@ func (c *call) refuse(err error) {
 	}
 	status, body, internal := describe(err, c.id)
 	if internal {
-		attrs := []any{"request_id", c.id, "endpoint", c.name(), "error", err}
+		attrs := []any{"request_id", c.id, "endpoint", c.place, "error", err}
 		if p, ok := errors.AsType[*panicError](err); ok {
 			attrs = append(attrs, "stack", string(p.stack))
 		}
@@ -404,22 +394,6 @@ func (c *call) refuse(err error) {
 	c.status = 0
 	c.timer.Stop()
 	_ = c.write(status, &body)
-}
-
-// record writes what the request did, before its answer. Without the
-// record there is no answer.
-func (c *call) record(r accesslog.Record) error {
-	if !slices.Contains(c.ep.records, r.Action) {
-		return errors.New("api: " + c.name() + " does not declare the record " + string(r.Action))
-	}
-	r.ID, r.Who = c.id, accesslog.WhoIs(c.who)
-	if c.from.IsValid() {
-		r.From = c.from.String()
-	}
-	if r.Result == "" {
-		r.Result = accesslog.OK
-	}
-	return c.s.o.AccessLog.Write(r)
 }
 
 // body reads the JSON object of the request into v.
@@ -459,6 +433,16 @@ func (c *call) answer(status int, v any) error {
 	return c.write(status, v)
 }
 
+// reply sends what a function returned, or its error.
+func reply(c *call, status int) func(any, error) error {
+	return func(v any, err error) error {
+		if err != nil {
+			return err
+		}
+		return c.answer(status, v)
+	}
+}
+
 func (c *call) write(status int, v any) error {
 	var b bytes.Buffer
 	e := json.NewEncoder(&b)
@@ -496,7 +480,7 @@ func (c *call) open(status int, long bool) io.Writer {
 	h.Set("Content-Type", "application/json; charset=utf-8")
 	h.Set("Vary", "Accept-Encoding")
 	c.status = status
-	if !long || !acceptsGzip(c.r.Header.Values("Accept-Encoding")) {
+	if !long || !AcceptsGzip(c.r) {
 		c.w.WriteHeader(status)
 		return c.w
 	}
@@ -521,8 +505,9 @@ func (c *call) end(cut bool) (err error) {
 	return err
 }
 
-func acceptsGzip(headers []string) bool {
-	for _, part := range strings.Split(strings.Join(headers, ","), ",") {
+// AcceptsGzip tells whether the requester reads compressed answers.
+func AcceptsGzip(r *http.Request) bool {
+	for _, part := range strings.Split(strings.Join(r.Header.Values("Accept-Encoding"), ","), ",") {
 		name, weight, _ := strings.Cut(part, ";")
 		if !strings.EqualFold(strings.TrimSpace(name), "gzip") {
 			continue

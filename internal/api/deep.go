@@ -9,8 +9,6 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
-	"github.com/peker-cloud/aztarn/internal/errcode"
-	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/search/deep"
 )
@@ -107,81 +105,31 @@ type DeepSearchMatch struct {
 	ContextEncoding string    `json:"context_encoding"` // `utf8` or `base64`
 }
 
-func deepEndpoints(o *Options) []endpoint {
+func deepEndpoints() []endpoint {
 	rule := access.Rule{Permission: access.DeepSearch}
-	jobs := func() (*deep.Manager, error) {
-		if o.Deep == nil {
-			return nil, errcode.New(errcode.APIStorageNotAvailable)
-		}
-		return o.Deep, nil
-	}
 	return []endpoint{
 		{
 			method: http.MethodPost, path: "/deep-searches", doc: "Starts a search inside the captured messages, in the background.", rule: rule,
 			body: DeepSearchRequest{}, answer: DeepSearch{}, status: http.StatusAccepted, records: []accesslog.Action{accesslog.DeepSearchCreate},
 			serve: func(c *call) error {
-				m, err := jobs()
-				if err != nil {
+				if _, err := c.jobs(); err != nil {
 					return err
 				}
 				var in DeepSearchRequest
 				if err := c.body(&in); err != nil {
 					return err
 				}
-				rec := accesslog.Record{Action: accesslog.DeepSearchCreate, Object: &accesslog.Object{Query: &in.Query, Text: in.Text, Header: in.Header}}
-				recorded := false
-				j, err := m.Create(c.who, deep.Request{
-					Query: in.Query, Range: query.RangeText{From: in.From, To: in.To, Last: in.Last, Zone: in.TZ}, Text: in.Text, Regex: in.Regex,
-					CaseSensitive: in.CaseSensitive, Header: in.Header, Method: in.Method, Code: in.Code,
-				}, func(j deep.Job) error {
-					recorded = true
-					rec.Object.Job, rec.Object.From, rec.Object.To = j.ID, &j.From, &j.To
-					return c.record(rec)
-				})
-				if err != nil && !recorded {
-					return c.recordOutcome(rec, err)
-				}
-				if err != nil {
-					return err
-				}
-				// A token that ended before there was a job did not cancel it.
-				if c.who.Kind == access.KindToken {
-					if _, valid := o.Token(c.who.ID); !valid {
-						m.EndToken(c.who.ID, access.TokenRevoked)
-						return errcode.New(errcode.APIUnauthenticated)
-					}
-				}
-				return c.answer(http.StatusAccepted, new(deepSearch(&j)))
+				return reply(c, http.StatusAccepted)(c.CreateDeepSearch(in))
 			},
 		},
 		{
 			method: http.MethodGet, path: "/deep-searches", rule: rule, answer: DeepSearches{},
-			doc: "The deep searches of the token. With settings.manage and without a limit to nodes, those of everybody.",
-			serve: func(c *call) error {
-				m, err := jobs()
-				if err != nil {
-					return err
-				}
-				out := DeepSearches{DeepSearches: []DeepSearch{}}
-				for _, j := range m.List(c.who) {
-					out.DeepSearches = append(out.DeepSearches, deepSearch(&j))
-				}
-				return c.answer(http.StatusOK, &out)
-			},
+			doc:   "The deep searches of the token. With settings.manage and without a limit to nodes, those of everybody.",
+			serve: func(c *call) error { return reply(c, http.StatusOK)(c.DeepSearches()) },
 		},
 		{
 			method: http.MethodGet, path: "/deep-searches/{id}", doc: "A deep search and its progress.", rule: rule, answer: DeepSearch{},
-			serve: func(c *call) error {
-				m, err := jobs()
-				if err != nil {
-					return err
-				}
-				j, err := m.Get(c.who, c.vars["id"])
-				if err != nil {
-					return err
-				}
-				return c.answer(http.StatusOK, new(deepSearch(&j)))
-			},
+			serve: func(c *call) error { return reply(c, http.StatusOK)(c.DeepSearch(c.vars["id"])) },
 		},
 		{
 			method: http.MethodGet, path: "/deep-searches/{id}/matches", rule: rule, answer: DeepSearchMatches{}, records: []accesslog.Action{accesslog.DeepSearchMatches},
@@ -191,48 +139,20 @@ func deepEndpoints(o *Options) []endpoint {
 				{name: "cursor", doc: "The value of next of the page before."},
 			},
 			serve: func(c *call) error {
-				m, err := jobs()
-				if err != nil {
+				if _, err := c.jobs(); err != nil {
 					return err
 				}
 				limit, err := c.number("limit", search.DefaultLimit, 1, search.MaxLimit)
 				if err != nil {
 					return err
 				}
-				cursor := c.params.Get("cursor")
-				p, err := m.Matches(c.ctx, c.who, c.vars["id"], cursor, limit)
-				if cursor == "" { // the other pages need the cursor of this one
-					rec := accesslog.Record{Action: accesslog.DeepSearchMatches, Object: &accesslog.Object{Job: clip(c.vars["id"])}}
-					err = c.recordOutcome(rec, err)
-				}
-				if err != nil {
-					return err
-				}
-				out := DeepSearchMatches{State: string(p.Job.State), Matches: make([]DeepSearchMatch, len(p.Matches)), Next: text(p.Next)}
-				for i := range p.Matches {
-					x := &p.Matches[i]
-					out.Matches[i] = DeepSearchMatch{
-						CallUUID: x.CallUUID.String(), FirstAt: x.FirstAt, Seq: x.Hop, Late: x.Late, Node: x.Node, Message: x.Message,
-						CapturedAt: x.CapturedAt, Offset: x.Offset, Context: x.Context, ContextEncoding: x.Encoding,
-					}
-				}
-				return c.answer(http.StatusOK, &out)
+				return reply(c, http.StatusOK)(c.DeepSearchMatches(c.vars["id"], c.params.Get("cursor"), limit))
 			},
 		},
 		{
 			method: http.MethodPost, path: "/deep-searches/{id}/cancel", rule: rule, answer: DeepSearch{}, records: []accesslog.Action{accesslog.DeepSearchCancel},
-			doc: "Ends a deep search. Its matches stay until it expires. One that ended before is not changed.",
-			serve: func(c *call) error {
-				m, err := jobs()
-				if err != nil {
-					return err
-				}
-				j, err := m.Cancel(c.who, c.vars["id"])
-				if err := c.recordOutcome(accesslog.Record{Action: accesslog.DeepSearchCancel, Object: &accesslog.Object{Job: clip(c.vars["id"])}}, err); err != nil {
-					return err
-				}
-				return c.answer(http.StatusOK, new(deepSearch(&j)))
-			},
+			doc:   "Ends a deep search. Its matches stay until it expires. One that ended before is not changed.",
+			serve: func(c *call) error { return reply(c, http.StatusOK)(c.CancelDeepSearch(c.vars["id"])) },
 		},
 	}
 }

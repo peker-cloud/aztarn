@@ -140,6 +140,15 @@ modules:
   - path: golang.org/x/tools
     license: BSD-3-Clause
 
+  # Browser tests (internal/testkit/browser); never linked into the binary,
+  # like axe-core (MPL-2.0), a pinned file in its directory vendor/.
+  - path: github.com/chromedp/chromedp
+    license: MIT
+  - path: github.com/chromedp/cdproto
+    license: MIT
+  - path: github.com/go-json-experiment/json
+    license: BSD-3-Clause
+
   # Test dependencies of other modules (module graph only).
   - path: gopkg.in/yaml.v3
     license: MIT AND Apache-2.0

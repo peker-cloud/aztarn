@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: 193bd8c0adcf314b905b0fddf1e38998a8ce57a116f94ef11ff81eeb138f2059
+source_sha256: 7558487abe9361183922a117ee3b87bc5336fd124fc373c98ee8b78c4d0a64d7
 ---
 
 # Códigos de error
@@ -109,6 +109,12 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1341` | no se puede escribir el registro de accesos | Una búsqueda o la lectura de una llamada se rechaza cuando no se puede registrar. | Revise el espacio libre y los permisos del directorio de estado. |
 | `AZ-1350` | token de API desconocido … | Ningún token de API tiene este ID. | Vea los ID con aztarn collector api-token list --all. |
 | `AZ-1351` | ya hay … tokens de API válidos | El número de tokens válidos está limitado. | Revoque uno que no se use, o aumente api.max_tokens. |
+| `AZ-1400` | no se aceptó el inicio de sesión | El token no es válido aquí. La respuesta es la misma si es desconocido, si expiró o si fue revocado. | Verifique que copió el token completo, o pida al administrador uno nuevo o renovado. |
+| `AZ-1401` | la solicitud vino de otro sitio | Una página de otro sitio intentó que este navegador actuara sobre Aztarn. | Repita la acción desde una página de Aztarn. Detrás de un proxy, verifique que pase la cabecera Host sin cambios. |
+| `AZ-1402` | no está disponible para una pantalla de monitoreo | Esta sesión se abrió como pantalla de monitoreo, que solo muestra el panel en vivo. | Cierre la sesión e inicie otra sin la opción de pantalla de monitoreo. |
+| `AZ-1403` | hay demasiadas sesiones | El número de sesiones abiertas está limitado. | Cierre las sesiones que no se usen, o intente más tarde. |
+| `AZ-1404` | el token de API … no se puede renovar: … | Un token revocado nunca vuelve a ser válido, y un nombre pertenece a un solo token válido. | Cree otro token, o revoque el que tiene el nombre. |
+| `AZ-1405` | la preferencia no es válida: … | Una preferencia tiene un valor que no se acepta. | Elija uno de los valores que ofrece la página. |
 | `AZ-2100` | argumentos no válidos para … | Falta una opción o un argumento, o tiene un formato incorrecto. Ejecute el comando con -h para ver sus opciones. | Ejecute el comando con -h y compare las opciones y argumentos que pasó. |
 | `AZ-2101` | comando desconocido … | El primer argumento debe ser el nombre de un comando. Ejecute 'aztarn --help' para ver la lista de comandos. | Ejecute 'aztarn --help' y revise cómo escribió el comando. |
 | `AZ-2110` | no se puede interpretar la captura … | La entrada no es un archivo pcap o pcapng válido, o usa un tipo de enlace no admitido (Ethernet, 802.1Q, Linux SLL y SLL2, IPv4 e IPv6 sin encapsulado). | Abra el archivo en un visor de capturas para confirmar que es pcap o pcapng, y revise su tipo de enlace. |

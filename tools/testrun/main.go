@@ -35,8 +35,8 @@ import (
 
 var allSuites = []string{"unit", "golden", "storage", "integration", "e2e", "security"}
 
-// offlineSuites run by default (security joins in the completion pass).
-var offlineSuites = []string{"unit", "golden", "storage", "integration", "e2e"}
+// offlineSuites run by default.
+var offlineSuites = []string{"unit", "golden", "storage", "integration", "e2e", "security"}
 
 func main() {
 	suitesFlag := flag.String("suites", os.Getenv("SUITES"), "comma-separated suites (default: all offline suites)")
@@ -146,7 +146,7 @@ func runSuite(root, name string, tests map[string][]string, seed int64, race boo
 		if len(tests) == 0 {
 			reason := fmt.Sprintf("no %s tests exist yet", name)
 			if name == "e2e" || name == "security" {
-				reason += " (completion pass of spec 012)"
+				reason += " (they come with the screens of spec 005)"
 			}
 			return Suite{Suite: name, Status: "skipped", SkipReason: reason}, nil, nil
 		}

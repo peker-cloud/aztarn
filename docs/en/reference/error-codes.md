@@ -108,6 +108,12 @@ Every error code, generated from the error registry. Logs and API responses show
 | `AZ-1341` | the access record cannot be written | A search or a reading of a call is refused when it cannot be recorded. | Check the free space and the permissions of the state directory. |
 | `AZ-1350` | unknown API token … | No API token has this ID. | See the IDs with aztarn collector api-token list --all. |
 | `AZ-1351` | there are already … valid API tokens | The number of valid tokens is limited. | Revoke one that is not used, or raise api.max_tokens. |
+| `AZ-1400` | the sign-in was not accepted | The token is not valid here. The answer is the same for an unknown, expired or revoked one. | Check that the token was copied whole, or ask the administrator for a new or renewed one. |
+| `AZ-1401` | the request came from another site | A page of another site tried to make this browser act on Aztarn. | Repeat the action from a page of Aztarn. Behind a proxy, check that it passes the Host header unchanged. |
+| `AZ-1402` | not available to a monitoring screen | This session was opened as a monitoring screen, which shows only the live panel. | Sign out, and sign in without the option of a monitoring screen. |
+| `AZ-1403` | too many sessions | The number of open sessions is limited. | Sign out of the sessions that are not used, or try again later. |
+| `AZ-1404` | the API token … cannot be renewed: … | A revoked token is never valid again, and a name belongs to one valid token. | Create another token, or revoke the one that has the name. |
+| `AZ-1405` | the preference is not valid: … | A preference has a value that is not accepted. | Choose one of the values that the page offers. |
 | `AZ-2100` | invalid arguments for … | A flag or argument is missing or malformed. Run the command with -h to see its flags. | Run the command with -h and compare the flags and arguments you passed. |
 | `AZ-2101` | unknown command … | The first argument must be a command name. Run 'aztarn --help' for the list of commands. | Run 'aztarn --help' and check the spelling of the command. |
 | `AZ-2110` | cannot parse the capture … | The input is not a valid pcap or pcapng file, or it uses a link type that is not supported (Ethernet, 802.1Q, Linux SLL and SLL2, raw IPv4 and IPv6). | Open the file in a capture viewer to confirm it is pcap or pcapng, and check its link type. |
