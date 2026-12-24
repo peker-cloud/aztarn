@@ -27,6 +27,7 @@ import (
 	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/search"
+	"github.com/peker-cloud/aztarn/internal/search/saved"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
@@ -277,7 +278,7 @@ func callEndpoints(o *Options) []endpoint {
 	return []endpoint{
 		{
 			method: http.MethodGet, path: "/calls", doc: "Searches the stored calls, the newest first.", rule: view,
-			params: searchParams(), answer: Calls{}, records: []accesslog.Action{accesslog.Search},
+			params: searchParams(param{name: "saved", doc: "ID of a saved search to run, instead of q and a range. The next pages repeat it."}), answer: Calls{}, records: []accesslog.Action{accesslog.Search},
 			serve: func(c *call) error {
 				p, err := c.search(accesslog.Search, func(s Searcher, r search.Request) (*search.Page, error) { return s.Calls(c.ctx, r) })
 				if err != nil {
@@ -326,12 +327,25 @@ func (c *call) search(action accesslog.Action, run func(Searcher, search.Request
 	if err != nil {
 		return nil, err
 	}
+	id, given, err := c.savedRequest()
+	if err != nil {
+		return nil, err
+	}
 	r := search.Request{Identity: c.who, Endpoint: c.ep.path, Query: c.params.Get("q"), Range: c.rangeText(), Limit: limit, Cursor: c.params.Get("cursor")}
-	p, err := run(s, r)
+	if given {
+		var x saved.Search
+		if x, err = c.s.o.Saved.Get(c.who, id); err == nil {
+			r.Query, r.Range = x.Query, x.Range.Text()
+		}
+	}
+	var p *search.Page
+	if err == nil {
+		p, err = run(s, r)
+	}
 	if r.Cursor != "" {
 		return p, err
 	}
-	rec := accesslog.Record{Action: action, Object: &accesslog.Object{Query: &r.Query}}
+	rec := accesslog.Record{Action: action, Object: &accesslog.Object{Query: &r.Query, Saved: clip(id)}}
 	if err == nil {
 		n := len(p.Calls) + len(p.Transactions)
 		rec.Object.From, rec.Object.To, rec.Calls = &p.Range.From, &p.Range.To, &n

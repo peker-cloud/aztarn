@@ -108,14 +108,14 @@ One line per message that matches, of the first node whose capture of it does. A
 | Field | Rules |
 |---|---|
 | id | UUID |
-| name | 1 to 100 characters, unique per owner |
-| query | Kept as written, also when a later version cannot read it (`error` is then shown) |
-| range | Relative (`last`: a duration) or fixed (`from`, `to`) |
-| owner | Token id; name for display |
+| name | 1 to 100 printable characters, unique per owner |
+| query | Of stored calls. Kept as written, also when a later version cannot read it (`error` is then shown). It is checked when it is saved, and in a change only when the query or the range is another one |
+| range | Relative (`last`: a duration), computed when it is run, or fixed (`from` and `to`, both, kept in UTC). At most `search.max_range`, as in a search |
+| owner | Kind and id of the identity; name for display. Only the owner changes it |
 | shared | Private, or with every token that can view calls |
 | created_at, updated_at, version | A change must name the version it read, or it is refused (AZ-1333) |
 
-At most 100 per owner and 2,000 in total. When the token of an owner is removed, its shared searches stay and can be deleted by `settings.manage`; private ones are deleted.
+At most 100 per owner (`saved_searches.max_per_owner`) and 2,000 in total (AZ-1334). When the token of an owner ends, revoked or expired, its shared searches stay and can be deleted by a token with `settings.manage` that is not limited to nodes; private ones are deleted, because nobody could read them any more. The start of the collector does the same for tokens that ended meanwhile. The private searches of another token are never shown, also not to `settings.manage`: they are not found.
 
 ## Access record (`access/access-YYYY-MM-DD-NNNN.jsonl`)
 
@@ -125,7 +125,7 @@ At most 100 per owner and 2,000 in total. When the token of an owner is removed,
 | who | Kind of identity (`token`), id and name; absent for a failed authentication |
 | from | Client address |
 | action | `search`, `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches`, `call.read_raw`, `live.search`, `live.subscribe`, `live.end`, `transactions.search`, `access.denied` |
-| object | Query and absolute range, with `text` and `header` for a deep search, or the UUID of a call (`call`) or of a request outside calls (`transaction`), or job ID |
+| object | Query and absolute range, with the ID of the saved search that was run (`saved`), with `text` and `header` for a deep search, or the UUID of a call (`call`) or of a request outside calls (`transaction`), or job ID |
 | result | `ok`, `partial`, `refused`, `error`, with the AZ code in `code` and the number of calls returned in `calls` |
 | count, until | Only for summarized failures: how many, and the time of the last one. `at` is that of the first one counted |
 | prev | SHA-256 of the previous line, written as `prev_sha256` like in the audit |

@@ -61,6 +61,7 @@ GET /api/v1/calls
 | `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
 | `limit` | integer | Rows per page, 1 to 500. 50 by default. |
 | `cursor` | string | The value of next of the page before, with the same query and range. |
+| `saved` | string | ID of a saved search to run, instead of q and a range. The next pages repeat it. |
 
 Answer 200: [Calls](#calls).
 
@@ -260,6 +261,72 @@ POST /api/v1/deep-searches/{id}/cancel
 | `id` | string | ID, as a list returns it. |
 
 Answer 200: [DeepSearch](#deepsearch).
+
+### GET /saved-searches
+
+The saved searches of the token, and those that others share. Permission: `calls.view`.
+
+```text
+GET /api/v1/saved-searches
+```
+
+Answer 200: [SavedSearches](#savedsearches).
+
+### POST /saved-searches
+
+Saves a search. GET /calls runs it with the parameter saved. Permission: `calls.view`.
+
+```text
+POST /api/v1/saved-searches
+```
+
+Body: [NewSavedSearch](#newsavedsearch).
+
+Answer 201: [SavedSearch](#savedsearch).
+
+### GET /saved-searches/id
+
+A saved search. Permission: `calls.view`.
+
+```text
+GET /api/v1/saved-searches/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [SavedSearch](#savedsearch).
+
+### PUT /saved-searches/id
+
+Replaces a saved search. Only its owner can. Permission: `calls.view`.
+
+```text
+PUT /api/v1/saved-searches/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Body: [SavedSearchChange](#savedsearchchange).
+
+Answer 200: [SavedSearch](#savedsearch).
+
+### DELETE /saved-searches/id
+
+Deletes a saved search and answers with what it was. Only its owner can; with settings.manage and without a limit to nodes, also a shared one whose owner is no longer valid. Permission: `calls.view`.
+
+```text
+DELETE /api/v1/saved-searches/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [SavedSearch](#savedsearch).
 
 ### GET /nodes
 
@@ -908,6 +975,20 @@ The body of POST /deep-searches. It needs text, header, or a header: condition i
 | `method` | string | Only requests with this method, and their answers. Can be absent. |
 | `code` | integer | Only answers with this status. Can be absent. |
 
+### NewSavedSearch
+
+The body of POST /saved-searches. It needs last, or both from and to.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | 1 to 100 characters; another search of the same owner cannot have it. Can be absent. |
+| `query` | string | In the search language, for stored calls; empty for every call. Can be absent. |
+| `last` | string | A duration before the moment in which it is run, such as 24h. Can be absent. |
+| `from` | string | Start of a fixed range: a time with its offset, or a local time with tz. Can be absent. |
+| `to` | string | End of a fixed range, which is not included. Can be absent. |
+| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Can be absent. |
+| `shared` | boolean | Every token that can view calls sees it and can run it; false by default. Can be absent. |
+
 ### Node
 
 An agent or a HEP source.
@@ -1067,6 +1148,76 @@ A source of a flow.
 | `ssrc` | integer |  |
 | `first_seen_at` | string (RFC 3339) or null |  |
 | `packets` | integer |  |
+
+### SavedSearch
+
+A search with a name.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `name` | string |  |
+| `query` | string | As it was written. |
+| `range` | [SavedSearchRange](#savedsearchrange) |  |
+| `owner` | [SavedSearchOwner](#savedsearchowner) |  |
+| `shared` | boolean | With every token that can view calls. |
+| `created_at` | string (RFC 3339) |  |
+| `updated_at` | string (RFC 3339) |  |
+| `version` | integer | Grows with every change. |
+| `error` | [SavedSearchError](#savedsearcherror) or null | Why it cannot be run now; null when it can. |
+
+### SavedSearchChange
+
+The body of PUT /saved-searches/{id}. It replaces every value: what is left out is not kept.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | 1 to 100 characters; another search of the same owner cannot have it. Can be absent. |
+| `query` | string | In the search language, for stored calls; empty for every call. Can be absent. |
+| `last` | string | A duration before the moment in which it is run, such as 24h. Can be absent. |
+| `from` | string | Start of a fixed range: a time with its offset, or a local time with tz. Can be absent. |
+| `to` | string | End of a fixed range, which is not included. Can be absent. |
+| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Can be absent. |
+| `shared` | boolean | Every token that can view calls sees it and can run it; false by default. Can be absent. |
+| `version` | integer | The one that was read; it is refused when somebody changed the search since. Can be absent. |
+
+### SavedSearchError
+
+Says why this version, or its limits, do not accept the query or the range.
+
+| Field | Type | Description |
+|---|---|---|
+| `code` | string | AZ code; the error reference explains it. |
+| `message` | string | In English. |
+| `details` | [ErrorDetails](#errordetails) or null | Where in the query; null for the range. |
+
+### SavedSearchOwner
+
+Who saved it.
+
+| Field | Type | Description |
+|---|---|---|
+| `kind` | string |  |
+| `id` | string |  |
+| `name` | string |  |
+
+### SavedSearchRange
+
+Relative (last) or fixed (from and to).
+
+| Field | Type | Description |
+|---|---|---|
+| `last` | string or null | Before the moment in which it is run. |
+| `from` | string (RFC 3339) or null |  |
+| `to` | string (RFC 3339) or null | Not included. |
+
+### SavedSearches
+
+The answer of GET /saved-searches.
+
+| Field | Type | Description |
+|---|---|---|
+| `saved_searches` | list of [SavedSearch](#savedsearch) | By name. |
 
 ### Status
 

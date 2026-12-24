@@ -50,7 +50,7 @@ sudo aztarn collector api-token revoke TOKEN_ID
 
 It takes effect at once: the next request is refused. Creating and revoking leave a record in the [audit log](../security/audit-log.md); if the record cannot be written, nothing is done.
 
-To replace a token before it expires, create the new one, change the program, and revoke the old one when the list shows that it is no longer used. After restoring a backup on a new host, look at the tokens that came back: see [Backup and restore](../operations/backup-and-restore.md).
+To replace a token before it expires, create the new one, change the program, and revoke the old one when the list shows that it is no longer used. Its private [saved searches](../user-guide/search.md#save-a-search) are deleted with it: share those that you want to keep. After restoring a backup on a new host, look at the tokens that came back: see [Backup and restore](../operations/backup-and-restore.md).
 
 ## If a token was exposed
 

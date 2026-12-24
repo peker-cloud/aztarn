@@ -150,6 +150,20 @@ Matches are read with a signed cursor, also while the job runs: until it ends `n
 
 `GET /deep-searches` lists the jobs of the token. A token that has `settings.manage` besides `deep_search` sees and cancels the jobs of every owner, unless it is limited to nodes. `settings.manage` alone gives no access to jobs.
 
+## Saved searches
+
+`POST` body: `name`, `query`, and `last` or `from` and `to` (with `tz`), and `shared` (false by default). Answer 201. `PUT` takes the same fields, all of them, and `version`: the one that was read. With another one it is refused (AZ-1333).
+
+```json
+{"id": "…", "name": "Busy to the trunk", "query": "to:*0142 code:486", "range": {"last": "24h", "from": null, "to": null},
+ "owner": {"kind": "token", "id": "…", "name": "noc"}, "shared": true, "created_at": "…", "updated_at": "…", "version": 1, "error": null}
+```
+
+- `GET /saved-searches` has those of the token and every shared one, by name.
+- `error` has `code`, `message` and `details` when this version or its limits do not accept the query or the range. The search is kept as it is.
+- Only the owner changes or deletes one: others get 403 (AZ-1308). A shared one whose owner ended is deleted with `settings.manage`, without a limit to nodes. `DELETE` answers with what was deleted.
+- `GET /calls?saved=ID` runs it with the permissions and nodes of the reader. Together with `q` or a range it is refused. The next pages repeat `saved` and add `cursor`; they keep the range of the first one. A search that changed meanwhile refuses the cursor.
+
 ## Source code
 
 `GET /version`: `{"version": "…", "commit": "…", "license": "AGPL-3.0-or-later", "source_url": "…"}`.

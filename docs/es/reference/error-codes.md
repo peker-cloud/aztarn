@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: de458096fdee36c519951ff4426927a2740d37b5cfaf902d0a41d40fa99dd0dc
+source_sha256: 193bd8c0adcf314b905b0fddf1e38998a8ce57a116f94ef11ff81eeb138f2059
 ---
 
 # Códigos de error
@@ -104,7 +104,7 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1331` | la búsqueda profunda está desactivada | deep_search.enabled es false. | Consulte a quien administra el colector. |
 | `AZ-1332` | la expresión no es válida: … | La expresión regular no compila. | Corrija la expresión. Su sintaxis es la de Go, sin referencias hacia atrás. |
 | `AZ-1333` | la búsqueda guardada cambió mientras tanto | Alguien la cambió después de que fue leída. | Léala de nuevo y repita el cambio. |
-| `AZ-1334` | demasiadas búsquedas guardadas | El número de búsquedas guardadas por token está limitado. | Borre una, o aumente saved_searches.max_per_owner. |
+| `AZ-1334` | demasiadas búsquedas guardadas | El número de búsquedas guardadas por token está limitado, y también su total (2.000). | Borre una, o aumente saved_searches.max_per_owner. |
 | `AZ-1340` | se borraron registros de accesos de … a … antes de su retención | El registro de accesos alcanzó access_log.max_bytes. | Aumente access_log.max_bytes, o copie los archivos a otro lugar con más frecuencia. |
 | `AZ-1341` | no se puede escribir el registro de accesos | Una búsqueda o la lectura de una llamada se rechaza cuando no se puede registrar. | Revise el espacio libre y los permisos del directorio de estado. |
 | `AZ-1350` | token de API desconocido … | Ningún token de API tiene este ID. | Vea los ID con aztarn collector api-token list --all. |

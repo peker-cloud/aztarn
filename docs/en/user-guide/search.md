@@ -113,6 +113,41 @@ To make a search faster, shorten the range or add a fast condition. The answer i
 
 A text inside the messages, such as the content of a header, is found by a [deep search](deep-search.md).
 
+## Save a search
+
+A search that you repeat can be kept with a name. The examples use the command `api` of the [API guide](../integrations/api-guide.md#create-a-token):
+
+```bash
+api http://127.0.0.1:9063/api/v1/saved-searches -H 'Content-Type: application/json' -d '{"name": "Busy, last day", "query": "code:486", "last": "24h", "shared": true}'
+```
+
+```json
+{
+  "id": "0198…", "name": "Busy, last day", "query": "code:486", "range": {"last": "24h", "from": null, "to": null},
+  "owner": {"kind": "token", "id": "5f0c…", "name": "dashboard"}, "shared": true, "version": 1, "error": null
+}
+```
+
+`last` is computed each time you run it. For a fixed range use `from` and `to`. Run it with its `id`:
+
+```bash
+api http://127.0.0.1:9063/api/v1/saved-searches
+api -G http://127.0.0.1:9063/api/v1/calls -d saved=SAVED_ID
+```
+
+Every token that can view calls sees and runs a shared search. The results follow the token that runs it, not the owner: each one gets only the calls that it may see. Without `shared` only its owner sees it.
+
+Only the owner changes or deletes it. A change replaces every value and names the `version` that you read, so that two people do not overwrite each other:
+
+```bash
+api -X PUT http://127.0.0.1:9063/api/v1/saved-searches/SAVED_ID -H 'Content-Type: application/json' -d '{"name": "Busy, last hour", "query": "code:486", "last": "1h", "shared": true, "version": 1}'
+api -X DELETE http://127.0.0.1:9063/api/v1/saved-searches/SAVED_ID
+```
+
+- A token can have 100 (`saved_searches.max_per_owner`).
+- **When a token expires or is revoked, its private searches are deleted.** The shared ones stay, and a token with `settings.manage` can delete them. Before you replace a token, share what you want to keep, or save it again with the new one.
+- When a later version cannot read a saved query, the search stays as it is and `error` says why.
+
 ## When a query is not valid
 
 The error gives the position of the first part that is not valid, and what would be:

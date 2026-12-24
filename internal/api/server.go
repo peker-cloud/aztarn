@@ -40,6 +40,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/search/deep"
+	"github.com/peker-cloud/aztarn/internal/search/saved"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
@@ -82,6 +83,7 @@ type Options struct {
 	Collector    Collector
 	Live         *live.Hub
 	Deep         *deep.Manager // nil without a database
+	Saved        *saved.Store
 	// Token returns who a token is now: false once it is not valid.
 	Token func(id string) (*access.Identity, bool)
 }

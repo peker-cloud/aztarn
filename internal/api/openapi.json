@@ -170,6 +170,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "saved",
+            "in": "query",
+            "description": "ID of a saved search to run, instead of q and a range. The next pages repeat it.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1049,6 +1057,243 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DeepSearch"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/saved-searches": {
+      "get": {
+        "operationId": "getSavedSearches",
+        "summary": "The saved searches of the token, and those that others share.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearches"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postSavedSearches",
+        "summary": "Saves a search. GET /calls runs it with the parameter saved.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSavedSearch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearch"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/saved-searches/{id}": {
+      "get": {
+        "operationId": "getSavedSearchesById",
+        "summary": "A saved search.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearch"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putSavedSearchesById",
+        "summary": "Replaces a saved search. Only its owner can.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedSearchChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearch"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSavedSearchesById",
+        "summary": "Deletes a saved search and answers with what it was. Only its owner can; with settings.manage and without a limit to nodes, also a shared one whose owner is no longer valid.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearch"
                 }
               }
             }
@@ -3379,6 +3624,40 @@
           }
         }
       },
+      "NewSavedSearch": {
+        "type": "object",
+        "description": "The body of POST /saved-searches. It needs last, or both from and to.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1 to 100 characters; another search of the same owner cannot have it."
+          },
+          "query": {
+            "type": "string",
+            "description": "In the search language, for stored calls; empty for every call."
+          },
+          "last": {
+            "type": "string",
+            "description": "A duration before the moment in which it is run, such as 24h."
+          },
+          "from": {
+            "type": "string",
+            "description": "Start of a fixed range: a time with its offset, or a local time with tz."
+          },
+          "to": {
+            "type": "string",
+            "description": "End of a fixed range, which is not included."
+          },
+          "tz": {
+            "type": "string",
+            "description": "IANA name of the time zone of times without an offset; UTC by default."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Every token that can view calls sees it and can run it; false by default."
+          }
+        }
+      },
       "Node": {
         "type": "object",
         "description": "An agent or a HEP source.",
@@ -3896,6 +4175,196 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "SavedSearch": {
+        "type": "object",
+        "description": "A search with a name.",
+        "required": [
+          "id",
+          "name",
+          "query",
+          "range",
+          "owner",
+          "shared",
+          "created_at",
+          "updated_at",
+          "version",
+          "error"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string",
+            "description": "As it was written."
+          },
+          "range": {
+            "$ref": "#/components/schemas/SavedSearchRange"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/SavedSearchOwner"
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "With every token that can view calls."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Grows with every change."
+          },
+          "error": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SavedSearchError"
+              }
+            ],
+            "nullable": true,
+            "description": "Why it cannot be run now; null when it can."
+          }
+        }
+      },
+      "SavedSearchChange": {
+        "type": "object",
+        "description": "The body of PUT /saved-searches/{id}. It replaces every value: what is left out is not kept.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1 to 100 characters; another search of the same owner cannot have it."
+          },
+          "query": {
+            "type": "string",
+            "description": "In the search language, for stored calls; empty for every call."
+          },
+          "last": {
+            "type": "string",
+            "description": "A duration before the moment in which it is run, such as 24h."
+          },
+          "from": {
+            "type": "string",
+            "description": "Start of a fixed range: a time with its offset, or a local time with tz."
+          },
+          "to": {
+            "type": "string",
+            "description": "End of a fixed range, which is not included."
+          },
+          "tz": {
+            "type": "string",
+            "description": "IANA name of the time zone of times without an offset; UTC by default."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Every token that can view calls sees it and can run it; false by default."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The one that was read; it is refused when somebody changed the search since."
+          }
+        }
+      },
+      "SavedSearchError": {
+        "type": "object",
+        "description": "Says why this version, or its limits, do not accept the query or the range.",
+        "required": [
+          "code",
+          "message",
+          "details"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "AZ code; the error reference explains it."
+          },
+          "message": {
+            "type": "string",
+            "description": "In English."
+          },
+          "details": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetails"
+              }
+            ],
+            "nullable": true,
+            "description": "Where in the query; null for the range."
+          }
+        }
+      },
+      "SavedSearchOwner": {
+        "type": "object",
+        "description": "Who saved it.",
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SavedSearchRange": {
+        "type": "object",
+        "description": "Relative (last) or fixed (from and to).",
+        "required": [
+          "last",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "last": {
+            "type": "string",
+            "nullable": true,
+            "description": "Before the moment in which it is run."
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Not included."
+          }
+        }
+      },
+      "SavedSearches": {
+        "type": "object",
+        "description": "The answer of GET /saved-searches.",
+        "required": [
+          "saved_searches"
+        ],
+        "properties": {
+          "saved_searches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavedSearch"
+            },
+            "description": "By name."
           }
         }
       },

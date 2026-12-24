@@ -222,14 +222,14 @@ description: "Task list for search and API (004)"
 
 ### Tests for User Story 6
 
-- [ ] T087 [P] [US6] Tests in `internal/search/saved/saved_test.go`: every rule of `data-model.md` "Saved search", a query that a later version cannot read, a change over another change (AZ-1333), what happens when the owner's token is removed (FR-009, FR-025)
-- [ ] T088 [P] [US6] Endpoint tests in `internal/api/saved_test.go`: visibility between two tokens, results by the reader's scope, relative ranges computed when run (FR-009)
+- [X] T087 [P] [US6] Tests in `internal/search/saved/saved_test.go`: every rule of `data-model.md` "Saved search", a query that a later version cannot read, a change over another change (AZ-1333), what happens when the owner's token is removed (FR-009, FR-025)
+- [X] T088 [P] [US6] Endpoint tests in `internal/api/saved_test.go`: visibility between two tokens, results by the reader's scope, relative ranges computed when run (FR-009)
 
 ### Implementation for User Story 6
 
-- [ ] T089 [US6] Implement the store in `internal/search/saved/saved.go` with `data-model.md` `Saved search.id`, `Saved search.name`, `Saved search.query`, `Saved search.range`, `Saved search.owner`, `Saved search.shared`, `Saved search.created_at`, `Saved search.updated_at` and `Saved search.version`; its file is part of backups (FR-009, FR-025, FR-033)
-- [ ] T090 [US6] Implement the endpoints and the parameter `saved` in `internal/api/saved.go` and `internal/api/calls.go`, and regenerate the document (FR-009, FR-010) (depends on T089)
-- [ ] T091 [US6] Add saved searches to `docs/en/user-guide/search.md` and its Spanish version (depends on T090)
+- [X] T089 [US6] Implement the store in `internal/search/saved/saved.go` with `data-model.md` `Saved search.id`, `Saved search.name`, `Saved search.query`, `Saved search.range`, `Saved search.owner`, `Saved search.shared`, `Saved search.created_at`, `Saved search.updated_at` and `Saved search.version`; its file is part of backups (FR-009, FR-025, FR-033)
+- [X] T090 [US6] Implement the endpoints and the parameter `saved` in `internal/api/saved.go` and `internal/api/calls.go`, and regenerate the document (FR-009, FR-010) (depends on T089)
+- [X] T091 [US6] Add saved searches to `docs/en/user-guide/search.md` and its Spanish version (depends on T090)
 
 **Checkpoint**: every story works.
 

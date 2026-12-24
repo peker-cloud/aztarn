@@ -2,7 +2,7 @@
 title: SSO y tokens
 section: 7
 status: complete
-source_sha256: 4470c86e4cf4410d169ec47848ab45ec1b5c7906aac3f3e76251309497f59d6d
+source_sha256: 2918cef1f8707102424a51c825b352ad470081f46abb4b2f2d6ecebf0dd9e1d7
 ---
 
 # SSO y tokens
@@ -51,7 +51,7 @@ sudo aztarn collector api-token revoke TOKEN_ID
 
 Tiene efecto inmediato: la próxima solicitud se rechaza. Crear y revocar dejan un registro en la [auditoría](../security/audit-log.md); si el registro no se puede escribir, no se hace nada.
 
-Para reemplazar un token antes de que venza, cree el nuevo, cambie el programa, y revoque el viejo cuando la lista muestre que ya no se usa. Después de restaurar un respaldo en un equipo nuevo, mire los tokens que volvieron: vea [Respaldo y restauración](../operations/backup-and-restore.md).
+Para reemplazar un token antes de que venza, cree el nuevo, cambie el programa, y revoque el viejo cuando la lista muestre que ya no se usa. Sus [búsquedas guardadas](../user-guide/search.md#guardar-una-búsqueda) privadas se borran con él: comparta las que quiere conservar. Después de restaurar un respaldo en un equipo nuevo, mire los tokens que volvieron: vea [Respaldo y restauración](../operations/backup-and-restore.md).
 
 ## Si un token quedó expuesto
 

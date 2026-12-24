@@ -251,5 +251,5 @@ func RenderAPITokenRevoked(loc i18n.Localizer, r *admin.APITokenRevokeReply) str
 		at = *r.RevokedAt
 	}
 	return loc.T(view+"api_token.revoked", r.ID, r.Name, stamp(at)) + "\n" +
-		loc.T(view+"api_token.ended", r.Ended[access.EndedStreams], r.Ended[access.EndedDeepSearches]) + "\n"
+		loc.T(view+"api_token.ended", r.Ended[access.EndedStreams], r.Ended[access.EndedDeepSearches], r.Ended[access.EndedSaved]) + "\n"
 }

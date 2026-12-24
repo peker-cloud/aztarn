@@ -268,6 +268,7 @@ func MergeRestored(here, backup []byte, now time.Time) (*Restored, error) {
 const (
 	EndedStreams      = "streams"
 	EndedDeepSearches = "deep_searches"
+	EndedSaved        = "saved_searches" // the private ones, which are deleted
 )
 
 // OnEnd registers what a token leaves running: fn ends it and returns how

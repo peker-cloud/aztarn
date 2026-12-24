@@ -4,7 +4,7 @@ title: Referencia de la API
 section: 5
 status: complete
 generated: docgen:api
-source_sha256: 8485b766c0224fb08708b311a2f69861ae6e68a2e9bb091727a0c05b3f3c56d5
+source_sha256: 4464b133f093c80cea713c88173d9157605b750f09a61d81a5b9c921bc8a4ba0
 ---
 
 # Referencia de la API
@@ -62,6 +62,7 @@ GET /api/v1/calls
 | `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
 | `limit` | integer | Rows per page, 1 to 500. 50 by default. |
 | `cursor` | string | The value of next of the page before, with the same query and range. |
+| `saved` | string | ID of a saved search to run, instead of q and a range. The next pages repeat it. |
 
 Respuesta 200: [Calls](#calls).
 
@@ -261,6 +262,72 @@ POST /api/v1/deep-searches/{id}/cancel
 | `id` | string | ID, as a list returns it. |
 
 Respuesta 200: [DeepSearch](#deepsearch).
+
+### GET /saved-searches
+
+The saved searches of the token, and those that others share. Permiso: `calls.view`.
+
+```text
+GET /api/v1/saved-searches
+```
+
+Respuesta 200: [SavedSearches](#savedsearches).
+
+### POST /saved-searches
+
+Saves a search. GET /calls runs it with the parameter saved. Permiso: `calls.view`.
+
+```text
+POST /api/v1/saved-searches
+```
+
+Cuerpo: [NewSavedSearch](#newsavedsearch).
+
+Respuesta 201: [SavedSearch](#savedsearch).
+
+### GET /saved-searches/id
+
+A saved search. Permiso: `calls.view`.
+
+```text
+GET /api/v1/saved-searches/{id}
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Respuesta 200: [SavedSearch](#savedsearch).
+
+### PUT /saved-searches/id
+
+Replaces a saved search. Only its owner can. Permiso: `calls.view`.
+
+```text
+PUT /api/v1/saved-searches/{id}
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Cuerpo: [SavedSearchChange](#savedsearchchange).
+
+Respuesta 200: [SavedSearch](#savedsearch).
+
+### DELETE /saved-searches/id
+
+Deletes a saved search and answers with what it was. Only its owner can; with settings.manage and without a limit to nodes, also a shared one whose owner is no longer valid. Permiso: `calls.view`.
+
+```text
+DELETE /api/v1/saved-searches/{id}
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Respuesta 200: [SavedSearch](#savedsearch).
 
 ### GET /nodes
 
@@ -909,6 +976,20 @@ The body of POST /deep-searches. It needs text, header, or a header: condition i
 | `method` | string | Only requests with this method, and their answers. Puede faltar. |
 | `code` | integer | Only answers with this status. Puede faltar. |
 
+### NewSavedSearch
+
+The body of POST /saved-searches. It needs last, or both from and to.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `name` | string | 1 to 100 characters; another search of the same owner cannot have it. Puede faltar. |
+| `query` | string | In the search language, for stored calls; empty for every call. Puede faltar. |
+| `last` | string | A duration before the moment in which it is run, such as 24h. Puede faltar. |
+| `from` | string | Start of a fixed range: a time with its offset, or a local time with tz. Puede faltar. |
+| `to` | string | End of a fixed range, which is not included. Puede faltar. |
+| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Puede faltar. |
+| `shared` | boolean | Every token that can view calls sees it and can run it; false by default. Puede faltar. |
+
 ### Node
 
 An agent or a HEP source.
@@ -1068,6 +1149,76 @@ A source of a flow.
 | `ssrc` | integer |  |
 | `first_seen_at` | string (RFC 3339) o null |  |
 | `packets` | integer |  |
+
+### SavedSearch
+
+A search with a name.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `id` | string |  |
+| `name` | string |  |
+| `query` | string | As it was written. |
+| `range` | [SavedSearchRange](#savedsearchrange) |  |
+| `owner` | [SavedSearchOwner](#savedsearchowner) |  |
+| `shared` | boolean | With every token that can view calls. |
+| `created_at` | string (RFC 3339) |  |
+| `updated_at` | string (RFC 3339) |  |
+| `version` | integer | Grows with every change. |
+| `error` | [SavedSearchError](#savedsearcherror) o null | Why it cannot be run now; null when it can. |
+
+### SavedSearchChange
+
+The body of PUT /saved-searches/{id}. It replaces every value: what is left out is not kept.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `name` | string | 1 to 100 characters; another search of the same owner cannot have it. Puede faltar. |
+| `query` | string | In the search language, for stored calls; empty for every call. Puede faltar. |
+| `last` | string | A duration before the moment in which it is run, such as 24h. Puede faltar. |
+| `from` | string | Start of a fixed range: a time with its offset, or a local time with tz. Puede faltar. |
+| `to` | string | End of a fixed range, which is not included. Puede faltar. |
+| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Puede faltar. |
+| `shared` | boolean | Every token that can view calls sees it and can run it; false by default. Puede faltar. |
+| `version` | integer | The one that was read; it is refused when somebody changed the search since. Puede faltar. |
+
+### SavedSearchError
+
+Says why this version, or its limits, do not accept the query or the range.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `code` | string | AZ code; the error reference explains it. |
+| `message` | string | In English. |
+| `details` | [ErrorDetails](#errordetails) o null | Where in the query; null for the range. |
+
+### SavedSearchOwner
+
+Who saved it.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `kind` | string |  |
+| `id` | string |  |
+| `name` | string |  |
+
+### SavedSearchRange
+
+Relative (last) or fixed (from and to).
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `last` | string o null | Before the moment in which it is run. |
+| `from` | string (RFC 3339) o null |  |
+| `to` | string (RFC 3339) o null | Not included. |
+
+### SavedSearches
+
+The answer of GET /saved-searches.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `saved_searches` | lista de [SavedSearch](#savedsearch) | By name. |
 
 ### Status
 

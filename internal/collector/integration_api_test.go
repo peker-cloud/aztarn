@@ -340,6 +340,7 @@ func TestAPIGuides(t *testing.T) {
 	t.Run("search language", func(t *testing.T) { r.searchGuide(t, token) })
 	t.Run("tokens", func(t *testing.T) { r.tokenGuide(t) })
 	t.Run("while calls arrive", func(t *testing.T) { r.searchWhileCallsArrive(t, token) })
+	t.Run("saved searches", func(t *testing.T) { r.savedGuide(t, token, setup) })
 	t.Run("deep search", func(t *testing.T) { r.deepGuide(t, setup) })
 	t.Run("nothing shown", func(t *testing.T) { r.nothingShown(t) })
 }
@@ -438,6 +439,9 @@ func (r *apiRig) searchGuide(t *testing.T, token string) {
 	}
 	queries := 0
 	for _, b := range page {
+		if b.lang != "text" { // the commands of savedGuide
+			continue
+		}
 		for q := range strings.Lines(b.text) {
 			q = strings.TrimSpace(q)
 			queries++
@@ -476,6 +480,47 @@ func (r *apiRig) searchGuide(t *testing.T, token string) {
 		if json.Unmarshal(b, &e) != nil || status != http.StatusBadRequest || e.Error.Details == nil {
 			t.Errorf("%s: %d %s", m[1], status, b)
 		}
+	}
+}
+
+// savedGuide runs the commands about saved searches of the guide of the
+// search language.
+func (r *apiRig) savedGuide(t *testing.T, token, setup string) {
+	id, commands := "", 0
+	var last any
+	for _, block := range guides(t, "user-guide/search.md") {
+		switch block.lang {
+		case "json":
+			var example any
+			must(t, json.Unmarshal([]byte(block.text), &example))
+			if err := hasFields(example, last, "answer"); err != nil {
+				t.Errorf("%s: %v\n%v", block.section, err, last)
+			}
+		case "bash":
+			for line := range strings.Lines(block.text) {
+				commands++
+				out := r.bash(t, token, setup+strings.ReplaceAll(line, "SAVED_ID", id))
+				last = nil
+				must(t, json.Unmarshal([]byte(out), &last))
+				a := last.(map[string]any)
+				if a["error"] != nil {
+					t.Errorf("%s\n%s", line, out)
+				}
+				if x, ok := a["id"].(string); ok {
+					id = x
+				}
+				if calls, ok := a["calls"].([]any); ok && len(calls) == 0 {
+					t.Errorf("%s finds no call", line)
+				}
+			}
+		}
+	}
+	if commands != 5 {
+		t.Errorf("%d commands were run", commands)
+	}
+	_, b := r.ask(t, token, "/saved-searches")
+	if strings.Contains(string(b), id) {
+		t.Errorf("the search was not deleted: %s", b)
 	}
 }
 

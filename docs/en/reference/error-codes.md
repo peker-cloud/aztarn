@@ -103,7 +103,7 @@ Every error code, generated from the error registry. Logs and API responses show
 | `AZ-1331` | deep search is turned off | deep_search.enabled is false. | Ask who administers the collector. |
 | `AZ-1332` | the expression is not valid: … | The regular expression does not compile. | Correct the expression. Its syntax is that of Go, without backreferences. |
 | `AZ-1333` | the saved search was changed meanwhile | Somebody changed it after it was read. | Read it again and repeat the change. |
-| `AZ-1334` | too many saved searches | The number of saved searches per token is limited. | Delete one, or raise saved_searches.max_per_owner. |
+| `AZ-1334` | too many saved searches | The number of saved searches per token is limited, and so is their total (2,000). | Delete one, or raise saved_searches.max_per_owner. |
 | `AZ-1340` | access records from … to … were deleted before their retention | The access record reached access_log.max_bytes. | Raise access_log.max_bytes, or copy the files elsewhere more often. |
 | `AZ-1341` | the access record cannot be written | A search or a reading of a call is refused when it cannot be recorded. | Check the free space and the permissions of the state directory. |
 | `AZ-1350` | unknown API token … | No API token has this ID. | See the IDs with aztarn collector api-token list --all. |

@@ -2,7 +2,7 @@
 title: Lenguaje de búsqueda
 section: 6
 status: complete
-source_sha256: 9ae55790ff0def5c22a9382fc953070751e822a984fe89d5ec22d40f160cfe73
+source_sha256: b6a793b10aca90ca7f2af6051ec253780e3da06da5e9fc81c0963809f34dcdea
 ---
 
 # Lenguaje de búsqueda
@@ -113,6 +113,41 @@ to:*0142 ua:"Example PBX"
 Para acelerar una búsqueda, acorte el rango o agregue una condición rápida. La respuesta es la misma en ambos casos.
 
 Un texto dentro de los mensajes, como el contenido de un encabezado, lo encuentra una [búsqueda profunda](deep-search.md).
+
+## Guardar una búsqueda
+
+Una búsqueda que repite se puede guardar con un nombre. Los ejemplos usan el comando `api` de la [guía de la API](../integrations/api-guide.md#crear-un-token):
+
+```bash
+api http://127.0.0.1:9063/api/v1/saved-searches -H 'Content-Type: application/json' -d '{"name": "Busy, last day", "query": "code:486", "last": "24h", "shared": true}'
+```
+
+```json
+{
+  "id": "0198…", "name": "Busy, last day", "query": "code:486", "range": {"last": "24h", "from": null, "to": null},
+  "owner": {"kind": "token", "id": "5f0c…", "name": "dashboard"}, "shared": true, "version": 1, "error": null
+}
+```
+
+`last` se calcula cada vez que la ejecuta. Para un rango fijo use `from` y `to`. Ejecútela con su `id`:
+
+```bash
+api http://127.0.0.1:9063/api/v1/saved-searches
+api -G http://127.0.0.1:9063/api/v1/calls -d saved=SAVED_ID
+```
+
+Todo token que puede ver llamadas ve y ejecuta una búsqueda compartida. Los resultados siguen al token que la ejecuta, no al dueño: cada uno recibe solo las llamadas que puede ver. Sin `shared` solo la ve su dueño.
+
+Solo el dueño la cambia o la borra. Un cambio reemplaza todos los valores y nombra la `version` que leyó, para que dos personas no se pisen los cambios:
+
+```bash
+api -X PUT http://127.0.0.1:9063/api/v1/saved-searches/SAVED_ID -H 'Content-Type: application/json' -d '{"name": "Busy, last hour", "query": "code:486", "last": "1h", "shared": true, "version": 1}'
+api -X DELETE http://127.0.0.1:9063/api/v1/saved-searches/SAVED_ID
+```
+
+- Un token puede tener 100 (`saved_searches.max_per_owner`).
+- **Cuando un token vence o se revoca, sus búsquedas privadas se borran.** Las compartidas quedan, y un token con `settings.manage` puede borrarlas. Antes de reemplazar un token, comparta lo que quiere conservar, o guárdelo de nuevo con el nuevo.
+- Cuando una versión posterior no puede leer una consulta guardada, la búsqueda queda como está y `error` dice por qué.
 
 ## Cuando una consulta no es válida
 

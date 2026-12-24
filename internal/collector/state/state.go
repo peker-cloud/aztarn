@@ -33,9 +33,11 @@ const (
 	// used (004 R-18).
 	FileAPITokens   = "api-tokens.json"
 	FileAPITokenUse = "api-token-use.json"
-	fileNodes       = "nodes.json"
-	fileTokens      = "tokens.json"
-	tempPrefix      = ".tmp-"
+	// FileSavedSearches has the saved searches (004 FR-009).
+	FileSavedSearches = "saved-searches.json"
+	fileNodes         = "nodes.json"
+	fileTokens        = "tokens.json"
+	tempPrefix        = ".tmp-"
 )
 
 // ErrDirMode: the directory is missing or readable by others (AZ-1101).

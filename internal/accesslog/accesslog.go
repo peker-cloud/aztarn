@@ -89,6 +89,7 @@ func WhoIs(i *access.Identity) *Who {
 // Object is what was searched or read. Only what applies is present.
 type Object struct {
 	Query *string    `json:"query,omitempty"`
+	Saved string     `json:"saved,omitempty"` // ID of the saved search that was run
 	From  *time.Time `json:"from,omitempty"`
 	To    *time.Time `json:"to,omitempty"`
 	// Text and Header are what a deep search looks for.

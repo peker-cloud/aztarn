@@ -148,7 +148,7 @@ func TestAPITokenCommands(t *testing.T) {
 		second[1]+"  soporte  valid  calls.view, calls.view_raw  edge-1, edge-9  2026-12-01T00:00:00Z  -  2026-12-01T01:00:00Z")
 
 	out, _ = e.run("en", 0, "revoke", first[1])
-	contains(t, out, "API token "+first[1]+" (dashboard) revoked at 2026-12-01T00:00:00Z", "Ended: 3 live streams, 1 deep searches.")
+	contains(t, out, "API token "+first[1]+" (dashboard) revoked at 2026-12-01T00:00:00Z", "Ended: 3 live streams, 1 deep searches. Deleted: 0 private saved searches.")
 	if _, ok := e.tokens.Authenticate(first[0]); ok {
 		t.Error("the revoked token is accepted")
 	}

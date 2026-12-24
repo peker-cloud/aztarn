@@ -19,6 +19,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/search/deep"
+	"github.com/peker-cloud/aztarn/internal/search/saved"
 )
 
 // apiStop bounds how long a stop waits for answers in progress: the calls
@@ -60,6 +61,12 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 			return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
 		}
 	}
+	if o.Saved, err = saved.Open(saved.Options{
+		State: rt.State, MaxPerOwner: func() int { return rt.Config().SavedSearches.MaxPerOwner }, MaxRange: func() time.Duration { return rt.Config().Search.MaxRange.D() },
+		Token: rt.APITokens.Identity, Clock: rt.Clock,
+	}); err != nil {
+		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
+	}
 	s, err := api.New(o)
 	if err != nil {
 		return nil, err
@@ -69,6 +76,7 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 	}
 	rt.API, rt.AccessLog, rt.Deep = s, log, o.Deep
 	rt.APITokens.OnEnd(access.EndedStreams, s.EndStreams)
+	rt.APITokens.OnEnd(access.EndedSaved, o.Saved.EndToken)
 	if rt.Deep != nil {
 		rt.APITokens.OnEnd(access.EndedDeepSearches, rt.Deep.EndToken)
 	}

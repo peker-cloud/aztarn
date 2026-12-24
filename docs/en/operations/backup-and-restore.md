@@ -13,7 +13,7 @@ status: complete
 | Content | Included |
 |---|---|
 | The configuration file | Always |
-| The state directory: internal authority, enrolled nodes, tokens, audit files, access record | Always. Without it every agent has to enroll again |
+| The state directory: internal authority, enrolled nodes, tokens, audit files, access record, saved searches | Always. Without it every agent has to enroll again |
 | Operational data in the database | Always |
 | Stored calls | With `--with-calls` |
 | Credential files that the configuration names | With `--with-secrets`; without it, the command lists them |

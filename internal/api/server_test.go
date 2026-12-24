@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -29,10 +30,12 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
+	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/search/deep"
+	"github.com/peker-cloud/aztarn/internal/search/saved"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
@@ -51,6 +54,9 @@ type rig struct {
 	deep    *deep.Manager // runs only when a test runs it, with the real clock
 	jobs    *jobCalls     // its storage
 	deepCfg config.DeepSearch
+
+	savedMost  int // saved searches of a token
+	savedRange time.Duration
 
 	over bool // no token is valid any more, with mu
 
@@ -145,6 +151,20 @@ func newRig(t *testing.T, extra ...endpoint) *rig {
 		t.Fatal(err)
 	}
 	r.deep = o.Deep
+	r.savedMost, r.savedRange = 100, 7*24*time.Hour
+	st := t.TempDir()
+	if err := os.Chmod(st, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	files, err := state.Open(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Saved, err = saved.Open(saved.Options{
+		State: files, MaxPerOwner: func() int { return r.savedMost }, MaxRange: func() time.Duration { return r.savedRange }, Token: o.Token, Clock: r.clk,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	s, err := newServer(o, append(table(&o), extra...))
 	if err != nil {
 		t.Fatal(err)
