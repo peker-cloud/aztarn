@@ -39,6 +39,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/statusview"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/search"
+	"github.com/peker-cloud/aztarn/internal/search/deep"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
@@ -80,6 +81,7 @@ type Options struct {
 	Admin        Administrator
 	Collector    Collector
 	Live         *live.Hub
+	Deep         *deep.Manager // nil without a database
 	// Token returns who a token is now: false once it is not valid.
 	Token func(id string) (*access.Identity, bool)
 }
@@ -150,7 +152,15 @@ func (s *Server) Addr() net.Addr { return s.ln.Addr() }
 
 // Status is the API part of the status view, without its tokens.
 func (s *Server) Status() *statusview.APIStatus {
-	out := &statusview.APIStatus{Listen: s.Addr().String(), Encrypted: s.cert != nil, Connections: int(s.ln.open.Load())}
+	out := &statusview.APIStatus{Listen: s.Addr().String(), Encrypted: s.cert != nil, Connections: int(s.ln.open.Load()), DeepSearches: map[string]int{}}
+	s.streams.mu.Lock()
+	out.Streams = len(s.streams.open)
+	s.streams.mu.Unlock()
+	if s.o.Deep != nil {
+		for state, n := range s.o.Deep.Counts() {
+			out.DeepSearches[string(state)] = n
+		}
+	}
 	if c := s.cert; c != nil {
 		c.mu.Lock()
 		defer c.mu.Unlock()

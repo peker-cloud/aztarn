@@ -30,8 +30,8 @@ type ErrorBody struct {
 
 // ErrorDetails point at the part of a query that is not valid.
 type ErrorDetails struct {
-	Position int      `json:"position"`           // characters before it
-	Length   int      `json:"length"`             // in characters
+	Position int      `json:"position"`           // bytes of the text before it, in UTF-8
+	Length   int      `json:"length"`             // in bytes
 	Accepted []string `json:"accepted,omitempty"` // what would be valid there
 }
 

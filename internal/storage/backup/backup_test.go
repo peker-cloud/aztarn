@@ -252,6 +252,7 @@ func TestBackupContents(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e engine) {
 		h := newHost(t, e)
 		h.fill(t, 3)
+		h.put(t, "state/deep/8b6f1c1e-0000-4000-8000-000000000001/matches.jsonl", "{}\n")
 		b, rep := h.backup(t, nil)
 		a, _ := entry(t, b, "")
 		if string(a.Config) != h.get(t, "collector.yaml") || a.Header.Format != 1 || a.Header.Schema < 1 || !a.Header.Options.Calls || a.Header.Options.Secrets {
@@ -265,7 +266,7 @@ func TestBackupContents(t *testing.T) {
 			if strings.HasPrefix(n, callsPrefix) {
 				rows += a.Entries[i].Rows
 			}
-			if strings.Contains(n, ".tmp-") || strings.HasPrefix(n, "state/data") || strings.HasSuffix(n, ".lock") {
+			if strings.Contains(n, ".tmp-") || strings.HasPrefix(n, "state/data") || strings.HasPrefix(n, "state/deep") || strings.HasSuffix(n, ".lock") {
 				t.Errorf("%s is in the backup", n)
 			}
 		}

@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: e9555c7bb1b25fefde24cdbc43a597ba61ee1671c15839c1b51e1834fd173181
+source_sha256: dfe6b2280c0699894e0074a5fba63b8f3e500aded721bb553ee5aeb9fec99177
 ---
 
 # Benchmarks y hardware de referencia
@@ -85,7 +85,15 @@ make bench-system BENCH_PROFILE=api-open
 
 `api-open` llena los mismos 30 días que `storage-open`, ejecuta un colector sobre ellos y abre por HTTP llamadas elegidas al azar con su SIP sin procesar, de a una por vez. Cada una comprueba el token y escribe el registro de acceso. `AZTARN_BENCH_STORAGE_CALLS` define un día más lleno de menor tamaño.
 
-Estos seis usan el servidor de base de datos de las pruebas de almacenamiento (ver [requisitos](prerequisites.md)), iniciado de modo que escriba en disco como uno de producción.
+Otro mide las búsquedas profundas:
+
+```bash
+make bench-system BENCH_PROFILE=deep-search
+```
+
+`deep-search` llena un día de llamadas con su detalle, en PostgreSQL y después en SQLite, ejecuta un colector sobre él y hace llegar 50 llamadas cortas por segundo todo el tiempo. En turnos de 20 segundos busca sin una búsqueda profunda y con una al lado. Informa la mayor parte de un procesador en 10 segundos, cuánto crece el p95 de las búsquedas y lo que se descartó. SQLite recibe como máximo 100.000 llamadas. El día completo necesita unos 7 GB; `AZTARN_BENCH_STORAGE_CALLS` define uno más chico, y `BENCH_SINK=postgres` o `BENCH_SINK=sqlite` mide una sola base de datos.
+
+Estos siete usan el servidor de base de datos de las pruebas de almacenamiento (ver [requisitos](prerequisites.md)), iniciado de modo que escriba en disco como uno de producción.
 
 Sin un gestor de usuario de systemd, el colector se fija a 2 CPU y su pico de memoria se compara con el límite.
 

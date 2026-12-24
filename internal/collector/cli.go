@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -134,7 +136,14 @@ func RenderStatus(loc i18n.Localizer, s *Status) string {
 		}
 	}
 	if a := s.API; a != nil {
-		line("status.api", a.Listen, yesNo(loc, a.Encrypted), a.Tokens, a.Connections)
+		line("status.api", a.Listen, yesNo(loc, a.Encrypted), a.Tokens, a.Connections, a.Streams)
+		if len(a.DeepSearches) > 0 {
+			var states []string
+			for _, s := range slices.Sorted(maps.Keys(a.DeepSearches)) {
+				states = append(states, fmt.Sprintf("%s %d", s, a.DeepSearches[s]))
+			}
+			line("status.api_deep_searches", strings.Join(states, ", "))
+		}
 		if a.CertificateNotAfter != nil {
 			line("status.api_certificate", stamp(*a.CertificateNotAfter))
 		}

@@ -57,7 +57,7 @@ Expected: the matrix covers every endpoint of the table; the open stream of sect
 ```bash
 api -X POST http://127.0.0.1:9063/api/v1/deep-searches -H 'Content-Type: application/json' \
   -d '{"query":"to:*8888","last":"24h","header":"X-Campaign","text":"7731"}'
-make test SUITES=integration RUN=DeepSearch
+make test SUITES=integration RUN=APIGuides
 make bench-system BENCH_PROFILE=deep-search
 ```
 

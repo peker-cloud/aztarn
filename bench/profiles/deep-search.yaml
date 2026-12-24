@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# A deep search over a day of calls with their detail (spec 004 SC-003), in
+# PostgreSQL and in SQLite: the share of a processor that it uses, what it
+# does to the time of searches, and what is dropped while 50 calls per second
+# arrive. The full day needs about 7 GB; AZTARN_BENCH_STORAGE_CALLS sets a
+# smaller one, and the run states the size it used. BENCH_SINK=postgres or
+# sqlite measures only one of them.
+schema: 1
+name: deep-search
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+dataset: {days: 1, calls_target_day: 2400000, density_other_days: 1}
+rates: {collector_new_cps: 50, duration_s: 130}
+systems: [deep-search]

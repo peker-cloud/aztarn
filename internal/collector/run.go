@@ -43,6 +43,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ratelog"
+	"github.com/peker-cloud/aztarn/internal/search/deep"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/maintain"
 )
@@ -83,6 +84,8 @@ type Runtime struct {
 	// and AccessLog its record.
 	API       *api.Server
 	AccessLog *accesslog.Log
+	// Deep has the deep searches: nil without the API or without a database.
+	Deep *deep.Manager
 
 	// HEP receives HEP v2 and v3 from the configured sources.
 	HEP *hepsrv.Server
@@ -339,6 +342,12 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	var tokens sync.WaitGroup
 	defer tokens.Wait()
 	tokens.Go(func() { rt.APITokens.Run(ctx) })
+	// Deep searches stop with ctx; closing the storage waits for them.
+	var searches sync.WaitGroup
+	defer searches.Wait()
+	if rt.Deep != nil {
+		searches.Go(func() { rt.Deep.Run(ctx) })
+	}
 	// Maintenance stops with ctx; closing the storage waits for it.
 	var maintenance sync.WaitGroup
 	defer maintenance.Wait()

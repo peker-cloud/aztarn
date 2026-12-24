@@ -265,7 +265,7 @@ var rangeParams = []param{
 
 func searchParams(more ...param) []param {
 	return append(append([]param{{name: "q", doc: "The query, in the search language."}}, rangeParams...), append([]param{
-		{name: "limit", doc: "Rows per page, 1 to 500. 100 by default.", kind: "integer"},
+		{name: "limit", doc: "Rows per page, 1 to 500. 50 by default.", kind: "integer"},
 		{name: "cursor", doc: "The value of next of the page before, with the same query and range."},
 	}, more...)...)
 }

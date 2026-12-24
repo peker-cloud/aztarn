@@ -96,4 +96,7 @@ type APIStatus struct {
 	CertificateError string `json:"certificate_error,omitempty"`
 	Tokens           int    `json:"tokens"`      // valid ones
 	Connections      int    `json:"connections"` // open now
+	Streams          int    `json:"streams"`     // of live calls, open now
+	// DeepSearches counts them by state; a state without any is absent.
+	DeepSearches map[string]int `json:"deep_searches"`
 }

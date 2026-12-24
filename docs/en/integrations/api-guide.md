@@ -85,9 +85,11 @@ api http://127.0.0.1:9063/api/v1/calls/CALL_UUID
 api -G http://127.0.0.1:9063/api/v1/calls/CALL_UUID -d raw=false
 ```
 
+To find a text inside the messages of many calls, start a [deep search](../user-guide/deep-search.md).
+
 ## Read every page
 
-A page has 100 calls, or up to 500 with `limit`. While `next` is not `null` there is more. Repeat the request with it, and change nothing else:
+A page has 50 calls, or up to 500 with `limit`. While `next` is not `null` there is more. Repeat the request with it, and change nothing else:
 
 ```bash
 api -G http://127.0.0.1:9063/api/v1/calls -d last=24h -d limit=2

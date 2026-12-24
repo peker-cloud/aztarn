@@ -28,6 +28,7 @@ func (closedStore) Ready(context.Context) error                  { return storag
 type database interface {
 	storage.Writer
 	storage.Reader
+	Background() storage.Background
 	Days(ctx context.Context) ([]storage.Day, error)
 	Measure(ctx context.Context) (map[storage.DayType]int64, error)
 	LastJobs(ctx context.Context) (*storage.JobSummary, error)

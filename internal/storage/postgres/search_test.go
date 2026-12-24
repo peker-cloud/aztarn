@@ -79,14 +79,14 @@ func TestSearchPlans(t *testing.T) {
 		"node:edge-a":           "start_at_call_uuid_idx", // newest first, until the page is full
 	} {
 		step := searchStep(t, text, day)
-		sql, args := searchStatement(&step, []storage.Date{day})
+		sql, args := searchStatement(selectCall, &step, []storage.Date{day})
 		if p := plan(t, admin, sql, args); !strings.Contains(p, index) || strings.Contains(p, "Seq Scan") {
 			t.Errorf("%s does not use %s:\n%s", text, index, p)
 		}
 	}
 	// The summary rows are enough: no search reads a block.
 	step := searchStep(t, `ua:x -codec:y (from:1* OR node:z)`, day)
-	if sql, _ := searchStatement(&step, []storage.Date{day}); strings.Contains(sql, "call_detail") || strings.Contains(sql, "block") {
+	if sql, _ := searchStatement(selectCall, &step, []storage.Date{day}); strings.Contains(sql, "call_detail") || strings.Contains(sql, "block") {
 		t.Errorf("reads the detail: %s", sql)
 	}
 }

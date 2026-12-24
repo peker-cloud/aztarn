@@ -91,7 +91,7 @@ func TestSearchLeads(t *testing.T) {
 		if err := s.in(t.Context(), storage.TypeDay{Type: storage.TypeCall, Day: day}, func(db *sql.DB) error {
 			for _, before := range []*storage.Cursor{nil, {Start: now, UUID: writeq.UUID{1}}} {
 				step.Before = before
-				stmt, args, err := searchStatement(t.Context(), db, &step)
+				stmt, args, err := searchStatement(t.Context(), db, selectCall, &step)
 				if err != nil {
 					return err
 				}

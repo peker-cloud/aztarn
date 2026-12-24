@@ -32,6 +32,7 @@ const ReadTimeout = 500 * time.Millisecond
 type Backend struct {
 	Writer     storage.Writer
 	Reader     storage.Reader
+	Background storage.Background
 	Maintainer storage.Maintainer
 
 	// FailAfter makes the next Write fail once it has sent n records; when
@@ -42,6 +43,8 @@ type Backend struct {
 	// AfterDays runs fn once in the next search, after it has chosen the
 	// days to read and before it reads them.
 	AfterDays func(fn func())
+	// AfterDetailDays is AfterDays for the next Details.
+	AfterDetailDays func(fn func())
 	// Pause sets whether the free-space limit is reached.
 	Pause func(bool)
 }
@@ -87,6 +90,9 @@ func Run(t *testing.T, f Factory) {
 		{"Search_InvalidSteps", searchInvalid},
 		{"Search_Sums", sums},
 		{"Search_Transactions", transactions},
+		{"Search_Details", details},
+		{"Search_DetailsDroppedDay", detailsDropped},
+		{"Search_DetailsOwnConnections", detailsConnections},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			b := f(t)

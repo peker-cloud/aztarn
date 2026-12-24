@@ -91,8 +91,11 @@ type Object struct {
 	Query *string    `json:"query,omitempty"`
 	From  *time.Time `json:"from,omitempty"`
 	To    *time.Time `json:"to,omitempty"`
-	Call  string     `json:"call,omitempty"`
-	Job   string     `json:"job,omitempty"`
+	// Text and Header are what a deep search looks for.
+	Text   string `json:"text,omitempty"`
+	Header string `json:"header,omitempty"`
+	Call   string `json:"call,omitempty"`
+	Job    string `json:"job,omitempty"`
 	// Transaction is the UUID of a request outside calls.
 	Transaction string `json:"transaction,omitempty"`
 }

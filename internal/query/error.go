@@ -45,6 +45,12 @@ func (e *Error) Coded(l i18n.Localizer) *errcode.Error {
 	return errcode.New(e.Code, args...)
 }
 
+// At returns a mistake at one place of a text that is not a query, such as
+// the expression of a deep search.
+func At(code errcode.Code, pos, length int, args ...any) *Error {
+	return &Error{Code: code, Position: pos, Length: length, args: args}
+}
+
 func invalid(pos, length int, why text, accepted ...string) *Error {
 	return &Error{Code: errcode.QueryInvalid, Position: pos, Length: length, Accepted: accepted, args: []any{pos, why}}
 }

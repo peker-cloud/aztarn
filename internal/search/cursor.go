@@ -28,6 +28,10 @@ const (
 	cursorVersion = 1
 	cursorBody    = 1 + 8 + 8 + 8 + 1 + 16 + 8 + sha256.Size
 	cursorSize    = cursorBody + sha256.Size
+
+	// A cursor of SignOffset: version, position and fingerprint.
+	offsetVersion = 2
+	offsetBody    = 1 + 8 + sha256.Size
 )
 
 // Key signs cursors, so that nobody can start a search at a later page,
@@ -69,8 +73,12 @@ type request struct {
 }
 
 func (r *request) fingerprint() [sha256.Size]byte {
+	return fingerprint(r.endpoint, r.identity, r.query, r.rng.From, r.rng.To, r.rng.Last, r.rng.Zone)
+}
+
+func fingerprint(parts ...string) [sha256.Size]byte {
 	h := sha256.New()
-	for _, s := range [...]string{r.endpoint, r.identity, r.query, r.rng.From, r.rng.To, r.rng.Last, r.rng.Zone} {
+	for _, s := range parts {
 		_ = binary.Write(h, binary.BigEndian, uint64(len(s)))
 		h.Write([]byte(s))
 	}
@@ -94,6 +102,29 @@ func (k *Key) sign(p *position, r *request) string {
 	fp := r.fingerprint()
 	b = append(b, fp[:]...)
 	return base64.RawURLEncoding.EncodeToString(k.mac(b))
+}
+
+// SignOffset makes a cursor for a list that is read by its position, such as
+// the matches of a deep search. parts identify the request.
+func (k *Key) SignOffset(n int64, parts ...string) string {
+	b := binary.BigEndian.AppendUint64([]byte{offsetVersion}, uint64(n))
+	fp := fingerprint(parts...)
+	return base64.RawURLEncoding.EncodeToString(k.mac(append(b, fp[:]...)))
+}
+
+// OpenOffset reads a cursor of SignOffset with the same parts. Every other
+// text is refused with AZ-1306.
+//
+//aztarn:parser
+func (k *Key) OpenOffset(text string, parts ...string) (int64, error) {
+	b, err := base64.RawURLEncoding.Strict().DecodeString(text)
+	if err != nil || len(b) != offsetBody+sha256.Size || !hmac.Equal(k.mac(b[:offsetBody:offsetBody]), b) || b[0] != offsetVersion {
+		return 0, errcode.New(errcode.SearchCursorInvalid)
+	}
+	if fp := fingerprint(parts...); !hmac.Equal(fp[:], b[9:offsetBody]) {
+		return 0, errcode.New(errcode.SearchCursorInvalid)
+	}
+	return int64(binary.BigEndian.Uint64(b[1:])), nil
 }
 
 // mac appends the signature of b.

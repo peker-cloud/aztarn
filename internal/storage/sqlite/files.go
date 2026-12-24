@@ -166,14 +166,20 @@ func dsn(path, params string) string {
 	return (&url.URL{Scheme: "file", Path: p}).String() + "?mode=rw&_pragma=busy_timeout(5000)&" + params
 }
 
+// idleConn is how long a connection without use is kept.
+const idleConn = 5 * time.Minute
+
 // openFile opens an existing file for reads.
 func openFile(path string) (*file, error) {
 	r, err := sql.Open("sqlite", dsn(path, "_pragma=query_only(1)"))
 	if err != nil {
 		return nil, err
 	}
-	r.SetMaxOpenConns(maxReads)
-	r.SetMaxIdleConns(1)
+	r.SetMaxOpenConns(maxReads + storage.MaxBackground)
+	// A search beside a deep search must not open the file each time. What
+	// nobody uses for a while gives its cache back.
+	r.SetMaxIdleConns(2)
+	r.SetConnMaxIdleTime(idleConn)
 	return &file{read: r}, nil
 }
 

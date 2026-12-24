@@ -141,9 +141,14 @@ A row has `call_uuid`, `call_id`, `state`, `partial`, `first_at`, `caller`, `cal
 
 `POST` body: `query`, range, `text`, `regex`, `case_sensitive`, `header`, `method`, `code`. At least `text`, `header` or a `header:` condition is needed. Answer 202 with the job and `slow: true` when no quick test is possible (R-13). A job shows its state, reason, position in the queue, progress, matches and calls not looked into.
 
-Matches are read with a cursor, also while the job runs. Each has the raw text around it. A call that the reader may no longer see is left out.
+- The range is that of a search (one hour by default), at most `deep_search.max_range`.
+- `text` is looked for in the whole message, or with `header` only in the content of that header, whose line breaks count as one space. `header` without `text` asks for its presence. `method` is that of a request, or of the `CSeq` of an answer.
+- `progress`: `calls` looked at, `complete_from`, `covered` (share of the range, 0 to 1) and `read_bytes`. How many calls are left is not known: counting them would be a search of its own.
+- `skipped` counts by reason the calls that were not looked into, or not whole. `dropped_days` are the days whose calls were dropped before all of them were looked at.
 
-`GET /deep-searches` lists the jobs of the token. A token that has `settings.manage` besides `deep_search` sees and cancels the jobs of every owner. `settings.manage` alone gives no access to jobs.
+Matches are read with a signed cursor, also while the job runs: until it ends `next` is never null, also after an empty page. Each has the raw text around it and `seq`, the number of the message in `GET /calls/{uuid}`. A call that the reader may no longer see is left out.
+
+`GET /deep-searches` lists the jobs of the token. A token that has `settings.manage` besides `deep_search` sees and cancels the jobs of every owner, unless it is limited to nodes. `settings.manage` alone gives no access to jobs.
 
 ## Source code
 

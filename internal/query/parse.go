@@ -549,7 +549,7 @@ func enum(c *Condition, t token) *Error {
 
 func header(c *Condition, t token) *Error {
 	name, content, ok := strings.Cut(t.text, "=")
-	if !headerName(name) || ok && content == "" {
+	if !HeaderName(name) || ok && content == "" {
 		return t.bad(say(i18n.Key("query.error.header")), "header:X-Campaign", `header:"X-Campaign=7731"`)
 	}
 	c.Header, c.Op = name, OpExists
@@ -559,8 +559,9 @@ func header(c *Condition, t token) *Error {
 	return nil
 }
 
-// headerName checks a token of RFC 3261.
-func headerName(s string) bool {
+// HeaderName tells whether s can be the name of a header: a token of RFC
+// 3261.
+func HeaderName(s string) bool {
 	for i := range len(s) {
 		c := s[i]
 		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && strings.IndexByte("-.!%*_+`'~", c) < 0 {

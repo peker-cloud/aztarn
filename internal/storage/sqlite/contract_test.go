@@ -67,8 +67,10 @@ func TestContract(t *testing.T) {
 		o.Paused = paused.Load
 		s := openStore(t, o)
 		s.slow = func() time.Duration { return time.Duration(slow.Load()) }
+		background := s.Background().(*Reader)
+		t.Cleanup(background.Release)
 		return &contracttest.Backend{
-			Writer: s, Reader: s.Reader, Maintainer: s.Maintenance(),
+			Writer: s, Reader: s.Reader, Background: background, Maintainer: s.Maintenance(),
 			FailAfter: func(n int) {
 				s.fault = func(step string, i int) error {
 					if step == stepRecord && i == n || step == stepJournal {
@@ -82,6 +84,12 @@ func TestContract(t *testing.T) {
 			AfterDays: func(fn func()) {
 				s.Reader.chosen = func() {
 					s.Reader.chosen = nil
+					fn()
+				}
+			},
+			AfterDetailDays: func(fn func()) {
+				background.chosen = func() {
+					background.chosen = nil
 					fn()
 				}
 			},

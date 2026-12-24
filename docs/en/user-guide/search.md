@@ -111,6 +111,8 @@ to:*0142 ua:"Example PBX"
 
 To make a search faster, shorten the range or add a fast condition. The answer is the same either way.
 
+A text inside the messages, such as the content of a header, is found by a [deep search](deep-search.md).
+
 ## When a query is not valid
 
 The error gives the position of the first part that is not valid, and what would be:

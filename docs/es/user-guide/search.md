@@ -2,7 +2,7 @@
 title: Lenguaje de búsqueda
 section: 6
 status: complete
-source_sha256: da0badf85ce6ec280e020a4647828d07aea0b5facef27fee169f3d50e1b8ad51
+source_sha256: 9ae55790ff0def5c22a9382fc953070751e822a984fe89d5ec22d40f160cfe73
 ---
 
 # Lenguaje de búsqueda
@@ -111,6 +111,8 @@ to:*0142 ua:"Example PBX"
 ```
 
 Para acelerar una búsqueda, acorte el rango o agregue una condición rápida. La respuesta es la misma en ambos casos.
+
+Un texto dentro de los mensajes, como el contenido de un encabezado, lo encuentra una [búsqueda profunda](deep-search.md).
 
 ## Cuando una consulta no es válida
 

@@ -61,23 +61,25 @@ No permission includes another. `calls.view_raw` needs `calls.view`, and `deep_s
 | Field | Rules |
 |---|---|
 | id | UUID |
-| owner | Token id and name |
+| owner | Kind, id and name of the identity |
 | nodes | Node limit of the owner when the job was created; narrowed further by the token's at each read |
 | query, range | As in a search; at most 7 days by default |
-| text, regex, case_sensitive | Text up to 500 bytes; an expression that does not compile is refused with its position |
+| text, regex, case_sensitive | Text up to 500 bytes, optional with a header; an expression that does not compile is refused with its position |
 | header, method, code | Optional limits to a message |
 | state | See below |
-| reason | For `paused`, `stopped`, `failed` |
-| progress | Calls to look at when known, calls looked at, `complete_from`, bytes read |
+| reason | `paused`: `write_queue`, `drops`. `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space`, `disabled`. `failed`: `storage`, `disk`. `cancelled`: `request`, `token_revoked`, `token_expired` |
+| progress | Calls looked at, `complete_from`, bytes read |
 | matches | Count |
-| skipped | Calls not looked into, by reason: `detail_expired`, `detail_too_large`, `detail_unreadable`, `day_dropped` |
+| skipped | Calls not looked into, by reason: `detail_expired`, `detail_too_large`, `detail_unreadable`, `day_dropped`. One whose late addition alone cannot be read counts too, and the rest of it is searched |
+| dropped_days | Days whose calls were dropped before all of them were looked at |
+| slow, not_measured | Whether there is no quick test; fields of the query that are not measured here |
 | created_at, started_at, ended_at, expires_at | Expiry counts from the end |
 
 ```text
 queued ──► running ◄──► paused
   │           │            │
   │           ├──► finished
-  │           ├──► stopped      (time or result limit; the reason names it)
+  │           ├──► stopped      (a limit, or deep searches were turned off)
   │           ├──► failed       (storage, disk)
   ├───────────┴──► cancelled    (by the owner, a manager, or the end of the token)
   └───────────────► interrupted (collector restarted)
@@ -89,8 +91,8 @@ The last five are final. Matches already found stay readable until the job expir
 
 | Field | Rules |
 |---|---|
-| call_uuid, first_at | The call |
-| hop | Causal position of the message |
+| call_uuid, first_at, nodes | The call. The nodes decide who may see the match, and are not shown |
+| hop | Position of the message in the call, from 1; `seq` in the API |
 | late | True for a message of a late addition |
 | node | Node that captured it |
 | message | Method of a request or status of a response |
@@ -99,7 +101,7 @@ The last five are final. Matches already found stay readable until the job expir
 | context | Raw SIP around the match, at most 256 bytes |
 | encoding | `utf8` or `base64` |
 
-One line per message that matches.
+One line per message that matches, of the first node whose capture of it does. A message is matched as each node captured it.
 
 ## Saved search (`saved-searches.json`)
 
@@ -123,7 +125,7 @@ At most 100 per owner and 2,000 in total. When the token of an owner is removed,
 | who | Kind of identity (`token`), id and name; absent for a failed authentication |
 | from | Client address |
 | action | `search`, `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches`, `call.read_raw`, `live.search`, `live.subscribe`, `live.end`, `transactions.search`, `access.denied` |
-| object | Query and absolute range, or the UUID of a call (`call`) or of a request outside calls (`transaction`), or job ID |
+| object | Query and absolute range, with `text` and `header` for a deep search, or the UUID of a call (`call`) or of a request outside calls (`transaction`), or job ID |
 | result | `ok`, `partial`, `refused`, `error`, with the AZ code in `code` and the number of calls returned in `calls` |
 | count, until | Only for summarized failures: how many, and the time of the last one. `at` is that of the first one counted |
 | prev | SHA-256 of the previous line, written as `prev_sha256` like in the audit |

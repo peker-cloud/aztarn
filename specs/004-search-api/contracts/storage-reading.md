@@ -18,9 +18,18 @@ type Reader interface {
 	// not kept by day, so every stored day is asked.
 	Transactions(ctx context.Context, q SearchStep) (*TransactionResult, error)
 	ReadTransaction(ctx context.Context, uuid writeq.UUID, s access.Scope) (*StoredTransaction, error)
-	// Details streams the blocks of calls of one day, with their late
-	// additions, over the connection reserved for deep searches.
-	Details(ctx context.Context, day Date, calls []writeq.UUID, fn func(*Block) error) error
+}
+
+// Background reads for deep searches, with connections of its own. The
+// Background method of each store returns it.
+type Background interface {
+	Searcher // Search; its rows have only UUID, day, start and nodes
+	Days(ctx context.Context) ([]Day, error)
+	// Details gives the blocks of up to 500 calls of one day, with their
+	// late additions, in no order.
+	Details(ctx context.Context, day Date, calls []writeq.UUID, fn func(*DetailBlock) error) error
+	// Release ends the connections until the next read.
+	Release()
 }
 
 type SumStep struct {
@@ -53,6 +62,8 @@ type SearchStep struct {
 5. A scope limits every method; a call outside it is not distinguishable from an unknown one.
 6. A day dropped during a step gives `ErrDayDropped`, never a shorter answer without a sign. A day whose first records are being written is not a dropped one: it has no matches yet.
 7. Absent values follow [research R-02](../research.md#r-02-absent-values-fr-016).
-8. The credentials used cannot write (the reader role; `query_only` in SQLite).
+8. `Background` and `Reader` never wait for each other's connections. Its statements use no parallel workers.
+9. `Details` gives no block for a call without one, and a block without data for one that was over the limit and not stored. Late additions are looked for in the day of the call and in the two next to it, because they carry the day of their call (003 FR-025). `ErrDayDropped` means that the details of the day were dropped meanwhile.
+10. The credentials used cannot write (the reader role; `query_only` in SQLite).
 
 `ReadCall` of 003 also takes a `Scope` for the API. `aztarn storage call` runs as root and passes the one that allows everything.

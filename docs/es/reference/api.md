@@ -4,7 +4,7 @@ title: Referencia de la API
 section: 5
 status: complete
 generated: docgen:api
-source_sha256: e72b4a49d53e03c64ab100aea29dce1660225017c0510d457090adb924993c3f
+source_sha256: 8485b766c0224fb08708b311a2f69861ae6e68a2e9bb091727a0c05b3f3c56d5
 ---
 
 # Referencia de la API
@@ -60,7 +60,7 @@ GET /api/v1/calls
 | `to` | string | End of the range, which is not included. Now by default. |
 | `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
 | `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
-| `limit` | integer | Rows per page, 1 to 500. 100 by default. |
+| `limit` | integer | Rows per page, 1 to 500. 50 by default. |
 | `cursor` | string | The value of next of the page before, with the same query and range. |
 
 Respuesta 200: [Calls](#calls).
@@ -139,7 +139,7 @@ GET /api/v1/transactions
 | `to` | string | End of the range, which is not included. Now by default. |
 | `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
 | `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
-| `limit` | integer | Rows per page, 1 to 500. 100 by default. |
+| `limit` | integer | Rows per page, 1 to 500. 50 by default. |
 | `cursor` | string | The value of next of the page before, with the same query and range. |
 
 Respuesta 200: [Transactions](#transactions).
@@ -195,6 +195,72 @@ Respuesta 200: un flujo (`text/event-stream`) con estos eventos.
 | `call_closed` | [LiveClosed](#liveclosed) | A call that matched ended. |
 | `call_left` | [LiveLeft](#liveleft) | A call goes on but no longer matches. |
 | `end` | [LiveEnd](#liveend) | The stream is over. |
+
+### POST /deep-searches
+
+Starts a search inside the captured messages, in the background. Permiso: `deep_search`. Deja un registro de acceso: `deep_search.create`.
+
+```text
+POST /api/v1/deep-searches
+```
+
+Cuerpo: [NewDeepSearch](#newdeepsearch).
+
+Respuesta 202: [DeepSearch](#deepsearch).
+
+### GET /deep-searches
+
+The deep searches of the token. With settings.manage and without a limit to nodes, those of everybody. Permiso: `deep_search`.
+
+```text
+GET /api/v1/deep-searches
+```
+
+Respuesta 200: [DeepSearches](#deepsearches).
+
+### GET /deep-searches/id
+
+A deep search and its progress. Permiso: `deep_search`.
+
+```text
+GET /api/v1/deep-searches/{id}
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Respuesta 200: [DeepSearch](#deepsearch).
+
+### GET /deep-searches/id/matches
+
+The matches found until now. Those of calls that the token may not see are left out. Permiso: `deep_search`. Deja un registro de acceso: `deep_search.read_matches`.
+
+```text
+GET /api/v1/deep-searches/{id}/matches
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+| `limit` | integer | Matches per page, 1 to 500. 50 by default. |
+| `cursor` | string | The value of next of the page before. |
+
+Respuesta 200: [DeepSearchMatches](#deepsearchmatches).
+
+### POST /deep-searches/id/cancel
+
+Ends a deep search. Its matches stay until it expires. One that ended before is not changed. Permiso: `deep_search`. Deja un registro de acceso: `deep_search.cancel`.
+
+```text
+POST /api/v1/deep-searches/{id}/cancel
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Respuesta 200: [DeepSearch](#deepsearch).
 
 ### GET /nodes
 
@@ -280,6 +346,8 @@ The API part of the status view.
 | `certificate_error` | string | Says why the newer files are not in use. Puede faltar. |
 | `tokens` | integer | Valid ones. |
 | `connections` | integer | Open now. |
+| `streams` | integer | Of live calls, open now. |
+| `deep_searches` | objeto con valores de tipo integer | Counts them by state; a state without any is absent. |
 
 ### AddressMismatch
 
@@ -412,6 +480,102 @@ The clock correction of a node.
 | `confidence` | number | From 0 to 1. |
 | `estimated_against` | string o null | Node with which it was estimated. |
 
+### DeepSearch
+
+A deep search and how far it is.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `id` | string |  |
+| `owner` | [DeepSearchOwner](#deepsearchowner) |  |
+| `query` | string |  |
+| `range` | [DeepSearchRange](#deepsearchrange) |  |
+| `text` | string o null |  |
+| `regex` | boolean |  |
+| `case_sensitive` | boolean |  |
+| `header` | string o null |  |
+| `method` | string o null |  |
+| `code` | integer o null |  |
+| `node_ids` | lista de string | The limit of its owner: only calls that one of these nodes observed; empty without a limit. |
+| `slow` | boolean | The text has no part that can be tested quickly: every message is read whole. |
+| `not_measured` | lista de string | Fields of the query that this installation does not measure. |
+| `state` | string | `queued`, `running` or `paused`, and at the end `finished`, `stopped` (by a limit), `failed`, `cancelled` or `interrupted` (the collector stopped). |
+| `reason` | string o null | Of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, `token_revoked` or `token_expired`. |
+| `position` | integer o null | In the queue, from 1; null when it does not wait. |
+| `progress` | [DeepSearchProgress](#deepsearchprogress) |  |
+| `matches` | integer | Found until now. |
+| `skipped` | objeto con valores de tipo integer | Calls that were not looked into, or not whole, by reason: `detail_expired`, `detail_too_large`, `detail_unreadable`, `day_dropped`. |
+| `dropped_days` | lista de string | Days whose calls were dropped before the search looked at all of them. |
+| `created_at` | string (RFC 3339) |  |
+| `started_at` | string (RFC 3339) o null |  |
+| `ended_at` | string (RFC 3339) o null |  |
+| `expires_at` | string (RFC 3339) o null | When it is deleted with its matches; null until it ends. |
+
+### DeepSearchMatch
+
+A message that matches.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `call_uuid` | string |  |
+| `first_at` | string (RFC 3339) | Start of the call. |
+| `seq` | integer | Of the message, as GET /calls/{uuid} numbers them; one that arrives late can move others. |
+| `late` | boolean | Arrived after the call was stored. |
+| `node` | string | That captured it. |
+| `message` | string | Method of a request, or status of an answer. |
+| `captured_at` | string (RFC 3339) | By the clock of the collector. |
+| `offset` | integer | Where the match begins in the message, in bytes. |
+| `context` | string | Raw SIP around it, at most 256 bytes. |
+| `context_encoding` | string | `utf8` or `base64`. |
+
+### DeepSearchMatches
+
+A page of matches.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `state` | string | Of the deep search. |
+| `matches` | lista de [DeepSearchMatch](#deepsearchmatch) | In the order in which they were found. |
+| `next` | string o null | Cursor of the next page; while the search goes on there is always one, also after an empty page. |
+
+### DeepSearchOwner
+
+Who created it.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `kind` | string |  |
+| `id` | string |  |
+| `name` | string |  |
+
+### DeepSearchProgress
+
+How far it is. It goes from the newest call to the oldest.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `calls` | integer | Looked at, also those that were skipped. |
+| `complete_from` | string (RFC 3339) | Every call from here to the end of the range was looked at. |
+| `covered` | number | Share of the range that this is, from 0 to 1. |
+| `read_bytes` | integer | Of compressed detail. |
+
+### DeepSearchRange
+
+The range that is searched, by the start of the calls.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `from` | string (RFC 3339) |  |
+| `to` | string (RFC 3339) | Not included. |
+
+### DeepSearches
+
+The answer of GET /deep-searches.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `deep_searches` | lista de [DeepSearch](#deepsearch) | The newest first. |
+
 ### EnrollmentRequest
 
 The body of POST /enrollment-tokens.
@@ -459,8 +623,8 @@ Point at the part of a query that is not valid.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `position` | integer | Characters before it. |
-| `length` | integer | In characters. |
+| `position` | integer | Bytes of the text before it, in UTF-8. |
+| `length` | integer | In bytes. |
 | `accepted` | lista de string | What would be valid there. Puede faltar. |
 
 ### Event
@@ -726,6 +890,24 @@ A SIP message, once for every node that captured it.
 | `retransmission` | boolean |  |
 | `late` | boolean | It arrived after the call was stored. |
 | `observations` | lista de [Observation](#observation) |  |
+
+### NewDeepSearch
+
+The body of POST /deep-searches. It needs text, header, or a header: condition in the query.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `query` | string | In the search language; it reduces the calls that are read. A header: condition needs a message with that header. Puede faltar. |
+| `from` | string | Start of the range: a time with its offset, or a local time with tz. Puede faltar. |
+| `to` | string | End of the range, which is not included; now by default. Puede faltar. |
+| `last` | string | A duration before now, such as 24h, instead of from and to. Puede faltar. |
+| `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Puede faltar. |
+| `text` | string | What to find in the messages, at most 500 bytes. Puede faltar. |
+| `regex` | boolean | Text is a regular expression, in the syntax of Go (RE2). Puede faltar. |
+| `case_sensitive` | boolean | Upper and lower case are not the same in text. Puede faltar. |
+| `header` | string | Name of a header that the message must have; text is then looked for only in its content. Puede faltar. |
+| `method` | string | Only requests with this method, and their answers. Puede faltar. |
+| `code` | integer | Only answers with this status. Puede faltar. |
 
 ### Node
 

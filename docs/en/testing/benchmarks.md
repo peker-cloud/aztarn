@@ -84,7 +84,15 @@ make bench-system BENCH_PROFILE=api-open
 
 `api-open` fills the same 30 days as `storage-open`, runs a collector on them, and opens calls chosen at random over HTTP with their raw SIP, one at a time. Each one checks the token and writes the access record. `AZTARN_BENCH_STORAGE_CALLS` sets a smaller fullest day.
 
-These six use the database server of the storage tests (see [prerequisites](prerequisites.md)), started so that it writes to the disk as a production one does.
+One measures deep searches:
+
+```bash
+make bench-system BENCH_PROFILE=deep-search
+```
+
+`deep-search` fills a day of calls with their detail, in PostgreSQL and then in SQLite, runs a collector on it, and lets 50 short calls per second arrive all the time. In turns of 20 seconds it searches without and with a deep search beside it. It reports the largest share of a processor over 10 seconds, by how much the p95 of the searches grows, and what was dropped. SQLite gets at most 100,000 calls. The full day needs about 7 GB; `AZTARN_BENCH_STORAGE_CALLS` sets a smaller one, and `BENCH_SINK=postgres` or `BENCH_SINK=sqlite` measures only one database.
+
+These seven use the database server of the storage tests (see [prerequisites](prerequisites.md)), started so that it writes to the disk as a production one does.
 
 Without a systemd user manager, the collector is pinned to 2 CPUs and its peak memory is checked against the limit.
 

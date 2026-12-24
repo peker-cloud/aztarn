@@ -2,7 +2,7 @@
 title: Guía de la API
 section: 10
 status: complete
-source_sha256: 89fda73cb8c0d77837cf02951a85ccc53a314233ab8f7be498b1ccdf4a45b88d
+source_sha256: 5fb6ce5cd3629a9b85956f8249dd05ac5cb9554ecf0f27c7405df2a22f93ef00
 ---
 
 # Guía de la API
@@ -86,9 +86,11 @@ api http://127.0.0.1:9063/api/v1/calls/CALL_UUID
 api -G http://127.0.0.1:9063/api/v1/calls/CALL_UUID -d raw=false
 ```
 
+Para encontrar un texto dentro de los mensajes de muchas llamadas, inicie una [búsqueda profunda](../user-guide/deep-search.md).
+
 ## Leer todas las páginas
 
-Una página tiene 100 llamadas, o hasta 500 con `limit`. Mientras `next` no sea `null`, hay más. Repita la solicitud con ese valor, sin cambiar nada más:
+Una página tiene 50 llamadas, o hasta 500 con `limit`. Mientras `next` no sea `null`, hay más. Repita la solicitud con ese valor, sin cambiar nada más:
 
 ```bash
 api -G http://127.0.0.1:9063/api/v1/calls -d last=24h -d limit=2

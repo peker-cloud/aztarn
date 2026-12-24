@@ -11,9 +11,14 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/api"
+	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
+	"github.com/peker-cloud/aztarn/internal/collector/hepsrv"
+	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/search"
+	"github.com/peker-cloud/aztarn/internal/search/deep"
 )
 
 // apiStop bounds how long a stop waits for answers in progress: the calls
@@ -47,6 +52,13 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 	if rt.store != nil {
 		o.Searcher = search.New(search.Options{Storage: rt.store, Key: key, Config: func() config.Search { return rt.Config().Search }, Clock: rt.Clock, Metrics: rt.Metrics})
 		o.Opener.Storage, o.Transactions = rt.store, rt.store
+		if o.Deep, err = deep.Open(deep.Options{
+			StateDir: cfg.State.Dir, Storage: rt.store.Background(), Config: func() config.DeepSearch { return rt.Config().DeepSearch },
+			DefaultRange: func() time.Duration { return rt.Config().Search.DefaultRange.D() }, Key: key, Pressure: rt.pressure,
+			Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log,
+		}); err != nil {
+			return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
+		}
 	}
 	s, err := api.New(o)
 	if err != nil {
@@ -55,9 +67,27 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 	if err := s.Listen(); err != nil {
 		return nil, err
 	}
-	rt.API, rt.AccessLog = s, log
+	rt.API, rt.AccessLog, rt.Deep = s, log, o.Deep
 	rt.APITokens.OnEnd(access.EndedStreams, s.EndStreams)
+	if rt.Deep != nil {
+		rt.APITokens.OnEnd(access.EndedDeepSearches, rt.Deep.EndToken)
+	}
 	return s.Close, nil
+}
+
+// pressure is what makes deep searches yield to the calls that arrive: only
+// what is lost because there was no time or room for it.
+func (rt *Runtime) pressure() deep.Pressure {
+	p := deep.Pressure{Fill: rt.Queue.Fill()}
+	for _, c := range []*metrics.Counter{
+		rt.Metrics.Counter("collector_drops_total", writeq.ReasonQueueFull),
+		rt.Metrics.Counter("collector_drops_total", assembly.ReasonActiveCallsCap),
+		rt.Metrics.Counter("collector_hep_refused_total", hepsrv.ReasonQueueFull),
+		rt.Metrics.Counter("collector_agent_drops_total", "queue_full"), // of an agent that could not send
+	} {
+		p.Dropped += c.Value()
+	}
+	return p
 }
 
 // serveAPI answers until stopAPI. The channel closes when everything of the

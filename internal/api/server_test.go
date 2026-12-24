@@ -31,6 +31,8 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/query"
+	"github.com/peker-cloud/aztarn/internal/search"
+	"github.com/peker-cloud/aztarn/internal/search/deep"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
@@ -45,6 +47,10 @@ type rig struct {
 	log *bytes.Buffer
 	ix  *live.Index
 	hub *live.Hub
+
+	deep    *deep.Manager // runs only when a test runs it, with the real clock
+	jobs    *jobCalls     // its storage
+	deepCfg config.DeepSearch
 
 	over bool // no token is valid any more, with mu
 
@@ -100,7 +106,7 @@ func limitedTo(t *testing.T, names ...string) access.Scope {
 func newRig(t *testing.T, extra ...endpoint) *rig {
 	t.Helper()
 	// The clock of a server is seldom in UTC, and every answer is.
-	r := &rig{t: t, clk: clock.NewFake(t0.In(time.FixedZone("", -3*3600))), reg: metrics.New(), log: &bytes.Buffer{}, cfg: config.Defaults().API, who: map[string]*access.Identity{
+	r := &rig{t: t, clk: clock.NewFake(t0.In(time.FixedZone("", -3*3600))), reg: metrics.New(), log: &bytes.Buffer{}, cfg: config.Defaults().API, deepCfg: config.Defaults().DeepSearch, who: map[string]*access.Identity{
 		"all":   {Kind: access.KindToken, ID: "all", Name: "everything", Permissions: access.Permissions, Scope: access.Everything()},
 		"other": {Kind: access.KindToken, ID: "other", Permissions: access.Permissions, Scope: access.Everything()},
 		"calls": {Kind: access.KindToken, ID: "calls", Permissions: []access.Permission{access.ViewCalls}, Scope: limitedTo(t, "edge-a")},
@@ -129,6 +135,16 @@ func newRig(t *testing.T, extra ...endpoint) *rig {
 		AccessLog: r, Clock: r.clk, Metrics: r.reg, Log: slog.New(slog.NewTextHandler(&locked{w: r.log, mu: &r.mu}, nil)),
 		Event: func(e observe.Event) { r.mu.Lock(); defer r.mu.Unlock(); r.events = append(r.events, e) },
 	}
+	r.jobs = &jobCalls{}
+	var err error
+	if o.Deep, err = deep.Open(deep.Options{
+		StateDir: t.TempDir(), Storage: r.jobs, Config: func() config.DeepSearch { r.mu.Lock(); defer r.mu.Unlock(); return r.deepCfg },
+		DefaultRange: func() time.Duration { return time.Hour }, Key: search.Key{1}, Pressure: func() deep.Pressure { return deep.Pressure{} },
+		Clock: clock.Real(), Metrics: r.reg, Log: slog.New(slog.DiscardHandler),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r.deep = o.Deep
 	s, err := newServer(o, append(table(&o), extra...))
 	if err != nil {
 		t.Fatal(err)

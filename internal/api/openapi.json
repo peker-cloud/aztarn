@@ -158,7 +158,7 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "Rows per page, 1 to 500. 100 by default.",
+            "description": "Rows per page, 1 to 500. 50 by default.",
             "schema": {
               "type": "integer"
             }
@@ -568,7 +568,7 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "Rows per page, 1 to 500. 100 by default.",
+            "description": "Rows per page, 1 to 500. 50 by default.",
             "schema": {
               "type": "integer"
             }
@@ -805,6 +805,262 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/deep-searches": {
+      "post": {
+        "operationId": "postDeepSearches",
+        "summary": "Starts a search inside the captured messages, in the background.",
+        "x-aztarn-permission": "deep_search",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "deep_search.create"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDeepSearch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepSearch"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "get": {
+        "operationId": "getDeepSearches",
+        "summary": "The deep searches of the token. With settings.manage and without a limit to nodes, those of everybody.",
+        "x-aztarn-permission": "deep_search",
+        "x-aztarn-node-tokens": true,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepSearches"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/deep-searches/{id}": {
+      "get": {
+        "operationId": "getDeepSearchesById",
+        "summary": "A deep search and its progress.",
+        "x-aztarn-permission": "deep_search",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepSearch"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/deep-searches/{id}/matches": {
+      "get": {
+        "operationId": "getDeepSearchesByIdMatches",
+        "summary": "The matches found until now. Those of calls that the token may not see are left out.",
+        "x-aztarn-permission": "deep_search",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "deep_search.read_matches"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Matches per page, 1 to 500. 50 by default.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The value of next of the page before.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepSearchMatches"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/deep-searches/{id}/cancel": {
+      "post": {
+        "operationId": "postDeepSearchesByIdCancel",
+        "summary": "Ends a deep search. Its matches stay until it expires. One that ended before is not changed.",
+        "x-aztarn-permission": "deep_search",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "deep_search.cancel"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepSearch"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
@@ -1157,7 +1413,9 @@
           "listen",
           "encrypted",
           "tokens",
-          "connections"
+          "connections",
+          "streams",
+          "deep_searches"
         ],
         "properties": {
           "listen": {
@@ -1186,6 +1444,19 @@
             "type": "integer",
             "format": "int64",
             "description": "Open now."
+          },
+          "streams": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of live calls, open now."
+          },
+          "deep_searches": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Counts them by state; a state without any is absent."
           }
         }
       },
@@ -1716,6 +1987,323 @@
           }
         }
       },
+      "DeepSearch": {
+        "type": "object",
+        "description": "A deep search and how far it is.",
+        "required": [
+          "id",
+          "owner",
+          "query",
+          "range",
+          "text",
+          "regex",
+          "case_sensitive",
+          "header",
+          "method",
+          "code",
+          "node_ids",
+          "slow",
+          "not_measured",
+          "state",
+          "reason",
+          "position",
+          "progress",
+          "matches",
+          "skipped",
+          "dropped_days",
+          "created_at",
+          "started_at",
+          "ended_at",
+          "expires_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/DeepSearchOwner"
+          },
+          "query": {
+            "type": "string"
+          },
+          "range": {
+            "$ref": "#/components/schemas/DeepSearchRange"
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          },
+          "regex": {
+            "type": "boolean"
+          },
+          "case_sensitive": {
+            "type": "boolean"
+          },
+          "header": {
+            "type": "string",
+            "nullable": true
+          },
+          "method": {
+            "type": "string",
+            "nullable": true
+          },
+          "code": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The limit of its owner: only calls that one of these nodes observed; empty without a limit."
+          },
+          "slow": {
+            "type": "boolean",
+            "description": "The text has no part that can be tested quickly: every message is read whole."
+          },
+          "not_measured": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Fields of the query that this installation does not measure."
+          },
+          "state": {
+            "type": "string",
+            "description": "`queued`, `running` or `paused`, and at the end `finished`, `stopped` (by a limit), `failed`, `cancelled` or `interrupted` (the collector stopped)."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, `token_revoked` or `token_expired`."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "In the queue, from 1; null when it does not wait."
+          },
+          "progress": {
+            "$ref": "#/components/schemas/DeepSearchProgress"
+          },
+          "matches": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Found until now."
+          },
+          "skipped": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Calls that were not looked into, or not whole, by reason: `detail_expired`, `detail_too_large`, `detail_unreadable`, `day_dropped`."
+          },
+          "dropped_days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Days whose calls were dropped before the search looked at all of them."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it is deleted with its matches; null until it ends."
+          }
+        }
+      },
+      "DeepSearchMatch": {
+        "type": "object",
+        "description": "A message that matches.",
+        "required": [
+          "call_uuid",
+          "first_at",
+          "seq",
+          "late",
+          "node",
+          "message",
+          "captured_at",
+          "offset",
+          "context",
+          "context_encoding"
+        ],
+        "properties": {
+          "call_uuid": {
+            "type": "string"
+          },
+          "first_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the call."
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of the message, as GET /calls/{uuid} numbers them; one that arrives late can move others."
+          },
+          "late": {
+            "type": "boolean",
+            "description": "Arrived after the call was stored."
+          },
+          "node": {
+            "type": "string",
+            "description": "That captured it."
+          },
+          "message": {
+            "type": "string",
+            "description": "Method of a request, or status of an answer."
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "By the clock of the collector."
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where the match begins in the message, in bytes."
+          },
+          "context": {
+            "type": "string",
+            "description": "Raw SIP around it, at most 256 bytes."
+          },
+          "context_encoding": {
+            "type": "string",
+            "description": "`utf8` or `base64`."
+          }
+        }
+      },
+      "DeepSearchMatches": {
+        "type": "object",
+        "description": "A page of matches.",
+        "required": [
+          "state",
+          "matches",
+          "next"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "Of the deep search."
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeepSearchMatch"
+            },
+            "description": "In the order in which they were found."
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next page; while the search goes on there is always one, also after an empty page."
+          }
+        }
+      },
+      "DeepSearchOwner": {
+        "type": "object",
+        "description": "Who created it.",
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "DeepSearchProgress": {
+        "type": "object",
+        "description": "How far it is. It goes from the newest call to the oldest.",
+        "required": [
+          "calls",
+          "complete_from",
+          "covered",
+          "read_bytes"
+        ],
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Looked at, also those that were skipped."
+          },
+          "complete_from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Every call from here to the end of the range was looked at."
+          },
+          "covered": {
+            "type": "number",
+            "description": "Share of the range that this is, from 0 to 1."
+          },
+          "read_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of compressed detail."
+          }
+        }
+      },
+      "DeepSearchRange": {
+        "type": "object",
+        "description": "The range that is searched, by the start of the calls.",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Not included."
+          }
+        }
+      },
+      "DeepSearches": {
+        "type": "object",
+        "description": "The answer of GET /deep-searches.",
+        "required": [
+          "deep_searches"
+        ],
+        "properties": {
+          "deep_searches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeepSearch"
+            },
+            "description": "The newest first."
+          }
+        }
+      },
       "EnrollmentRequest": {
         "type": "object",
         "description": "The body of POST /enrollment-tokens.",
@@ -1816,12 +2404,12 @@
           "position": {
             "type": "integer",
             "format": "int64",
-            "description": "Characters before it."
+            "description": "Bytes of the text before it, in UTF-8."
           },
           "length": {
             "type": "integer",
             "format": "int64",
-            "description": "In characters."
+            "description": "In bytes."
           },
           "accepted": {
             "type": "array",
@@ -2737,6 +3325,57 @@
             "items": {
               "$ref": "#/components/schemas/Observation"
             }
+          }
+        }
+      },
+      "NewDeepSearch": {
+        "type": "object",
+        "description": "The body of POST /deep-searches. It needs text, header, or a header: condition in the query.",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "In the search language; it reduces the calls that are read. A header: condition needs a message with that header."
+          },
+          "from": {
+            "type": "string",
+            "description": "Start of the range: a time with its offset, or a local time with tz."
+          },
+          "to": {
+            "type": "string",
+            "description": "End of the range, which is not included; now by default."
+          },
+          "last": {
+            "type": "string",
+            "description": "A duration before now, such as 24h, instead of from and to."
+          },
+          "tz": {
+            "type": "string",
+            "description": "IANA name of the time zone of times without an offset; UTC by default."
+          },
+          "text": {
+            "type": "string",
+            "description": "What to find in the messages, at most 500 bytes."
+          },
+          "regex": {
+            "type": "boolean",
+            "description": "Text is a regular expression, in the syntax of Go (RE2)."
+          },
+          "case_sensitive": {
+            "type": "boolean",
+            "description": "Upper and lower case are not the same in text."
+          },
+          "header": {
+            "type": "string",
+            "description": "Name of a header that the message must have; text is then looked for only in its content."
+          },
+          "method": {
+            "type": "string",
+            "description": "Only requests with this method, and their answers."
+          },
+          "code": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Only answers with this status."
           }
         }
       },

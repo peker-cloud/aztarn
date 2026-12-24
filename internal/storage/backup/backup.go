@@ -25,6 +25,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/filelock"
+	"github.com/peker-cloud/aztarn/internal/search/deep"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/postgres"
 	"github.com/peker-cloud/aztarn/internal/storage/sqlite"
@@ -222,6 +223,9 @@ func listState(o *Options) (out []stateFile, err error) {
 		}
 		if d.IsDir() {
 			if p != root && (strings.HasPrefix(d.Name(), tempPrefix) || o.Config.Storage.Backend == config.BackendSQLite && inside(p, o.Config.Storage.SQLite.Dir)) {
+				return fs.SkipDir
+			}
+			if p == filepath.Join(root, deep.Dir) { // deep searches are temporary (004 FR-033)
 				return fs.SkipDir
 			}
 			return nil

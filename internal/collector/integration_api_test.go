@@ -340,6 +340,7 @@ func TestAPIGuides(t *testing.T) {
 	t.Run("search language", func(t *testing.T) { r.searchGuide(t, token) })
 	t.Run("tokens", func(t *testing.T) { r.tokenGuide(t) })
 	t.Run("while calls arrive", func(t *testing.T) { r.searchWhileCallsArrive(t, token) })
+	t.Run("deep search", func(t *testing.T) { r.deepGuide(t, setup) })
 	t.Run("nothing shown", func(t *testing.T) { r.nothingShown(t) })
 }
 
@@ -475,6 +476,78 @@ func (r *apiRig) searchGuide(t *testing.T, token string) {
 		if json.Unmarshal(b, &e) != nil || status != http.StatusBadRequest || e.Error.Details == nil {
 			t.Errorf("%s: %d %s", m[1], status, b)
 		}
+	}
+}
+
+// deepGuide runs the commands of the guide of deep searches: each search
+// finds the call that it describes.
+func (r *apiRig) deepGuide(t *testing.T, setup string) {
+	uri := " sip:" + callee + "@example.org SIP/2.0"
+	at := time.Now().Add(-2 * time.Second)
+	must(t, route(r.rt, ingest.SourceAgent, "campaign@example.com", caller, callee,
+		message{at: at, first: "INVITE" + uri, cseq: "1 INVITE", extra: "X-Campaign: 7731\r\n"},
+		message{at: at.Add(20 * time.Millisecond), back: true, first: "SIP/2.0 486 Busy Here", cseq: "1 INVITE", tag: "t", extra: "X-Campaign: 7731\r\n"},
+		message{at: at.Add(40 * time.Millisecond), first: "ACK" + uri, cseq: "1 ACK", tag: "t"}))
+	page := guides(t, "user-guide/deep-search.md")
+	token, id := "", ""
+	var last any
+	ended := func() (j api.DeepSearch) {
+		eventually(t, "the deep search ends", func() bool {
+			time.Sleep(100 * time.Millisecond) //aztarn:allow-sleep stays under the rate of a token
+			_, b := r.ask(t, token, "/deep-searches/"+id)
+			must(t, json.Unmarshal(b, &j))
+			return j.EndedAt != nil
+		})
+		return j
+	}
+	started := 0
+	for _, block := range page {
+		if block.lang == "json" {
+			var example any
+			must(t, json.Unmarshal([]byte(block.text), &example))
+			if err := hasFields(example, last, "answer"); err != nil {
+				t.Errorf("%s: %v\n%v", block.section, err, last)
+			}
+			continue
+		}
+		for line := range strings.Lines(block.text) {
+			if strings.Contains(line, "api-token create") {
+				token = r.token(t, line)
+				eventually(t, "the call is stored", func() bool {
+					time.Sleep(100 * time.Millisecond) //aztarn:allow-sleep stays under the rate of a token
+					var found api.Calls
+					var d api.CallDetail
+					_, b := r.ask(t, token, "/calls?q=callid:campaign@example.com")
+					must(t, json.Unmarshal(b, &found))
+					if len(found.Calls) == 1 {
+						_, b = r.ask(t, token, "/calls/"+found.Calls[0].CallUUID+"?raw=false")
+						must(t, json.Unmarshal(b, &d))
+					}
+					return d.State == "stored"
+				})
+				continue
+			}
+			out := r.bash(t, token, setup+strings.ReplaceAll(line, "JOB_ID", id))
+			last = nil
+			if err := json.Unmarshal([]byte(out), &last); err != nil {
+				t.Fatalf("%s: %v\n%s", line, err, out)
+			}
+			if a := last.(map[string]any); strings.Contains(line, " -d ") {
+				started++
+				if id, _ = a["id"].(string); id == "" {
+					t.Fatalf("%s\n%s", line, out)
+				}
+				if j := ended(); j.State != "finished" || j.Matches == 0 || len(j.Skipped) > 0 {
+					t.Errorf("%s\n%+v", line, j)
+				}
+			}
+		}
+	}
+	if started != 4 {
+		t.Errorf("%d deep searches were started", started)
+	}
+	if n := r.rt.StatusView().API.DeepSearches["finished"]; n != started {
+		t.Errorf("the status has %d deep searches", n)
 	}
 }
 
@@ -624,7 +697,7 @@ func (r *apiRig) nothingShown(t *testing.T) {
 		shown[name] = string(b)
 	}
 	// Queries also as they are in a URL. Digits alone could be part of a time.
-	values := []string{caller, callee, "1155550199", "*0142", "2A0142", agent, "Example+PBX", "Example%20PBX", "no such phone", "no+such+phone", "example.com", "192.0.2.10"}
+	values := []string{caller, callee, "1155550199", "*0142", "2A0142", agent, "Example+PBX", "Example%20PBX", "no such phone", "no+such+phone", "X-Campaign", "campaign: 77", "example.com", "192.0.2.10"}
 	for _, s := range r.secrets {
 		values = append(values, s, s[len(s)-20:])
 	}

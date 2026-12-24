@@ -25,4 +25,4 @@ Labels have fixed sets of values. Queries, numbers, addresses, token names and t
 | `collector_access_log_records_total` | counter | `result`: `written`, `failed`, `summarized` |
 | `collector_access_log_deleted_total` | counter | `reason`: `retention`, `size` |
 
-New `op` values of `collector_storage_read_seconds`: `search`, `sum`, `transactions`, `details`. Its `result` is also `canceled`, for a requester that left. `collector_live_event_delay_seconds` of 002 stays measured in the hub; the benchmark measures up to the subscriber.
+New `op` values of `collector_storage_read_seconds`: `search`, `sum`, `transactions`, `deep_search` (the search of a deep search), `details`. Its `result` is also `canceled`, for a requester that left. `collector_live_event_delay_seconds` of 002 stays measured in the hub; the benchmark measures up to the subscriber.

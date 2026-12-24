@@ -36,11 +36,12 @@ type reference struct {
 func newReference(*testing.T) *Backend {
 	r := &reference{recs: map[string]writeq.Record{}, rows: map[string]writeq.AggregateRow{}, days: map[storage.DayType]map[storage.Date]*storage.Day{}, failAt: -1}
 	return &Backend{
-		Writer: r, Reader: r, Maintainer: r,
-		FailAfter: func(n int) { r.failAt = n },
-		SlowReads: func(d time.Duration) { r.slow = d },
-		AfterDays: func(fn func()) { r.chosen = fn },
-		Pause:     func(p bool) { r.isPaused = p },
+		Writer: r, Reader: r, Background: r, Maintainer: r,
+		FailAfter:       func(n int) { r.failAt = n },
+		SlowReads:       func(d time.Duration) { r.slow = d },
+		AfterDays:       func(fn func()) { r.chosen = fn },
+		AfterDetailDays: func(fn func()) { r.chosen = fn },
+		Pause:           func(p bool) { r.isPaused = p },
 	}
 }
 
@@ -140,6 +141,49 @@ func (r *reference) Search(ctx context.Context, q storage.SearchStep) (*storage.
 	}
 	return out, nil
 }
+
+func (r *reference) Details(ctx context.Context, day storage.Date, calls []writeq.UUID, fn func(*storage.DetailBlock) error) error {
+	if len(calls) == 0 || len(calls) > storage.MaxDetails {
+		return storage.ErrInvalid
+	}
+	if err := errors.Join(r.wait(ctx), r.dropped()); err != nil {
+		return err
+	}
+	for _, b := range r.blocksOf(day, calls) {
+		if len(b.Block.Data) > calldetail.MaxBlock {
+			b.Block.Data = nil
+		}
+		if err := fn(&b); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *reference) blocksOf(day storage.Date, calls []writeq.UUID) (out []storage.DetailBlock) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, rec := range r.recs {
+		var b storage.DetailBlock
+		var of storage.Date
+		switch x := rec.(type) {
+		case *writeq.CallRecord:
+			of, b.Call, b.Block.Data, b.Block.DictID = x.Day, x.UUID, x.Detail, x.DetailDictID
+		case *writeq.LateAddition:
+			of, b.Call, b.Block.Data, b.Block.DictID = x.Day, x.CallUUID, x.Detail, x.DetailDictID
+			b.Late = true
+		default:
+			continue
+		}
+		near := of == day || b.Late && (of == day.Add(-1) || of == day.Add(1))
+		if b.Block.Schema = calldetail.Schema; near && r.stored(storage.TypeDetail, of) && slices.Contains(calls, b.Call) {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+func (r *reference) Release() {}
 
 func (r *reference) ReadCall(ctx context.Context, ref storage.CallRef, s access.Scope) (*storage.StoredCall, error) {
 	if err := r.wait(ctx); err != nil {

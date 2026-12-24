@@ -290,6 +290,10 @@ func writeAtomic(dir, name string, data []byte) error {
 	return nil
 }
 
+// WriteAtomic replaces a file of a directory below the state directory: a
+// reader sees the old or the new content, whole.
+func WriteAtomic(dir, name string, data []byte) error { return writeAtomic(dir, name, data) }
+
 func syncDir(dir string) {
 	if !checkModes {
 		return

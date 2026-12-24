@@ -33,6 +33,8 @@ type Reader struct {
 	files *files
 	slots chan struct{}
 
+	background bool // for jobs (Background)
+
 	// slow makes every read take this long inside SQLite, in tests.
 	slow func() time.Duration
 	// chosen runs between the choice of the days of a search and their

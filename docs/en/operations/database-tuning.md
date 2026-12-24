@@ -31,7 +31,7 @@ jit = off
 |---|---|
 | `shared_buffers`, `effective_cache_size` | Leave memory for the collector, whose unit has a limit of its own |
 | `maintenance_work_mem` | Used when a day is frozen, once |
-| `max_connections` | The collector uses at most 6; the rest is for you and your tools |
+| `max_connections` | The collector uses at most 7, or 10 when `deep_search.cpu_cores` is above one; the rest is for you and your tools |
 | `checkpoint_timeout`, `max_wal_size` | The setting with the largest effect. Numbers and addresses arrive in random order, and after each checkpoint PostgreSQL writes every touched index page in full to the write-ahead log. With 30 minutes instead of 5 this happens six times less often. The estimate for a full day of 2.4 million calls falls from 6 MB/s to 2 MB/s. The price is a longer recovery after a crash, and up to `max_wal_size` more disk |
 | `wal_compression` | Makes those full pages smaller, for a little CPU |
 | `random_page_cost` | For SSD and NVMe disks. Leave the default on rotating disks |

@@ -34,3 +34,6 @@ budgets:
   - {id: search.overrun,          metric: search_over_timeout_max,   comparator: le, value: 1000, unit: ms,              source: spec 004 SC-006}
   - {id: api.open_p95,            metric: api_open_p95,              comparator: lt, value: 200,  unit: ms,              source: spec 004 SC-008}
   - {id: api.live_p95,            metric: api_live_p95,              comparator: lt, value: 2000, unit: ms,              source: spec 004 SC-009}
+  - {id: deep.share,              metric: deep_search_share_10s,     comparator: le, value: 50,   unit: percent_of_core, source: spec 004 SC-003}
+  - {id: deep.search_p95,         metric: deep_search_p95_increase,  comparator: le, value: 25,   unit: percent,         source: spec 004 SC-003}
+  - {id: deep.drops,              metric: deep_search_drops,         comparator: eq, value: 0,    unit: count,           source: spec 004 SC-003}

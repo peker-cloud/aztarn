@@ -26,6 +26,8 @@ type Reader struct {
 	o     Options
 	slots chan *pgx.Conn // nil: not connected yet
 
+	background bool // for jobs (Background)
+
 	// chosen runs between the choice of the days of a search and their
 	// reading, in tests.
 	chosen func()
@@ -112,6 +114,9 @@ func (r *Reader) tx(ctx context.Context, limit time.Duration, fn func(ctx contex
 		r.slots <- conn
 	}()
 	begin := pgx.TxOptions{BeginQuery: fmt.Sprintf("begin isolation level repeatable read, read only; set local statement_timeout = %d", limit.Milliseconds())}
+	if r.background {
+		begin.BeginQuery += "; set local max_parallel_workers_per_gather = 0"
+	}
 	var tx pgx.Tx
 	var err error
 	if conn != nil {

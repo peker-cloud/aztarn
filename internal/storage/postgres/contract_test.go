@@ -40,8 +40,10 @@ func TestContract(t *testing.T) {
 		d.Paused = paused.Load
 		s := d.open(t)
 		admin := d.as(t, d.Admin)
+		background := s.Background().(*Reader)
+		t.Cleanup(background.Release)
 		return &contracttest.Backend{
-			Writer: s.Writer, Reader: s.Reader, Maintainer: d.maintenance(t),
+			Writer: s.Writer, Reader: s.Reader, Background: background, Maintainer: d.maintenance(t),
 			FailAfter: func(n int) {
 				s.Writer.fault = func(row int) error {
 					if row == n || row < 0 {
@@ -64,6 +66,12 @@ func TestContract(t *testing.T) {
 			AfterDays: func(fn func()) {
 				s.Reader.chosen = func() {
 					s.Reader.chosen = nil
+					fn()
+				}
+			},
+			AfterDetailDays: func(fn func()) {
+				background.chosen = func() {
+					background.chosen = nil
 					fn()
 				}
 			},

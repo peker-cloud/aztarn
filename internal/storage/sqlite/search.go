@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"slices"
 	"time"
 
@@ -26,7 +27,7 @@ func (r *Reader) Search(ctx context.Context, q storage.SearchStep) (*storage.Sea
 		return nil, err
 	}
 	out := &storage.SearchResult{}
-	err := r.readWithin(ctx, "search", q.Timeout, func(ctx context.Context) error {
+	err := r.readWithin(ctx, r.searchOp(), q.Timeout, func(ctx context.Context) error {
 		days, err := r.daysBetween(ctx, storage.TypeCall, q.From, q.To)
 		if err != nil {
 			return err
@@ -45,11 +46,16 @@ func (r *Reader) Search(ctx context.Context, q storage.SearchStep) (*storage.Sea
 			read := false
 			if err := r.in(ctx, storage.TypeDay{Type: d.Type, Day: d.Day}, func(db *sql.DB) error {
 				read = true
-				stmt, args, err := searchStatement(ctx, db, &q)
+				stmt, args, err := searchStatement(ctx, db, r.selected(), &q)
 				if err != nil {
 					return err
 				}
-				more, err := collect(ctx, db, func(row scanner) (*storage.CallRow, error) { return scanCall(row, d.Day) }, stmt, args...)
+				more, err := collect(ctx, db, func(row scanner) (*storage.CallRow, error) {
+					if r.background {
+						return scanFound(row, d.Day)
+					}
+					return scanCall(row, d.Day)
+				}, stmt, args...)
 				list = append(list, more...)
 				return err
 			}); err != nil {
@@ -78,10 +84,43 @@ func (r *Reader) Search(ctx context.Context, q storage.SearchStep) (*storage.Sea
 	return out, nil
 }
 
+// searchOp is the name of a search in the metrics.
+func (r *Reader) searchOp() string {
+	if r.background {
+		return "deep_search"
+	}
+	return "search"
+}
+
+// selectFound has what a job needs to know of a call: reading all of a row
+// takes longer than reading its detail.
+const selectFound = "SELECT call_uuid, start_at, nodes FROM call"
+
+// selected are the columns of a search.
+func (r *Reader) selected() string {
+	if r.background {
+		return selectFound
+	}
+	return selectCall
+}
+
+func scanFound(row scanner, day storage.Date) (*storage.CallRow, error) {
+	r := &storage.CallRow{Day: day}
+	var id []byte
+	var start int64
+	var nodes string
+	if err := row.Scan(&id, &start, &nodes); err != nil {
+		return nil, err
+	}
+	copy(r.UUID[:], id)
+	r.FirstAt = fromMicros(start)
+	return r, json.Unmarshal([]byte(nodes), &r.Nodes)
+}
+
 // searchStatement selects one more call than the limit from a file. The
 // index with the fewest entries for the query leads, when it has few; the
 // start times lead otherwise, and the search ends at the limit.
-func searchStatement(ctx context.Context, db *sql.DB, q *storage.SearchStep) (string, []any, error) {
+func searchStatement(ctx context.Context, db *sql.DB, selected string, q *storage.SearchStep) (string, []any, error) {
 	args := []any{micros(q.From), micros(q.To), q.Limit + 1}
 	cond := "start_at >= ?1 AND start_at < ?2"
 	if q.Before != nil {
@@ -105,7 +144,7 @@ func searchStatement(ctx context.Context, db *sql.DB, q *storage.SearchStep) (st
 	}
 	f := sqlgen.Compile(sqlgen.SQLite, q.Query, q.Scope, len(args)+1)
 	order := " ORDER BY start_at DESC, call_uuid DESC LIMIT ?3"
-	return selectCall + from + cond + " AND " + f.SQL + order, append(args, f.Args...), nil
+	return selected + from + cond + " AND " + f.SQL + order, append(args, f.Args...), nil
 }
 
 // chooseLead counts what each lead finds, up to the limit; nil when all

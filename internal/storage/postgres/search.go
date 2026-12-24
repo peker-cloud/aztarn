@@ -7,8 +7,10 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/peker-cloud/aztarn/internal/query/sqlgen"
 	"github.com/peker-cloud/aztarn/internal/storage"
@@ -21,7 +23,7 @@ func (r *Reader) Search(ctx context.Context, q storage.SearchStep) (*storage.Sea
 		return nil, err
 	}
 	out := &storage.SearchResult{}
-	err := r.readWithin(ctx, "search", q.Timeout, func(ctx context.Context, tx pgx.Tx) error {
+	err := r.readWithin(ctx, r.searchOp(), q.Timeout, func(ctx context.Context, tx pgx.Tx) error {
 		days, err := callDays(ctx, tx, " AND min_start < $1 AND max_start >= $2", q.To, q.From)
 		if err != nil || len(days) == 0 {
 			return err
@@ -29,12 +31,17 @@ func (r *Reader) Search(ctx context.Context, q storage.SearchStep) (*storage.Sea
 		if r.chosen != nil {
 			r.chosen()
 		}
-		sql, args := searchStatement(&q, days)
+		sql, args := searchStatement(r.selected(), &q, days)
 		found, err := tx.Query(ctx, sql, append([]any{pgx.QueryExecModeDescribeExec}, args...)...)
 		if err != nil {
 			return err
 		}
-		list, err := pgx.CollectRows(found, func(r pgx.CollectableRow) (*storage.CallRow, error) { return scanCall(r) })
+		list, err := pgx.CollectRows(found, func(row pgx.CollectableRow) (*storage.CallRow, error) {
+			if r.background {
+				return scanFound(row)
+			}
+			return scanCall(row)
+		})
 		if err != nil {
 			return err
 		}
@@ -56,12 +63,40 @@ func (r *Reader) Search(ctx context.Context, q storage.SearchStep) (*storage.Sea
 	return out, nil
 }
 
+// searchOp is the name of a search in the metrics.
+func (r *Reader) searchOp() string {
+	if r.background {
+		return "deep_search"
+	}
+	return "search"
+}
+
+// selectFound has what a job needs to know of a call.
+const selectFound = "SELECT day, call_uuid, start_at, nodes FROM calls.call"
+
+// selected are the columns of a search.
+func (r *Reader) selected() string {
+	if r.background {
+		return selectFound
+	}
+	return selectCall
+}
+
+func scanFound(row pgx.CollectableRow) (*storage.CallRow, error) {
+	r := &storage.CallRow{}
+	var day time.Time
+	var id pgtype.UUID
+	err := row.Scan(&day, &id, &r.FirstAt, &r.Nodes)
+	r.Day, r.UUID = storage.DateOf(day), id.Bytes
+	return r, err
+}
+
 // searchStatement selects one more call than the limit, which tells whether
 // there are more. The days are literals, so that the planner sees only
 // their tables; it plans for the values of the parameters.
-func searchStatement(q *storage.SearchStep, days []storage.Date) (string, []any) {
+func searchStatement(selected string, q *storage.SearchStep, days []storage.Date) (string, []any) {
 	args := []any{q.From, q.To, q.Limit + 1}
-	sql := selectCall + " WHERE day IN ('" + strings.Join(dayStrings(days), "', '") + "') AND start_at >= $1 AND start_at < $2"
+	sql := selected + " WHERE day IN ('" + strings.Join(dayStrings(days), "', '") + "') AND start_at >= $1 AND start_at < $2"
 	if q.Before != nil {
 		args = append(args, q.Before.Start, pgUUID(q.Before.UUID))
 		sql += " AND (start_at, call_uuid) < ($4, $5)"

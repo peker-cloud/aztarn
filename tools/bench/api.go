@@ -97,6 +97,22 @@ func get(ctx context.Context, rt *collector.Runtime, token, path string) ([]byte
 // apiCollector runs a collector on db, which keeps every day that was
 // filled and does not limit the rate of the benchmark.
 func apiCollector(db *benchDB, days int) (rt *collector.Runtime, stop func() error, err error) {
+	for k, v := range map[string]string{"AZTARN_BENCH_WRITER": db.Writer, "AZTARN_BENCH_READER": db.Reader, "AZTARN_BENCH_MAINTENANCE": db.Maintenance} {
+		if err := os.Setenv(k, v); err != nil {
+			return nil, nil, err
+		}
+	}
+	return runCollector(false, fmt.Sprintf(`  postgres:
+    writer: {dsn_env: AZTARN_BENCH_WRITER}
+    reader: {dsn_env: AZTARN_BENCH_READER}
+    maintenance: {dsn_env: AZTARN_BENCH_MAINTENANCE}
+    roles: {writer: %s, reader: %s}
+`, db.WriterRole, db.ReaderRole), days)
+}
+
+// runCollector runs a collector in this process. yaml has the options of its
+// backend, in the section storage.
+func runCollector(standalone bool, yaml string, days int) (rt *collector.Runtime, stop func() error, err error) {
 	dir, err := os.MkdirTemp("", "aztarn-bench-api")
 	if err != nil {
 		return nil, nil, err
@@ -106,11 +122,6 @@ func apiCollector(db *benchDB, days int) (rt *collector.Runtime, stop func() err
 			os.RemoveAll(dir)
 		}
 	}()
-	for k, v := range map[string]string{"AZTARN_BENCH_WRITER": db.Writer, "AZTARN_BENCH_READER": db.Reader, "AZTARN_BENCH_MAINTENANCE": db.Maintenance} {
-		if err := os.Setenv(k, v); err != nil {
-			return nil, nil, err
-		}
-	}
 	if err := os.Mkdir(filepath.Join(dir, "state"), 0o700); err != nil {
 		return nil, nil, err
 	}
@@ -123,16 +134,11 @@ api: {listen: "127.0.0.1:0", rate: {per_identity: 100000, per_address: 100000}}
 storage:
   disk: {max_bytes: 1000GiB}
   retention: {calls: %dd, details: %[3]dd}
-  postgres:
-    writer: {dsn_env: AZTARN_BENCH_WRITER}
-    reader: {dsn_env: AZTARN_BENCH_READER}
-    maintenance: {dsn_env: AZTARN_BENCH_MAINTENANCE}
-    roles: {writer: %s, reader: %s}
-`, filepath.ToSlash(filepath.Join(dir, "state")), filepath.ToSlash(filepath.Join(dir, "admin.sock")), days+10, db.WriterRole, db.ReaderRole)
+%s`, filepath.ToSlash(filepath.Join(dir, "state")), filepath.ToSlash(filepath.Join(dir, "admin.sock")), days+10, yaml)
 	if err := os.WriteFile(path, []byte(y), 0o600); err != nil {
 		return nil, nil, err
 	}
-	cfg, err := config.Load(path)
+	cfg, err := config.LoadMode(path, standalone)
 	if err != nil {
 		return nil, nil, err
 	}
