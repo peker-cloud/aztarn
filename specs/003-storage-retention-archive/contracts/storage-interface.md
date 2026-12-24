@@ -15,7 +15,8 @@ type Writer interface {
 type Reader interface {
 	// ReadCall reads one row, its detail block and its late additions.
 	// Day may be zero when it is not known.
-	ReadCall(ctx context.Context, ref CallRef) (*StoredCall, error)
+	// A call outside the scope (004) is answered as one that is not stored.
+	ReadCall(ctx context.Context, ref CallRef, s access.Scope) (*StoredCall, error)
 	ListCalls(ctx context.Context, q CallRange) (*CallPage, error)
 	ReadAggregates(ctx context.Context, q AggregateRange) (*AggregatePage, error)
 	Days(ctx context.Context) ([]Day, error)
@@ -35,6 +36,8 @@ type StoredCall struct {
 	Version    string // schema and dictionary of an unreadable block
 }
 ```
+
+Since 004, `Reader` also has the reads of [storage-reading.md](../../004-search-api/contracts/storage-reading.md) for search, counts, transactions and deep search.
 
 `Maintainer` is internal to `internal/storage` and the `aztarn storage` commands.
 

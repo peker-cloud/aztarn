@@ -2,7 +2,7 @@
 title: Base de datos
 section: 4
 status: complete
-source_sha256: dc344789d938704bed43873b5315742dca44ddeebc56be568d945d594d9d89ac
+source_sha256: c2dd726a0fb56d3c5ee996d0280101e974c4e652e37ec4b532c81b7ca7ac4c1b
 ---
 
 # Base de datos
@@ -75,7 +75,7 @@ Se conecta con cada rol y compara sus permisos con los esperados, muestra la ver
 - La conexión debe estar cifrada y verificar el servidor: agregue `sslmode=verify-full` y, con una autoridad privada, `sslrootcert=/etc/aztarn/db-ca.pem`. Sin eso la configuración se rechaza. `storage.postgres.allow_insecure_tls: true` acepta la conexión de todos modos; úselo solo en una red de confianza.
 - Configure `storage.disk.max_bytes`, porque el colector no puede medir el espacio libre de ese equipo.
 - Conéctese directamente, o a través de un pooler en modo de *sesión*. Un pooler en **modo de transacción no funciona** para la escritura: el bloqueo que impide un segundo colector pertenece a su sesión.
-- El colector usa una conexión para escribir, hasta `storage.postgres.reader_connections` (4) para leer, y una para el mantenimiento mientras trabaja.
+- El colector usa una conexión para escribir, hasta `storage.postgres.reader_connections` (4) para leer, y una para el mantenimiento mientras trabaja. Mientras trabaja una [búsqueda profunda](../user-guide/deep-search.md) usa una más, o hasta cuatro si `deep_search.cpu_cores` es mayor que uno.
 
 ## Mantener la credencial de mantenimiento fuera del servicio
 

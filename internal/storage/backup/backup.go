@@ -18,12 +18,14 @@ import (
 
 	"filippo.io/age"
 
+	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/filelock"
+	"github.com/peker-cloud/aztarn/internal/search/deep"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/postgres"
 	"github.com/peker-cloud/aztarn/internal/storage/sqlite"
@@ -202,8 +204,9 @@ func write(ctx context.Context, w io.Writer, o *Options) (rep *Report, err error
 
 const tempPrefix = ".tmp-" // of the state package
 
-// stateFile is a file of the state directory; its content is nil for an
-// audit file, which only grows.
+// stateFile is a file of the state directory; its content is nil for a
+// record file: those of the audit and of the access record only grow, and
+// the ones that a restore set aside do not change.
 type stateFile struct {
 	name string
 	size int64
@@ -220,6 +223,9 @@ func listState(o *Options) (out []stateFile, err error) {
 		}
 		if d.IsDir() {
 			if p != root && (strings.HasPrefix(d.Name(), tempPrefix) || o.Config.Storage.Backend == config.BackendSQLite && inside(p, o.Config.Storage.SQLite.Dir)) {
+				return fs.SkipDir
+			}
+			if p == filepath.Join(root, deep.Dir) { // deep searches are temporary (004 FR-033)
 				return fs.SkipDir
 			}
 			return nil
@@ -241,11 +247,20 @@ func listState(o *Options) (out []stateFile, err error) {
 	return out, err
 }
 
-func isAudit(name string) bool { return strings.HasPrefix(name, admin.AuditDir+"/") }
+func isAudit(name string) bool  { return strings.HasPrefix(name, admin.AuditDir+"/") }
+func isAccess(name string) bool { return strings.HasPrefix(name, accesslog.Dir+"/") }
+
+// setAside reports whether a restore gave this name to records that were
+// there before.
+func setAside(name string) bool {
+	return strings.HasPrefix(name, keptAudit) || strings.HasPrefix(name, keptAccess)
+}
 
 // readState reads the state directory as it was at one moment: a running
 // collector replaces its files. The audit files are listed under their lock,
-// so that they end with a whole record.
+// so that they end with a whole record. The access record has no lock, grows
+// with every search and loses its oldest files: writeState cuts it after a
+// whole record.
 func readState(ctx context.Context, o *Options) ([]stateFile, error) {
 	if _, err := os.Stat(o.Config.State.Dir); err != nil {
 		return nil, err
@@ -254,7 +269,7 @@ func readState(ctx context.Context, o *Options) ([]stateFile, error) {
 		list, err := lockedList(ctx, o)
 		for i := 0; err == nil && i < len(list); i++ {
 			f := &list[i]
-			if isAudit(f.name) {
+			if isAudit(f.name) || isAccess(f.name) || setAside(f.name) {
 				continue
 			}
 			if f.size > maxState {
@@ -288,7 +303,7 @@ func readState(ctx context.Context, o *Options) ([]stateFile, error) {
 var errChanging = errors.New("the files keep changing")
 
 func sameState(a, b []stateFile) bool {
-	a, b = withoutAudit(a), withoutAudit(b)
+	a, b = withoutGrowing(a), withoutGrowing(b)
 	if len(a) != len(b) {
 		return false
 	}
@@ -300,9 +315,9 @@ func sameState(a, b []stateFile) bool {
 	return true
 }
 
-func withoutAudit(l []stateFile) (out []stateFile) {
+func withoutGrowing(l []stateFile) (out []stateFile) {
 	for _, f := range l {
-		if !isAudit(f.name) {
+		if !isAudit(f.name) && !isAccess(f.name) {
 			out = append(out, f)
 		}
 	}
@@ -329,6 +344,20 @@ func writeState(ctx context.Context, out *writer, o *Options) error {
 	for i := range list {
 		f := &list[i]
 		p := storage.Part{Name: statePrefix + f.name, Size: f.size}
+		if isAccess(f.name) {
+			r, n, err := wholeRecords(filepath.Join(o.Config.State.Dir, filepath.FromSlash(f.name)), f.size)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue // the retention deleted it since
+			}
+			if err != nil {
+				return err
+			}
+			p.Size = n
+			if err := errors.Join(out.entry(p, r), r.Close()); err != nil {
+				return err
+			}
+			continue
+		}
 		if f.data != nil || f.size == 0 {
 			if err := out.entry(p, bytes.NewReader(f.data)); err != nil {
 				return err
@@ -345,6 +374,39 @@ func writeState(ctx context.Context, out *writer, o *Options) error {
 		}
 	}
 	return nil
+}
+
+type limited struct {
+	io.Reader
+	io.Closer
+}
+
+// wholeRecords opens a file of lines that can be growing: what it had at
+// limit bytes without a line that is not complete.
+func wholeRecords(path string, limit int64) (io.ReadCloser, int64, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	st, err := f.Stat()
+	if err != nil {
+		return nil, 0, errors.Join(err, f.Close())
+	}
+	end := min(limit, st.Size()) // smaller after a write that failed and was taken back
+	b := make([]byte, 64<<10)
+	for end > 0 {
+		n := min(end, int64(len(b)))
+		if _, err := f.ReadAt(b[:n], end-n); err != nil {
+			return nil, 0, errors.Join(err, f.Close())
+		}
+		i := bytes.LastIndexByte(b[:n], '\n')
+		end -= n
+		if i >= 0 {
+			end += int64(i) + 1
+			break
+		}
+	}
+	return limited{io.LimitReader(f, end), f}, end, nil
 }
 
 // WriteFile writes a backup to a new file with mode 0600. It has a temporary

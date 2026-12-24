@@ -6,7 +6,7 @@ status: complete
 
 # Audit log
 
-The collector writes a record of every action that changes who may connect or which data is kept. The records are in files of its state directory, so that they exist also when the database does not answer. The audit log of users and what they looked at is added with specification 008.
+The collector writes a record of every action that changes who may connect or which data is kept. The records are in files of its state directory, so that they exist also when the database does not answer. Who searched and read calls is in the [access record](#access-record), which is separate. The users of the web interface are added with specification 008.
 
 ## What is recorded
 
@@ -17,6 +17,7 @@ The collector writes a record of every action that changes who may connect or wh
 | `config_reload` | The configuration was read again. `changes` lists each retention that changed, with its old and new value | The configuration file |
 | `storage_rehydrate` | A day was brought back from the archive | The day |
 | `storage_restore` | A backup was restored | The storage and the time of the backup |
+| `api_token.create`, `api_token.revoke` | An API token was created or revoked. `api_token` has its name, permissions, nodes and expiry | The token ID, never its secret |
 
 **The record comes first.** If it cannot be written, the action does not take place (AZ-1152) and the command says so.
 
@@ -57,3 +58,45 @@ Moving only the oldest files is reported as a missing file by the verification.
 ## After a restore
 
 A restore brings back the audit files of the backup and continues their chain with a `storage_restore` record. With `--replace`, the files that were on the host are kept beside them as `audit-replaced-TIME`, and also end with a record of the restore.
+
+The [access record](#access-record) is kept in the same way as `access-replaced-TIME`. Nothing deletes these directories: remove them when your own rules allow it, because the access record holds numbers.
+
+## Access record
+
+Every search and every reading of raw SIP through the API leaves a record of who did it, from where, and what was asked. A search without its record does not take place: if it cannot be written, the request is refused (AZ-1341). Revoking a token still works then, because the audit files are separate.
+
+The files are `state.dir/access/access-DAY-NUMBER.jsonl`, with one JSON record per line:
+
+```bash
+sudo jq -r 'select(.action == "search") | [.at, .who.name, .from, .object.query] | @tsv' /var/lib/aztarn/collector/access/access-*.jsonl
+sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @tsv' /var/lib/aztarn/collector/access/access-*.jsonl
+```
+
+| `action` | When |
+|---|---|
+| `search`, `transactions.search`, `live.search` | A search. Its next pages leave no other record |
+| `call.read_raw` | A call was opened with its raw SIP |
+| `live.subscribe`, `live.end` | A live stream began and ended |
+| `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches` | Deep searches |
+| `access.denied` | A request without a valid token, or without the permission. The first of an address in a minute has its own record; the others are one record with `count` and `until` |
+
+| Field | Content |
+|---|---|
+| `at`, `id` | Time, UTC, and ID of the request, which the answer also has |
+| `who` | Kind, ID and name of the token. A token that is not valid is never written, not even in part |
+| `from` | Address of the client |
+| `object` | The query with its range, the saved search, the text of a deep search, or the call |
+| `result`, `code`, `calls` | `ok`, `partial`, `refused` or `error`, with the AZ code, and how many calls were returned |
+| `prev_sha256` | SHA-256 of the record before this one |
+
+**It holds the numbers that people searched for.** Give access to it as you would to the calls. Backups include it.
+
+It is kept for 90 days (`access_log.retention`) and up to 256 MiB (`access_log.max_bytes`). At that size the oldest file is deleted, and the event AZ-1340 names the period that was lost.
+
+To check that nothing was changed or removed:
+
+```bash
+sudo aztarn collector access-record verify
+```
+
+It names the file and the line of the first difference and exits with 1. The oldest files are deleted by age, so the check begins with the first one that is left. That somebody deleted only the oldest ones cannot be seen: copy the files to another host if you need proof of that. A power failure can lose the records of the last second.

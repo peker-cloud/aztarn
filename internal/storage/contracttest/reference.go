@@ -1,0 +1,309 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package contracttest
+
+import (
+	"bytes"
+	"math/big"
+	"net/netip"
+	"slices"
+	"strings"
+
+	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/query"
+	"github.com/peker-cloud/aztarn/internal/storage"
+)
+
+// The reference says what a search must find. It is plain and slow, and it
+// uses nothing of the evaluator or the compiler of the search language, so
+// that a mistake of theirs shows (research R-22). It only shares the tree
+// of the parsed query.
+
+// Expected returns the calls of recs that a step must return, and whether
+// there are more.
+func Expected(recs []*writeq.CallRecord, q storage.SearchStep) (out []*writeq.CallRecord, more bool) {
+	for _, r := range recs {
+		start := r.FirstAt.UnixMicro()
+		if start < q.From.UnixMicro() || start >= q.To.UnixMicro() || !visible(r, q) {
+			continue
+		}
+		if q.Before != nil && !older(start, r.UUID, q.Before.Start.UnixMicro(), q.Before.UUID) {
+			continue
+		}
+		if q.Query.Root == nil || holds(q.Query.Root, r) == yes {
+			out = append(out, r)
+		}
+	}
+	slices.SortFunc(out, func(a, b *writeq.CallRecord) int {
+		if older(a.FirstAt.UnixMicro(), a.UUID, b.FirstAt.UnixMicro(), b.UUID) {
+			return 1
+		}
+		return -1
+	})
+	if len(out) > q.Limit {
+		return out[:q.Limit], true
+	}
+	return out, false
+}
+
+func visible(r *writeq.CallRecord, q storage.SearchStep) bool {
+	if q.Scope.All() {
+		return true
+	}
+	for _, allowed := range q.Scope.List() {
+		if slices.Contains(r.Nodes, allowed) {
+			return true
+		}
+	}
+	return false
+}
+
+func older(start int64, id writeq.UUID, than int64, thanID writeq.UUID) bool {
+	return start < than || start == than && bytes.Compare(id[:], thanID[:]) < 0
+}
+
+type answer string
+
+const (
+	yes    answer = "yes"
+	no     answer = "no"
+	absent answer = "absent"
+)
+
+func holds(n *query.Node, r *writeq.CallRecord) answer {
+	count := map[answer]int{}
+	for _, k := range n.Nodes {
+		count[holds(k, r)]++
+	}
+	switch n.Kind {
+	case query.And:
+		switch {
+		case count[no] > 0:
+			return no
+		case count[absent] > 0:
+			return absent
+		}
+		return yes
+	case query.Or:
+		switch {
+		case count[yes] > 0:
+			return yes
+		case count[absent] > 0:
+			return absent
+		}
+		return no
+	case query.Not:
+		switch {
+		case count[yes] > 0:
+			return no
+		case count[no] > 0:
+			return yes
+		}
+		return absent
+	}
+	values, test := field(n.Cond, r)
+	if n.Cond.Op == query.OpNone {
+		if len(values) == 0 {
+			return yes
+		}
+		return no
+	}
+	if len(values) == 0 {
+		return absent
+	}
+	for _, v := range values {
+		if test(v) {
+			return yes
+		}
+	}
+	return no
+}
+
+// field returns the known values of a field as text, and the test of the
+// condition on one of them.
+func field(c *query.Condition, r *writeq.CallRecord) (values []string, test func(string) bool) {
+	text := func(l ...*string) {
+		for _, s := range l {
+			if s != nil {
+				values = append(values, *s)
+			}
+		}
+	}
+	number := func(l ...*int64) {
+		for _, n := range l {
+			if n != nil {
+				values = append(values, big.NewInt(*n).String())
+			}
+		}
+	}
+	addr := func(l ...*netip.AddrPort) {
+		for _, a := range l {
+			if a != nil {
+				values = append(values, a.Addr().String())
+			}
+		}
+	}
+	wide := func(n *int) *int64 {
+		if n == nil {
+			return nil
+		}
+		return ptr(int64(*n))
+	}
+	switch c.Field.Name {
+	case "from", "from.raw":
+		text(r.Caller)
+	case "to", "to.raw":
+		text(r.Callee)
+	case "number":
+		text(r.Caller, r.Callee)
+	case "callid":
+		text(&r.CallID)
+	case "src":
+		addr(r.Src)
+	case "dst":
+		addr(r.Dst)
+	case "ip":
+		addr(r.Src, r.Dst)
+	case "port":
+		for _, a := range []*netip.AddrPort{r.Src, r.Dst} {
+			if a != nil {
+				number(ptr(int64(a.Port())))
+			}
+		}
+	case "node":
+		values = r.Nodes
+	case "ua":
+		values = r.UserAgents
+	case "codec":
+		values = r.Codecs
+	case "code":
+		number(wide(r.FinalStatus))
+	case "duration":
+		number(r.DurationMS)
+	case "srd":
+		number(r.SetupMS)
+	case "release":
+		if c.Op == query.OpNone || c.Text != "" {
+			text(r.ReleasedBy)
+		}
+		if c.Op == query.OpNone || c.Text == "" {
+			number(wide(r.Q850Cause))
+		}
+	case "partial":
+		values = []string{map[bool]string{true: "yes", false: "no"}[r.Partial]}
+	case "jitter", "loss":
+		for _, t := range []*writeq.RTPTotals{r.RTPFwd, r.RTPRev} {
+			switch {
+			case t == nil:
+			case c.Field.Name == "jitter":
+				number(t.JitterUS)
+			case t.Packets+t.Lost > 0:
+				// The share as a fraction, compared as one.
+				values = append(values, new(big.Rat).SetFrac(new(big.Int).SetUint64(100*t.Lost), new(big.Int).SetUint64(t.Packets+t.Lost)).String())
+			}
+		}
+	}
+	return values, tester(c)
+}
+
+func tester(c *query.Condition) func(string) bool {
+	switch c.Field.Type {
+	case query.TypeAddress:
+		return func(v string) bool {
+			// Compared bit by bit.
+			a, b := netip.MustParseAddr(v), c.Block.Addr()
+			return a.BitLen() == b.BitLen() && bits(a)[:c.Block.Bits()] == bits(b)[:c.Block.Bits()]
+		}
+	case query.TypeInteger, query.TypeDuration, query.TypeDecimal:
+		scale := big.NewRat(1, 1)
+		if c.Field.Name == "duration" || c.Field.Name == "srd" {
+			scale = big.NewRat(1000, 1) // the row has milliseconds
+		}
+		limit := func(i int) *big.Rat {
+			if c.Field.Type == query.TypeDecimal {
+				return new(big.Rat).SetFloat64(c.Dec[i])
+			}
+			return new(big.Rat).SetInt64(c.Int[i])
+		}
+		return func(v string) bool {
+			x, _ := new(big.Rat).SetString(v)
+			x.Mul(x, scale)
+			low, high := x.Cmp(limit(0)), x.Cmp(limit(1))
+			if c.Field.Type == query.TypeDecimal && near(x, limit(0)) {
+				low = 0
+			}
+			switch c.Op {
+			case query.OpGreater:
+				return low > 0
+			case query.OpGreaterEqual:
+				return low >= 0
+			case query.OpLess:
+				return low < 0
+			case query.OpLessEqual:
+				return low <= 0
+			case query.OpRange:
+				return low >= 0 && high <= 0
+			}
+			return low == 0
+		}
+	}
+	if c.Field.Name == "release" && c.Text == "" {
+		return func(v string) bool { return v == big.NewInt(c.Int[0]).String() }
+	}
+	want, form := c.Text, func(v string) string { return v }
+	switch {
+	case c.Digits:
+		form = func(v string) string {
+			v = strings.TrimPrefix(v, "+")
+			for _, sep := range []string{"-", ".", "(", ")", " "} {
+				v = strings.ReplaceAll(v, sep, "")
+			}
+			if strings.Trim(v, "0123456789") != "" {
+				return "" // not a number: it equals none
+			}
+			return v
+		}
+	case !slices.Contains([]string{"from.raw", "to.raw", "callid"}, c.Field.Name):
+		form = func(v string) string {
+			return strings.Map(func(r rune) rune {
+				if r >= 'A' && r <= 'Z' {
+					return r + 32
+				}
+				return r
+			}, v)
+		}
+		want = form(want)
+	}
+	return func(v string) bool {
+		v = form(v)
+		i, last := strings.Index(v, want), strings.LastIndex(v, want)
+		switch c.Op {
+		case query.OpPrefix:
+			return i == 0
+		case query.OpSuffix:
+			return last >= 0 && last == len(v)-len(want)
+		case query.OpContains:
+			return i >= 0
+		}
+		return v == want
+	}
+}
+
+func bits(a netip.Addr) string {
+	var b strings.Builder
+	for _, x := range a.AsSlice() {
+		for i := 7; i >= 0; i-- {
+			b.WriteByte('0' + x>>i&1)
+		}
+	}
+	return b.String()
+}
+
+// near tells whether two shares are the same number once written as a
+// decimal with the precision of the databases.
+func near(a, b *big.Rat) bool {
+	x, _ := a.Float64()
+	y, _ := b.Float64()
+	return x == y
+}

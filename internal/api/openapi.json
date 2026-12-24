@@ -1,0 +1,4733 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Aztarn API",
+    "version": "1",
+    "description": "Search and read the calls that Aztarn stores. What is not known is null. Later versions can add fields, endpoints and values: ignore those that you do not know.",
+    "license": {
+      "name": "AGPL-3.0-or-later",
+      "url": "https://www.gnu.org/licenses/agpl-3.0.html"
+    }
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "token": []
+    }
+  ],
+  "paths": {
+    "/version": {
+      "get": {
+        "operationId": "getVersion",
+        "summary": "The version of the collector and where its source code is.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "getOpenapiJson",
+        "summary": "This document, which describes the API.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/fields": {
+      "get": {
+        "operationId": "getFields",
+        "summary": "The fields of the search language.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fields"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/calls": {
+      "get": {
+        "operationId": "getCalls",
+        "summary": "Searches the stored calls, the newest first.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "search"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "The query, in the search language.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start of the range: a time with its offset, or a local time with tz.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End of the range, which is not included. Now by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "description": "A duration before now, such as 15m, 24h or 7d, instead of from and to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA name of the time zone of times without an offset. UTC by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Rows per page, 1 to 500. 50 by default.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The value of next of the page before, with the same query and range.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "saved",
+            "in": "query",
+            "description": "ID of a saved search to run, instead of q and a range. The next pages repeat it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Calls"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/calls/{uuid}": {
+      "get": {
+        "operationId": "getCallsByUuid",
+        "summary": "A call with its messages, wherever it is: in progress, waiting to be stored, or stored.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "call.read_raw"
+        ],
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "description": "UUID, as a search returns it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "raw",
+            "in": "query",
+            "description": "false leaves the captured text out, and with it the access record. true by default.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/aggregates/calls": {
+      "get": {
+        "operationId": "getAggregatesCalls",
+        "summary": "Counts calls by time step.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start of the range: a time with its offset, or a local time with tz.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End of the range, which is not included. Now by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "description": "A duration before now, such as 15m, 24h or 7d, instead of from and to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA name of the time zone of times without an offset. UTC by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "description": "Length of a time step: 1m, 5m, 15m, 1h or 1d. The shortest with at most 1,500 steps by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "description": "Up to two of node, source and outcome.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "node",
+            "in": "query",
+            "description": "Only these nodes.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Only these source addresses.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "description": "Only these outcomes: answered, or the final status.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Aggregates"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/aggregates/outside-calls": {
+      "get": {
+        "operationId": "getAggregatesOutsideCalls",
+        "summary": "Counts the messages outside calls by time step.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start of the range: a time with its offset, or a local time with tz.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End of the range, which is not included. Now by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "description": "A duration before now, such as 15m, 24h or 7d, instead of from and to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA name of the time zone of times without an offset. UTC by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "description": "Length of a time step: 1m, 5m, 15m, 1h or 1d. The shortest with at most 1,500 steps by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "description": "Up to two of node, source and method.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "node",
+            "in": "query",
+            "description": "Only these nodes.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Only these source addresses.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "description": "Only these methods, or classes of answers such as 2xx.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Aggregates"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/transactions": {
+      "get": {
+        "operationId": "getTransactions",
+        "summary": "Searches the traffic outside calls that is stored in full, the newest first.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "transactions.search"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "The query, in the search language.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start of the range: a time with its offset, or a local time with tz.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End of the range, which is not included. Now by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "description": "A duration before now, such as 15m, 24h or 7d, instead of from and to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA name of the time zone of times without an offset. UTC by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Rows per page, 1 to 500. 50 by default.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The value of next of the page before, with the same query and range.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transactions"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/transactions/{uuid}": {
+      "get": {
+        "operationId": "getTransactionsByUuid",
+        "summary": "One request outside calls with its messages.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "call.read_raw"
+        ],
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "description": "UUID, as a search returns it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "raw",
+            "in": "query",
+            "description": "false leaves the captured text out, and with it the access record. true by default.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/live/calls": {
+      "get": {
+        "operationId": "getLiveCalls",
+        "summary": "The calls in progress that match, the newest first, at most 1,000.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "live.search"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "The query, in the search language, with the fields of live calls.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveCalls"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/live/events": {
+      "get": {
+        "operationId": "getLiveEvents",
+        "summary": "Follows the calls in progress that match, as Server-Sent Events.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "live.subscribe",
+          "live.end"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "The query, in the search language, with the fields of live calls.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-aztarn-events": {
+          "gap": {
+            "description": "Events are missing: ask for the calls again, or rely on those that follow.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveGap"
+            }
+          },
+          "call": {
+            "description": "A call that matches: at the start one for each current call, then each new or changed one, at most once per second for a call.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveUpdate"
+            }
+          },
+          "ready": {
+            "description": "The current calls were sent.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveReady"
+            }
+          },
+          "call_closed": {
+            "description": "A call that matched ended.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveClosed"
+            }
+          },
+          "call_left": {
+            "description": "A call goes on but no longer matches.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveLeft"
+            }
+          },
+          "end": {
+            "description": "The stream is over.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveEnd"
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/deep-searches": {
+      "post": {
+        "operationId": "postDeepSearches",
+        "summary": "Starts a search inside the captured messages, in the background.",
+        "x-aztarn-permission": "deep_search",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "deep_search.create"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeepSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepSearch"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "get": {
+        "operationId": "getDeepSearches",
+        "summary": "The deep searches of the token. With settings.manage and without a limit to nodes, those of everybody.",
+        "x-aztarn-permission": "deep_search",
+        "x-aztarn-node-tokens": true,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepSearches"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/deep-searches/{id}": {
+      "get": {
+        "operationId": "getDeepSearchesById",
+        "summary": "A deep search and its progress.",
+        "x-aztarn-permission": "deep_search",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepSearch"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/deep-searches/{id}/matches": {
+      "get": {
+        "operationId": "getDeepSearchesByIdMatches",
+        "summary": "The matches found until now. Those of calls that the token may not see are left out.",
+        "x-aztarn-permission": "deep_search",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "deep_search.read_matches"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Matches per page, 1 to 500. 50 by default.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The value of next of the page before.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepSearchMatches"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/deep-searches/{id}/cancel": {
+      "post": {
+        "operationId": "postDeepSearchesByIdCancel",
+        "summary": "Ends a deep search. Its matches stay until it expires. One that ended before is not changed.",
+        "x-aztarn-permission": "deep_search",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "deep_search.cancel"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepSearch"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/saved-searches": {
+      "get": {
+        "operationId": "getSavedSearches",
+        "summary": "The saved searches of the token, and those that others share.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearches"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postSavedSearches",
+        "summary": "Saves a search. GET /calls runs it with the parameter saved.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearch"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/saved-searches/{id}": {
+      "get": {
+        "operationId": "getSavedSearchesById",
+        "summary": "A saved search.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearch"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putSavedSearchesById",
+        "summary": "Replaces a saved search. Only its owner can.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedSearchChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearch"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSavedSearchesById",
+        "summary": "Deletes a saved search and answers with what it was. Only its owner can; with settings.manage and without a limit to nodes, also a shared one whose owner is no longer valid.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearch"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/nodes": {
+      "get": {
+        "operationId": "getNodes",
+        "summary": "The nodes, with their connection and clock.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Nodes"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/enrollment-tokens": {
+      "post": {
+        "operationId": "postEnrollmentTokens",
+        "summary": "Creates a token with which one agent can enroll. It leaves an audit record.",
+        "x-aztarn-permission": "nodes.manage",
+        "x-aztarn-node-tokens": false,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/nodes/{id}/revoke": {
+      "post": {
+        "operationId": "postNodesByIdRevoke",
+        "summary": "Revokes a node and ends its session. It leaves an audit record.",
+        "x-aztarn-permission": "nodes.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedNode"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/collector/status": {
+      "get": {
+        "operationId": "getCollectorStatus",
+        "summary": "The state of the collector, as aztarn collector status --json shows it.",
+        "x-aztarn-permission": "settings.manage",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/collector/events": {
+      "get": {
+        "operationId": "getCollectorEvents",
+        "summary": "The latest events of the collector, the newest first.",
+        "x-aztarn-permission": "settings.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many, 1 to 1,000. 100 by default.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Events"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/collector/storage": {
+      "get": {
+        "operationId": "getCollectorStorage",
+        "summary": "The state of the storage: its size, days and last maintenance.",
+        "x-aztarn-permission": "settings.manage",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A token of aztarn collector api-token create."
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "The request, query, range or cursor is not valid.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "There is no token, or it is not valid.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The token lacks the permission, or is limited to nodes.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "It is unknown, or outside what the token may see.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Too many requests; Retry-After says when to try again.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "The storage or a record is not available, or there are too many searches; Retry-After says when to try again.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Failure": {
+        "description": "Any other error.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "APIStatus": {
+        "type": "object",
+        "description": "The API part of the status view.",
+        "required": [
+          "listen",
+          "encrypted",
+          "tokens",
+          "connections",
+          "streams",
+          "deep_searches"
+        ],
+        "properties": {
+          "listen": {
+            "type": "string",
+            "description": "Address and port."
+          },
+          "encrypted": {
+            "type": "boolean",
+            "description": "By the collector itself."
+          },
+          "certificate_not_after": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The end of validity of its certificate."
+          },
+          "certificate_error": {
+            "type": "string",
+            "description": "Says why the newer files are not in use."
+          },
+          "tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Valid ones."
+          },
+          "connections": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Open now."
+          },
+          "streams": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of live calls, open now."
+          },
+          "deep_searches": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Counts them by state; a state without any is absent."
+          }
+        }
+      },
+      "AddressMismatch": {
+        "type": "object",
+        "description": "An address that is not the one that the SDP announced.",
+        "required": [
+          "announced",
+          "observed"
+        ],
+        "properties": {
+          "announced": {
+            "type": "string",
+            "nullable": true
+          },
+          "observed": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "AgentCounts": {
+        "type": "object",
+        "description": "Counts enrolled agents by state.",
+        "required": [
+          "connected",
+          "enrolled",
+          "revoked"
+        ],
+        "properties": {
+          "connected": {
+            "type": "integer",
+            "format": "int64",
+            "description": "With a session now."
+          },
+          "enrolled": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "revoked": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Aggregates": {
+        "type": "object",
+        "description": "The answer of GET /aggregates/….",
+        "required": [
+          "range",
+          "step",
+          "by",
+          "groups",
+          "other",
+          "counted_by",
+          "partial",
+          "reason",
+          "complete_from",
+          "oldest_stored",
+          "took_ms",
+          "points"
+        ],
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "step": {
+            "type": "string",
+            "description": "`1m`, `5m`, `15m`, `1h` or `1d`."
+          },
+          "by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "As in the request."
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "description": "The largest ones, by the names in by. Without by there is one, which is everything."
+          },
+          "other": {
+            "type": "boolean",
+            "description": "Points with the group null add the groups that are not listed."
+          },
+          "counted_by": {
+            "type": "string",
+            "description": "`first_node` counts a call once, under the node that observed it first; `every_node` counts a message under each node that did."
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of a partial answer: `timeout` or `day_dropped`."
+          },
+          "complete_from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Before it, a missing point is unknown and not zero."
+          },
+          "oldest_stored": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Start of the oldest stored day, when the range starts before it."
+          },
+          "took_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "description": "By time and group; what has no count is absent."
+          }
+        }
+      },
+      "Call": {
+        "type": "object",
+        "description": "The row of a call. What is not known is null.",
+        "required": [
+          "call_uuid",
+          "call_id",
+          "partial",
+          "close_reason",
+          "first_at",
+          "answered_at",
+          "ended_at",
+          "caller",
+          "callee",
+          "from_uri",
+          "to_uri",
+          "src",
+          "dst",
+          "node_ids",
+          "outcome",
+          "final_status",
+          "released_by",
+          "release_status",
+          "release_reason",
+          "q850_cause",
+          "srd_ms",
+          "duration_ms",
+          "user_agents",
+          "codecs",
+          "rtp_from_caller",
+          "rtp_from_callee",
+          "messages",
+          "retransmissions",
+          "flows",
+          "overflow"
+        ],
+        "properties": {
+          "call_uuid": {
+            "type": "string",
+            "description": "Identifies the call in Aztarn."
+          },
+          "call_id": {
+            "type": "string",
+            "description": "Call-ID of its first dialog."
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "Seen from the middle on."
+          },
+          "close_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "`bye`, `cancel`, `failure_response`, `no_media`, `session_timer`, `max_duration`, `unanswered`, `evicted` or `collector_shutdown`; null while it goes on."
+          },
+          "first_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "First message."
+          },
+          "answered_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "First 2xx to the INVITE."
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Last message or packet; null while it goes on."
+          },
+          "caller": {
+            "type": "string",
+            "nullable": true,
+            "description": "User part of the From header."
+          },
+          "callee": {
+            "type": "string",
+            "nullable": true,
+            "description": "User part of the To header."
+          },
+          "from_uri": {
+            "type": "string",
+            "nullable": true
+          },
+          "to_uri": {
+            "type": "string",
+            "nullable": true
+          },
+          "src": {
+            "type": "string",
+            "nullable": true,
+            "description": "First sender, as address:port."
+          },
+          "dst": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last receiver, as address:port."
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every node that observed it."
+          },
+          "outcome": {
+            "type": "string",
+            "nullable": true,
+            "description": "`answered`, or the final status."
+          },
+          "final_status": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Final response to the INVITE."
+          },
+          "released_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "`caller`, `callee` or `network`."
+          },
+          "release_status": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "The final status, from 300 on."
+          },
+          "release_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason header, as captured."
+          },
+          "q850_cause": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Q.850 cause in the Reason header."
+          },
+          "srd_ms": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Milliseconds from the INVITE to 180, 183 or 200."
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Milliseconds from the answer to the end."
+          },
+          "user_agents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "At most 8."
+          },
+          "codecs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The negotiated ones."
+          },
+          "rtp_from_caller": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RTPTotals"
+              }
+            ],
+            "nullable": true
+          },
+          "rtp_from_callee": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RTPTotals"
+              }
+            ],
+            "nullable": true
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many messages, retransmissions included."
+          },
+          "retransmissions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "flows": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many media flows."
+          },
+          "overflow": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Messages beyond the limits of a call, by method."
+          }
+        }
+      },
+      "CallCounts": {
+        "type": "object",
+        "description": "The active calls and their cap.",
+        "required": [
+          "active",
+          "cap"
+        ],
+        "properties": {
+          "active": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cap": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Limit of active calls."
+          }
+        }
+      },
+      "CallDetail": {
+        "type": "object",
+        "description": "The answer of GET /calls/{uuid}.",
+        "required": [
+          "state",
+          "call",
+          "detail_state",
+          "archived",
+          "rehydrated",
+          "order_conflict",
+          "overflow",
+          "raw_withheld",
+          "corrections",
+          "flows",
+          "rtcp",
+          "messages"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "`live`, `closing` (waiting to be stored) or `stored`."
+          },
+          "call": {
+            "$ref": "#/components/schemas/Call"
+          },
+          "detail_state": {
+            "type": "string",
+            "description": "`found`, `detail_expired`, `detail_unreadable` or `detail_too_large`."
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Its day is in the archive."
+          },
+          "rehydrated": {
+            "type": "boolean",
+            "description": "Brought back from the archive."
+          },
+          "order_conflict": {
+            "type": "boolean",
+            "description": "The corrected times contradict the order that SIP requires."
+          },
+          "overflow": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Messages beyond the limits of a call, by method."
+          },
+          "raw_withheld": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why there is no captured text: `permission` or `request`."
+          },
+          "corrections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Correction"
+            }
+          },
+          "flows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Flow"
+            }
+          },
+          "rtcp": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RTCP"
+            }
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "description": "In causal order."
+          }
+        }
+      },
+      "Calls": {
+        "type": "object",
+        "description": "The answer of GET /calls.",
+        "required": [
+          "calls",
+          "range",
+          "partial",
+          "reason",
+          "complete_from",
+          "oldest_stored",
+          "not_measured",
+          "next",
+          "took_ms"
+        ],
+        "properties": {
+          "calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoundCall"
+            }
+          },
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "The search ended before it covered the range."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of a partial page: `timeout` or `day_dropped`."
+          },
+          "complete_from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Every match from here on was returned."
+          },
+          "oldest_stored": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Start of the oldest stored day, when the range starts before it."
+          },
+          "not_measured": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Fields of the query that this version does not measure."
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next page; null after the last one."
+          },
+          "took_ms": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Correction": {
+        "type": "object",
+        "description": "The clock correction of a node.",
+        "required": [
+          "node",
+          "offset_ns",
+          "source",
+          "confidence",
+          "estimated_against"
+        ],
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "offset_ns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Clock of the node minus that of the collector."
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "description": "`measured`, `estimated` or `none`."
+          },
+          "confidence": {
+            "type": "number",
+            "description": "From 0 to 1."
+          },
+          "estimated_against": {
+            "type": "string",
+            "nullable": true,
+            "description": "Node with which it was estimated."
+          }
+        }
+      },
+      "DeepSearch": {
+        "type": "object",
+        "description": "A deep search and how far it is.",
+        "required": [
+          "id",
+          "owner",
+          "query",
+          "range",
+          "text",
+          "regex",
+          "case_sensitive",
+          "header",
+          "method",
+          "code",
+          "node_ids",
+          "slow",
+          "not_measured",
+          "state",
+          "reason",
+          "position",
+          "progress",
+          "matches",
+          "skipped",
+          "dropped_days",
+          "created_at",
+          "started_at",
+          "ended_at",
+          "expires_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/DeepSearchOwner"
+          },
+          "query": {
+            "type": "string"
+          },
+          "range": {
+            "$ref": "#/components/schemas/DeepSearchRange"
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          },
+          "regex": {
+            "type": "boolean"
+          },
+          "case_sensitive": {
+            "type": "boolean"
+          },
+          "header": {
+            "type": "string",
+            "nullable": true
+          },
+          "method": {
+            "type": "string",
+            "nullable": true
+          },
+          "code": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The limit of its owner: only calls that one of these nodes observed; empty without a limit."
+          },
+          "slow": {
+            "type": "boolean",
+            "description": "The text has no part that can be tested quickly: every message is read whole."
+          },
+          "not_measured": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Fields of the query that this installation does not measure."
+          },
+          "state": {
+            "type": "string",
+            "description": "`queued`, `running` or `paused`, and at the end `finished`, `stopped` (by a limit), `failed`, `cancelled` or `interrupted` (the collector stopped)."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, `token_revoked` or `token_expired`."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "In the queue, from 1; null when it does not wait."
+          },
+          "progress": {
+            "$ref": "#/components/schemas/DeepSearchProgress"
+          },
+          "matches": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Found until now."
+          },
+          "skipped": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Calls that were not looked into, or not whole, by reason: `detail_expired`, `detail_too_large`, `detail_unreadable`, `day_dropped`."
+          },
+          "dropped_days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Days whose calls were dropped before the search looked at all of them."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it is deleted with its matches; null until it ends."
+          }
+        }
+      },
+      "DeepSearchMatch": {
+        "type": "object",
+        "description": "A message that matches.",
+        "required": [
+          "call_uuid",
+          "first_at",
+          "seq",
+          "late",
+          "node",
+          "message",
+          "captured_at",
+          "offset",
+          "context",
+          "context_encoding"
+        ],
+        "properties": {
+          "call_uuid": {
+            "type": "string"
+          },
+          "first_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the call."
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of the message, as GET /calls/{uuid} numbers them; one that arrives late can move others."
+          },
+          "late": {
+            "type": "boolean",
+            "description": "Arrived after the call was stored."
+          },
+          "node": {
+            "type": "string",
+            "description": "That captured it."
+          },
+          "message": {
+            "type": "string",
+            "description": "Method of a request, or status of an answer."
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "By the clock of the collector."
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where the match begins in the message, in bytes."
+          },
+          "context": {
+            "type": "string",
+            "description": "Raw SIP around it, at most 256 bytes."
+          },
+          "context_encoding": {
+            "type": "string",
+            "description": "`utf8` or `base64`."
+          }
+        }
+      },
+      "DeepSearchMatches": {
+        "type": "object",
+        "description": "A page of matches.",
+        "required": [
+          "state",
+          "matches",
+          "next"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "Of the deep search."
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeepSearchMatch"
+            },
+            "description": "In the order in which they were found."
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next page; while the search goes on there is always one, also after an empty page."
+          }
+        }
+      },
+      "DeepSearchOwner": {
+        "type": "object",
+        "description": "Who created it.",
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "DeepSearchProgress": {
+        "type": "object",
+        "description": "How far it is. It goes from the newest call to the oldest.",
+        "required": [
+          "calls",
+          "complete_from",
+          "covered",
+          "read_bytes"
+        ],
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Looked at, also those that were skipped."
+          },
+          "complete_from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Every call from here to the end of the range was looked at."
+          },
+          "covered": {
+            "type": "number",
+            "description": "Share of the range that this is, from 0 to 1."
+          },
+          "read_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of compressed detail."
+          }
+        }
+      },
+      "DeepSearchRange": {
+        "type": "object",
+        "description": "The range that is searched, by the start of the calls.",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Not included."
+          }
+        }
+      },
+      "DeepSearchRequest": {
+        "type": "object",
+        "description": "The body of POST /deep-searches. It needs text, header, or a header: condition in the query.",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "In the search language; it reduces the calls that are read. A header: condition needs a message with that header."
+          },
+          "from": {
+            "type": "string",
+            "description": "Start of the range: a time with its offset, or a local time with tz."
+          },
+          "to": {
+            "type": "string",
+            "description": "End of the range, which is not included; now by default."
+          },
+          "last": {
+            "type": "string",
+            "description": "A duration before now, such as 24h, instead of from and to."
+          },
+          "tz": {
+            "type": "string",
+            "description": "IANA name of the time zone of times without an offset; UTC by default."
+          },
+          "text": {
+            "type": "string",
+            "description": "What to find in the messages, at most 500 bytes."
+          },
+          "regex": {
+            "type": "boolean",
+            "description": "Text is a regular expression, in the syntax of Go (RE2)."
+          },
+          "case_sensitive": {
+            "type": "boolean",
+            "description": "Upper and lower case are not the same in text."
+          },
+          "header": {
+            "type": "string",
+            "description": "Name of a header that the message must have; text is then looked for only in its content."
+          },
+          "method": {
+            "type": "string",
+            "description": "Only requests with this method, and their answers."
+          },
+          "code": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Only answers with this status."
+          }
+        }
+      },
+      "DeepSearches": {
+        "type": "object",
+        "description": "The answer of GET /deep-searches.",
+        "required": [
+          "deep_searches"
+        ],
+        "properties": {
+          "deep_searches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeepSearch"
+            },
+            "description": "The newest first."
+          }
+        }
+      },
+      "EnrollmentRequest": {
+        "type": "object",
+        "description": "The body of POST /enrollment-tokens.",
+        "properties": {
+          "node": {
+            "type": "string",
+            "description": "Only this name can use it; any when empty."
+          },
+          "ttl": {
+            "type": "string",
+            "description": "Such as 24h; agents.token_ttl when empty."
+          },
+          "address": {
+            "type": "string",
+            "description": "Of the collector, as host:port."
+          }
+        }
+      },
+      "EnrollmentToken": {
+        "type": "object",
+        "description": "Its answer. The token is shown this once.",
+        "required": [
+          "token",
+          "token_id",
+          "node",
+          "address",
+          "expires_at"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "For `aztarn agent enroll`; shown this once."
+          },
+          "token_id": {
+            "type": "string",
+            "description": "Names the token in the audit."
+          },
+          "node": {
+            "type": "string",
+            "nullable": true,
+            "description": "The only name that can use it; null when any can."
+          },
+          "address": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "description": "The structure of every error of the API.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        }
+      },
+      "ErrorBody": {
+        "type": "object",
+        "description": "Says what happened.",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "AZ code; the error reference explains it."
+          },
+          "message": {
+            "type": "string",
+            "description": "In English."
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Also in X-Request-Id and in the log."
+          },
+          "details": {
+            "$ref": "#/components/schemas/ErrorDetails"
+          }
+        }
+      },
+      "ErrorDetails": {
+        "type": "object",
+        "description": "Point at the part of a query that is not valid.",
+        "required": [
+          "position",
+          "length"
+        ],
+        "properties": {
+          "position": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes of the text before it, in UTF-8."
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In bytes."
+          },
+          "accepted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What would be valid there."
+          }
+        }
+      },
+      "Event": {
+        "type": "object",
+        "description": "Something that the collector measured: the value is shown next to its threshold.",
+        "required": [
+          "type",
+          "subject",
+          "value",
+          "threshold",
+          "at"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`."
+          },
+          "subject": {
+            "type": "string",
+            "description": "What it is about, such as a node or a day."
+          },
+          "value": {
+            "type": "number"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "description": "`ms`, `bytes`, `items`, `days`, `hours` or `percent`."
+          },
+          "reason": {
+            "type": "string",
+            "description": "A short fixed name of why, when the type has several."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Events": {
+        "type": "object",
+        "description": "The answer of GET /collector/events.",
+        "required": [
+          "events"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            }
+          }
+        }
+      },
+      "Field": {
+        "type": "object",
+        "description": "An entry of the catalog of fields.",
+        "required": [
+          "name",
+          "aliases",
+          "type",
+          "operators",
+          "values",
+          "where",
+          "indexed",
+          "measured",
+          "unit",
+          "description"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "type": {
+            "type": "string",
+            "description": "Known values: `number`, `text`, `address`, `integer`, `decimal`, `duration`, `enum`."
+          },
+          "operators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Known values: `none`, `exists`, `equal`, `prefix`, `suffix`, `contains`, `block`, `greater`, `greater_equal`, `less`, `less_equal`, `range`."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Of an enum; empty for the others."
+          },
+          "where": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The places in which it works. Known values: `calls`, `live`, `transactions`, `deep_search`."
+          },
+          "indexed": {
+            "type": "boolean",
+            "description": "An index of the stored calls answers it alone."
+          },
+          "measured": {
+            "type": "boolean",
+            "description": "This version measures it."
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of a number without one."
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "Fields": {
+        "type": "object",
+        "description": "The answer of GET /fields.",
+        "required": [
+          "fields"
+        ],
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Field"
+            }
+          }
+        }
+      },
+      "Flow": {
+        "type": "object",
+        "description": "A media flow as one node measured it.",
+        "required": [
+          "node",
+          "src",
+          "dst",
+          "direction",
+          "sdp_origin",
+          "address_mismatch",
+          "media_index",
+          "ssrc",
+          "payload_type",
+          "payload_type_changes",
+          "clock_rate",
+          "first_at",
+          "last_at",
+          "packets",
+          "bytes",
+          "expected",
+          "lost",
+          "duplicates",
+          "out_of_order",
+          "max_burst_loss",
+          "jitter_ms",
+          "silences",
+          "silence_total_ms",
+          "silence_longest_ms",
+          "ssrcs"
+        ],
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "src": {
+            "type": "string",
+            "nullable": true,
+            "description": "Address:port."
+          },
+          "dst": {
+            "type": "string",
+            "nullable": true,
+            "description": "Address:port."
+          },
+          "direction": {
+            "type": "string",
+            "nullable": true,
+            "description": "`offerer_to_answerer` or `answerer_to_offerer`."
+          },
+          "sdp_origin": {
+            "type": "string",
+            "nullable": true,
+            "description": "The SDP that announced it: `offer`, `answer`, `reinvite`, `update` or `candidate_promoted`."
+          },
+          "address_mismatch": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressMismatch"
+              }
+            ],
+            "nullable": true,
+            "description": "When the media used another address than announced."
+          },
+          "media_index": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Position of its media line in the SDP, from 0."
+          },
+          "ssrc": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "payload_type": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "payload_type_changes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "How many times the payload type changed."
+          },
+          "clock_rate": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "description": "In Hz."
+          },
+          "first_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "last_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "packets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "expected": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "duplicates": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "out_of_order": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "max_burst_loss": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "The most packets lost in a row."
+          },
+          "jitter_ms": {
+            "type": "number",
+            "nullable": true,
+            "description": "As RFC 3550 defines it."
+          },
+          "silences": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Periods without packets."
+          },
+          "silence_total_ms": {
+            "type": "number"
+          },
+          "silence_longest_ms": {
+            "type": "number"
+          },
+          "ssrcs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SSRC"
+            }
+          }
+        }
+      },
+      "FoundCall": {
+        "type": "object",
+        "description": "A call of a search.",
+        "required": [
+          "call_uuid",
+          "call_id",
+          "partial",
+          "close_reason",
+          "first_at",
+          "answered_at",
+          "ended_at",
+          "caller",
+          "callee",
+          "from_uri",
+          "to_uri",
+          "src",
+          "dst",
+          "node_ids",
+          "outcome",
+          "final_status",
+          "released_by",
+          "release_status",
+          "release_reason",
+          "q850_cause",
+          "srd_ms",
+          "duration_ms",
+          "user_agents",
+          "codecs",
+          "rtp_from_caller",
+          "rtp_from_callee",
+          "messages",
+          "retransmissions",
+          "flows",
+          "overflow",
+          "detail",
+          "rehydrated"
+        ],
+        "properties": {
+          "call_uuid": {
+            "type": "string",
+            "description": "Identifies the call in Aztarn."
+          },
+          "call_id": {
+            "type": "string",
+            "description": "Call-ID of its first dialog."
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "Seen from the middle on."
+          },
+          "close_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "`bye`, `cancel`, `failure_response`, `no_media`, `session_timer`, `max_duration`, `unanswered`, `evicted` or `collector_shutdown`; null while it goes on."
+          },
+          "first_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "First message."
+          },
+          "answered_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "First 2xx to the INVITE."
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Last message or packet; null while it goes on."
+          },
+          "caller": {
+            "type": "string",
+            "nullable": true,
+            "description": "User part of the From header."
+          },
+          "callee": {
+            "type": "string",
+            "nullable": true,
+            "description": "User part of the To header."
+          },
+          "from_uri": {
+            "type": "string",
+            "nullable": true
+          },
+          "to_uri": {
+            "type": "string",
+            "nullable": true
+          },
+          "src": {
+            "type": "string",
+            "nullable": true,
+            "description": "First sender, as address:port."
+          },
+          "dst": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last receiver, as address:port."
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every node that observed it."
+          },
+          "outcome": {
+            "type": "string",
+            "nullable": true,
+            "description": "`answered`, or the final status."
+          },
+          "final_status": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Final response to the INVITE."
+          },
+          "released_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "`caller`, `callee` or `network`."
+          },
+          "release_status": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "The final status, from 300 on."
+          },
+          "release_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason header, as captured."
+          },
+          "q850_cause": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Q.850 cause in the Reason header."
+          },
+          "srd_ms": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Milliseconds from the INVITE to 180, 183 or 200."
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Milliseconds from the answer to the end."
+          },
+          "user_agents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "At most 8."
+          },
+          "codecs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The negotiated ones."
+          },
+          "rtp_from_caller": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RTPTotals"
+              }
+            ],
+            "nullable": true
+          },
+          "rtp_from_callee": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RTPTotals"
+              }
+            ],
+            "nullable": true
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many messages, retransmissions included."
+          },
+          "retransmissions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "flows": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many media flows."
+          },
+          "overflow": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Messages beyond the limits of a call, by method."
+          },
+          "detail": {
+            "type": "string",
+            "description": "`stored`, or `expired` when only this row is left."
+          },
+          "rehydrated": {
+            "type": "boolean",
+            "description": "Brought back from the archive."
+          }
+        }
+      },
+      "HEPSource": {
+        "type": "object",
+        "description": "One HEP node in the status view.",
+        "required": [
+          "name",
+          "auth",
+          "state"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "auth": {
+            "type": "string",
+            "description": "Known values: `certificate`, `hep_key`, `none`."
+          },
+          "state": {
+            "type": "string",
+            "description": "Known values: `connected`, `disconnected`, `revoked`, `receiving`, `idle`."
+          }
+        }
+      },
+      "LiveCall": {
+        "type": "object",
+        "description": "A call in progress. What is not known is null.",
+        "required": [
+          "call_uuid",
+          "call_id",
+          "state",
+          "partial",
+          "first_at",
+          "caller",
+          "callee",
+          "from_uri",
+          "to_uri",
+          "src",
+          "dst",
+          "node_ids",
+          "messages",
+          "flows"
+        ],
+        "properties": {
+          "call_uuid": {
+            "type": "string",
+            "description": "Identifies the call in Aztarn."
+          },
+          "call_id": {
+            "type": "string",
+            "description": "Call-ID of its first dialog."
+          },
+          "state": {
+            "type": "string",
+            "description": "`trying`, `early`, `confirmed`, `terminating` or `failed`; `closed` when it ended."
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "Seen from the middle on."
+          },
+          "first_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "First message."
+          },
+          "caller": {
+            "type": "string",
+            "nullable": true,
+            "description": "User part of the From header."
+          },
+          "callee": {
+            "type": "string",
+            "nullable": true,
+            "description": "User part of the To header."
+          },
+          "from_uri": {
+            "type": "string",
+            "nullable": true
+          },
+          "to_uri": {
+            "type": "string",
+            "nullable": true
+          },
+          "src": {
+            "type": "string",
+            "nullable": true,
+            "description": "First sender, as address:port."
+          },
+          "dst": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last receiver, as address:port."
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every node that observed it."
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many messages, retransmissions included."
+          },
+          "flows": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many media flows."
+          }
+        }
+      },
+      "LiveCalls": {
+        "type": "object",
+        "description": "The answer of GET /live/calls.",
+        "required": [
+          "calls",
+          "more"
+        ],
+        "properties": {
+          "calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveCall"
+            },
+            "description": "The newest first."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are more calls that match."
+          }
+        }
+      },
+      "LiveChange": {
+        "type": "object",
+        "description": "What changed since the last event of the call.",
+        "required": [
+          "messages",
+          "counters"
+        ],
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveMessage"
+            },
+            "description": "The new ones."
+          },
+          "counters": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LiveCounters"
+              }
+            ],
+            "nullable": true,
+            "description": "Null when they did not change."
+          }
+        }
+      },
+      "LiveClosed": {
+        "type": "object",
+        "description": "A call that ended.",
+        "required": [
+          "call",
+          "reason"
+        ],
+        "properties": {
+          "call": {
+            "$ref": "#/components/schemas/LiveCall"
+          },
+          "reason": {
+            "type": "string",
+            "description": "As close_reason of a stored call."
+          }
+        }
+      },
+      "LiveCounters": {
+        "type": "object",
+        "description": "The totals of the media of a call, over every node.",
+        "required": [
+          "flows",
+          "packets",
+          "lost",
+          "rtcp_reports"
+        ],
+        "properties": {
+          "flows": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "packets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "rtcp_reports": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LiveEnd": {
+        "type": "object",
+        "description": "The last event of a stream.",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "`expired` or `revoked` (the token), `max_duration` or `shutdown`."
+          }
+        }
+      },
+      "LiveGap": {
+        "type": "object",
+        "description": "Says that events are missing.",
+        "required": [
+          "lost"
+        ],
+        "properties": {
+          "lost": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "description": "How many; null after a reconnection."
+          }
+        }
+      },
+      "LiveLeft": {
+        "type": "object",
+        "description": "A call that goes on but no longer matches.",
+        "required": [
+          "call_uuid"
+        ],
+        "properties": {
+          "call_uuid": {
+            "type": "string"
+          }
+        }
+      },
+      "LiveMessage": {
+        "type": "object",
+        "description": "A new SIP message, without its text.",
+        "required": [
+          "seq",
+          "node",
+          "corrected_at",
+          "method",
+          "status"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Position in the call; a message that arrives late can move others."
+          },
+          "node": {
+            "type": "string",
+            "description": "The first that captured it."
+          },
+          "corrected_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "By the clock of the collector."
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of a request."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Of an answer."
+          }
+        }
+      },
+      "LiveReady": {
+        "type": "object",
+        "description": "Says that the current calls were sent.",
+        "required": [
+          "calls"
+        ],
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many."
+          }
+        }
+      },
+      "LiveUpdate": {
+        "type": "object",
+        "description": "A call that matches.",
+        "required": [
+          "call",
+          "change"
+        ],
+        "properties": {
+          "call": {
+            "$ref": "#/components/schemas/LiveCall"
+          },
+          "change": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LiveChange"
+              }
+            ],
+            "nullable": true,
+            "description": "Null for a call that is new, or that was in progress when the stream began."
+          }
+        }
+      },
+      "MaintenanceDone": {
+        "type": "object",
+        "description": "The last maintenance: failed when a step of the last day did not succeed in its newest try.",
+        "required": [
+          "at",
+          "result"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "type": "string",
+            "description": "`ok` or `failed`."
+          }
+        }
+      },
+      "Message": {
+        "type": "object",
+        "description": "A SIP message, once for every node that captured it.",
+        "required": [
+          "seq",
+          "method",
+          "status",
+          "cseq",
+          "cseq_method",
+          "retransmission",
+          "late",
+          "observations"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Position in the answer, from 1."
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of a request."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Of an answer."
+          },
+          "cseq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Number of the CSeq header."
+          },
+          "cseq_method": {
+            "type": "string",
+            "description": "Method of the CSeq header."
+          },
+          "retransmission": {
+            "type": "boolean"
+          },
+          "late": {
+            "type": "boolean",
+            "description": "It arrived after the call was stored."
+          },
+          "observations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            }
+          }
+        }
+      },
+      "Node": {
+        "type": "object",
+        "description": "An agent or a HEP source.",
+        "required": [
+          "id",
+          "kind",
+          "auth",
+          "source_name",
+          "connection",
+          "protocol_version",
+          "last_data_at",
+          "clock",
+          "drops",
+          "certificate_expires_at",
+          "revoked_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Known values: `agent`, `hep`."
+          },
+          "auth": {
+            "type": "string",
+            "description": "Known values: `certificate`, `hep_key`, `none`."
+          },
+          "source_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of a HEP source."
+          },
+          "connection": {
+            "type": "string",
+            "description": "Known values: `connected`, `disconnected`, `revoked`, `receiving`, `idle`."
+          },
+          "protocol_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Of the session of an agent."
+          },
+          "last_data_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "clock": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Correction"
+              }
+            ],
+            "nullable": true
+          },
+          "drops": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Packets and records that the node dropped, by reason."
+          },
+          "certificate_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revoked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "Nodes": {
+        "type": "object",
+        "description": "The answer of GET /nodes.",
+        "required": [
+          "nodes"
+        ],
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Node"
+            }
+          }
+        }
+      },
+      "Observation": {
+        "type": "object",
+        "description": "A message as one node captured it.",
+        "required": [
+          "node",
+          "captured_at",
+          "corrected_at",
+          "src",
+          "dst",
+          "transport",
+          "raw",
+          "raw_encoding"
+        ],
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "By the clock of the node."
+          },
+          "corrected_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "By that of the collector."
+          },
+          "src": {
+            "type": "string",
+            "nullable": true,
+            "description": "Address:port."
+          },
+          "dst": {
+            "type": "string",
+            "nullable": true,
+            "description": "Address:port."
+          },
+          "transport": {
+            "type": "string",
+            "nullable": true,
+            "description": "`udp`, `tcp` or `ws`."
+          },
+          "raw": {
+            "type": "string",
+            "nullable": true,
+            "description": "The message as captured."
+          },
+          "raw_encoding": {
+            "type": "string",
+            "nullable": true,
+            "description": "`utf8` or `base64`."
+          }
+        }
+      },
+      "Point": {
+        "type": "object",
+        "description": "A count of a group in a time step.",
+        "required": [
+          "at",
+          "group",
+          "count"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the time step."
+          },
+          "group": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Position in groups, from 0; null for the groups that are not listed."
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "RTCP": {
+        "type": "object",
+        "description": "A report as one node captured it. The fields of its packets have the units of RFC 3550 and RFC 3611.",
+        "required": [
+          "node",
+          "at",
+          "src",
+          "dst",
+          "encrypted",
+          "packets"
+        ],
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "src": {
+            "type": "string",
+            "nullable": true
+          },
+          "dst": {
+            "type": "string",
+            "nullable": true
+          },
+          "encrypted": {
+            "type": "boolean",
+            "description": "SRTCP: only its header can be read."
+          },
+          "packets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RTCPPacket"
+            }
+          }
+        }
+      },
+      "RTCPPacket": {
+        "type": "object",
+        "description": "One packet of a report.",
+        "required": [
+          "type",
+          "ssrc",
+          "cname",
+          "sender",
+          "reports",
+          "voip_metrics"
+        ],
+        "properties": {
+          "type": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "200 SR, 201 RR, 202 SDES, 203 BYE, 207 XR."
+          },
+          "ssrc": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cname": {
+            "type": "string",
+            "nullable": true
+          },
+          "sender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RTCPSender"
+              }
+            ],
+            "nullable": true
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RTCPReport"
+            }
+          },
+          "voip_metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RTCPVoIP"
+            }
+          }
+        }
+      },
+      "RTCPReport": {
+        "type": "object",
+        "description": "A report block.",
+        "required": [
+          "ssrc",
+          "fraction_lost",
+          "cumulative_lost",
+          "highest_seq",
+          "jitter",
+          "last_sr",
+          "delay_since_last_sr"
+        ],
+        "properties": {
+          "ssrc": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "fraction_lost": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "In 256ths."
+          },
+          "cumulative_lost": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "highest_seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "jitter": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "In timestamp units."
+          },
+          "last_sr": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "delay_since_last_sr": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "RTCPSender": {
+        "type": "object",
+        "description": "What a sender report says that it sent.",
+        "required": [
+          "packets",
+          "octets"
+        ],
+        "properties": {
+          "packets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "octets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "RTCPVoIP": {
+        "type": "object",
+        "description": "A VoIP metrics block of an extended report.",
+        "required": [
+          "ssrc",
+          "loss_rate",
+          "discard_rate",
+          "burst_density",
+          "gap_density",
+          "burst_duration",
+          "gap_duration",
+          "round_trip_delay",
+          "end_system_delay",
+          "r_factor",
+          "mos_lq",
+          "mos_cq"
+        ],
+        "properties": {
+          "ssrc": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "loss_rate": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "discard_rate": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "burst_density": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "gap_density": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "burst_duration": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "gap_duration": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "round_trip_delay": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "end_system_delay": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "r_factor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "mos_lq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "mos_cq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "RTPTotals": {
+        "type": "object",
+        "description": "The counters of one direction, from the node that saw most of it.",
+        "required": [
+          "packets",
+          "bytes",
+          "lost",
+          "loss_percent",
+          "jitter_ms"
+        ],
+        "properties": {
+          "packets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Expected packets that did not arrive."
+          },
+          "loss_percent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Of the expected packets."
+          },
+          "jitter_ms": {
+            "type": "number",
+            "nullable": true
+          }
+        }
+      },
+      "Range": {
+        "type": "object",
+        "description": "The absolute range of an answer.",
+        "required": [
+          "from",
+          "to",
+          "default"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Included."
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Not included."
+          },
+          "default": {
+            "type": "boolean",
+            "description": "Whether the request had none."
+          }
+        }
+      },
+      "RevokedNode": {
+        "type": "object",
+        "description": "The answer of POST /nodes/{id}/revoke.",
+        "required": [
+          "node",
+          "revoked_at"
+        ],
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "revoked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SSRC": {
+        "type": "object",
+        "description": "A source of a flow.",
+        "required": [
+          "ssrc",
+          "first_seen_at",
+          "packets"
+        ],
+        "properties": {
+          "ssrc": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "packets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "SavedSearch": {
+        "type": "object",
+        "description": "A search with a name.",
+        "required": [
+          "id",
+          "name",
+          "query",
+          "range",
+          "owner",
+          "shared",
+          "created_at",
+          "updated_at",
+          "version",
+          "error"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string",
+            "description": "As it was written."
+          },
+          "range": {
+            "$ref": "#/components/schemas/SavedSearchRange"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/SavedSearchOwner"
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "With every token that can view calls."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Grows with every change."
+          },
+          "error": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SavedSearchError"
+              }
+            ],
+            "nullable": true,
+            "description": "Why it cannot be run now; null when it can."
+          }
+        }
+      },
+      "SavedSearchChange": {
+        "type": "object",
+        "description": "The body of PUT /saved-searches/{id}. It replaces every value: what is left out is not kept.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1 to 100 characters; another search of the same owner cannot have it."
+          },
+          "query": {
+            "type": "string",
+            "description": "In the search language, for stored calls; empty for every call."
+          },
+          "last": {
+            "type": "string",
+            "description": "A duration before the moment in which it is run, such as 24h."
+          },
+          "from": {
+            "type": "string",
+            "description": "Start of a fixed range: a time with its offset, or a local time with tz."
+          },
+          "to": {
+            "type": "string",
+            "description": "End of a fixed range, which is not included."
+          },
+          "tz": {
+            "type": "string",
+            "description": "IANA name of the time zone of times without an offset; UTC by default."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Every token that can view calls sees it and can run it; false by default."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The one that was read; it is refused when somebody changed the search since."
+          }
+        }
+      },
+      "SavedSearchError": {
+        "type": "object",
+        "description": "Says why this version, or its limits, do not accept the query or the range.",
+        "required": [
+          "code",
+          "message",
+          "details"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "AZ code; the error reference explains it."
+          },
+          "message": {
+            "type": "string",
+            "description": "In English."
+          },
+          "details": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetails"
+              }
+            ],
+            "nullable": true,
+            "description": "Where in the query; null for the range."
+          }
+        }
+      },
+      "SavedSearchOwner": {
+        "type": "object",
+        "description": "Who saved it.",
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SavedSearchRange": {
+        "type": "object",
+        "description": "Relative (last) or fixed (from and to).",
+        "required": [
+          "last",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "last": {
+            "type": "string",
+            "nullable": true,
+            "description": "Before the moment in which it is run."
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Not included."
+          }
+        }
+      },
+      "SavedSearchRequest": {
+        "type": "object",
+        "description": "The body of POST /saved-searches. It needs last, or both from and to.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1 to 100 characters; another search of the same owner cannot have it."
+          },
+          "query": {
+            "type": "string",
+            "description": "In the search language, for stored calls; empty for every call."
+          },
+          "last": {
+            "type": "string",
+            "description": "A duration before the moment in which it is run, such as 24h."
+          },
+          "from": {
+            "type": "string",
+            "description": "Start of a fixed range: a time with its offset, or a local time with tz."
+          },
+          "to": {
+            "type": "string",
+            "description": "End of a fixed range, which is not included."
+          },
+          "tz": {
+            "type": "string",
+            "description": "IANA name of the time zone of times without an offset; UTC by default."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Every token that can view calls sees it and can run it; false by default."
+          }
+        }
+      },
+      "SavedSearches": {
+        "type": "object",
+        "description": "The answer of GET /saved-searches.",
+        "required": [
+          "saved_searches"
+        ],
+        "properties": {
+          "saved_searches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavedSearch"
+            },
+            "description": "By name."
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "description": "The status view of `aztarn collector status`. JSON field names are stable and never translated.",
+        "required": [
+          "v",
+          "version",
+          "uptime_s",
+          "ready",
+          "agents",
+          "hep_sources",
+          "calls",
+          "write_queue",
+          "storage",
+          "events"
+        ],
+        "properties": {
+          "v": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Version of this structure."
+          },
+          "version": {
+            "type": "string"
+          },
+          "uptime_s": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds since the start."
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "failing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Conditions that are not met; see `/readyz`."
+          },
+          "agents": {
+            "$ref": "#/components/schemas/AgentCounts"
+          },
+          "hep_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HEPSource"
+            }
+          },
+          "calls": {
+            "$ref": "#/components/schemas/CallCounts"
+          },
+          "write_queue": {
+            "$ref": "#/components/schemas/WriteQueue"
+          },
+          "storage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StorageStatus"
+              }
+            ],
+            "nullable": true,
+            "description": "Null without a database."
+          },
+          "api": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/APIStatus"
+              }
+            ],
+            "description": "Absent while the API is turned off."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "description": "The latest ones."
+          }
+        }
+      },
+      "StorageStatus": {
+        "type": "object",
+        "description": "The storage part of the status view. What was not measured is absent.",
+        "required": [
+          "backend",
+          "state",
+          "waiting_archive"
+        ],
+        "properties": {
+          "backend": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "description": "`ready`, `paused` or `unavailable`."
+          },
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Version of the tables."
+          },
+          "free_pct": {
+            "type": "number",
+            "description": "The free space of storage.disk.path, next to its limit."
+          },
+          "min_free_pct": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Below it, writes are paused."
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Stored, with indexes."
+          },
+          "max_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Storage.disk.max_bytes, the limit of Bytes."
+          },
+          "days": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "The number of days with stored data that can be read, by type."
+          },
+          "prepared_until": {
+            "type": "string",
+            "description": "The last day with its tables or files prepared."
+          },
+          "waiting_archive": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Counts the expired days kept until their upload is confirmed."
+          },
+          "last_maintenance": {
+            "$ref": "#/components/schemas/MaintenanceDone"
+          }
+        }
+      },
+      "Transaction": {
+        "type": "object",
+        "description": "A request outside calls with its answers.",
+        "required": [
+          "transaction_uuid",
+          "method",
+          "start_at",
+          "end_at",
+          "node",
+          "final_status",
+          "from_uri",
+          "to_uri",
+          "src",
+          "dst",
+          "messages"
+        ],
+        "properties": {
+          "transaction_uuid": {
+            "type": "string",
+            "description": "Identifies it in Aztarn."
+          },
+          "method": {
+            "type": "string"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null without a final response."
+          },
+          "node": {
+            "type": "string",
+            "description": "The node that observed it."
+          },
+          "final_status": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "from_uri": {
+            "type": "string",
+            "nullable": true
+          },
+          "to_uri": {
+            "type": "string",
+            "nullable": true
+          },
+          "src": {
+            "type": "string",
+            "nullable": true,
+            "description": "Address:port of the requester."
+          },
+          "dst": {
+            "type": "string",
+            "nullable": true,
+            "description": "Address:port."
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many messages."
+          }
+        }
+      },
+      "TransactionDetail": {
+        "type": "object",
+        "description": "The answer of GET /transactions/{uuid}.",
+        "required": [
+          "transaction",
+          "detail_state",
+          "raw_withheld",
+          "corrections",
+          "messages"
+        ],
+        "properties": {
+          "transaction": {
+            "$ref": "#/components/schemas/Transaction"
+          },
+          "detail_state": {
+            "type": "string",
+            "description": "`found`, `detail_expired`, `detail_unreadable` or `detail_too_large`."
+          },
+          "raw_withheld": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why there is no captured text: `permission` or `request`."
+          },
+          "corrections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Correction"
+            }
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "description": "In causal order."
+          }
+        }
+      },
+      "Transactions": {
+        "type": "object",
+        "description": "The answer of GET /transactions.",
+        "required": [
+          "transactions",
+          "range",
+          "partial",
+          "reason",
+          "complete_from",
+          "oldest_stored",
+          "not_measured",
+          "next",
+          "took_ms"
+        ],
+        "properties": {
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Transaction"
+            }
+          },
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "The search ended before it covered the range."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of a partial page: `timeout` or `day_dropped`."
+          },
+          "complete_from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Every match from here on was returned."
+          },
+          "oldest_stored": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Start of the oldest stored day, when the range starts before it."
+          },
+          "not_measured": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Fields of the query that this version does not measure."
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next page; null after the last one."
+          },
+          "took_ms": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Version": {
+        "type": "object",
+        "description": "The answer of GET /version. The license requires the address of the source code.",
+        "required": [
+          "version",
+          "commit",
+          "license",
+          "source_url"
+        ],
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the source code that was built."
+          },
+          "license": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          }
+        }
+      },
+      "WriteQueue": {
+        "type": "object",
+        "description": "The queue in front of storage.",
+        "required": [
+          "bytes",
+          "max_bytes",
+          "sink_ready"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "max_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Limit of the queue."
+          },
+          "sink_ready": {
+            "type": "boolean",
+            "description": "Whether the storage accepts writes."
+          }
+        }
+      }
+    }
+  }
+}

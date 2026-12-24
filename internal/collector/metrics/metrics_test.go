@@ -11,8 +11,8 @@ import (
 	"testing"
 )
 
-// contractNames is the metric table of contracts/metrics.md of 002
-// and 003, in order.
+// contractNames is the metric table of contracts/metrics.md of 002, 003
+// and 004, in order.
 var contractNames = []string{
 	"collector_ingest_items_total", "collector_drops_total", "collector_agent_drops_total", "collector_hep_refused_total",
 	"collector_active_calls", "collector_calls_closed_total", "collector_evicted_total", "collector_shard_inbox_items",
@@ -24,9 +24,42 @@ var contractNames = []string{
 	"collector_storage_redirected_total", "collector_storage_partitions", "collector_storage_bytes", "collector_storage_free_ratio",
 	"collector_storage_paused", "collector_storage_prepared_days", "collector_storage_read_seconds", "collector_storage_job_seconds",
 	"collector_storage_last_success_timestamp_seconds", "collector_archive_pending_age_seconds", "collector_archive_bytes_total",
+	"collector_api_requests_total", "collector_api_request_seconds", "collector_api_connections", "collector_api_streams",
+	"collector_api_refused_total", "collector_api_tokens", "collector_api_certificate_expiry_timestamp_seconds",
+	"collector_search_total", "collector_search_seconds", "collector_search_steps", "collector_search_steps_cut_total", "collector_search_active",
+	"collector_deep_search_jobs", "collector_deep_search_ended_total", "collector_deep_search_calls_total",
+	"collector_deep_search_busy_seconds_total", "collector_deep_search_read_bytes_total",
+	"collector_access_log_bytes", "collector_access_log_records_total", "collector_access_log_deleted_total",
 }
 
-// Requirements: 002/FR-022, 003/FR-024
+// The labels of search and API have fixed sets of values: none of them can
+// hold a query, a number, an address or a token.
+//
+// Requirements: 004/FR-031
+func TestSearchLabels(t *testing.T) {
+	fixed := map[string]bool{"endpoint": true, "status": true, "reason": true, "state": true, "result": true, "kind": true}
+	for _, f := range Families {
+		if !strings.HasPrefix(f.Name, "collector_api_") && !strings.Contains(f.Name, "search") && !strings.HasPrefix(f.Name, "collector_access_") {
+			continue
+		}
+		for _, l := range f.Labels {
+			if !fixed[l] {
+				t.Errorf("%s has the label %s", f.Name, l)
+			}
+		}
+	}
+	r := New()
+	r.Counter("collector_deep_search_busy_seconds_total").Add(1500) // milliseconds
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "collector_deep_search_busy_seconds_total 1.5\n") {
+		t.Errorf("busy time:\n%s", b.String())
+	}
+}
+
+// Requirements: 002/FR-022, 003/FR-024, 004/FR-031
 func TestFamiliesMatchContract(t *testing.T) {
 	if len(Families) != len(contractNames) {
 		t.Fatalf("%d families, contract lists %d", len(Families), len(contractNames))

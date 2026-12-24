@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
@@ -131,7 +132,7 @@ func newEnv(t testing.TB) *env {
 	e.sh = NewShard(0, Config{DedupWindow: 2 * time.Second, Limits: limits()}, Deps{
 		Clock: e.clk, Corrector: e.corr, Flows: e.flows, Index: e.index, Hub: e.hub, Correlator: e.sums, Metrics: e.reg,
 	})
-	e.sub, _ = e.hub.Subscribe(live.Filter{}, nil)
+	e.sub, _ = e.hub.Subscribe(nil, access.Everything())
 	return e
 }
 
@@ -156,8 +157,8 @@ func (e *env) call() *Call {
 	return cs[0]
 }
 
-func (e *env) events() []live.Event {
-	var out []live.Event
+func (e *env) events() []live.Delivery {
+	var out []live.Delivery
 	for {
 		select {
 		case ev := <-e.sub.C:

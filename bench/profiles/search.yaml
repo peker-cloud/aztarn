@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Searches over one day (spec 004 SC-001, SC-002, SC-006): 2.4 million calls
+# without detail in PostgreSQL (about 2 GB) and 500,000 in SQLite. A search
+# of one day reads the data of that day only, so other days are not filled.
+# AZTARN_BENCH_STORAGE_CALLS sets a smaller day.
+schema: 1
+name: search
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+dataset: {days: 1, calls_target_day: 2400000}
+systems: [search]

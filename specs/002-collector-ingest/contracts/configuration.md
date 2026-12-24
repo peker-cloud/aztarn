@@ -38,7 +38,7 @@ File: `/etc/aztarn/collector.yaml` (`--config` to change). Every key can be over
 | `writeq.max_bytes` | `256MiB` | sighup | |
 | `writeq.batch` | 500 | sighup | |
 | `live.max_subscribers` | 256 | sighup | |
-| `live.ring` | 1024 | sighup | |
+| `live.ring` | 8192 | sighup | 1024 before 004 |
 | `observe.listen` | `127.0.0.1:9062` | restart | `/healthz`, `/readyz`, `/metrics` |
 | `observe.ready_queue_pct` | 80 | sighup | |
 | `admin.socket` | `/run/aztarn/collector.sock` | restart | |

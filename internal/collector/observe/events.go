@@ -35,12 +35,18 @@ const (
 	EventEarlyDrop          EventType = "storage_early_drop"          // AZ-1214
 	EventMaintenanceOverdue EventType = "storage_maintenance_overdue" // AZ-1216
 	EventArchiveFailed      EventType = "storage_archive_failed"      // AZ-1213
+
+	// Search and API (spec 004).
+	EventCertificateUnusable EventType = "api_certificate_unusable" // AZ-1311
+	EventCertificateExpiring EventType = "api_certificate_expiring" // AZ-1312
+	EventAccessLogDeleted    EventType = "access_log_deleted"       // AZ-1340
 )
 
 // EventTypes lists every type.
 var EventTypes = []EventType{
 	EventClockOffset, EventClockStep, EventWriteQueueFull, EventCapReached, EventNodeReplaced, EventSinkFailing,
 	EventDaysNotPrepared, EventStorageStepFailed, EventDropUnarchived, EventMaintenanceOverdue, EventStoragePaused, EventEarlyDrop, EventArchiveFailed,
+	EventCertificateUnusable, EventCertificateExpiring, EventAccessLogDeleted,
 }
 
 // Code returns the error code of the type.
@@ -56,6 +62,10 @@ func (t EventType) Code() errcode.Code {
 		return errcode.CollectorLimitReached
 	case EventNodeReplaced:
 		return errcode.CollectorNodeReplaced
+	case EventCertificateUnusable:
+		return errcode.APICertificateUnusable
+	case EventCertificateExpiring:
+		return errcode.APICertificateExpiring
 	case EventDaysNotPrepared:
 		return errcode.StorageDaysNotPrepared
 	case EventStorageStepFailed:
@@ -70,6 +80,8 @@ func (t EventType) Code() errcode.Code {
 		return errcode.StorageArchiveFailed
 	case EventMaintenanceOverdue:
 		return errcode.StorageMaintenanceOverdue
+	case EventAccessLogDeleted:
+		return errcode.AccessLogDeleted
 	}
 	return errcode.CollectorSinkFailing
 }
@@ -84,14 +96,14 @@ func ParseEventType(s string) (EventType, error) {
 	return "", fmt.Errorf("%q is not a collector event type", s)
 }
 
-// Event is data-model.md Collector event: the measured value is shown
+// Event is something that the collector measured: the value is shown
 // next to its threshold.
 type Event struct {
 	Type      EventType `json:"type"`
-	Subject   string    `json:"subject"`
+	Subject   string    `json:"subject"` // what it is about, such as a node or a day
 	Value     float64   `json:"value"`
 	Threshold float64   `json:"threshold"`
-	Unit      string    `json:"unit,omitempty"` // ms, bytes, items, days, hours, percent
+	Unit      string    `json:"unit,omitempty"` // `ms`, `bytes`, `items`, `days`, `hours` or `percent`
 	// Reason is a short fixed name of why, when the type has several.
 	Reason string    `json:"reason,omitempty"`
 	At     time.Time `json:"at"`
@@ -131,11 +143,12 @@ func NewEventLog(log *slog.Logger, clk clock.Clock, reg *metrics.Registry) *Even
 	return &EventLog{ring: make([]Event, RingSize), logged: map[EventType]time.Time{}, skipped: map[EventType]int{}, log: log, clk: clk, reg: reg}
 }
 
-// Add records an event; At is set from the clock when zero.
+// Add records an event; At is set from the clock when zero, and is in UTC.
 func (l *EventLog) Add(e Event) {
 	if e.At.IsZero() {
 		e.At = l.clk.Now()
 	}
+	e.At = e.At.UTC()
 	l.mu.Lock()
 	l.ring[l.next] = e
 	l.next = (l.next + 1) % RingSize

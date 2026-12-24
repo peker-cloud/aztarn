@@ -6,24 +6,36 @@ package collector
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly/goldenstage"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/golden"
+	"github.com/peker-cloud/aztarn/internal/query"
 )
+
+func liveQuery(t *testing.T, text string) *query.Query {
+	t.Helper()
+	q, err := query.Parse(text, query.Live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return q
+}
 
 // liveRun feeds a golden case's batches (produced by the 001 pipeline, as
 // the golden stage does) to the runtime's router at their capture pace on
 // a fake clock, drives each shard in the test goroutine (deterministic, no
 // sleeping), and returns what a subscriber received.
-func liveRun(t *testing.T, caseDir string) (*Runtime, *goldenstage.Replay, []live.Event) {
+func liveRun(t *testing.T, caseDir string, more ...func(*Runtime)) (*Runtime, *goldenstage.Replay, []live.Delivery) {
 	t.Helper()
 	c, err := golden.LoadCase(caseDir)
 	if err != nil {
@@ -39,11 +51,14 @@ func liveRun(t *testing.T, caseDir string) (*Runtime, *goldenstage.Replay, []liv
 	if err != nil {
 		t.Fatal(err)
 	}
-	sub, err := rt.Hub.Subscribe(live.Filter{}, nil)
+	sub, err := rt.Hub.Subscribe(nil, access.Everything())
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []live.Event
+	for _, f := range more {
+		f(rt)
+	}
+	var got []live.Delivery
 	drain := func() {
 		for i := range rt.Router.Shards() {
 			for rt.Router.InboxLen(i) > 0 {
@@ -126,7 +141,7 @@ func TestCollectorLive(t *testing.T) {
 			}
 		}
 	}
-	rows, more := rt.Hub.Query(live.Filter{Text: "racx@"}, nil, 0)
+	rows, more := rt.Hub.Query(liveQuery(t, "callid:*racx@*"), access.Everything(), 0)
 	if len(rows) != 1 || more || rows[0].State != live.Terminating {
 		t.Errorf("live index: %+v", rows)
 	}
@@ -144,7 +159,7 @@ func TestCollectorMultiNode(t *testing.T) {
 	if starts != 1 {
 		t.Errorf("%d call_started events for one call seen on two nodes", starts)
 	}
-	rows, _ := rt.Hub.Query(live.Filter{NodeIDs: []string{"node-b"}}, nil, 0)
+	rows, _ := rt.Hub.Query(liveQuery(t, "node:node-b"), access.Everything(), 0)
 	if len(rows) != 1 || !slices.Equal(rows[0].NodeIDs, []string{"node-a", "node-b"}) {
 		t.Fatalf("rows %+v", rows)
 	}
@@ -173,5 +188,58 @@ func TestCollectorMultiNode(t *testing.T) {
 	}
 	if rec, ok := rt.Corrector.Get("node-b"); !ok || rec.OffsetNS != 40*int64(time.Millisecond) {
 		t.Errorf("node-b offset %+v", rec)
+	}
+}
+
+// Subscribers with several queries and nodes receive exactly what a plain
+// reading of every event of the replay gives.
+//
+// Requirements: 004/FR-015, 004/FR-035
+func TestLiveQueriesDuringAReplay(t *testing.T) {
+	ofB, err := access.Nodes("node-b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	has := func(r *live.IndexRow, node string) bool { return slices.Contains(r.NodeIDs, node) }
+	for _, dir := range []string{"two-node-skew-40ms", "cancel-race"} {
+		subs := []struct {
+			text  string
+			scope access.Scope
+			want  func(r *live.IndexRow) bool
+			sub   *live.Subscription
+		}{
+			{"", access.Everything(), func(*live.IndexRow) bool { return true }, nil},
+			{"state:early", access.Everything(), func(r *live.IndexRow) bool { return r.State == live.Early }, nil},
+			{"-state:trying", access.Everything(), func(r *live.IndexRow) bool { return r.State != live.Trying }, nil},
+			{"state:confirmed node:node-b", access.Everything(), func(r *live.IndexRow) bool { return r.State == live.Confirmed && has(r, "node-b") }, nil},
+			{"", ofB, func(r *live.IndexRow) bool { return has(r, "node-b") }, nil},
+			{"callid:nothing", access.Everything(), func(*live.IndexRow) bool { return false }, nil},
+		}
+		_, _, all := liveRun(t, "../../testdata/golden/"+dir, func(rt *Runtime) {
+			for i := range subs {
+				if subs[i].sub, err = rt.Hub.Subscribe(liveQuery(t, subs[i].text), subs[i].scope); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+		if len(all) < 3 {
+			t.Fatalf("%s: %d events", dir, len(all))
+		}
+		for _, s := range subs {
+			var want, got []string
+			show := func(d live.Delivery) string { return fmt.Sprint(d.Seq, d.Type, d.CallUUID, d.Left) }
+			for _, d := range all {
+				is, was := s.want(d.Row), d.Prev != nil && s.want(d.Prev)
+				if is || was {
+					want = append(want, show(live.Delivery{Event: d.Event, Left: !is && d.Type != live.CallClosed}))
+				}
+			}
+			for len(s.sub.C) > 0 {
+				got = append(got, show(<-s.sub.C))
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s, %q: got %v\nwant %v", dir, s.text, got, want)
+			}
+		}
 	}
 }

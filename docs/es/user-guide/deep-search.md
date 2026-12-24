@@ -1,12 +1,126 @@
 ---
 title: Búsqueda profunda
 section: 6
-status: stub
-source_sha256: 1b75dd1f0b092b9bab511b99cade3ae9a3d1a98d2d01b149ae1f0fc51c09a4c4
+status: complete
+source_sha256: 44542424041cb9b783642e3d76c74578e2b08e9b3aa9e73d71feaf780024dfea
 ---
 
 # Búsqueda profunda
 
-Esta página se escribe cuando se construye la funcionalidad que documenta (especificación 004). Cubrirá:
+Una [búsqueda](search.md) mira el resumen de cada llamada: números, direcciones, códigos, tiempos. Una búsqueda profunda mira dentro de los mensajes capturados, por ejemplo para encontrar un encabezado propio de su sistema. Eso significa leer y descomprimir cada llamada del rango, así que trabaja en segundo plano, usa una parte pequeña del servidor y entrega sus coincidencias mientras avanza.
 
-- Búsqueda dentro del SIP crudo en segundo plano
+Úsela cuando ningún campo del lenguaje de búsqueda tenga lo que necesita. Cuando hay uno, una búsqueda responde en el momento.
+
+## Antes de empezar
+
+El token necesita el permiso `deep_search`, que incluye ver el SIP crudo:
+
+```bash
+sudo aztarn collector api-token create --name deep --permission calls.view --permission calls.view_raw --permission deep_search
+```
+
+Los ejemplos usan el comando `api` de la [guía de la API](../integrations/api-guide.md#crear-un-token). La interfaz web, que llega con la especificación 005, hace lo mismo con un formulario.
+
+## Iniciar una
+
+Esto busca `7731` en el encabezado `X-Campaign`, en las llamadas del último día a números que terminan en 0142:
+
+```bash
+api http://127.0.0.1:9063/api/v1/deep-searches -H 'Content-Type: application/json' -d '{"query": "to:*0142", "last": "24h", "header": "X-Campaign", "text": "7731"}'
+```
+
+```json
+{
+  "id": "5f0c…", "state": "running", "reason": null, "position": null, "slow": false,
+  "progress": {"calls": 0, "complete_from": "2026-12-23T16:00:00Z", "covered": 0, "read_bytes": 0},
+  "matches": 0, "skipped": {}, "dropped_days": [], "expires_at": null
+}
+```
+
+El ejemplo muestra algunos de los campos. Lo que puede pedir:
+
+| Campo | Significado |
+|---|---|
+| `query` | Una consulta en el lenguaje de búsqueda. Reduce las llamadas que se leen, así que un número, una dirección o un nodo hacen mucho más corta la búsqueda profunda |
+| `last`, o `from` y `to` | El rango, como en una búsqueda. Una hora por defecto, 7 días como máximo |
+| `text` | Lo que se busca, hasta 500 bytes. Mayúsculas y minúsculas son iguales, salvo que `case_sensitive` sea true |
+| `regex` | Con `true`, `text` es una expresión regular con la sintaxis de [RE2](https://github.com/google/re2/wiki/Syntax) |
+| `header` | El mensaje debe tener este encabezado, y `text` se busca solo en su contenido. Cuentan las formas cortas (`f` por `From`), los encabezados repetidos y los de varias líneas |
+| `method` | Solo las solicitudes con este método, y sus respuestas |
+| `code` | Solo las respuestas con este código |
+
+Hace falta `text`, `header` o una condición `header:` en la consulta. Todas las condiciones sobre el mensaje deben cumplirse en el mismo mensaje.
+
+```bash
+api http://127.0.0.1:9063/api/v1/deep-searches -H 'Content-Type: application/json' -d '{"last": "24h", "text": "campaign: 77(31|32)", "regex": true, "method": "INVITE"}'
+api http://127.0.0.1:9063/api/v1/deep-searches -H 'Content-Type: application/json' -d '{"last": "24h", "query": "header:\"X-Campaign=7731\" code:486"}'
+api http://127.0.0.1:9063/api/v1/deep-searches -H 'Content-Type: application/json' -d '{"last": "24h", "header": "X-Campaign", "code": 486}'
+```
+
+Las condiciones de encabezado de la consulta son `header:X-Campaign` (está presente) y `header:"X-Campaign=7731"` (su contenido tiene ese texto). Una búsqueda normal las rechaza.
+
+## Seguirla
+
+```bash
+api http://127.0.0.1:9063/api/v1/deep-searches
+api http://127.0.0.1:9063/api/v1/deep-searches/JOB_ID
+```
+
+Va de la llamada más nueva a la más antigua. `complete_from` dice desde cuándo se miró todo, y `covered` qué parte del rango es.
+
+| Estado | Significado |
+|---|---|
+| `queued` | Espera su turno; `position` dice cuál |
+| `running` | Trabaja |
+| `paused` | El colector está ocupado con las llamadas que llegan: su cola de escritura se llena (`write_queue`) o algo se descartó (`drops`). Sigue por sí misma |
+| `finished` | Miró todo el rango |
+| `stopped` | Llegó a un límite, que `reason` nombra. Sus coincidencias son válidas; de `complete_from` hacia atrás no se miró nada |
+| `failed` | No se pudo leer el almacenamiento (`storage`) o no se pudieron escribir las coincidencias (`disk`) |
+| `cancelled` | Por una solicitud, o porque su token terminó |
+| `interrupted` | El colector se detuvo. Una búsqueda profunda no vuelve a empezar por sí misma |
+
+`skipped` cuenta las llamadas dentro de las que no se pudo mirar, y por qué: su detalle venció antes que la llamada (`detail_expired`), superaba el límite de tamaño (`detail_too_large`), no se puede leer (`detail_unreadable`) o se eliminó mientras tanto (`day_dropped`). Que no haya coincidencias en ellas no significa que el texto no estuviera.
+
+## Leer las coincidencias
+
+Puede leerlas mientras trabaja:
+
+```bash
+api http://127.0.0.1:9063/api/v1/deep-searches/JOB_ID/matches
+```
+
+```json
+{
+  "state": "finished",
+  "matches": [
+    {"call_uuid": "0198…", "first_at": "2026-12-23T15:41:07.12Z", "seq": 1, "late": false, "node": "edge-a", "message": "INVITE", "captured_at": "2026-12-23T15:41:07.12Z", "offset": 212, "context": "…X-Campaign: 7731…", "context_encoding": "utf8"}
+  ],
+  "next": null
+}
+```
+
+Hay una coincidencia por cada mensaje, con el texto que la rodea. Abra la llamada con su `call_uuid`; `seq` es el número del mensaje ahí. Mientras la búsqueda profunda trabaja, `next` siempre está presente: pregunte de nuevo con él como `cursor` para obtener lo que se encontró desde entonces.
+
+Cada lectura aplica los permisos que el token tiene en ese momento. Las coincidencias se borran 24 horas después del final (`expires_at`) y no forman parte de los respaldos.
+
+## Cancelar una
+
+```bash
+api -X POST http://127.0.0.1:9063/api/v1/deep-searches/JOB_ID/cancel
+```
+
+Termina en el momento y conserva las coincidencias que tiene. Un token ve y cancela sus propias búsquedas profundas. Si además tiene `settings.manage`, y no está limitado a nodos, ve y cancela las de todos.
+
+## Hacerla más corta
+
+- Agregue condiciones a `query` y elija un rango más corto.
+- Busque un texto de tres letras o más. Sin él, la respuesta dice `slow: true`: hay que decodificar y leer entero cada mensaje. También pasa con una expresión como `\d+`, que no tiene texto fijo.
+- Trabaja una por token a la vez, y dos en total. Las demás esperan.
+
+## Los límites y su costo
+
+Todas las búsquedas profundas juntas usan como máximo la mitad de un procesador, incluido el trabajo de la base de datos, y leen como máximo 32 MiB por segundo. Una búsqueda profunda termina después de 30 minutos de trabajo o de 10.000 coincidencias. Estos límites están en la sección `deep_search` de la [configuración](../reference/configuration.md); `enabled: false` desactiva las búsquedas profundas y detiene las que trabajan.
+
+Con esta parte del procesador, un equipo de prueba miró 100.000 llamadas cortas en 10 a 25 segundos, con PostgreSQL o SQLite. Las llamadas con muchos mensajes y los discos lentos toman más tiempo.
+
+Iniciar una, cancelarla y leer sus coincidencias deja un registro de quién lo hizo y qué buscó.

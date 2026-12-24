@@ -2,7 +2,7 @@
 title: Límites del colector
 section: 8
 status: complete
-source_sha256: 19915d09aa03d045fc77eb850618087b7cdbdb421d5a4ba4d240441be14b7c6b
+source_sha256: f9d348aaa39ddb214404566e69c6207e7725aa1f9673d380318a4138772909f2
 ---
 
 # Límites del colector
@@ -31,7 +31,7 @@ Cada tabla y cada cola del colector tiene un límite, así su memoria se mantien
 | Índice de llamadas tardías | 200.000 llamadas | `limits.late_index` | Se desaloja la entrada más antigua; sus mensajes posteriores se descartan (`late_dropped`) |
 | Claves de agregados por minuto | 100.000 | `limits.aggregate_keys` | Las claves siguientes se cuentan en `other` (`aggregate_keys_cap`) |
 | Suscriptores en vivo | 256 | `live.max_subscribers` | El suscriptor nuevo se rechaza (AZ-1163) |
-| Eventos por suscriptor | 1.024 | `live.ring` | Se descarta el más antiguo; un evento `gap` indica cuántos |
+| Eventos por suscriptor | 8.192 | `live.ring` | Se descarta el más antiguo; un evento `gap` indica cuántos |
 | Filas de una consulta en vivo | 1.000 | fijo | La respuesta indica que hay más |
 | Eventos del colector | 1.000 | fijo | Se sobrescribe el más antiguo |
 | Tokens sin usar | 1.000 | fijo | Un token nuevo se rechaza (AZ-1112) |

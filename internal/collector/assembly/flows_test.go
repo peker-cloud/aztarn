@@ -59,7 +59,7 @@ func TestFlowsFromTwoNodes(t *testing.T) {
 	if len(c.Flows) != 3 || c.Flows[0].Snapshot.GetStats().GetPackets() != 20 {
 		t.Errorf("%d flows", len(c.Flows))
 	}
-	if got := counters(c); got["packets"] != uint64(37) {
+	if got := counters(c); got.Packets != 37 {
 		t.Errorf("counters %v", got)
 	}
 	e.flow("node-a", "", key("198.51.100.9:7000", "198.51.100.8:7002"), 1)

@@ -196,15 +196,38 @@ func DecodeLate(b Block) (*callv1.LateAddition, error) {
 }
 
 func decode(b Block, m proto.Message, schema func() int) error {
-	fail := func(schema int, cause error) error {
-		return &Unreadable{Schema: schema, DictID: b.DictID, Cause: cause}
-	}
 	if b.Schema != 0 && b.Schema != Schema {
-		return fail(b.Schema, errSchema)
+		return &Unreadable{Schema: b.Schema, DictID: b.DictID, Cause: errSchema}
 	}
 	raw, err := Decompress(b)
 	if err != nil {
 		return err
+	}
+	return parse(b, raw, m, schema)
+}
+
+// ParseDetail is DecodeDetail for a block that is already decompressed. The
+// result does not share raw.
+func ParseDetail(b Block, raw []byte) (*callv1.CallDetail, error) {
+	d := &callv1.CallDetail{}
+	if err := parse(b, raw, d, func() int { return int(d.GetSchema()) }); err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+
+// ParseLate is ParseDetail for a late addition.
+func ParseLate(b Block, raw []byte) (*callv1.LateAddition, error) {
+	d := &callv1.LateAddition{}
+	if err := parse(b, raw, d, func() int { return int(d.GetSchema()) }); err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+
+func parse(b Block, raw []byte, m proto.Message, schema func() int) error {
+	fail := func(schema int, cause error) error {
+		return &Unreadable{Schema: schema, DictID: b.DictID, Cause: cause}
 	}
 	if err := proto.Unmarshal(raw, m); err != nil {
 		return fail(b.Schema, err)
@@ -215,9 +238,17 @@ func decode(b Block, m proto.Message, schema func() int) error {
 	return nil
 }
 
+// Current tells whether a decompressed block says that it has the schema of
+// this program, which is its first field.
+func Current(raw []byte) bool { return len(raw) > 1 && raw[0] == 0x08 && int(raw[1]) == Schema }
+
 // Decompress returns the Protobuf message of a block, without looking into
 // it. Every error is *Unreadable.
-func Decompress(b Block) ([]byte, error) {
+func Decompress(b Block) ([]byte, error) { return AppendRaw(nil, b) }
+
+// AppendRaw appends what Decompress returns to buf, whose room is used
+// again.
+func AppendRaw(buf []byte, b Block) ([]byte, error) {
 	r, ok := readers()[b.DictID]
 	switch {
 	case !ok:
@@ -225,8 +256,8 @@ func Decompress(b Block) ([]byte, error) {
 	case len(b.Data) > MaxBlock:
 		return nil, &Unreadable{Schema: b.Schema, DictID: b.DictID, Cause: errSize}
 	}
-	raw, err := r.DecodeAll(b.Data, nil)
-	if err == nil && len(raw) > MaxDecoded {
+	raw, err := r.DecodeAll(b.Data, buf)
+	if err == nil && len(raw)-len(buf) > MaxDecoded {
 		err = errSize
 	}
 	if err != nil {

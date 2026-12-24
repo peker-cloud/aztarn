@@ -2,11 +2,65 @@
 title: Guía de firewall
 section: 9
 status: stub
-source_sha256: b5748569b5fae4a79199f6092ae32a960ec8ef6477d681ef02ca5017cbf2f134
+source_sha256: b5733332387efc5d3ef6a1b93d6951dd95f4b1795aa1b87180ce444a27794e18
 ---
 
 # Guía de firewall
 
-Esta página se escribe cuando se construye la funcionalidad que documenta (especificación 011). Cubrirá:
+El agente no abre ningún puerto. El colector abre estos, y de ellos trata el resto de la página:
 
-- Ejemplos con nftables e iptables, con comandos de verificación
+| Puerto | Quién lo necesita | Qué lo protege |
+|---|---|---|
+| TCP 9060 | Los agentes | TLS 1.3 con un certificado de la autoridad interna |
+| TCP 9062 | Su monitoreo, por defecto desde el mismo equipo | Nada: no lo abra a otros |
+| TCP 9063 | Los programas que usan la API, por defecto desde el mismo equipo | Un token, y el cifrado fuera del equipo |
+| HEP, cerrado por defecto | Las fuentes declaradas | Su dirección y, si se configuró, una clave |
+
+Más ejemplos, con iptables y para contenedores, llegan con la especificación 011.
+
+## La API
+
+Un firewall es la segunda barrera de la API; su [certificado o proxy](../installation/collector-configuration.md#abrir-la-api-a-la-red) y el token son la primera. Con un proxy en el mismo equipo, abra el puerto del proxy y no el 9063.
+
+Este archivo para nftables deja que los agentes lleguen al 9060 y una red de clientes al 9063. Los demás no reciben respuesta de los puertos de Aztarn, y los otros puertos quedan como estaban. Las reglas son para IPv4: por IPv6 estos puertos quedan cerrados para todos.
+
+```text
+table inet aztarn {
+    set agents {
+        type ipv4_addr
+        flags interval
+        elements = { 192.0.2.0/24 }
+    }
+    set api_clients {
+        type ipv4_addr
+        flags interval
+        elements = { 198.51.100.0/24 }
+    }
+    chain input {
+        type filter hook input priority 0; policy accept;
+        iifname "lo" accept
+        tcp dport 9060 ip saddr @agents accept
+        tcp dport 9063 ip saddr @api_clients accept
+        tcp dport { 9060, 9062, 9063 } drop
+    }
+}
+```
+
+Guárdelo como `/etc/nftables.d/aztarn.nft`, verifíquelo y cárguelo:
+
+```bash
+sudo nft -c -f /etc/nftables.d/aztarn.nft
+sudo nft -f /etc/nftables.d/aztarn.nft
+sudo nft list table inet aztarn
+```
+
+Cargar el archivo otra vez agrega sus reglas de nuevo: ejecute antes `sudo nft delete table inet aztarn`. Un puerto que otra tabla descarta sigue cerrado.
+
+## Verificarlo
+
+En el colector, `ss` muestra qué direcciones escuchan. Desde un cliente permitido, `curl` recibe la versión; desde cualquier otro equipo termina a los 5 segundos sin respuesta:
+
+```bash
+sudo ss -lntp | grep aztarn
+curl -m 5 https://collector.example.com:9063/api/v1/version
+```

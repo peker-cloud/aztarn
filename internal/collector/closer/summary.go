@@ -18,6 +18,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
+	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/sdp"
 	"github.com/peker-cloud/aztarn/internal/sip"
 )
@@ -29,7 +30,6 @@ const (
 	maxURI        = 1024
 	maxUser       = 256
 	maxReason     = 256
-	maxDigits     = 64
 	maxNodes      = 32
 	maxNodeID     = 256
 	maxAgents     = 8
@@ -63,23 +63,13 @@ func text(s string, limit int) *string { return opt(clean(s, limit)) }
 // separators (RFC 3966) and one leading + removed. Both are nil when the
 // user part is not a number.
 func digits(user string) (form, rev *string) {
-	b := make([]byte, 0, len(user))
-	for i, c := range []byte(user) {
-		switch {
-		case c >= '0' && c <= '9':
-			b = append(b, c)
-		case c == '+' && i == 0, c == '-', c == '.', c == '(', c == ')', c == ' ':
-		default:
-			return nil, nil
-		}
-	}
-	if len(b) == 0 || len(b) > maxDigits {
+	f, ok := query.Digits(user)
+	if !ok {
 		return nil, nil
 	}
-	f := string(b)
+	b := []byte(f)
 	slices.Reverse(b)
-	r := string(b)
-	return &f, &r
+	return &f, new(string(b))
 }
 
 // parsers are reused: a parsed message and its SDP are several KiB.
@@ -100,9 +90,10 @@ func summary(r *writeq.CallRecord, c *assembly.Call) {
 		st := c.FinalStatus
 		r.FinalStatus = &st
 	}
-	invites := initialInvites(c)
+	invites := c.InitialInvites()
 	times(r, c, invites)
-	path(r, invites)
+	src, dst := c.Path()
+	r.Src, r.Dst = address(src), address(dst)
 	caller := callerTag(c, invites)
 	r.ReleasedBy = releasedBy(c, r, invites, caller)
 	offeredByCaller := messages(r, c, caller)
@@ -115,25 +106,6 @@ func millis(ns int64) *int64 {
 	}
 	ms := ns / int64(time.Millisecond)
 	return &ms
-}
-
-// initialInvites returns the INVITE hops that open the call, in order.
-// After a challenge only those of the last attempt count.
-func initialInvites(c *assembly.Call) []*assembly.Hop {
-	var out []*assembly.Hop
-	for _, h := range c.Hops {
-		if h.Key.Method != "INVITE" || h.ToTag != "" || h.Retransmission {
-			continue
-		}
-		if len(out) > 0 && out[0].Key.CSeq != h.Key.CSeq {
-			if h.Key.CSeq < out[0].Key.CSeq {
-				continue
-			}
-			out = out[:0]
-		}
-		out = append(out, h)
-	}
-	return out
 }
 
 func times(r *writeq.CallRecord, c *assembly.Call, invites []*assembly.Hop) {
@@ -163,22 +135,6 @@ func times(r *writeq.CallRecord, c *assembly.Call, invites []*assembly.Hop) {
 
 func isResponse(h *assembly.Hop, method string) bool {
 	return !h.IsRequest && h.Key.CSeqMethod == method
-}
-
-// path sets the source and destination: the sender of the first INVITE and
-// the receiver of the last hop that continues it.
-func path(r *writeq.CallRecord, invites []*assembly.Hop) {
-	if len(invites) == 0 {
-		return
-	}
-	first := invites[0].First()
-	src, dst := first.Src, first.Dst
-	for _, h := range invites[1:] {
-		if o := h.First(); o.Src.Addr() == dst.Addr() && o.Dst.Addr() != src.Addr() {
-			dst = o.Dst
-		}
-	}
-	r.Src, r.Dst = address(src), address(dst)
 }
 
 func address(a netip.AddrPort) *netip.AddrPort {

@@ -87,4 +87,7 @@ Generated from the project terminology. These terms are used in the interface, t
 | Quality heatmap | Mapa de calidad |
 | Baseline comparison (same weekday and time) | Comparación con línea de base |
 | Deep search | Búsqueda profunda |
+| Saved search | Búsqueda guardada |
+| API token | Token de API |
+| Access record (who searched or read what; separate from the audit of administrative actions) | Registro de accesos |
 | Enrollment | Enrolamiento |

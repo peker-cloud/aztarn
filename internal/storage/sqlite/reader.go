@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
@@ -32,8 +33,13 @@ type Reader struct {
 	files *files
 	slots chan struct{}
 
+	background bool // for jobs (Background)
+
 	// slow makes every read take this long inside SQLite, in tests.
 	slow func() time.Duration
+	// chosen runs between the choice of the days of a search and their
+	// reading, in tests.
+	chosen func()
 }
 
 var _ storage.Reader = (*Reader)(nil)
@@ -95,8 +101,13 @@ func (r *Reader) Version(ctx context.Context) (int, error) {
 // read runs fn within the read time limit, which interrupts SQLite, and
 // measures it as op.
 func (r *Reader) read(ctx context.Context, op string, fn func(ctx context.Context) error) error {
+	return r.readWithin(ctx, op, 0, fn)
+}
+
+// readWithin is read with a time limit of its own unless it is 0.
+func (r *Reader) readWithin(ctx context.Context, op string, limit time.Duration, fn func(ctx context.Context) error) error {
 	start := r.o.Clock.Now()
-	rctx, cancel := context.WithTimeout(ctx, r.o.ReadTimeout())
+	rctx, cancel := context.WithTimeout(ctx, r.limited(limit))
 	defer cancel()
 	err := func() error {
 		select {
@@ -113,15 +124,20 @@ func (r *Reader) read(ctx context.Context, op string, fn func(ctx context.Contex
 		}
 		return fn(rctx)
 	}()
-	if err != nil && ctx.Err() == nil && rctx.Err() != nil {
+	switch {
+	case err != nil && errors.Is(ctx.Err(), context.Canceled):
+		err = ctx.Err()
+	case err != nil && rctx.Err() != nil:
 		err = fmt.Errorf("%w: %w", storage.ErrTimeout, context.DeadlineExceeded)
-	} else {
+	default:
 		err = classify(err)
 	}
 	result := "ok"
 	switch {
 	case errors.Is(err, storage.ErrTimeout):
 		result = "timeout"
+	case errors.Is(err, context.Canceled):
+		result = "canceled"
 	case err != nil:
 		result = "error"
 	}
@@ -208,7 +224,7 @@ var selectCall = "SELECT " + strings.Join(rows.CallColumns[1:], ", ") + " FROM c
 
 // ReadCall implements storage.Reader. Without the day of the call, it
 // looks in the primary key of each stored day.
-func (r *Reader) ReadCall(ctx context.Context, ref storage.CallRef) (*storage.StoredCall, error) {
+func (r *Reader) ReadCall(ctx context.Context, ref storage.CallRef, s access.Scope) (*storage.StoredCall, error) {
 	out := &storage.StoredCall{State: storage.StateNotFound}
 	err := r.read(ctx, "call", func(ctx context.Context) error {
 		days, err := listDays(ctx, r.files.ops.read)
@@ -237,6 +253,9 @@ func (r *Reader) ReadCall(ctx context.Context, ref storage.CallRef) (*storage.St
 			})
 			if err != nil {
 				return err
+			}
+			if row != nil && !s.Allows(row.Nodes) {
+				return nil
 			}
 			if row != nil {
 				out.State, out.Row = storage.StateFound, *row

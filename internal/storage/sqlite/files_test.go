@@ -16,6 +16,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
@@ -81,7 +82,7 @@ func TestFilePerDayAndType(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer r.Close()
-	if c, err := r.ReadCall(t.Context(), storage.CallRef{UUID: call.UUID}); err != nil || c.State == storage.StateNotFound {
+	if c, err := r.ReadCall(t.Context(), storage.CallRef{UUID: call.UUID}, access.Everything()); err != nil || c.State == storage.StateNotFound {
 		t.Errorf("read by another process: %v %+v", err, c)
 	}
 	sizes, err := r.DaySizes(t.Context())

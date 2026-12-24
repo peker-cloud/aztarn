@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/storage"
@@ -29,19 +30,22 @@ type reference struct {
 	failAt   int // -1: never
 	slow     time.Duration
 	isPaused bool
+	chosen   func()
 }
 
 func newReference(*testing.T) *Backend {
 	r := &reference{recs: map[string]writeq.Record{}, rows: map[string]writeq.AggregateRow{}, days: map[storage.DayType]map[storage.Date]*storage.Day{}, failAt: -1}
 	return &Backend{
-		Writer: r, Reader: r, Maintainer: r,
-		FailAfter: func(n int) { r.failAt = n },
-		SlowReads: func(d time.Duration) { r.slow = d },
-		Pause:     func(p bool) { r.isPaused = p },
+		Writer: r, Reader: r, Background: r, Maintainer: r,
+		FailAfter:       func(n int) { r.failAt = n },
+		SlowReads:       func(d time.Duration) { r.slow = d },
+		AfterDays:       func(fn func()) { r.chosen = fn },
+		AfterDetailDays: func(fn func()) { r.chosen = fn },
+		Pause:           func(p bool) { r.isPaused = p },
 	}
 }
 
-// Requirements: 003/FR-004, 003/FR-006, 003/FR-025, 003/FR-027, 003/FR-028, 003/FR-029
+// Requirements: 003/FR-004, 003/FR-006, 003/FR-025, 003/FR-027, 003/FR-028, 003/FR-029, 004/FR-018
 func TestContractOnReference(t *testing.T) { Run(t, newReference) }
 
 func (r *reference) Ready(context.Context) error { return nil }
@@ -105,14 +109,90 @@ func row(c *writeq.CallRecord) storage.CallRow {
 	return out
 }
 
-func (r *reference) ReadCall(ctx context.Context, ref storage.CallRef) (*storage.StoredCall, error) {
+func (r *reference) Search(ctx context.Context, q storage.SearchStep) (*storage.SearchResult, error) {
+	if err := q.Validate(); err != nil {
+		return nil, err
+	}
+	if r.slow > 0 {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(q.Timeout):
+			return nil, storage.ErrTimeout
+		}
+	}
+	if fn := r.chosen; fn != nil {
+		r.chosen = nil
+		fn()
+		return nil, storage.ErrDayDropped
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var recs []*writeq.CallRecord
+	for _, rec := range r.recs {
+		if c, ok := rec.(*writeq.CallRecord); ok && r.stored(storage.TypeCall, c.Day) {
+			recs = append(recs, c)
+		}
+	}
+	found, more := Expected(recs, q)
+	out := &storage.SearchResult{More: more}
+	for _, c := range found {
+		out.Rows = append(out.Rows, row(c))
+	}
+	return out, nil
+}
+
+func (r *reference) Details(ctx context.Context, day storage.Date, calls []writeq.UUID, fn func(*storage.DetailBlock) error) error {
+	if len(calls) == 0 || len(calls) > storage.MaxDetails {
+		return storage.ErrInvalid
+	}
+	if err := errors.Join(r.wait(ctx), r.dropped()); err != nil {
+		return err
+	}
+	for _, b := range r.blocksOf(day, calls) {
+		if len(b.Block.Data) > calldetail.MaxBlock {
+			b.Block.Data = nil
+		}
+		if err := fn(&b); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *reference) blocksOf(day storage.Date, calls []writeq.UUID) (out []storage.DetailBlock) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, rec := range r.recs {
+		var b storage.DetailBlock
+		var of storage.Date
+		switch x := rec.(type) {
+		case *writeq.CallRecord:
+			of, b.Call, b.Block.Data, b.Block.DictID = x.Day, x.UUID, x.Detail, x.DetailDictID
+		case *writeq.LateAddition:
+			of, b.Call, b.Block.Data, b.Block.DictID = x.Day, x.CallUUID, x.Detail, x.DetailDictID
+			b.Late = true
+		default:
+			continue
+		}
+		near := of == day || b.Late && (of == day.Add(-1) || of == day.Add(1))
+		if b.Block.Schema = calldetail.Schema; near && r.stored(storage.TypeDetail, of) && slices.Contains(calls, b.Call) {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+func (r *reference) Release() {}
+
+func (r *reference) ReadCall(ctx context.Context, ref storage.CallRef, s access.Scope) (*storage.StoredCall, error) {
 	if err := r.wait(ctx); err != nil {
 		return nil, err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	c, _ := r.recs["call:"+ref.UUID.String()].(*writeq.CallRecord)
-	if c == nil || !r.stored(storage.TypeCall, c.Day) {
+	if c == nil || !r.stored(storage.TypeCall, c.Day) || !s.Allows(c.Nodes) {
 		return &storage.StoredCall{State: storage.StateNotFound}, nil
 	}
 	out := &storage.StoredCall{State: storage.StateFound, Row: row(c)}
@@ -196,6 +276,60 @@ func (r *reference) ReadAggregates(ctx context.Context, q storage.AggregateRange
 		p.Next = &p.Values[q.Limit-1]
 	}
 	return p, nil
+}
+
+// dropped runs the function of AfterDays once.
+func (r *reference) dropped() error {
+	if fn := r.chosen; fn != nil {
+		r.chosen = nil
+		fn()
+		return storage.ErrDayDropped
+	}
+	return nil
+}
+
+func (r *reference) SumAggregates(ctx context.Context, q storage.SumStep) ([]storage.Sum, error) {
+	if err := cmp.Or(q.Validate(), r.wait(ctx), r.dropped()); err != nil {
+		return nil, err
+	}
+	return ExpectedSums(slices.Collect(maps.Values(r.rows)), q), nil
+}
+
+func (r *reference) LargestGroups(_ context.Context, q storage.SumStep, limit int) ([][]string, error) {
+	return ExpectedGroups(slices.Collect(maps.Values(r.rows)), q, limit), nil
+}
+
+func (r *reference) Transactions(_ context.Context, q storage.SearchStep) (*storage.TransactionResult, error) {
+	if err := cmp.Or(q.ValidateTransactions(), r.dropped()); err != nil {
+		return nil, err
+	}
+	var recs []*writeq.NonInviteTx
+	for _, rec := range r.recs {
+		if t, ok := rec.(*writeq.NonInviteTx); ok {
+			recs = append(recs, t)
+		}
+	}
+	found, more := ExpectedTransactions(recs, q)
+	out := &storage.TransactionResult{More: more}
+	for _, t := range found {
+		c := *t
+		c.Detail, c.DetailDictID = nil, 0
+		out.Rows = append(out.Rows, c)
+	}
+	return out, nil
+}
+
+func (r *reference) ReadTransaction(_ context.Context, id writeq.UUID, s access.Scope) (*storage.StoredTransaction, error) {
+	out := &storage.StoredTransaction{State: storage.StateNotFound}
+	t, _ := r.recs["tx:"+id.String()].(*writeq.NonInviteTx)
+	if t == nil || !s.AllowsNode(t.Node) {
+		return out, nil
+	}
+	c, block := *t, t.Detail
+	if c.Detail, c.DetailDictID = nil, 0; len(block) > calldetail.MaxBlock {
+		block = nil
+	}
+	return out, out.Decode(&c, t.DetailDictID, block)
 }
 
 func (r *reference) Days(context.Context) ([]storage.Day, error) {

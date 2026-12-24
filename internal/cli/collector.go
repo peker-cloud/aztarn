@@ -32,6 +32,12 @@ type AdminRequest struct {
 	Node    string `json:"node,omitempty"`
 	TTL     string `json:"ttl,omitempty"`
 	Address string `json:"address,omitempty"`
+	// Of API tokens.
+	ID          string   `json:"id,omitempty"`
+	Name        string   `json:"name,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
+	Nodes       []string `json:"nodes,omitempty"`
+	All         bool     `json:"all,omitempty"`
 }
 
 // Collector entry points provided by internal/collector, which sets them
@@ -39,7 +45,7 @@ type AdminRequest struct {
 var (
 	CollectorRun func(ctx context.Context, env *Env, cfg *config.Config, path string) int
 	// CollectorAdmin sends one request to the admin socket and returns the
-	// JSON reply, or an *errcode.Error with AZ-1150, 1151, 1111, 1112 or 1152.
+	// JSON reply, or an *errcode.Error with the code of the reply.
 	CollectorAdmin func(ctx context.Context, socket string, req AdminRequest) ([]byte, error)
 	// CollectorPrint renders a reply for people; nil prints the JSON.
 	CollectorPrint func(env *Env, cmd string, reply []byte) int
@@ -78,6 +84,10 @@ func runCollector(ctx context.Context, env *Env, args []string) int {
 		}
 		fmt.Fprintln(env.Stderr, env.Loc.T("cli.collector.token.usage"))
 		return ExitUsage
+	case "api-token":
+		return runCollectorAPIToken(ctx, env, args[1:])
+	case "access-record":
+		return runCollectorAccessRecord(ctx, env, args[1:])
 	case "agent":
 		if len(args) > 1 {
 			switch args[1] {
@@ -183,9 +193,9 @@ func admin(ctx context.Context, env *Env, socket string, req AdminRequest) ([]by
 			exit = CollectorExitNotRunning
 		case errcode.CollectorAdminDenied.Number:
 			exit = CollectorExitDenied
-		case errcode.CollectorTokenLimit.Number:
+		case errcode.CollectorTokenLimit.Number, errcode.APITokenLimit.Number:
 			exit = CollectorExitLimit
-		case errcode.CollectorNodeUnknown.Number:
+		case errcode.CollectorNodeUnknown.Number, errcode.APITokenUnknown.Number:
 			exit = CollectorExitUnknown
 		case errcode.CollectorAuditUnwritable.Number:
 			exit = CollectorExitAudit

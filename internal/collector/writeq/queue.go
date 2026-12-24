@@ -41,6 +41,10 @@ type Options struct {
 	Events func(observe.Event)
 }
 
+// compactMin is the number of calls from which an empty queue makes its
+// indexes again: a map keeps its peak size.
+const compactMin = 4096
+
 type entry struct {
 	seq  uint64
 	r    Record
@@ -58,7 +62,10 @@ type Queue struct {
 	evs  func(observe.Event)
 
 	mu        sync.Mutex
-	items     []entry
+	items     []entry           // seq grows by one from entry to entry
+	calls     map[UUID]uint64   // seq of the record of each waiting call
+	late      map[UUID][]uint64 // seqs of its waiting late additions
+	indexed   int               // most calls indexed since the maps were made
 	bytes     int64
 	max       int64
 	batch     int
@@ -80,7 +87,7 @@ func New(sink CallSink, o Options) *Queue {
 	if o.Metrics == nil {
 		o.Metrics = metrics.New()
 	}
-	q := &Queue{clk: o.Clock, reg: o.Metrics, evs: o.Events, wake: make(chan struct{}, 1)}
+	q := &Queue{clk: o.Clock, reg: o.Metrics, evs: o.Events, wake: make(chan struct{}, 1), calls: map[UUID]uint64{}, late: map[UUID][]uint64{}}
 	q.SetSink(sink)
 	q.gauge = q.reg.Gauge("collector_write_queue_bytes")
 	q.SetLimits(o.MaxBytes, o.Batch)
@@ -109,14 +116,19 @@ func (q *Queue) Push(r Record) {
 	q.mu.Lock()
 	dropped := 0
 	for len(q.items) > 0 && q.bytes+size > q.max {
-		q.bytes -= q.items[0].size
-		q.items[0] = entry{}
-		q.items = q.items[1:]
+		q.removeHead()
 		dropped++
 	}
 	q.seq++
 	q.items = append(q.items, entry{seq: q.seq, r: r, size: size, at: now})
+	switch r := r.(type) {
+	case *CallRecord:
+		q.calls[r.UUID] = q.seq
+	case *LateAddition:
+		q.late[r.CallUUID] = append(q.late[r.CallUUID], q.seq)
+	}
 	q.bytes += size
+	q.indexed = max(q.indexed, len(q.calls))
 	bytes, maxB := q.bytes, q.max
 	event := dropped > 0 && now.Sub(q.lastEvent) >= eventEvery
 	if event {
@@ -134,6 +146,45 @@ func (q *Queue) Push(r Record) {
 	case q.wake <- struct{}{}:
 	default:
 	}
+}
+
+// removeHead removes the oldest entry; q.mu is held.
+func (q *Queue) removeHead() {
+	e := q.items[0]
+	switch r := e.r.(type) {
+	case *CallRecord:
+		if q.calls[r.UUID] == e.seq {
+			delete(q.calls, r.UUID)
+		}
+	case *LateAddition: // the oldest one of its call
+		if l := q.late[r.CallUUID]; len(l) > 1 {
+			q.late[r.CallUUID] = l[1:]
+		} else {
+			delete(q.late, r.CallUUID)
+		}
+	}
+	q.bytes -= e.size
+	q.items[0] = entry{}
+	q.items = q.items[1:]
+}
+
+// Find returns the record of a call that waits to be stored, nil without
+// one, and its waiting late additions. A record leaves the queue only after
+// it was committed, so a reader that does not find it here can find it in
+// the storage. The records must not be changed.
+func (q *Queue) Find(id UUID) (*CallRecord, []*LateAddition) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	at := func(seq uint64) Record { return q.items[seq-q.items[0].seq].r }
+	var c *CallRecord
+	if seq, ok := q.calls[id]; ok {
+		c = at(seq).(*CallRecord)
+	}
+	var late []*LateAddition
+	for _, seq := range q.late[id] {
+		late = append(late, at(seq).(*LateAddition))
+	}
+	return c, late
 }
 
 // Len returns the number of queued records.
@@ -192,15 +243,14 @@ func (q *Queue) peek(force bool) ([]entry, time.Duration) {
 // dropped while the batch was written).
 func (q *Queue) done(last uint64) {
 	q.mu.Lock()
-	i := 0
-	for i < len(q.items) && q.items[i].seq <= last {
-		q.bytes -= q.items[i].size
-		q.items[i] = entry{}
-		i++
+	for len(q.items) > 0 && q.items[0].seq <= last {
+		q.removeHead()
 	}
-	q.items = q.items[i:]
 	if len(q.items) == 0 {
 		q.items = nil // let the backing array go
+		if q.indexed > compactMin {
+			q.calls, q.late, q.indexed = map[UUID]uint64{}, map[UUID][]uint64{}, 0
+		}
 	}
 	bytes := q.bytes
 	q.mu.Unlock()
@@ -371,6 +421,8 @@ func (q *Queue) Drain(ctx context.Context) int {
 	q.mu.Lock()
 	n := len(q.items)
 	q.items, q.bytes = nil, 0
+	clear(q.calls)
+	clear(q.late)
 	q.mu.Unlock()
 	q.gauge.Set(0)
 	if n > 0 {

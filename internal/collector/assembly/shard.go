@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/netip"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/clock"
@@ -85,10 +86,14 @@ type Shard struct {
 	media  map[netip.AddrPort]*Call
 	dirty  map[*Call]struct{}
 	cfgCh  chan Config
-	drops  map[string]*metrics.Counter
-	active *metrics.Gauge
-	timers *timers
-	evict  evictor
+	copies chan copyRequest
+	// stopped is closed when Run returns.
+	stopped chan struct{}
+	stop    sync.Once
+	drops   map[string]*metrics.Counter
+	active  *metrics.Gauge
+	timers  *timers
+	evict   evictor
 
 	capEvent time.Time // last cap_reached event
 }
@@ -104,7 +109,7 @@ func NewShard(id int, cfg Config, d Deps) *Shard {
 	s := &Shard{
 		id: id, cfg: cfg, d: d, part: d.Index.Part(id),
 		calls: map[string]*Call{}, media: map[netip.AddrPort]*Call{}, dirty: map[*Call]struct{}{},
-		cfgCh: make(chan Config, 1), drops: map[string]*metrics.Counter{},
+		cfgCh: make(chan Config, 1), copies: make(chan copyRequest, maxCopies), stopped: make(chan struct{}), drops: map[string]*metrics.Counter{},
 		active: d.Metrics.Gauge("collector_active_calls"), timers: newTimers(),
 	}
 	s.cfg.Timeouts = s.cfg.Timeouts.withDefaults()
@@ -150,6 +155,7 @@ func (s *Shard) drop(reason string) {
 func (s *Shard) Run(ctx context.Context, inbox <-chan ingest.Item) {
 	t := s.d.Clock.NewTicker(TickEvery)
 	defer t.Stop()
+	defer s.stop.Do(func() { close(s.stopped) })
 	done := ctx.Done()
 	for {
 		select {
@@ -167,6 +173,8 @@ func (s *Shard) Run(ctx context.Context, inbox <-chan ingest.Item) {
 			s.Tick(now)
 		case c := <-s.cfgCh:
 			s.apply(c)
+		case r := <-s.copies:
+			s.copyCall(r)
 		case <-done:
 			// Keep draining until the router closes the inbox on stop.
 			done = nil
@@ -263,7 +271,7 @@ func (s *Shard) sip(it *ingest.Item) {
 		s.order(c)
 		row := c.Row()
 		s.part.Put(row)
-		s.publish(live.Event{Type: live.CallStarted, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, CaptureNS: corrected})
+		s.publish(&live.Event{Type: live.CallStarted, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: row, CaptureNS: corrected})
 		for _, h := range c.Hops {
 			h.emitted = true
 		}
@@ -686,26 +694,34 @@ func (s *Shard) Flush(now time.Time) {
 	}
 }
 
+// emit publishes what changed since the last time as one event: a call has
+// at most one update per second.
 func (s *Shard) emit(c *Call, now time.Time) {
 	c.dirty = false
 	c.lastEmitNS = now.UnixNano()
 	s.order(c)
 	row := c.Row()
-	s.part.Put(row)
-	var added []live.HopSummary
+	prev := s.part.Put(row)
+	e := &live.Event{Type: live.HopAdded, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: row, Prev: prev, At: now, CaptureNS: c.newestNS}
 	for _, h := range c.Hops {
 		if !h.emitted {
 			h.emitted = true
 			o := h.First()
-			added = append(added, live.HopSummary{Seq: h.Seq, Node: o.Node, CorrectedAt: time.Unix(0, o.CorrectedNS).UTC(), Line: h.Line})
+			e.Hops = append(e.Hops, live.HopSummary{
+				Seq: h.Seq, Node: o.Node, CorrectedAt: time.Unix(0, o.CorrectedNS).UTC(), Line: h.Line, Method: h.Key.Method, Status: h.Key.Status,
+			})
 		}
-	}
-	if len(added) > 0 {
-		s.publish(live.Event{Type: live.HopAdded, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, Hops: added, At: now, CaptureNS: c.newestNS})
 	}
 	if c.countersNew {
 		c.countersNew = false
-		s.publish(live.Event{Type: live.CountersUpdated, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: &row, Counters: counters(c), At: now, CaptureNS: c.newestNS})
+		e.Counters = counters(c)
+		if len(e.Hops) == 0 {
+			e.Type = live.CountersUpdated
+		}
+	}
+	// Another node can have seen a known message: only the row changes.
+	if len(e.Hops) > 0 || e.Counters != nil || prev == nil || !row.Same(prev) {
+		s.publish(e)
 	}
 	if c.media {
 		c.media = false
@@ -713,7 +729,7 @@ func (s *Shard) emit(c *Call, now time.Time) {
 	}
 }
 
-func counters(c *Call) map[string]any {
+func counters(c *Call) *live.Counters {
 	var packets, lost uint64
 	for _, f := range c.Flows {
 		if st := f.Snapshot.GetStats(); st != nil {
@@ -721,17 +737,19 @@ func counters(c *Call) map[string]any {
 			lost += st.GetLost()
 		}
 	}
-	return map[string]any{"flows": len(c.Flows), "packets": packets, "lost": lost, "rtcp_reports": len(c.RTCP)}
+	return &live.Counters{Flows: len(c.Flows), Packets: packets, Lost: lost, RTCPReports: len(c.RTCP)}
 }
 
-func (s *Shard) publish(e live.Event) {
+func (s *Shard) publish(e *live.Event) {
 	if s.d.Hub != nil {
 		s.d.Hub.Publish(e)
 	}
 }
 
-// CloseCall closes an active call with a reason: final order, call_closed
-// event, close summary for correlation, then hand-off to Closed.
+// CloseCall closes an active call with a reason: final order, hand-off to
+// Closed, then the end of the call in the live index, its call_closed event
+// and its close summary for correlation. The live index gives the call up
+// only after Closed has it, so that a reader always finds it (004 R-10).
 func (s *Shard) CloseCall(c *Call, reason string, now time.Time) {
 	s.release(c, reason, now)
 	s.d.Metrics.Counter("collector_calls_closed_total", reason).Inc()
@@ -741,4 +759,5 @@ func (s *Shard) CloseCall(c *Call, reason string, now time.Time) {
 	if s.d.Closed != nil {
 		s.d.Closed(c)
 	}
+	s.announceEnd(c, reason, now)
 }

@@ -28,9 +28,16 @@ const (
 	FileCACert     = "ca.crt"
 	FileServerKey  = "server.key"
 	FileServerCert = "server.crt"
-	fileNodes      = "nodes.json"
-	fileTokens     = "tokens.json"
-	tempPrefix     = ".tmp-"
+	FileCursorKey  = "cursor.key" // signs the cursors of searches (004 R-08)
+	// API tokens, with the hashes of their secrets, and when each was last
+	// used (004 R-18).
+	FileAPITokens   = "api-tokens.json"
+	FileAPITokenUse = "api-token-use.json"
+	// FileSavedSearches has the saved searches (004 FR-009).
+	FileSavedSearches = "saved-searches.json"
+	fileNodes         = "nodes.json"
+	fileTokens        = "tokens.json"
+	tempPrefix        = ".tmp-"
 )
 
 // ErrDirMode: the directory is missing or readable by others (AZ-1101).
@@ -68,6 +75,29 @@ type NodeRecord struct {
 type Actor struct {
 	UID  uint32 `json:"uid"`
 	User string `json:"user"`
+	// APIToken is the ID of the token of a request to the API; User is then
+	// its name, and there is no UID.
+	APIToken string `json:"api_token,omitempty"`
+}
+
+// MarshalJSON leaves the UID out where there is none: 0 would name root.
+func (a Actor) MarshalJSON() ([]byte, error) {
+	if a.APIToken == "" {
+		type local Actor
+		return json.Marshal(local(a))
+	}
+	return json.Marshal(struct {
+		User     string `json:"user"`
+		APIToken string `json:"api_token"`
+	}{a.User, a.APIToken})
+}
+
+// String names the actor in one word or two.
+func (a Actor) String() string {
+	if a.APIToken != "" {
+		return "API token " + a.APIToken
+	}
+	return a.User
 }
 
 // TokenRecord is data-model.md Enrollment token. The secret itself is
@@ -261,6 +291,10 @@ func writeAtomic(dir, name string, data []byte) error {
 	syncDir(dir)
 	return nil
 }
+
+// WriteAtomic replaces a file of a directory below the state directory: a
+// reader sees the old or the new content, whole.
+func WriteAtomic(dir, name string, data []byte) error { return writeAtomic(dir, name, data) }
 
 func syncDir(dir string) {
 	if !checkModes {

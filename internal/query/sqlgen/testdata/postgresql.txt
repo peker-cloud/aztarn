@@ -1,0 +1,402 @@
+calls: from:15550001
+	((caller_digits = $1::text))
+	[15550001]
+calls: from:1555*
+	(((caller_digits ~>=~ $1::text AND caller_digits ~<~ $2::text)))
+	[1555 1556]
+calls: from:*0001
+	(((caller_rev ~>=~ $1::text AND caller_rev ~<~ $2::text)))
+	[1000 1001]
+calls: from:*5500*
+	((position($1::text IN caller_digits) > 0))
+	[5500]
+calls: from:alice
+	((lower(caller COLLATE "C") = $1::text))
+	[alice]
+calls: from:Ali*
+	((starts_with(lower(caller COLLATE "C"), $1::text)))
+	[ali]
+calls: from:*ice
+	((right(lower(caller COLLATE "C"), length($1::text)) = $1::text))
+	[ice]
+calls: from:*LIC*
+	((position($1::text IN lower(caller COLLATE "C")) > 0))
+	[lic]
+calls: from:none
+	(NOT (caller IS NOT NULL))
+	[]
+calls: -from:15550001
+	(((caller IS NOT NULL) AND (caller_digits = $1::text) IS NOT TRUE))
+	[15550001]
+calls: -from:alice
+	(((caller IS NOT NULL) AND (lower(caller COLLATE "C") = $1::text) IS NOT TRUE))
+	[alice]
+calls: to:5550002
+	((callee_digits = $1::text))
+	[5550002]
+calls: to:*0002
+	(((callee_rev ~>=~ $1::text AND callee_rev ~<~ $2::text)))
+	[2000 2001]
+calls: number:5550002
+	((caller_digits = $1::text OR callee_digits = $2::text))
+	[5550002 5550002]
+calls: number:*0001
+	(((caller_rev ~>=~ $1::text AND caller_rev ~<~ $2::text) OR (callee_rev ~>=~ $3::text AND callee_rev ~<~ $4::text)))
+	[1000 1001 1000 1001]
+calls: number:*55*
+	((position($1::text IN caller_digits) > 0 OR position($2::text IN callee_digits) > 0))
+	[55 55]
+calls: number:none
+	(NOT (caller IS NOT NULL OR callee IS NOT NULL))
+	[]
+calls: -number:5550002
+	(((caller IS NOT NULL OR callee IS NOT NULL) AND (caller_digits = $1::text OR callee_digits = $2::text) IS NOT TRUE))
+	[5550002 5550002]
+calls: -number:none
+	((caller IS NOT NULL OR callee IS NOT NULL))
+	[]
+calls: from.raw:+1-555-0001
+	((caller = $1::text))
+	[+1-555-0001]
+calls: from.raw:+1*
+	((starts_with(caller, $1::text)))
+	[+1]
+calls: to.raw:*2
+	((right(callee, length($1::text)) = $1::text))
+	[2]
+calls: to.raw:Alice
+	((callee = $1::text))
+	[Alice]
+calls: to.raw:none
+	(NOT (callee IS NOT NULL))
+	[]
+calls: callid:call-1@example.com
+	((call_id = $1::text))
+	[call-1@example.com]
+calls: callid:call-1*
+	((starts_with(call_id, $1::text)))
+	[call-1]
+calls: callid:*@EXAMPLE.com
+	((right(call_id, length($1::text)) = $1::text))
+	[@EXAMPLE.com]
+calls: callid:*all-1*
+	((position($1::text IN call_id) > 0))
+	[all-1]
+calls: src:192.0.2.10
+	((src_ip = $1::inet))
+	[192.0.2.10]
+calls: src:192.0.2.0/24
+	(((src_ip >= $1::inet AND src_ip <= $2::inet)))
+	[192.0.2.0 192.0.2.255]
+calls: src:192.0.2.8/29
+	(((src_ip >= $1::inet AND src_ip <= $2::inet)))
+	[192.0.2.8 192.0.2.15]
+calls: src:192.0.0.0/9
+	(((src_ip >= $1::inet AND src_ip <= $2::inet)))
+	[192.0.0.0 192.127.255.255]
+calls: src:0.0.0.0/3
+	(((src_ip >= $1::inet AND src_ip <= $2::inet)))
+	[0.0.0.0 31.255.255.255]
+calls: src:none
+	(NOT (src_ip IS NOT NULL))
+	[]
+calls: dst:2001:db8::20
+	((dst_ip = $1::inet))
+	[2001:db8::20]
+calls: dst:2001:db8::/64
+	(((dst_ip >= $1::inet AND dst_ip <= $2::inet)))
+	[2001:db8:: 2001:db8::ffff:ffff:ffff:ffff]
+calls: ip:198.51.100.0/24
+	(((src_ip >= $1::inet AND src_ip <= $2::inet) OR (dst_ip >= $3::inet AND dst_ip <= $4::inet)))
+	[198.51.100.0 198.51.100.255 198.51.100.0 198.51.100.255]
+calls: ip:2001:db8::/32
+	(((src_ip >= $1::inet AND src_ip <= $2::inet) OR (dst_ip >= $3::inet AND dst_ip <= $4::inet)))
+	[2001:db8:: 2001:db8:ffff:ffff:ffff:ffff:ffff:ffff 2001:db8:: 2001:db8:ffff:ffff:ffff:ffff:ffff:ffff]
+calls: -ip:192.0.2.0/24
+	(((src_ip IS NOT NULL OR dst_ip IS NOT NULL) AND ((src_ip >= $1::inet AND src_ip <= $2::inet) OR (dst_ip >= $3::inet AND dst_ip <= $4::inet)) IS NOT TRUE))
+	[192.0.2.0 192.0.2.255 192.0.2.0 192.0.2.255]
+calls: port:5060
+	((src_port = $1::bigint OR dst_port = $2::bigint))
+	[5060 5060]
+calls: port:>5060
+	((src_port > $1::bigint OR dst_port > $2::bigint))
+	[5060 5060]
+calls: port:5061..65535
+	(((src_port >= $1::bigint AND src_port <= $2::bigint) OR (dst_port >= $3::bigint AND dst_port <= $4::bigint)))
+	[5061 65535 5061 65535]
+calls: -port:5060
+	(((src_port IS NOT NULL OR dst_port IS NOT NULL) AND (src_port = $1::bigint OR dst_port = $2::bigint) IS NOT TRUE))
+	[5060 5060]
+calls: node:edge-a
+	(((position($1::text IN lower(array_to_string(nodes, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(nodes) AS e(v) WHERE lower(v COLLATE "C") = $2::text))))
+	[edge-a edge-a]
+calls: node:EDGE*
+	(((position($1::text IN lower(array_to_string(nodes, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(nodes) AS e(v) WHERE starts_with(lower(v COLLATE "C"), $2::text)))))
+	[edge edge]
+calls: node:*b
+	(((position($1::text IN lower(array_to_string(nodes, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(nodes) AS e(v) WHERE right(lower(v COLLATE "C"), length($2::text)) = $2::text))))
+	[b b]
+calls: node:*dg*
+	((position($1::text IN lower(array_to_string(nodes, chr(31)) COLLATE "C")) > 0))
+	[dg]
+calls: node:none
+	(NOT (COALESCE(cardinality(nodes), 0) > 0))
+	[]
+calls: -node:edge-a
+	(((COALESCE(cardinality(nodes), 0) > 0) AND ((position($1::text IN lower(array_to_string(nodes, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(nodes) AS e(v) WHERE lower(v COLLATE "C") = $2::text))) IS NOT TRUE))
+	[edge-a edge-a]
+calls: code:486
+	((final_status = $1::bigint))
+	[486]
+calls: code:>=500
+	((final_status >= $1::bigint))
+	[500]
+calls: code:>486
+	((final_status > $1::bigint))
+	[486]
+calls: code:<200
+	((final_status < $1::bigint))
+	[200]
+calls: code:<=200
+	((final_status <= $1::bigint))
+	[200]
+calls: code:400..499
+	(((final_status >= $1::bigint AND final_status <= $2::bigint)))
+	[400 499]
+calls: code:none
+	(NOT (final_status IS NOT NULL))
+	[]
+calls: -code:200
+	(((final_status IS NOT NULL) AND (final_status = $1::bigint) IS NOT TRUE))
+	[200]
+calls: ua:phone
+	((position($1::text IN lower(array_to_string(user_agents, chr(31)) COLLATE "C")) > 0))
+	[phone]
+calls: ua:"Phone/1.0, (x)"
+	((position($1::text IN lower(array_to_string(user_agents, chr(31)) COLLATE "C")) > 0))
+	[phone/1.0, (x)]
+calls: ua:"<x> & y"
+	((position($1::text IN lower(array_to_string(user_agents, chr(31)) COLLATE "C")) > 0))
+	[<x> & y]
+calls: ua:Phone*
+	(((position($1::text IN lower(array_to_string(user_agents, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(user_agents) AS e(v) WHERE starts_with(lower(v COLLATE "C"), $2::text)))))
+	[phone phone]
+calls: ua:*pbx
+	(((position($1::text IN lower(array_to_string(user_agents, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(user_agents) AS e(v) WHERE right(lower(v COLLATE "C"), length($2::text)) = $2::text))))
+	[pbx pbx]
+calls: ua:none
+	(NOT (COALESCE(cardinality(user_agents), 0) > 0))
+	[]
+calls: -ua:phone
+	(((COALESCE(cardinality(user_agents), 0) > 0) AND (position($1::text IN lower(array_to_string(user_agents, chr(31)) COLLATE "C")) > 0) IS NOT TRUE))
+	[phone]
+calls: -ua:none
+	((COALESCE(cardinality(user_agents), 0) > 0))
+	[]
+calls: codec:PCMA
+	(((position($1::text IN lower(array_to_string(codecs, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(codecs) AS e(v) WHERE lower(v COLLATE "C") = $2::text))))
+	[pcma pcma]
+calls: codec:pcm*
+	(((position($1::text IN lower(array_to_string(codecs, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(codecs) AS e(v) WHERE starts_with(lower(v COLLATE "C"), $2::text)))))
+	[pcm pcm]
+calls: -codec:pcma
+	(((COALESCE(cardinality(codecs), 0) > 0) AND ((position($1::text IN lower(array_to_string(codecs, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(codecs) AS e(v) WHERE lower(v COLLATE "C") = $2::text))) IS NOT TRUE))
+	[pcma pcma]
+calls: duration:59500ms
+	((duration_ms = $1::bigint))
+	[59500]
+calls: duration:>3
+	((duration_ms > $1::bigint))
+	[3000]
+calls: duration:1ms..1500.5ms
+	(((duration_ms >= $1::bigint AND duration_ms <= $2::bigint)))
+	[1 1500]
+calls: duration:0.5ms
+	((duration_ms = $1::bigint))
+	[-9223372036854775808]
+calls: duration:<=1000.5ms
+	((duration_ms <= $1::bigint))
+	[1000]
+calls: duration:none
+	(NOT (duration_ms IS NOT NULL))
+	[]
+calls: -duration:>3s
+	(((duration_ms IS NOT NULL) AND (duration_ms > $1::bigint) IS NOT TRUE))
+	[3000]
+calls: srd:0
+	((setup_ms = $1::bigint))
+	[0]
+calls: pdd:>=1.5s
+	((setup_ms >= $1::bigint))
+	[1500]
+calls: release:callee
+	((released_by = $1::text))
+	[callee]
+calls: release:16
+	((q850_cause = $1::bigint))
+	[16]
+calls: release:none
+	(NOT (q850_cause IS NOT NULL OR released_by IS NOT NULL))
+	[]
+calls: -release:network
+	(((released_by IS NOT NULL) AND (released_by = $1::text) IS NOT TRUE))
+	[network]
+calls: -release:16
+	(((q850_cause IS NOT NULL) AND (q850_cause = $1::bigint) IS NOT TRUE))
+	[16]
+calls: loss:0
+	(((100 * rtp_fwd_lost::float8 / NULLIF(rtp_fwd_packets::float8 + rtp_fwd_lost::float8, 0)) = $1::float8 OR (100 * rtp_rev_lost::float8 / NULLIF(rtp_rev_packets::float8 + rtp_rev_lost::float8, 0)) = $2::float8))
+	[0 0]
+calls: loss:>0.5
+	(((100 * rtp_fwd_lost::float8 / NULLIF(rtp_fwd_packets::float8 + rtp_fwd_lost::float8, 0)) > $1::float8 OR (100 * rtp_rev_lost::float8 / NULLIF(rtp_rev_packets::float8 + rtp_rev_lost::float8, 0)) > $2::float8))
+	[0.5 0.5]
+calls: loss:1..50
+	((((100 * rtp_fwd_lost::float8 / NULLIF(rtp_fwd_packets::float8 + rtp_fwd_lost::float8, 0)) >= $1::float8 AND (100 * rtp_fwd_lost::float8 / NULLIF(rtp_fwd_packets::float8 + rtp_fwd_lost::float8, 0)) <= $2::float8) OR ((100 * rtp_rev_lost::float8 / NULLIF(rtp_rev_packets::float8 + rtp_rev_lost::float8, 0)) >= $3::float8 AND (100 * rtp_rev_lost::float8 / NULLIF(rtp_rev_packets::float8 + rtp_rev_lost::float8, 0)) <= $4::float8)))
+	[1 50 1 50]
+calls: loss:none
+	(NOT ((100 * rtp_fwd_lost::float8 / NULLIF(rtp_fwd_packets::float8 + rtp_fwd_lost::float8, 0)) IS NOT NULL OR (100 * rtp_rev_lost::float8 / NULLIF(rtp_rev_packets::float8 + rtp_rev_lost::float8, 0)) IS NOT NULL))
+	[]
+calls: -loss:>1
+	((((100 * rtp_fwd_lost::float8 / NULLIF(rtp_fwd_packets::float8 + rtp_fwd_lost::float8, 0)) IS NOT NULL OR (100 * rtp_rev_lost::float8 / NULLIF(rtp_rev_packets::float8 + rtp_rev_lost::float8, 0)) IS NOT NULL) AND ((100 * rtp_fwd_lost::float8 / NULLIF(rtp_fwd_packets::float8 + rtp_fwd_lost::float8, 0)) > $1::float8 OR (100 * rtp_rev_lost::float8 / NULLIF(rtp_rev_packets::float8 + rtp_rev_lost::float8, 0)) > $2::float8) IS NOT TRUE))
+	[1 1]
+calls: jitter:1.25ms
+	((rtp_fwd_jitter_us = $1::bigint OR rtp_rev_jitter_us = $2::bigint))
+	[1250 1250]
+calls: jitter:>10ms
+	((rtp_fwd_jitter_us > $1::bigint OR rtp_rev_jitter_us > $2::bigint))
+	[10000 10000]
+calls: -jitter:>1ms
+	(((rtp_fwd_jitter_us IS NOT NULL OR rtp_rev_jitter_us IS NOT NULL) AND (rtp_fwd_jitter_us > $1::bigint OR rtp_rev_jitter_us > $2::bigint) IS NOT TRUE))
+	[1000 1000]
+calls: partial:yes
+	((partial))
+	[]
+calls: partial:no
+	((NOT partial))
+	[]
+calls: -partial:yes
+	(((partial IS NOT NULL) AND (partial) IS NOT TRUE))
+	[]
+calls: partial:none
+	(NOT (partial IS NOT NULL))
+	[]
+calls: trunk:a
+	((lower(trunk COLLATE "C") = $1::text))
+	[a]
+calls: trunk:none
+	(NOT (trunk IS NOT NULL))
+	[]
+calls: mos:>3.5
+	(((mos_x100::float8 / 100) > $1::float8))
+	[3.5]
+calls: finding:rule-1
+	(((position($1::text IN lower(array_to_string(finding_rules, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(finding_rules) AS e(v) WHERE lower(v COLLATE "C") = $2::text))))
+	[rule-1 rule-1]
+calls: -finding:none
+	((COALESCE(cardinality(finding_rules), 0) > 0))
+	[]
+calls: severity:warning
+	((finding_severity = $1::bigint))
+	[3]
+calls: group:00000000-0000-0000-0000-000000000001
+	((lower(correlation_group::text COLLATE "C") = $1::text))
+	[00000000-0000-0000-0000-000000000001]
+calls: tenant:a*
+	((starts_with(lower(tenant COLLATE "C"), $1::text)))
+	[a]
+calls: from:1* code:>=500
+	((((caller_digits ~>=~ $1::text AND caller_digits ~<~ $2::text)) AND (final_status >= $3::bigint)))
+	[1 2 500]
+calls: from:*0001 OR to:*0002
+	((((caller_rev ~>=~ $1::text AND caller_rev ~<~ $2::text)) OR ((callee_rev ~>=~ $3::text AND callee_rev ~<~ $4::text))))
+	[1000 1001 2000 2001]
+calls: -(from:1555* code:486)
+	((((caller IS NOT NULL) AND ((caller_digits ~>=~ $1::text AND caller_digits ~<~ $2::text)) IS NOT TRUE) OR ((final_status IS NOT NULL) AND (final_status = $3::bigint) IS NOT TRUE)))
+	[1555 1556 486]
+calls: -(ua:phone code:200)
+	((((COALESCE(cardinality(user_agents), 0) > 0) AND (position($1::text IN lower(array_to_string(user_agents, chr(31)) COLLATE "C")) > 0) IS NOT TRUE) OR ((final_status IS NOT NULL) AND (final_status = $2::bigint) IS NOT TRUE)))
+	[phone 200]
+calls: -(ua:phone OR codec:PCMA)
+	((((COALESCE(cardinality(user_agents), 0) > 0) AND (position($1::text IN lower(array_to_string(user_agents, chr(31)) COLLATE "C")) > 0) IS NOT TRUE) AND ((COALESCE(cardinality(codecs), 0) > 0) AND ((position($2::text IN lower(array_to_string(codecs, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(codecs) AS e(v) WHERE lower(v COLLATE "C") = $3::text))) IS NOT TRUE)))
+	[phone pcma pcma]
+calls: (src:192.0.2.0/24 OR dst:192.0.2.0/24) release:callee
+	(((((src_ip >= $1::inet AND src_ip <= $2::inet)) OR ((dst_ip >= $3::inet AND dst_ip <= $4::inet))) AND (released_by = $5::text)))
+	[192.0.2.0 192.0.2.255 192.0.2.0 192.0.2.255 callee]
+calls: srd:>1s -codec:PCMU
+	(((setup_ms > $1::bigint) AND ((COALESCE(cardinality(codecs), 0) > 0) AND ((position($2::text IN lower(array_to_string(codecs, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(codecs) AS e(v) WHERE lower(v COLLATE "C") = $3::text))) IS NOT TRUE)))
+	[1000 pcmu pcmu]
+calls: number:none partial:yes
+	((NOT (caller IS NOT NULL OR callee IS NOT NULL) AND (partial)))
+	[]
+calls: -(-(code:486 OR duration:>10s) partial:no)
+	((((final_status = $1::bigint) OR (duration_ms > $2::bigint)) OR ((partial IS NOT NULL) AND (NOT partial) IS NOT TRUE)))
+	[486 10000]
+transactions: from:15550001
+	(((CASE WHEN NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') ~ '^[+]?[0-9(). -]+$' THEN substring(translate(NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), ''), '+-.() ', '') from '^[0-9]{1,64}$') END) = $1::text))
+	[15550001]
+transactions: from:1555*
+	((starts_with((CASE WHEN NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') ~ '^[+]?[0-9(). -]+$' THEN substring(translate(NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), ''), '+-.() ', '') from '^[0-9]{1,64}$') END), $1::text)))
+	[1555]
+transactions: from:*0001
+	((right((CASE WHEN NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') ~ '^[+]?[0-9(). -]+$' THEN substring(translate(NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), ''), '+-.() ', '') from '^[0-9]{1,64}$') END), length($1::text)) = $1::text))
+	[0001]
+transactions: from:*55*
+	((position($1::text IN (CASE WHEN NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') ~ '^[+]?[0-9(). -]+$' THEN substring(translate(NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), ''), '+-.() ', '') from '^[0-9]{1,64}$') END)) > 0))
+	[55]
+transactions: from:alice
+	((lower(NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') COLLATE "C") = $1::text))
+	[alice]
+transactions: from:none
+	(NOT (NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') IS NOT NULL))
+	[]
+transactions: -from:alice
+	(((NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') IS NOT NULL) AND (lower(NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') COLLATE "C") = $1::text) IS NOT TRUE))
+	[alice]
+transactions: -from:1555*
+	(((NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') IS NOT NULL) AND (starts_with((CASE WHEN NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') ~ '^[+]?[0-9(). -]+$' THEN substring(translate(NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), ''), '+-.() ', '') from '^[0-9]{1,64}$') END), $1::text)) IS NOT TRUE))
+	[1555]
+transactions: number:5550002
+	(((CASE WHEN NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') ~ '^[+]?[0-9(). -]+$' THEN substring(translate(NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), ''), '+-.() ', '') from '^[0-9]{1,64}$') END) = $1::text OR (CASE WHEN NULLIF(substring(to_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') ~ '^[+]?[0-9(). -]+$' THEN substring(translate(NULLIF(substring(to_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), ''), '+-.() ', '') from '^[0-9]{1,64}$') END) = $2::text))
+	[5550002 5550002]
+transactions: number:none
+	(NOT (NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') IS NOT NULL OR NULLIF(substring(to_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') IS NOT NULL))
+	[]
+transactions: to.raw:Bob
+	((NULLIF(substring(to_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') = $1::text))
+	[Bob]
+transactions: src:192.0.2.0/24
+	(((src_ip >= $1::inet AND src_ip <= $2::inet)))
+	[192.0.2.0 192.0.2.255]
+transactions: dst:192.0.2.1
+	((dst_ip = $1::inet))
+	[192.0.2.1]
+transactions: ip:2001:db8::/32
+	(((src_ip >= $1::inet AND src_ip <= $2::inet) OR (dst_ip >= $3::inet AND dst_ip <= $4::inet)))
+	[2001:db8:: 2001:db8:ffff:ffff:ffff:ffff:ffff:ffff 2001:db8:: 2001:db8:ffff:ffff:ffff:ffff:ffff:ffff]
+transactions: port:5060
+	((src_port = $1::bigint OR dst_port = $2::bigint))
+	[5060 5060]
+transactions: node:edge-a
+	((lower(node_id COLLATE "C") = $1::text))
+	[edge-a]
+transactions: -node:EDGE-A
+	(((node_id IS NOT NULL) AND (lower(node_id COLLATE "C") = $1::text) IS NOT TRUE))
+	[edge-a]
+transactions: code:200
+	((final_status = $1::bigint))
+	[200]
+transactions: code:none
+	(NOT (final_status IS NOT NULL))
+	[]
+transactions: -code:>=400
+	(((final_status IS NOT NULL) AND (final_status >= $1::bigint) IS NOT TRUE))
+	[400]
+transactions: method:REGISTER
+	((method = $1::text))
+	[REGISTER]
+transactions: -method:options
+	(((method IS NOT NULL) AND (method = $1::text) IS NOT TRUE))
+	[OPTIONS]
+transactions: method:OPTIONS (from:alice OR code:>=400)
+	(((method = $1::text) AND ((lower(NULLIF(substring(from_uri from '^(?:sips:|sip:|tel:)?([^@;>]*)'), '') COLLATE "C") = $2::text) OR (final_status >= $3::bigint))))
+	[OPTIONS alice 400]

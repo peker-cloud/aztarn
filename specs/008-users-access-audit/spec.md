@@ -9,7 +9,9 @@
 
 Aztarn exposes call records and, optionally, audio. Access control and auditability are part of Principle IV. Scopes are the base of multi-tenant use: one installation can serve several customers, each seeing only their data.
 
-Related specifications: 003 (tables), 004 (API authorization), 005 (screens), 010 (listen and export permissions).
+Spec 004 is built first and already provides basic API tokens (permissions, node limits, expiry, creation on the server with a command) and the single place where access is decided. This feature extends them and does not replace them (decision D18).
+
+Related specifications: 003 (tables), 004 (API authorization and tokens), 005 (screens), 010 (listen and export permissions).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -123,14 +125,14 @@ An admin reviews who logged in, who searched for a number, who exported a pcap, 
 
 **Authorization**
 
-- **FR-007**: Permissions MUST include at least: view calls; view raw SIP; deep search; export; listen to audio; create RTP captures; manage alerts; manage nodes and enrollment; manage correlation and review links; manage analysis rules, profiles and suppressions; acknowledge findings; manage users, roles, tokens and SSO; view audit log; manage settings (retention, archive, trunks, normalization); use admin SQL console (when enabled).
+- **FR-007**: Permissions MUST include at least: view calls; view raw SIP; deep search; export; listen to audio; create RTP captures; manage alerts; manage nodes and enrollment; manage correlation and review links; manage analysis rules, profiles and suppressions; acknowledge findings; manage users, roles, tokens and SSO; view audit log; manage settings (retention, archive, trunks, normalization); use admin SQL console (when enabled). Deep search needs view raw SIP, and view raw SIP needs view calls (004 FR-035); a role or token without them MUST be refused.
 - **FR-008**: Roles MUST be editable sets of permissions. Built-in roles: viewer (view calls), operator (viewer plus raw SIP, deep search, export), listener (operator plus listen to audio), admin (all). Built-in roles can be cloned but not deleted.
-- **FR-009**: Data scopes MUST restrict a user or token to tenants, trunks or nodes. Scope filters MUST be applied on the server in every data path: search, live stream, call detail, aggregates, alerts, exports, captures and API.
+- **FR-009**: Data scopes MUST restrict a user or token to tenants, trunks or nodes. Scope filters MUST be applied on the server in every data path: search, live stream, call detail, aggregates, alerts, exports, captures and API. A scope by node shows a whole call when at least one of its nodes observed it (004 FR-035); keeping customers apart is done with tenants.
 - **FR-010**: SRTP keys found in SDP MUST be viewable only with the listen permission (spec 010).
 
 **Tokens**
 
-- **FR-011**: API tokens MUST have a name, owner, permissions (subset of the owner's), scope, expiry and last-used time; secrets MUST be shown once and stored hashed; tokens MUST be revocable.
+- **FR-011**: API tokens MUST have a name, owner, permissions (subset of the owner's), scope, expiry and last-used time; secrets MUST be shown once and stored hashed; tokens MUST be revocable. Tokens created with 004 (FR-034) MUST keep working with the same permissions and nodes, and MUST receive an owner when this feature is installed.
 
 **Audit**
 

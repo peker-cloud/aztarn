@@ -57,6 +57,7 @@ func testConfig(t *testing.T, extra string) (*config.Config, string) {
 		t.Fatal(errs)
 	}
 	c.Observe.Listen = "127.0.0.1:0" // restart keys: a reload keeps them
+	c.API.Listen = "127.0.0.1:0"
 	c.Agents.Listen = "127.0.0.1:0"
 	c.Admin.Socket = filepath.Join(t.TempDir(), "admin.sock")
 	return c, path

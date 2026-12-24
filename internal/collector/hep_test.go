@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/hepsrv"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
@@ -110,9 +111,9 @@ func TestHEPJoinsCalls(t *testing.T) {
 	if n := rt.Metrics.Counter("collector_drops_total", "unmatched_flow").Value(); n != 0 {
 		t.Errorf("RTCP not matched: %d", n)
 	}
-	var rows []live.IndexRow
+	var rows []*live.IndexRow
 	waitUntil(t, func() bool {
-		rows, _ = rt.Hub.Query(live.Filter{}, nil, 10)
+		rows, _ = rt.Hub.Query(nil, access.Everything(), 10)
 		return len(rows) == 1 && rows[0].Hops == 2
 	})
 	if !slices.Contains(rows[0].NodeIDs, "edge-proxy/2001") {

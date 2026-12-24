@@ -1,0 +1,214 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package query
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+// Requires tells whether every match of q meets a condition that ok
+// accepts: one beside the others, or one in every branch of an OR.
+func (q *Query) Requires(ok func(*Condition) bool) bool { return q.Root != nil && q.Root.requires(ok) }
+
+func (n *Node) requires(ok func(*Condition) bool) bool {
+	switch n.Kind {
+	case Test:
+		return ok(n.Cond)
+	case And:
+		for _, k := range n.Nodes {
+			if k.requires(ok) {
+				return true
+			}
+		}
+	case Or:
+		for _, k := range n.Nodes {
+			if !k.requires(ok) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// Exact tells whether q asks for an exact number or Call-ID, which may be
+// searched over every stored day (FR-005).
+func (q *Query) Exact() bool {
+	return q.Requires(func(c *Condition) bool {
+		return c.Op == OpEqual && (c.Field.Type == TypeNumber || c.Field.Name == "callid")
+	})
+}
+
+// Indexed tells whether an index of the stored calls leads the search.
+func (q *Query) Indexed() bool { return q.Requires((*Condition).Indexed) }
+
+// Indexed tells whether an index answers the condition alone.
+func (c *Condition) Indexed() bool {
+	switch {
+	case !c.Field.Indexed || c.Op == OpNone || c.Op == OpContains:
+		return false
+	case c.Field.Type == TypeNumber:
+		return c.Digits
+	case c.Field.Name == "callid":
+		return c.Op == OpEqual
+	}
+	return true
+}
+
+// Conditions calls fn for every condition of q, in order.
+func (q *Query) Conditions(fn func(*Condition)) {
+	var walk func(n *Node)
+	walk = func(n *Node) {
+		if n.Kind == Test {
+			fn(n.Cond)
+		}
+		for _, k := range n.Nodes {
+			walk(k)
+		}
+	}
+	if q.Root != nil {
+		walk(q.Root)
+	}
+}
+
+// NotMeasured lists the fields of q that this version does not measure.
+func (q *Query) NotMeasured() []string {
+	out, seen := []string{}, map[string]bool{}
+	q.Conditions(func(c *Condition) {
+		if !c.Field.Measured && !seen[c.Field.Name] {
+			seen[c.Field.Name] = true
+			out = append(out, c.Field.Name)
+		}
+	})
+	return out
+}
+
+// String writes q in one form: two texts with the same meaning give the
+// same one, and parsing it gives the same tree.
+func (q *Query) String() string {
+	if q.Root == nil {
+		return ""
+	}
+	var b strings.Builder
+	q.Root.write(&b)
+	return b.String()
+}
+
+func (n *Node) write(b *strings.Builder) {
+	group := func(k *Node, parentheses bool) {
+		if parentheses {
+			b.WriteByte('(')
+		}
+		k.write(b)
+		if parentheses {
+			b.WriteByte(')')
+		}
+	}
+	switch n.Kind {
+	case Test:
+		n.Cond.write(b)
+	case Not:
+		b.WriteByte('-')
+		group(n.Nodes[0], n.Nodes[0].Kind != Test)
+	case And:
+		for i, k := range n.Nodes {
+			if i > 0 {
+				b.WriteByte(' ')
+			}
+			group(k, k.Kind == Or)
+		}
+	case Or:
+		for i, k := range n.Nodes {
+			if i > 0 {
+				b.WriteString(" OR ")
+			}
+			group(k, false)
+		}
+	}
+}
+
+func (c *Condition) write(b *strings.Builder) {
+	b.WriteString(c.Field.Name)
+	b.WriteByte(':')
+	switch c.Op {
+	case OpNone:
+		b.WriteString("none")
+		return
+	case OpExists:
+		b.WriteString(quote(c.Header))
+		return
+	case OpGreater:
+		b.WriteByte('>')
+	case OpGreaterEqual:
+		b.WriteString(">=")
+	case OpLess:
+		b.WriteByte('<')
+	case OpLessEqual:
+		b.WriteString("<=")
+	}
+	switch c.Field.Type {
+	case TypeInteger, TypeDecimal, TypeDuration:
+		b.WriteString(c.number(0))
+		if c.Op == OpRange {
+			b.WriteString("..")
+			b.WriteString(c.number(1))
+		}
+		return
+	case TypeAddress:
+		if c.Op == OpEqual {
+			b.WriteString(c.Block.Addr().String())
+		} else {
+			b.WriteString(c.Block.String())
+		}
+		return
+	}
+	switch {
+	case c.Header != "":
+		b.WriteString(quote(c.Header + "=" + c.Text))
+	case c.Field.Name == "release" && c.Text == "":
+		b.WriteString(strconv.FormatInt(c.Int[0], 10))
+	case c.Op == OpPrefix:
+		b.WriteString(c.Text + "*")
+	case c.Op == OpSuffix:
+		b.WriteString("*" + c.Text)
+	case c.Op == OpContains && c.Field.Name != "ua":
+		b.WriteString("*" + c.Text + "*")
+	default:
+		b.WriteString(quote(c.Text))
+	}
+}
+
+func (c *Condition) number(i int) string {
+	n := c.Int[i]
+	switch c.Field.Type {
+	case TypeInteger:
+		return strconv.FormatInt(n, 10)
+	case TypeDecimal:
+		return strconv.FormatFloat(c.Dec[i], 'f', -1, 64)
+	}
+	switch {
+	case n%1_000_000 == 0:
+		return strconv.FormatInt(n/1_000_000, 10) + "s"
+	case n%1000 == 0:
+		return strconv.FormatInt(n/1000, 10) + "ms"
+	}
+	return strings.TrimRight(fmt.Sprintf("%d.%03d", n/1000, n%1000), "0") + "ms"
+}
+
+// quote writes a value as a word when it reads back as the same value.
+func quote(s string) string {
+	plain := s != "" && lower(s) != "none"
+	for i := range len(s) {
+		c := s[i]
+		if ends(c) || c == '"' || c == '*' || c == '.' && i+1 < len(s) && s[i+1] == '.' || i == 0 && (c == '<' || c == '>') {
+			plain = false
+		}
+	}
+	if plain {
+		return s
+	}
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
+}

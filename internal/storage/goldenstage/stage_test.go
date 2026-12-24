@@ -13,6 +13,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	assemblystage "github.com/peker-cloud/aztarn/internal/collector/assembly/goldenstage"
@@ -113,7 +114,7 @@ func readBack(t *testing.T, open func(days []storage.Date) store) {
 		t.Fatal(err)
 	}
 	for _, x := range all {
-		got, err := s.ReadCall(t.Context(), storage.CallRef{UUID: x.rec.UUID})
+		got, err := s.ReadCall(t.Context(), storage.CallRef{UUID: x.rec.UUID}, access.Everything())
 		if err != nil || got.State != storage.StateFound {
 			t.Fatalf("%s: %v %+v", x.id, err, got)
 		}
@@ -158,7 +159,7 @@ func readBack(t *testing.T, open func(days []storage.Date) store) {
 		if err := s.Write(t.Context(), []writeq.Record{&rec, late}); err != nil {
 			t.Fatal(err)
 		}
-		if got, err = s.ReadCall(t.Context(), storage.CallRef{UUID: rec.UUID, Day: rec.Day}); err != nil || len(got.Additions) != 1 {
+		if got, err = s.ReadCall(t.Context(), storage.CallRef{UUID: rec.UUID, Day: rec.Day}, access.Everything()); err != nil || len(got.Additions) != 1 {
 			t.Fatalf("%s with a late message: %v %+v", x.id, err, got)
 		}
 		marked := 0

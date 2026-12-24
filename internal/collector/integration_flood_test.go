@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/aggregate"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
@@ -54,7 +55,7 @@ func TestCollectorFlood(t *testing.T) {
 	if !within(5*time.Second, func() bool { return active() == 2 }) {
 		t.Fatal("calls not established")
 	}
-	sub, err := e.rt.Hub.Subscribe(live.Filter{Text: "established"}, nil)
+	sub, err := e.rt.Hub.Subscribe(liveQuery(t, "callid:*established*"), access.Everything())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,9 +135,9 @@ func TestCollectorFlood(t *testing.T) {
 
 	// Every message of the two calls reached a subscriber in time.
 	// A row is refreshed at most once a second.
-	var rows []live.IndexRow
+	var rows []*live.IndexRow
 	if !within(5*time.Second, func() bool {
-		rows, _ = e.rt.Hub.Query(live.Filter{Text: "established", States: []live.State{live.Confirmed}}, nil, 10)
+		rows, _ = e.rt.Hub.Query(liveQuery(t, "callid:*established* state:confirmed"), access.Everything(), 10)
 		return len(rows) == 2 && rows[0].Hops == 3+infos && rows[1].Hops == 3+infos
 	}) {
 		t.Errorf("established calls %+v", rows)

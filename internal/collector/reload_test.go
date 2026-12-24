@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
-	"github.com/peker-cloud/aztarn/internal/collector/live"
 )
 
 const reloadCall = "INVITE sip:bob@example.org SIP/2.0\r\nVia: SIP/2.0/UDP 192.0.2.10:5060;branch=z9hG4bK-@@\r\n" +
@@ -73,7 +73,7 @@ func TestReloadAppliesWithoutDroppingCalls(t *testing.T) {
 		}
 	}
 	calls := func() int {
-		rows, _ := rt.Hub.Query(live.Filter{}, nil, 10)
+		rows, _ := rt.Hub.Query(nil, access.Everything(), 10)
 		return len(rows)
 	}
 	refused := func() uint64 { return rt.Metrics.Counter("collector_hep_refused_total", "hep_wrong_key").Value() }
@@ -111,7 +111,7 @@ func TestReloadAppliesWithoutDroppingCalls(t *testing.T) {
 	wait("the previous key is still accepted", func() bool { return refused() == 1 })
 	send("second-key", "two")
 	wait("the new key is not accepted", func() bool {
-		rows, _ := rt.Hub.Query(live.Filter{Text: "two@"}, nil, 10)
+		rows, _ := rt.Hub.Query(liveQuery(t, "callid:*two@*"), access.Everything(), 10)
 		return len(rows) == 1
 	})
 	// The new unanswered timeout closes both calls, also the older one.

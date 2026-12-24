@@ -16,6 +16,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
 	"github.com/peker-cloud/aztarn/tools/docslib"
@@ -42,6 +43,8 @@ type Sources struct {
 	Config      []ConfigRoot
 	Metrics     []Metric
 	Errors      []errcode.Code
+	API         []api.Described
+	Root        string // of the repository, for the comments of the types of the API
 	Terminology string // path of docs/speckit/terminology.md
 	Lookup      func(lang, key string) (string, bool)
 }
@@ -61,7 +64,7 @@ func RegisterMetrics(ms ...Metric) { metrics = append(metrics, ms...) }
 // Default returns the sources of the product in the repository at root.
 func Default(root string) Sources {
 	return Sources{
-		Config: configRoots, Metrics: metrics, Errors: errcode.All(),
+		Config: configRoots, Metrics: metrics, Errors: errcode.All(), API: api.Describe(), Root: root,
 		Terminology: filepath.Join(root, "docs", "speckit", "terminology.md"),
 		Lookup:      i18n.Lookup,
 	}
@@ -75,16 +78,16 @@ type Page struct {
 	Title     map[string]string
 	Stub      bool              // nothing to list yet
 	Body      map[string]string // per language
+	Files     map[string][]byte // others that go with it, relative to the repository root
 }
 
-// Implemented lists the generators this pass provides; docgen:api waits
-// for 004.
-var Implemented = []string{"docgen:config", "docgen:metrics", "docgen:errors", "docgen:glossary"}
+// Implemented lists the generators.
+var Implemented = []string{"docgen:config", "docgen:metrics", "docgen:errors", "docgen:glossary", "docgen:api"}
 
 // Generate builds every page.
 func Generate(src Sources) ([]Page, error) {
 	var pages []Page
-	for _, g := range []func(Sources) (Page, error){configPage, metricsPage, errorsPage, glossaryPage} {
+	for _, g := range []func(Sources) (Page, error){configPage, metricsPage, errorsPage, glossaryPage, apiPage} {
 		p, err := g(src)
 		if err != nil {
 			return nil, err
@@ -100,6 +103,9 @@ func Generate(src Sources) ([]Page, error) {
 func Files(pages []Page) map[string][]byte {
 	out := map[string][]byte{}
 	for _, p := range pages {
+		for n, b := range p.Files {
+			out[n] = b
+		}
 		status := "complete"
 		if p.Stub {
 			status = "stub"
@@ -160,6 +166,31 @@ var text = map[string]map[string]string{
 		"glossary.header":  "| Term | Spanish | Definition |",
 		"glossary.header2": "| Term | Spanish |",
 		"mode":             "Mode",
+		"api.title":        "API reference",
+		"api.intro":        "Every endpoint of the REST API, generated from the document that the collector serves at `/api/v1/openapi.json`. The [API guide](../integrations/api-guide.md) shows how to begin.",
+		"api.empty":        "No endpoints are registered yet.",
+		"api.rules":        "Paths are below `/api/v1`. What an answer does not know is `null`. Later versions may add fields, endpoints and values: ignore those that you do not know.",
+		"api.endpoints":    "Endpoints",
+		"api.permission":   "Permission: `%s`.",
+		"api.public":       "It needs no token.",
+		"api.whole":        "Not for a token limited to nodes.",
+		"api.record":       "It leaves an access record: `%s`.",
+		"api.params":       "| Parameter | Type | Description |",
+		"api.body":         "Body: %s.",
+		"api.answer":       "Answer %d: %s.",
+		"api.stream":       "Answer %d: a stream (`text/event-stream`) with these events.",
+		"api.events":       "| Event | Data | Description |",
+		"api.objects":      "Objects",
+		"api.object":       "| Field | Type | Description |",
+		"api.null":         "%s or null",
+		"api.list":         "list of %s",
+		"api.map":          "object with values of type %s",
+		"api.optional":     "Can be absent.",
+		"api.repeated":     "Can be repeated.",
+		"api.values":       "Known values: %s.",
+		"api.fields":       "Search fields",
+		"api.fields_intro": "The fields of the search language, which `GET /fields` also lists. Those marked as not measured are accepted, find nothing and are named in `not_measured`.",
+		"api.fields_table": "| Field | Type | Operators | Where | Unit | Description |",
 	},
 	"es": {
 		"config.title":     "Referencia de configuración",
@@ -178,6 +209,31 @@ var text = map[string]map[string]string{
 		"glossary.header":  "| Término (inglés) | Español | Definición |",
 		"glossary.header2": "| Término (inglés) | Español |",
 		"mode":             "Modo",
+		"api.title":        "Referencia de la API",
+		"api.intro":        "Todos los endpoints de la API REST, generados a partir del documento que el colector sirve en `/api/v1/openapi.json`. Las descripciones son las de ese documento, en inglés. La [guía de la API](../integrations/api-guide.md) muestra cómo empezar.",
+		"api.empty":        "Todavía no hay endpoints registrados.",
+		"api.rules":        "Las rutas están debajo de `/api/v1`. Lo que una respuesta no conoce es `null`. Las versiones siguientes pueden agregar campos, endpoints y valores: ignore los que no conozca.",
+		"api.endpoints":    "Endpoints",
+		"api.permission":   "Permiso: `%s`.",
+		"api.public":       "No necesita un token.",
+		"api.whole":        "No está disponible para un token limitado a nodos.",
+		"api.record":       "Deja un registro de acceso: `%s`.",
+		"api.params":       "| Parámetro | Tipo | Descripción |",
+		"api.body":         "Cuerpo: %s.",
+		"api.answer":       "Respuesta %d: %s.",
+		"api.stream":       "Respuesta %d: un flujo (`text/event-stream`) con estos eventos.",
+		"api.events":       "| Evento | Datos | Descripción |",
+		"api.objects":      "Objetos",
+		"api.object":       "| Campo | Tipo | Descripción |",
+		"api.null":         "%s o null",
+		"api.list":         "lista de %s",
+		"api.map":          "objeto con valores de tipo %s",
+		"api.optional":     "Puede faltar.",
+		"api.repeated":     "Se puede repetir.",
+		"api.values":       "Valores conocidos: %s.",
+		"api.fields":       "Campos de búsqueda",
+		"api.fields_intro": "Los campos del lenguaje de búsqueda, que `GET /fields` también lista. Los marcados como no medidos se aceptan, no encuentran nada y se nombran en `not_measured`.",
+		"api.fields_table": "| Campo | Tipo | Operadores | Dónde | Unidad | Descripción |",
 	},
 }
 

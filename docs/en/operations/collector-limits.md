@@ -30,7 +30,7 @@ Every table and queue of the collector has a bound, so its memory stays bounded 
 | Late index | 200,000 calls | `limits.late_index` | The oldest entry is evicted; its later messages are dropped (`late_dropped`) |
 | Aggregate keys per minute | 100,000 | `limits.aggregate_keys` | Further keys are counted under `other` (`aggregate_keys_cap`) |
 | Live subscribers | 256 | `live.max_subscribers` | The new subscriber is refused (AZ-1163) |
-| Events per subscriber | 1,024 | `live.ring` | The oldest is dropped; a `gap` event tells how many |
+| Events per subscriber | 8,192 | `live.ring` | The oldest is dropped; a `gap` event tells how many |
 | Rows of a live query | 1,000 | fixed | The answer says that there are more |
 | Collector events | 1,000 | fixed | The oldest is overwritten |
 | Unused tokens | 1,000 | fixed | A new token is refused (AZ-1112) |

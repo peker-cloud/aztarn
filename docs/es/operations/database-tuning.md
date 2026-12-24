@@ -2,7 +2,7 @@
 title: Ajuste de la base de datos para equipos pequeños
 section: 8
 status: complete
-source_sha256: cd891a0d0c054f2c5e5255e08d03bb1aab2d928274fb125cf0aa6f4e5c03cbb1
+source_sha256: 65c27dc29f5f6b4b98bacebb98c4356f8184ab779448bd736e317c6aa7956b74
 ---
 
 # Ajuste de la base de datos para equipos pequeños
@@ -32,7 +32,7 @@ jit = off
 |---|---|
 | `shared_buffers`, `effective_cache_size` | Dejan memoria para el colector, cuya unidad tiene su propio límite |
 | `maintenance_work_mem` | Se usa al congelar un día, una sola vez |
-| `max_connections` | El colector usa 6 como máximo; el resto es para usted y sus herramientas |
+| `max_connections` | El colector usa 7 como máximo, o 10 si `deep_search.cpu_cores` es mayor que uno; el resto es para usted y sus herramientas |
 | `checkpoint_timeout`, `max_wal_size` | El parámetro de mayor efecto. Los números y las direcciones llegan en orden aleatorio, y después de cada checkpoint PostgreSQL escribe completa en el log de escritura anticipada cada página de índice que toca. Con 30 minutos en lugar de 5 esto ocurre seis veces menos. La estimación para un día completo de 2,4 millones de llamadas baja de 6 MB/s a 2 MB/s. El costo es una recuperación más larga después de una caída, y hasta `max_wal_size` más de disco |
 | `wal_compression` | Achica esas páginas completas, por un poco de CPU |
 | `random_page_cost` | Para discos SSD y NVMe. Deje el valor por defecto en discos rotativos |

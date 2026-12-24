@@ -19,10 +19,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
-	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
@@ -158,7 +158,7 @@ func checkDiskFull(t *testing.T, db *testDB) {
 	stored := func() int { return db.sum(t, "1", "call", "true") }
 	busyCall(t, rt, "before@example.com")
 	eventually(t, "a call stored", func() bool { return stored() == 1 })
-	sub, err := rt.Hub.Subscribe(live.Filter{}, nil)
+	sub, err := rt.Hub.Subscribe(nil, access.Everything())
 	if err != nil {
 		t.Fatal(err)
 	}

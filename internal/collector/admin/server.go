@@ -6,6 +6,7 @@ package admin
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -18,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
@@ -49,6 +51,12 @@ type Request struct {
 	Node    string `json:"node,omitempty"`
 	TTL     string `json:"ttl,omitempty"`
 	Address string `json:"address,omitempty"`
+	// Of API tokens.
+	ID          string   `json:"id,omitempty"`
+	Name        string   `json:"name,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
+	Nodes       []string `json:"nodes,omitempty"`
+	All         bool     `json:"all,omitempty"`
 }
 
 // ErrorReply carries an AZ code and its message arguments.
@@ -110,8 +118,10 @@ type Deps struct {
 	Status func() any
 	Diag   func() any
 	Tokens *state.Tokens
-	Store  *state.NodeStore
-	Nodes  nodes.Nodes
+	// APITokens are those of the API (spec 004).
+	APITokens *access.Tokens
+	Store     *state.NodeStore
+	Nodes     nodes.Nodes
 	// Disconnect ends the session of a revoked node at once.
 	Disconnect func(node string)
 	// Pin is the CA pin embedded in tokens.
@@ -222,10 +232,10 @@ func (s *Server) Handle(p Peer, line []byte) any {
 			return s.d.Status()
 		}
 		return s.d.Diag()
-	case CmdTokenCreate, CmdAgentRevoke, CmdAgentList:
+	case CmdTokenCreate, CmdAgentRevoke, CmdAgentList, CmdAPITokenCreate, CmdAPITokenList, CmdAPITokenRevoke:
 		if !p.Root {
-			if req.Cmd != CmdAgentList {
-				s.audit(p, req.Cmd, req.Node, errcode.CollectorAdminDenied)
+			if req.Cmd != CmdAgentList && req.Cmd != CmdAPITokenList {
+				s.audit(p, req.Cmd, cmp.Or(req.Node, idOnly(req.ID)), errcode.CollectorAdminDenied)
 			}
 			return errReply(errcode.New(errcode.CollectorAdminDenied))
 		}
@@ -240,6 +250,12 @@ func (s *Server) Handle(p Peer, line []byte) any {
 		reply, err = s.agentRevoke(p, req.Node)
 	case CmdAgentList:
 		reply = s.agentList()
+	case CmdAPITokenCreate:
+		reply, err = s.apiTokenCreate(p, req)
+	case CmdAPITokenList:
+		reply = s.apiTokenList(req.All)
+	case CmdAPITokenRevoke:
+		reply, err = s.apiTokenRevoke(p, req.ID)
 	}
 	if err != nil {
 		return errReply(err)
@@ -248,7 +264,7 @@ func (s *Server) Handle(p Peer, line []byte) any {
 }
 
 func (s *Server) tokenCreate(p Peer, req Request) (any, error) {
-	ttl, addr := s.d.TokenDefaults()
+	var ttl time.Duration
 	if req.TTL != "" {
 		d, err := conf.ParseDuration(req.TTL)
 		if err != nil {
@@ -260,11 +276,8 @@ func (s *Server) tokenCreate(p Peer, req Request) (any, error) {
 		if _, _, err := net.SplitHostPort(req.Address); err != nil {
 			return nil, errcode.New(errcode.CollectorAdminBadRequest, "--address: "+err.Error())
 		}
-		addr = req.Address
 	}
-	rec, secret, err := s.d.Tokens.CreateAudited(req.Node, ttl, p.actor(), func(r state.TokenRecord) error {
-		return s.d.Audit.Write(Record{At: s.d.Clock.Now(), Actor: p.actor(), Action: ActionTokenCreate, Target: hex.EncodeToString(r.ID), Result: ResultOK})
-	})
+	reply, err := s.CreateToken(p.actor(), req.Node, ttl, req.Address)
 	if err != nil {
 		switch {
 		case errcode.Is(err, errcode.CollectorAuditUnwritable):
@@ -277,16 +290,27 @@ func (s *Server) tokenCreate(p Peer, req Request) (any, error) {
 		}
 		return nil, err
 	}
-	tok := &enroll.Token{ID: rec.ID, Secret: secret, Pin: s.d.Pin(), Address: addr}
-	s.d.Log.Info("enrollment token created", "token_id", hex.EncodeToString(rec.ID), "node", req.Node, "expires_at", rec.ExpiresAt, "actor", p.User)
-	return TokenReply{V: Version, Token: tok.Encode(), TokenID: hex.EncodeToString(rec.ID), Node: req.Node, Address: addr, ExpiresAt: rec.ExpiresAt}, nil
+	return reply, nil
+}
+
+// CreateToken creates an enrollment token after its audit record. A ttl of
+// 0 and an empty address are the defaults.
+func (s *Server) CreateToken(by state.Actor, node string, ttl time.Duration, address string) (*TokenReply, error) {
+	defaultTTL, defaultAddress := s.d.TokenDefaults()
+	ttl, address = cmp.Or(ttl, defaultTTL), cmp.Or(address, defaultAddress)
+	rec, secret, err := s.d.Tokens.CreateAudited(node, ttl, by, func(r state.TokenRecord) error {
+		return s.d.Audit.Write(Record{At: s.d.Clock.Now(), Actor: by, Action: ActionTokenCreate, Target: hex.EncodeToString(r.ID), Result: ResultOK})
+	})
+	if err != nil {
+		return nil, err
+	}
+	tok := &enroll.Token{ID: rec.ID, Secret: secret, Pin: s.d.Pin(), Address: address}
+	s.d.Log.Info("enrollment token created", "token_id", hex.EncodeToString(rec.ID), "node", node, "expires_at", rec.ExpiresAt, "actor", by.String())
+	return &TokenReply{V: Version, Token: tok.Encode(), TokenID: hex.EncodeToString(rec.ID), Node: node, Address: address, ExpiresAt: rec.ExpiresAt}, nil
 }
 
 func (s *Server) agentRevoke(p Peer, node string) (any, error) {
-	at := s.d.Clock.Now()
-	rec, err := s.d.Store.RevokeAudited(node, p.User, at, func(state.NodeRecord) error {
-		return s.d.Audit.Write(Record{At: at, Actor: p.actor(), Action: ActionAgentRevoke, Target: node, Result: ResultOK})
-	})
+	reply, err := s.RevokeNode(p.actor(), node)
 	if err != nil {
 		if errcode.Is(err, errcode.CollectorNodeUnknown) {
 			if aerr := s.audit(p, CmdAgentRevoke, node, errcode.CollectorNodeUnknown); aerr != nil {
@@ -295,11 +319,23 @@ func (s *Server) agentRevoke(p Peer, node string) (any, error) {
 		}
 		return nil, err
 	}
+	return reply, nil
+}
+
+// RevokeNode revokes a node after its audit record, and ends its session.
+func (s *Server) RevokeNode(by state.Actor, node string) (*RevokeReply, error) {
+	at := s.d.Clock.Now()
+	rec, err := s.d.Store.RevokeAudited(node, by.String(), at, func(state.NodeRecord) error {
+		return s.d.Audit.Write(Record{At: at, Actor: by, Action: ActionAgentRevoke, Target: node, Result: ResultOK})
+	})
+	if err != nil {
+		return nil, err
+	}
 	if s.d.Disconnect != nil {
 		s.d.Disconnect(node)
 	}
-	s.d.Log.Info("agent revoked", "node", node, "actor", p.User)
-	return RevokeReply{V: Version, Node: node, RevokedAt: rec.Revoked.At}, nil
+	s.d.Log.Info("agent revoked", "node", node, "actor", by.String())
+	return &RevokeReply{V: Version, Node: node, RevokedAt: rec.Revoked.At}, nil
 }
 
 func (s *Server) agentList() any {
@@ -320,10 +356,9 @@ func (s *Server) agentList() any {
 // audit records a refused action; a record that cannot be written turns
 // the answer into AZ-1152.
 func (s *Server) audit(p Peer, cmd, target string, code errcode.Code) error {
-	action := ActionTokenCreate
-	if cmd == CmdAgentRevoke {
-		action = ActionAgentRevoke
-	}
+	action := map[string]string{
+		CmdTokenCreate: ActionTokenCreate, CmdAgentRevoke: ActionAgentRevoke, CmdAPITokenCreate: ActionAPITokenCreate, CmdAPITokenRevoke: ActionAPITokenRevoke,
+	}[cmd]
 	err := s.d.Audit.Write(Record{At: s.d.Clock.Now(), Actor: p.actor(), Action: action, Target: target, Result: ResultRefused, Code: code.ID()})
 	if err != nil {
 		s.d.Log.Error("audit record not written", "action", action, "error", err)

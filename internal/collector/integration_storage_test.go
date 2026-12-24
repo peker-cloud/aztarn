@@ -28,10 +28,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
-	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
@@ -208,7 +208,7 @@ func TestStorageOutage(t *testing.T) {
 	p, through := newProxy(t, db)
 	cfg, path := postgresConfig(t, through)
 	rt, logs, stop := serve(t, cfg, path)
-	sub, err := rt.Hub.Subscribe(live.Filter{}, nil)
+	sub, err := rt.Hub.Subscribe(nil, access.Everything())
 	if err != nil {
 		t.Fatal(err)
 	}

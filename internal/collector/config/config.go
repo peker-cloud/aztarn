@@ -111,8 +111,21 @@ type Config struct {
 	} `yaml:"writeq"`
 	Live struct {
 		MaxSubscribers int `yaml:"max_subscribers" default:"256" reload:"sighup" doc:"cfg.collector.live.max_subscribers"`
-		Ring           int `yaml:"ring" default:"1024" reload:"sighup" doc:"cfg.collector.live.ring"`
+		Ring           int `yaml:"ring" default:"8192" reload:"sighup" doc:"cfg.collector.live.ring"`
 	} `yaml:"live"`
+	API           API        `yaml:"api"`
+	Search        Search     `yaml:"search"`
+	DeepSearch    DeepSearch `yaml:"deep_search"`
+	SavedSearches struct {
+		MaxPerOwner int `yaml:"max_per_owner" default:"100" reload:"sighup" doc:"cfg.collector.saved_searches.max_per_owner"`
+	} `yaml:"saved_searches"`
+	AccessLog struct {
+		Retention Duration `yaml:"retention" default:"90d" reload:"sighup" doc:"cfg.collector.access_log.retention"`
+		MaxBytes  Bytes    `yaml:"max_bytes" default:"256MiB" reload:"sighup" doc:"cfg.collector.access_log.max_bytes"`
+	} `yaml:"access_log"`
+	Server struct {
+		SourceURL string `yaml:"source_url" default:"https://github.com/peker-cloud/aztarn" reload:"restart" doc:"cfg.collector.server.source_url"`
+	} `yaml:"server"`
 	Observe struct {
 		Listen        string `yaml:"listen" default:"127.0.0.1:9062" reload:"restart" doc:"cfg.collector.observe.listen"`
 		ReadyQueuePct int    `yaml:"ready_queue_pct" default:"80" reload:"sighup" doc:"cfg.collector.observe.ready_queue_pct"`
@@ -256,6 +269,7 @@ func ResolveKeys(c *Config, env Env) Errors {
 func Check(c *Config, env Env, cpus int) Errors {
 	errs := Validate(c, cpus)
 	errs = append(errs, ResolveKeys(c, env)...)
+	errs = append(errs, checkAPIKey(c, env)...)
 	return append(errs, checkSecrets(c, env, false)...)
 }
 

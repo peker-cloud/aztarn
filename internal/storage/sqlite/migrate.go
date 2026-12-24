@@ -153,7 +153,7 @@ func KnownSchema() int {
 // classify maps an error to those of the storage interface: whatever a file
 // answers, it can be tried again.
 func classify(err error) error {
-	if err == nil || errors.Is(err, storage.ErrUnavailable) || errors.Is(err, storage.ErrInvalid) || errors.Is(err, storage.ErrPaused) ||
+	if err == nil || errors.Is(err, storage.ErrUnavailable) || errors.Is(err, storage.ErrInvalid) || errors.Is(err, storage.ErrPaused) || errors.Is(err, storage.ErrDayDropped) ||
 		errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}

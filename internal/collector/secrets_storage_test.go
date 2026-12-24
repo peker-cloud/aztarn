@@ -93,7 +93,7 @@ storage:
 	if errs := config.Check(cfg, config.HostEnv(), 0); len(errs) > 0 {
 		t.Fatal(errs)
 	}
-	cfg.Observe.Listen, cfg.Agents.Listen = "127.0.0.1:0", "127.0.0.1:0"
+	cfg.Observe.Listen, cfg.Agents.Listen, cfg.API.Listen = "127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"
 	cfg.Timeouts.CloseGrace = config.Duration(200 * time.Millisecond)
 
 	// A complete day, so that there is something to archive.

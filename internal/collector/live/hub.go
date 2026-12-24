@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
-	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/query"
 )
 
 // EventType is data-model.md `Live event.type`.
@@ -55,7 +57,8 @@ const (
 )
 
 // IndexRow is a live index entry; its field names are those of the 004
-// search API (contracts/live-events.md "Index row").
+// search API (contracts/live-events.md "Index row"). It never changes once it
+// is in the index: a change of the call makes another one.
 type IndexRow struct {
 	CallUUID string         `json:"call_uuid"`
 	CallID   string         `json:"call_id"`
@@ -71,6 +74,42 @@ type IndexRow struct {
 	FirstAt  time.Time      `json:"first_at"`
 	Hops     int            `json:"hops"`
 	Flows    int            `json:"flows"`
+
+	// Rev counts the rows of the index: the later of two rows of a call
+	// has the higher one.
+	Rev uint64 `json:"-"`
+
+	values atomic.Pointer[query.Values]
+}
+
+// Values are the row as the search language sees it. They are made once
+// for every subscriber and query.
+func (r *IndexRow) Values() *query.Values {
+	if v := r.values.Load(); v != nil {
+		return v
+	}
+	v := &query.Values{From: query.NewParty(r.Caller), To: query.NewParty(r.Callee), CallID: &r.CallID, Nodes: r.NodeIDs, Partial: &r.Partial, State: new(string(r.State))}
+	if r.Src.IsValid() {
+		v.Src = &r.Src
+	}
+	if r.Dst.IsValid() {
+		v.Dst = &r.Dst
+	}
+	r.values.Store(v)
+	return v
+}
+
+// Same tells whether a subscriber would see no difference between two rows
+// of a call.
+func (r *IndexRow) Same(o *IndexRow) bool {
+	return r.State == o.State && r.Partial == o.Partial && r.Caller == o.Caller && r.Callee == o.Callee && r.FromURI == o.FromURI && r.ToURI == o.ToURI &&
+		r.Src == o.Src && r.Dst == o.Dst && r.FirstAt.Equal(o.FirstAt) && r.Hops == o.Hops && r.Flows == o.Flows && slices.Equal(r.NodeIDs, o.NodeIDs)
+}
+
+// matches tells whether somebody who asked q within a scope sees the row.
+// Every row matches a nil query.
+func (r *IndexRow) matches(q *query.Query, s access.Scope) bool {
+	return r != nil && s.Allows(r.NodeIDs) && (q == nil || q.Match(r.Values()))
 }
 
 // HopSummary is one hop of a hop_added event.
@@ -78,79 +117,64 @@ type HopSummary struct {
 	Seq         uint32    `json:"seq"`
 	Node        string    `json:"node"`
 	CorrectedAt time.Time `json:"corrected_at"`
-	Line        string    `json:"line"` // "INVITE sip:…" or "180 Ringing"
+	Line        string    `json:"line"`             // "INVITE sip:…" or "180 Ringing"
+	Method      string    `json:"method,omitempty"` // of a request
+	Status      int       `json:"status,omitempty"` // of a response
 }
 
-// Event is one live event.
+// Counters are those of the media of a call.
+type Counters struct {
+	Flows       int    `json:"flows"`
+	Packets     uint64 `json:"packets"`
+	Lost        uint64 `json:"lost"`
+	RTCPReports int    `json:"rtcp_reports"`
+}
+
+// Event is one live event. Every subscriber shares it, so nobody changes it.
 type Event struct {
-	Type     EventType      `json:"type"`
-	CallUUID string         `json:"call_uuid,omitempty"`
-	NodeIDs  []string       `json:"node_ids,omitempty"`
-	Trunk    string         `json:"trunk"` // filled by 006/008 mapping; empty in 002
-	Row      *IndexRow      `json:"row,omitempty"`
-	Hops     []HopSummary   `json:"hops,omitempty"`
-	Counters map[string]any `json:"counters,omitempty"`
-	Reason   string         `json:"reason,omitempty"` // call_closed
-	Lost     uint64         `json:"lost,omitempty"`   // gap
-	At       time.Time      `json:"at"`
+	Type     EventType    `json:"type"`
+	CallUUID string       `json:"call_uuid,omitempty"`
+	NodeIDs  []string     `json:"node_ids,omitempty"`
+	Trunk    string       `json:"trunk"` // filled by 006/008 mapping; empty in 002
+	Row      *IndexRow    `json:"row,omitempty"`
+	Hops     []HopSummary `json:"hops,omitempty"`
+	Counters *Counters    `json:"counters,omitempty"`
+	Reason   string       `json:"reason,omitempty"` // call_closed
+	Lost     uint64       `json:"lost,omitempty"`   // gap
+	At       time.Time    `json:"at"`
 	// CaptureNS is the capture time (collector clock) of the newest data in
 	// the event, for collector_live_event_delay_seconds.
 	CaptureNS int64 `json:"-"`
+	// Prev is the row before the change; nil for a new call.
+	Prev *IndexRow `json:"-"`
+	// Seq counts the events of the hub.
+	Seq uint64 `json:"-"`
+
+	encode  sync.Once
+	encoded []byte
 }
 
-// Filter selects calls (contracts/live-events.md).
-type Filter struct {
-	Text    string
-	NodeIDs []string
-	Addr    netip.Prefix
-	States  []State
-	Partial *bool
+// Encoded returns what make returns for the event. It runs once, however
+// many subscribers send the event.
+func (e *Event) Encoded(make func(*Event) []byte) []byte {
+	e.encode.Do(func() { e.encoded = make(e) })
+	return e.encoded
 }
 
-// Match reports whether a row passes the filter.
-func (f *Filter) Match(r *IndexRow) bool {
-	if r == nil {
-		return f.Text == "" && len(f.NodeIDs) == 0 && !f.Addr.IsValid() && len(f.States) == 0 && f.Partial == nil
-	}
-	if f.Text != "" {
-		t := strings.ToLower(f.Text)
-		found := false
-		for _, s := range [...]string{r.CallID, r.Caller, r.Callee, r.FromURI, r.ToURI} {
-			if strings.Contains(strings.ToLower(s), t) {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return false
-		}
-	}
-	if len(f.NodeIDs) > 0 && !slices.ContainsFunc(r.NodeIDs, func(n string) bool { return slices.Contains(f.NodeIDs, n) }) {
-		return false
-	}
-	if f.Addr.IsValid() && !f.Addr.Contains(r.Src.Addr()) && !f.Addr.Contains(r.Dst.Addr()) {
-		return false
-	}
-	if len(f.States) > 0 && !slices.Contains(f.States, r.State) {
-		return false
-	}
-	if f.Partial != nil && *f.Partial != r.Partial {
-		return false
-	}
-	return true
+// Delivery is an event as one subscriber gets it.
+type Delivery struct {
+	*Event
+	// Left: the call goes on, but its new row no longer matches.
+	Left bool
 }
-
-// Scope is supplied by 008 and evaluated in the hub, so out-of-scope
-// calls never leave it.
-type Scope func(e *Event) bool
 
 // Subscription receives the events of one subscriber.
 type Subscription struct {
-	C <-chan Event
+	C <-chan Delivery
 
-	c      chan Event
-	filter Filter
-	scope  Scope
+	c      chan Delivery
+	query  *query.Query
+	scope  access.Scope
 	hub    *Hub
 	mu     sync.Mutex
 	lost   uint64
@@ -169,6 +193,7 @@ type Hub struct {
 	index   *Index
 	reg     *metrics.Registry
 	nowFunc func() time.Time
+	seq     atomic.Uint64
 }
 
 // NewHub returns a hub for at most maxSubs subscribers with rings of ring
@@ -184,15 +209,16 @@ func (h *Hub) SetLimits(maxSubs, ring int) {
 	h.mu.Unlock()
 }
 
-// Subscribe adds a subscriber (AZ-1163 beyond the limit).
-func (h *Hub) Subscribe(f Filter, s Scope) (*Subscription, error) {
+// Subscribe adds a subscriber to the calls that q finds within a scope, or to
+// all of them when q is nil (AZ-1163 beyond the limit).
+func (h *Hub) Subscribe(q *query.Query, s access.Scope) (*Subscription, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.subs) >= h.max {
 		return nil, errcode.New(errcode.CollectorLiveSubsLimit, h.max)
 	}
-	c := make(chan Event, h.ring)
-	sub := &Subscription{C: c, c: c, filter: f, scope: s, hub: h}
+	c := make(chan Delivery, h.ring)
+	sub := &Subscription{C: c, c: c, query: q, scope: s, hub: h}
 	h.subs[sub] = struct{}{}
 	h.gauge()
 	return sub, nil
@@ -224,70 +250,75 @@ func (h *Hub) Subscribers() int {
 	return len(h.subs)
 }
 
-// Publish delivers e to every subscriber whose filter and scope accept it.
-// It never blocks: a full ring loses its oldest event, and the subscriber
-// receives a gap event with the number lost before its next event.
-func (h *Hub) Publish(e Event) {
+// Seq returns the number of the latest event.
+func (h *Hub) Seq() uint64 { return h.seq.Load() }
+
+// Publish delivers e to every subscriber whose query and scope accept the
+// row of the call after the change or before it: with only the row before,
+// the call left (research 004 R-15). It never blocks: a full ring loses its oldest event, and the subscriber
+// receives a gap event with the number lost once there is room, or asks for
+// it with Lost.
+func (h *Hub) Publish(e *Event) {
 	if e.At.IsZero() {
 		e.At = h.nowFunc()
 	}
 	if h.reg != nil && e.CaptureNS > 0 {
 		h.reg.Histogram("collector_live_event_delay_seconds").Observe(e.At.Sub(time.Unix(0, e.CaptureNS)).Seconds())
 	}
+	e.Seq = h.seq.Add(1)
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for s := range h.subs {
-		if !s.filter.Match(e.Row) || (s.scope != nil && !s.scope(&e)) {
-			continue
+		is := e.Row.matches(s.query, s.scope)
+		if is || e.Prev.matches(s.query, s.scope) {
+			s.deliver(Delivery{Event: e, Left: !is && e.Type != CallClosed})
 		}
-		s.deliver(e)
 	}
 }
 
-func (s *Subscription) deliver(e Event) {
+func (s *Subscription) deliver(e Delivery) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed {
+	if s.closed || cap(s.c) == 0 {
 		return
 	}
-	if s.lost > 0 {
-		lost := s.lost
+	// A gap takes a place only when it costs no other event.
+	if s.lost > 0 && len(s.c)+2 <= cap(s.c) {
+		s.c <- Delivery{Event: &Event{Type: Gap, Lost: s.lost, At: e.At}}
 		s.lost = 0
-		if !s.push(Event{Type: Gap, Lost: lost, At: e.At}) {
-			s.lost += lost
-		}
 	}
-	if !s.push(e) {
-		s.lost++
+	for {
+		select {
+		case s.c <- e:
+			return
+		default:
+		}
+		select {
+		case old := <-s.c:
+			if old.Type == Gap {
+				s.lost += old.Lost
+			} else {
+				s.lost++
+			}
+		default: // the reader took it
+		}
 	}
 }
 
-// push sends e, dropping the oldest event when the ring is full. It
-// returns false only when e itself could not be placed.
-func (s *Subscription) push(e Event) bool {
-	select {
-	case s.c <- e:
-		return true
-	default:
-	}
-	select {
-	case old := <-s.c:
-		if old.Type == Gap {
-			s.lost += old.Lost
-		} else {
-			s.lost++
-		}
-	default:
-	}
-	select {
-	case s.c <- e:
-		return true
-	default:
-		return false
-	}
+// Lost returns how many events the subscriber lost and was not told about
+// with a gap event. They came before those that wait in C.
+func (s *Subscription) Lost() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := s.lost
+	s.lost = 0
+	return n
 }
 
 // Query answers a live query from the index (limit ≤ MaxRows).
-func (h *Hub) Query(f Filter, s Scope, limit int) ([]IndexRow, bool) {
-	return h.index.Query(f, s, limit)
+func (h *Hub) Query(q *query.Query, s access.Scope, limit int) ([]*IndexRow, bool) {
+	return h.index.Query(q, s, limit)
 }
+
+// Current returns every active call that matches, the newest first.
+func (h *Hub) Current(q *query.Query, s access.Scope) []*IndexRow { return h.index.current(q, s) }

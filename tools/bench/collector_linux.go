@@ -27,6 +27,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
 	"github.com/peker-cloud/aztarn/internal/clock"
@@ -60,11 +61,11 @@ func init() {
 	if path := os.Getenv(benchCollectorConfig); path != "" {
 		os.Exit(collectorChild(path, os.Getenv(benchCollectorResult)))
 	}
-	sustain := []string{"collector.sustain_drops", "live.latency"}
+	budgets := []string{"collector.sustain_drops", "live.latency"}
 	if os.Getenv("BENCH_SINK") == "postgres" {
-		sustain = append(sustain, "storage.queue_fill", "storage.write_rate")
+		budgets = append(budgets, "storage.queue_fill", "storage.write_rate")
 	}
-	RegisterSystem(SystemBench{Name: "collector-sustain", Budgets: sustain, Run: runSustain})
+	RegisterSystem(SystemBench{Name: "collector-sustain", Budgets: budgets, Run: func(ctx context.Context, env *SystemEnv) ([]Measurement, error) { return sustain(ctx, env, nil) }})
 	RegisterSystem(SystemBench{Name: "collector-idle", Budgets: []string{"collector.idle_rss"}, Run: runIdle})
 }
 
@@ -89,7 +90,8 @@ type liveResult struct {
 	P50    float64 `json:"p50_ms"`
 	P95    float64 `json:"p95_ms"`
 	P99    float64 `json:"p99_ms"`
-	Gaps   uint64  `json:"gaps"` // events the subscriber lost
+	Gaps   uint64  `json:"gaps"`  // events the subscriber lost
+	Clock  string  `json:"clock"` // the steps of the clock, if any
 }
 
 // collectorChild is the benchmarked collector process.
@@ -109,14 +111,16 @@ func collectorChild(path, result string) int {
 	if cfg.Storage.Backend == config.BackendMemory {
 		rt.Queue.SetSink(&writeq.SlowSink{Sink: writeq.NewMemSink(collector.MemSinkRecords), Latency: benchSinkWait})
 	}
-	sub, err := rt.Hub.Subscribe(live.Filter{}, nil)
+	sub, err := rt.Hub.Subscribe(nil, access.Everything())
 	if err != nil {
 		return fail(err)
 	}
 	sig := make(chan os.Signal, 2)
 	signal.Notify(sig, syscall.SIGUSR1, syscall.SIGUSR2)
 	go func() {
-		h, gaps, on := new(delayHist), uint64(0), false
+		h, raw, gaps, on := new(delayHist), new(delayHist), uint64(0), false
+		steps := newClockSteps()
+		go steps.run(context.Background())
 		minute, tick := new(delayHist), time.NewTicker(time.Minute)
 		defer tick.Stop()
 		for {
@@ -132,7 +136,7 @@ func collectorChild(path, result string) int {
 					continue
 				}
 				on = false
-				b, _ := json.Marshal(liveResult{Events: h.N, P50: h.percentile(50), P95: h.percentile(95), P99: h.percentile(99), Gaps: gaps})
+				b, _ := json.Marshal(liveResult{Events: h.N, P50: h.percentile(50), P95: h.percentile(95), P99: h.percentile(99), Gaps: gaps, Clock: steps.note(raw)})
 				if err := os.WriteFile(result+".tmp", b, 0o600); err == nil {
 					os.Rename(result+".tmp", result)
 				}
@@ -144,8 +148,10 @@ func collectorChild(path, result string) int {
 				case ev.Type == live.Gap:
 					gaps += ev.Lost
 				case ev.CaptureNS > 0:
-					d := time.Since(time.Unix(0, ev.CaptureNS))
+					at := time.Unix(0, ev.CaptureNS)
+					d := steps.since(at)
 					h.add(d)
+					raw.add(time.Since(at))
 					minute.add(d)
 				}
 			}
@@ -179,6 +185,7 @@ type benchCollector struct {
 	cmd                   *exec.Cmd
 	dir                   string
 	agents, observe, sock string
+	api                   string
 	limits                CollectorLimits
 	exited                chan struct{}
 }
@@ -203,13 +210,16 @@ func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(c
 	if c.observe, err = freePort(); err != nil {
 		return nil, err
 	}
+	if c.api, err = freePort(); err != nil {
+		return nil, err
+	}
 	state := filepath.Join(dir, "state")
 	if err := os.Mkdir(state, 0o700); err != nil {
 		return nil, err
 	}
 	path := filepath.Join(dir, "collector.yaml")
-	y := fmt.Sprintf("storage: %s\nagents: {listen: %q, server_names: [collector.example.com]}\nstate: {dir: %q}\nobserve: {listen: %q}\nadmin: {socket: %q}\n",
-		storageYAML, c.agents, state, c.observe, c.sock)
+	y := fmt.Sprintf("storage: %s\nagents: {listen: %q, server_names: [collector.example.com]}\nstate: {dir: %q}\nobserve: {listen: %q}\napi: {listen: %q}\nadmin: {socket: %q}\n",
+		storageYAML, c.agents, state, c.observe, c.api, c.sock)
 	if err := os.WriteFile(path, []byte(y), 0o600); err != nil {
 		return nil, err
 	}
@@ -525,7 +535,8 @@ func (a *benchAgent) run(ctx context.Context, cfg transport.Config, start time.T
 	}
 }
 
-func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
+// sustain runs the load, followed by clients unless it is nil.
+func sustain(ctx context.Context, env *SystemEnv, clients *liveClients) ([]Measurement, error) {
 	var db *benchDB
 	switch s := os.Getenv("BENCH_SINK"); s {
 	case "", "mem":
@@ -661,6 +672,13 @@ func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 	if err := c.wait(ctx, time.Until(shape.Start.Add(benchRamp+benchSettle))); err != nil {
 		return nil, err
 	}
+	if clients != nil {
+		defer clients.end()
+		if err := clients.start(ctx, c); err != nil {
+			return nil, err
+		}
+		clients.measure(true)
+	}
 	c.cmd.Process.Signal(syscall.SIGUSR1)
 	proc := ProcOf(c.cmd.Process.Pid)
 	t := time.NewTicker(time.Second)
@@ -696,6 +714,10 @@ func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 		return nil, err
 	}
 	c.cmd.Process.Signal(syscall.SIGUSR2)
+	if clients != nil {
+		clients.measure(false)
+		clients.end()
+	}
 	var rate float64
 	if db != nil {
 		end, err := db.written(ctx)
@@ -735,8 +757,8 @@ func runSustain(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 	for _, v := range u.CPUPercent {
 		cpu += v / float64(len(u.CPUPercent))
 	}
-	fmt.Fprintf(os.Stderr, "bench: collector-sustain: %v window, at least %.0f active calls, %.0f items, CPU %.0f %% of one core, peak memory %d MiB, %d live events (p50 %.0f, p95 %.0f, p99 %.0f ms, %d lost by the subscriber), %d sessions for %d agents\n",
-		window, lowest, m.sum("collector_ingest_items_total"), cpu, peak>>20, lr.Events, lr.P50, lr.P95, lr.P99, lr.Gaps, sessions.Load(), benchAgents)
+	fmt.Fprintf(os.Stderr, "bench: collector-sustain: %v window, at least %.0f active calls, %.0f items, CPU %.0f %% of one core, peak memory %d MiB, %d live events (p50 %.0f, p95 %.0f, p99 %.0f ms, %d lost by the subscriber), %d sessions for %d agents%s\n",
+		window, lowest, m.sum("collector_ingest_items_total"), cpu, peak>>20, lr.Events, lr.P50, lr.P95, lr.P99, lr.Gaps, sessions.Load(), benchAgents, lr.Clock)
 	// The result counts only when the load was there.
 	switch {
 	case lowest < 0.95*float64(r.CollectorConcurrentCalls):

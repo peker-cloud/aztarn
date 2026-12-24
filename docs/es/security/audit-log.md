@@ -2,12 +2,12 @@
 title: Registro de auditoría
 section: 9
 status: complete
-source_sha256: 41fbe89a0cabb39e67918c64c4dca98b22f61ea581be011ba6e95dfb7deaa80b
+source_sha256: b2bec8aec70d0a7eefbfa9b171122df6cc4e5489e57f8b76dadb50b71fe4aacb
 ---
 
 # Registro de auditoría
 
-El colector escribe un registro de cada acción que cambia quién puede conectarse o qué datos se conservan. Los registros están en archivos de su directorio de estado, para que existan también cuando la base de datos no responde. El registro de auditoría de los usuarios y de lo que consultaron se agrega con la especificación 008.
+El colector escribe un registro de cada acción que cambia quién puede conectarse o qué datos se conservan. Los registros están en archivos de su directorio de estado, para que existan también cuando la base de datos no responde. Quién buscó y leyó llamadas está en el [registro de acceso](#registro-de-acceso), que es aparte. Los usuarios de la interfaz web se agregan con la especificación 008.
 
 ## Qué se registra
 
@@ -18,6 +18,7 @@ El colector escribe un registro de cada acción que cambia quién puede conectar
 | `config_reload` | Se volvió a leer la configuración. `changes` lista cada retención que cambió, con su valor anterior y el nuevo | El archivo de configuración |
 | `storage_rehydrate` | Se trajo un día de vuelta del archivo | El día |
 | `storage_restore` | Se restauró un respaldo | El almacenamiento y la hora del respaldo |
+| `api_token.create`, `api_token.revoke` | Se creó o se revocó un token de la API. `api_token` tiene su nombre, permisos, nodos y vencimiento | El ID del token, nunca su secreto |
 
 **El registro va primero.** Si no puede escribirse, la acción no se realiza (AZ-1152) y el comando lo indica.
 
@@ -58,3 +59,45 @@ Si mueve solo los archivos más antiguos, la verificación informa que falta un 
 ## Después de una restauración
 
 Una restauración trae los archivos de auditoría del respaldo y continúa su cadena con un registro `storage_restore`. Con `--replace`, los archivos que había en el equipo quedan al lado como `audit-replaced-TIME`, y también terminan con un registro de la restauración.
+
+El [registro de acceso](#registro-de-acceso) se conserva de la misma forma como `access-replaced-TIME`. Nada borra estos directorios: elimínelos cuando sus propias reglas lo permitan, porque el registro de acceso contiene números.
+
+## Registro de acceso
+
+Cada búsqueda y cada lectura de SIP sin procesar por la API deja un registro de quién la hizo, desde dónde y qué pidió. Una búsqueda sin su registro no se realiza: si no puede escribirse, la solicitud se rechaza (AZ-1341). Revocar un token sigue funcionando en ese caso, porque los archivos de auditoría son aparte.
+
+Los archivos son `state.dir/access/access-DÍA-NÚMERO.jsonl`, con un registro JSON por línea:
+
+```bash
+sudo jq -r 'select(.action == "search") | [.at, .who.name, .from, .object.query] | @tsv' /var/lib/aztarn/collector/access/access-*.jsonl
+sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @tsv' /var/lib/aztarn/collector/access/access-*.jsonl
+```
+
+| `action` | Cuándo |
+|---|---|
+| `search`, `transactions.search`, `live.search` | Una búsqueda. Sus páginas siguientes no dejan otro registro |
+| `call.read_raw` | Se abrió una llamada con su SIP sin procesar |
+| `live.subscribe`, `live.end` | Empezó y terminó una transmisión en vivo |
+| `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches` | Búsquedas profundas |
+| `access.denied` | Una solicitud sin un token válido, o sin el permiso. La primera de una dirección en un minuto tiene su propio registro; las otras son un solo registro con `count` y `until` |
+
+| Campo | Contenido |
+|---|---|
+| `at`, `id` | Hora, UTC, e ID de la solicitud, que también está en la respuesta |
+| `who` | Tipo, ID y nombre del token. Un token que no es válido nunca se escribe, ni en parte |
+| `from` | Dirección del cliente |
+| `object` | La consulta con su rango, la búsqueda guardada, el texto de una búsqueda profunda, o la llamada |
+| `result`, `code`, `calls` | `ok`, `partial`, `refused` o `error`, con el código AZ, y cuántas llamadas se devolvieron |
+| `prev_sha256` | SHA-256 del registro anterior |
+
+**Contiene los números que se buscaron.** Dé acceso a él como lo daría a las llamadas. Los respaldos lo incluyen.
+
+Se conserva 90 días (`access_log.retention`) y hasta 256 MiB (`access_log.max_bytes`). Con ese tamaño se borra el archivo más viejo, y el evento AZ-1340 nombra el período que se perdió.
+
+Para verificar que nada se cambió ni se quitó:
+
+```bash
+sudo aztarn collector access-record verify
+```
+
+Nombra el archivo y la línea de la primera diferencia y termina con 1. Los archivos más viejos se borran por antigüedad, así que la verificación empieza en el primero que queda. No puede verse que alguien borró solo los más viejos: copie los archivos a otro equipo si necesita prueba de eso. Un corte de energía puede perder los registros del último segundo.

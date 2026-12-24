@@ -20,6 +20,7 @@ import (
 
 	"filippo.io/age"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -202,7 +203,7 @@ func (h *host) calls(t *testing.T) (out []string) {
 		}
 		for i := range p.Rows {
 			c := &p.Rows[i]
-			got, err := s.ReadCall(t.Context(), storage.CallRef{UUID: c.UUID, Day: c.Day})
+			got, err := s.ReadCall(t.Context(), storage.CallRef{UUID: c.UUID, Day: c.Day}, access.Everything())
 			if err != nil || got.State != storage.StateFound || got.Detail == nil {
 				t.Fatalf("%s: %+v %v", c.CallID, got, err)
 			}
@@ -246,11 +247,13 @@ func entry(t *testing.T, b []byte, name string) (*Archive, *Entry) {
 	return a, nil
 }
 
-// Requirements: 003/FR-005, 003/FR-023
+// Requirements: 003/FR-005, 003/FR-023, 004/FR-033
 func TestBackupContents(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e engine) {
 		h := newHost(t, e)
 		h.fill(t, 3)
+		h.put(t, "state/deep/8b6f1c1e-0000-4000-8000-000000000001/matches.jsonl", "{}\n")
+		h.put(t, "state/"+state.FileSavedSearches, "[]\n")
 		b, rep := h.backup(t, nil)
 		a, _ := entry(t, b, "")
 		if string(a.Config) != h.get(t, "collector.yaml") || a.Header.Format != 1 || a.Header.Schema < 1 || !a.Header.Options.Calls || a.Header.Options.Secrets {
@@ -264,7 +267,7 @@ func TestBackupContents(t *testing.T) {
 			if strings.HasPrefix(n, callsPrefix) {
 				rows += a.Entries[i].Rows
 			}
-			if strings.Contains(n, ".tmp-") || strings.HasPrefix(n, "state/data") || strings.HasSuffix(n, ".lock") {
+			if strings.Contains(n, ".tmp-") || strings.HasPrefix(n, "state/data") || strings.HasPrefix(n, "state/deep") || strings.HasSuffix(n, ".lock") {
 				t.Errorf("%s is in the backup", n)
 			}
 		}
@@ -276,7 +279,7 @@ func TestBackupContents(t *testing.T) {
 		if a.Header.Engine == config.BackendSQLite {
 			ops, day = "ops/ops.db", "calls/calls-"+today().String()+".db"
 		}
-		for _, want := range []string{headerName, configName, "state/ca/ca.key", "state/nodes.json", "state/audit/audit-0001.jsonl", ops, day} {
+		for _, want := range []string{headerName, configName, "state/ca/ca.key", "state/nodes.json", "state/" + state.FileSavedSearches, "state/audit/audit-0001.jsonl", ops, day} {
 			if !slices.Contains(names, want) {
 				t.Errorf("%s is missing in %q", want, names)
 			}

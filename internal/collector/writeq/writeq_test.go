@@ -336,3 +336,56 @@ func TestRecordSizes(t *testing.T) {
 		t.Errorf("transaction: %d %v", tx.Size(), tx.Keys())
 	}
 }
+
+// A waiting call is found with its late additions until it is committed,
+// also after records were dropped.
+//
+// Requirements: 004/FR-020
+func TestFind(t *testing.T) {
+	f := newFixture(t, 10_000, nil)
+	add := func(i, n int) *LateAddition {
+		return &LateAddition{UUID: UUID{byte(n), 1}, CallUUID: call(i).UUID, Detail: []byte{byte(n)}}
+	}
+	check := func(when string, i int, want bool, late ...byte) {
+		t.Helper()
+		c, l := f.q.Find(call(i).UUID)
+		if (c != nil) != want || c != nil && c.UUID != call(i).UUID {
+			t.Errorf("%s: call %d found: %t", when, i, c != nil)
+		}
+		var got []byte
+		for _, a := range l {
+			got = append(got, a.Detail[0])
+		}
+		if string(got) != string(late) {
+			t.Errorf("%s: call %d has additions %v, want %v", when, i, got, late)
+		}
+	}
+	check("empty", 1, false)
+	f.q.Push(call(1))
+	f.q.Push(add(1, 1))
+	f.q.Push(call(2))
+	f.q.Push(add(1, 2))
+	f.q.Push(add(9, 3)) // its call was stored before
+	check("queued", 1, true, 1, 2)
+	check("queued", 2, true)
+	check("queued", 9, false, 3)
+	for i := 10; i < 18; i++ { // the oldest record does not fit any more
+		f.q.Push(call(i))
+	}
+	check("dropped", 1, false, 1, 2)
+	check("dropped", 2, true)
+	check("dropped", 17, true)
+	for f.q.Len() > 1 {
+		f.q.mu.Lock()
+		f.q.removeHead()
+		f.q.mu.Unlock()
+	}
+	check("one left", 17, true)
+	if n := f.q.Drain(t.Context()); n != 0 {
+		t.Fatal(n)
+	}
+	check("stored", 17, false)
+	if len(f.q.calls)+len(f.q.late) != 0 {
+		t.Errorf("still indexed: %v %v", f.q.calls, f.q.late)
+	}
+}

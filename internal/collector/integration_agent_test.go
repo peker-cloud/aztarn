@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	_ "github.com/peker-cloud/aztarn/internal/agent" // sets cli.AgentRun and cli.AgentEnroll
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
@@ -43,6 +44,9 @@ import (
 // the real 001 agent, in its own process.
 const agentChildEnv = "AZTARN_IT_AGENT_CONFIG"
 
+// commandChildEnv runs this test binary as `aztarn` with its arguments.
+const commandChildEnv = "AZTARN_IT_COMMAND"
+
 func TestMain(m *testing.M) {
 	if path := os.Getenv(agentChildEnv); path != "" {
 		ctx, stop := context.WithCancel(context.Background())
@@ -53,6 +57,9 @@ func TestMain(m *testing.M) {
 			stop()
 		}()
 		os.Exit(cli.Main(ctx, &cli.Env{Stdout: os.Stdout, Stderr: os.Stderr, Loc: i18n.For("en")}, []string{"agent", "run", "--config", path}))
+	}
+	if os.Getenv(commandChildEnv) != "" {
+		os.Exit(cli.Main(context.Background(), &cli.Env{Stdout: os.Stdout, Stderr: os.Stderr, Loc: i18n.For("en")}, os.Args[1:]))
 	}
 	exec.Command("ip", "link", "set", "lo", "up").Run()
 	os.Exit(m.Run())
@@ -214,7 +221,7 @@ func TestRealAgents(t *testing.T) {
 
 	// SC-004: the calls replayed at once on both agents' interfaces reach
 	// a live subscriber with a p95 capture-to-subscriber delay under 2 s.
-	sub, err := rt.Hub.Subscribe(live.Filter{}, nil)
+	sub, err := rt.Hub.Subscribe(nil, access.Everything())
 	if err != nil {
 		t.Fatal(err)
 	}

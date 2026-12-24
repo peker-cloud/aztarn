@@ -1,0 +1,40 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package access
+
+import "slices"
+
+// Kind is how somebody was identified.
+type Kind string
+
+// KindToken is an API token. 008 adds users.
+const KindToken Kind = "token"
+
+// Permission is one right. No permission includes another.
+type Permission string
+
+// Permissions that this version uses, with the names of 008 FR-007.
+const (
+	ViewCalls      Permission = "calls.view"
+	ViewRaw        Permission = "calls.view_raw"
+	DeepSearch     Permission = "deep_search"
+	ManageNodes    Permission = "nodes.manage"
+	ManageSettings Permission = "settings.manage"
+)
+
+// Permissions lists them all.
+var Permissions = []Permission{ViewCalls, ViewRaw, DeepSearch, ManageNodes, ManageSettings}
+
+// Identity is who asks (data-model.md Identity). The zero value has no
+// permission and no data.
+type Identity struct {
+	Kind        Kind
+	ID          string
+	Name        string
+	Permissions []Permission
+	Scope       Scope
+}
+
+// Can tells whether the identity has a permission.
+func (i *Identity) Can(p Permission) bool { return i != nil && slices.Contains(i.Permissions, p) }

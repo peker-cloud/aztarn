@@ -13,9 +13,11 @@ import (
 
 	"filippo.io/age"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/storage/sqlite"
 )
 
@@ -187,5 +189,53 @@ func TestBackupForRecipient(t *testing.T) {
 	want(t, ExitOK, "Restored", "en", "restore", "--config", conf, "--in", file, "--identity-file", key)
 	if _, err := config.Load(conf); err != nil {
 		t.Error(err)
+	}
+}
+
+// Requirements: 004/FR-030, 004/FR-036
+func TestRestoreNamesTheTokens(t *testing.T) {
+	answer(t, "", "")
+	dir, conf := populated(t)
+	if err := os.Chmod(filepath.Join(dir, "state"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	tokens := func() *access.Tokens {
+		st, err := state.Open(filepath.Join(dir, "state"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tok, err := access.OpenTokens(st, func() int { return 9 }, clock.Real(), metrics.New())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tok
+	}
+	var ids []string
+	for _, n := range []string{"wallboard", "script"} {
+		tok, _, err := tokens().Create(access.NewToken{Name: n}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, tok.ID)
+	}
+	put(t, filepath.Join(dir, "state", "access", "access-2026-12-23-0001.jsonl"), "{}\n")
+	file := filepath.Join(dir, "a.tar.zst")
+	out := want(t, ExitOK, "hashes of the API tokens", "en", "backup", "--config", conf, "--out", file)
+	if !strings.Contains(out, "access record") {
+		t.Errorf("output: %s", out)
+	}
+	if _, _, err := tokens().Revoke(ids[1], state.Actor{User: "root"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	out = want(t, ExitOK, "access-replaced-", "en", "restore", "--config", conf, "--in", file, "--replace", "--yes")
+	for _, s := range []string{"API tokens of the backup that are valid here: 1", ids[0] + "  wallboard", "aztarn collector api-token revoke ID", "stay revoked: 1", ids[1] + "  script"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("%q is missing in %s", s, out)
+		}
+	}
+	_, other := installation(t)
+	out = want(t, ExitOK, "válidos aquí: 2", "es", "restore", "--config", other, "--in", file)
+	if strings.Contains(out, "revocados") || strings.Contains(out, "access-replaced-") {
+		t.Errorf("output: %s", out)
 	}
 }

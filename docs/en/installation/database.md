@@ -74,7 +74,7 @@ It connects with each role and compares its rights with the expected ones, shows
 - The connection must be encrypted and verify the server: add `sslmode=verify-full` and, for a private authority, `sslrootcert=/etc/aztarn/db-ca.pem`. Without it the configuration is refused. `storage.postgres.allow_insecure_tls: true` accepts the connection anyway; use it only on a network that you trust.
 - Set `storage.disk.max_bytes`, because the collector cannot measure the free space of that host.
 - Connect directly, or through a pooler in *session* mode. A pooler in **transaction mode does not work** for the writer: the lock that keeps a second collector out belongs to its session.
-- The collector uses one connection for writing, up to `storage.postgres.reader_connections` (4) for reading, and one for maintenance while it works.
+- The collector uses one connection for writing, up to `storage.postgres.reader_connections` (4) for reading, and one for maintenance while it works. While a [deep search](../user-guide/deep-search.md) works it uses one more, or up to four when `deep_search.cpu_cores` is above one.
 
 ## Keep the maintenance credential out of the service
 

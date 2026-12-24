@@ -107,7 +107,7 @@ func TestRoleRights(t *testing.T) {
 		if _, err := admin.Exec(t.Context(), c.change); err != nil {
 			t.Fatal(err)
 		}
-		_, err := Open(t.Context(), d.Options, StartOptions{})
+		_, err := openNext(t, d.Options)
 		if !errcode.Is(err, errcode.StorageRoleRights) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", c.change, err)
 		}
@@ -135,6 +135,19 @@ func TestRoleRights(t *testing.T) {
 	}
 }
 
+// openNext opens a storage whose writer just closed it: the server ends the
+// session, which holds the lock of the writer, a moment later.
+func openNext(t *testing.T, o Options) (*Store, error) {
+	t.Helper()
+	for start := time.Now(); ; {
+		s, err := Open(t.Context(), o, StartOptions{})
+		if !errcode.Is(err, errcode.StorageOtherWriter) || time.Since(start) > 10*time.Second {
+			return s, err
+		}
+		time.Sleep(20 * time.Millisecond) //aztarn:allow-sleep a real server ends a session
+	}
+}
+
 // Requirements: 003/FR-034
 func TestOneWriter(t *testing.T) {
 	t.Parallel()
@@ -147,10 +160,7 @@ func TestOneWriter(t *testing.T) {
 		t.Errorf("the first one is not ready: %v", err)
 	}
 	s.Close()
-	next, err := Open(t.Context(), d.Options, StartOptions{})
-	for start := time.Now(); err != nil && time.Since(start) < 10*time.Second; next, err = Open(t.Context(), d.Options, StartOptions{}) {
-		time.Sleep(20 * time.Millisecond) //aztarn:allow-sleep a real server ends a session
-	}
+	next, err := openNext(t, d.Options)
 	if err != nil {
 		t.Fatalf("after the first one stopped: %v", err)
 	}

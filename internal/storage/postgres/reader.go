@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/storage"
@@ -24,6 +25,12 @@ import (
 type Reader struct {
 	o     Options
 	slots chan *pgx.Conn // nil: not connected yet
+
+	background bool // for jobs (Background)
+
+	// chosen runs between the choice of the days of a search and their
+	// reading, in tests.
+	chosen func()
 }
 
 var _ storage.Reader = (*Reader)(nil)
@@ -55,18 +62,30 @@ const readGrace = 500 * time.Millisecond
 
 // read runs fn in a read-only transaction and measures it as op.
 func (r *Reader) read(ctx context.Context, op string, fn func(ctx context.Context, tx pgx.Tx) error) error {
+	return r.readWithin(ctx, op, 0, fn)
+}
+
+// readWithin is read with a time limit of its own unless it is 0.
+func (r *Reader) readWithin(ctx context.Context, op string, limit time.Duration, fn func(ctx context.Context, tx pgx.Tx) error) error {
 	start := r.o.Clock.Now()
-	limit := r.o.ReadTimeout()
+	if limit == 0 {
+		limit = r.o.ReadTimeout()
+	}
+	limit = max(limit, time.Millisecond) // 0 would be no limit for the server
 	rctx, cancel := context.WithTimeout(ctx, limit+readGrace)
 	defer cancel()
 	err := classify(r.tx(rctx, limit, fn))
-	if err != nil && ctx.Err() == nil && rctx.Err() != nil {
+	if err != nil && errors.Is(ctx.Err(), context.Canceled) {
+		err = ctx.Err() // the server says that a statement was canceled, not why
+	} else if err != nil && rctx.Err() != nil {
 		err = fmt.Errorf("%w: %w", storage.ErrTimeout, context.DeadlineExceeded)
 	}
 	result := "ok"
 	switch {
 	case errors.Is(err, storage.ErrTimeout):
 		result = "timeout"
+	case errors.Is(err, context.Canceled):
+		result = "canceled"
 	case err != nil:
 		result = "error"
 	}
@@ -84,12 +103,20 @@ func (r *Reader) tx(ctx context.Context, limit time.Duration, fn func(ctx contex
 		return ctx.Err()
 	}
 	defer func() {
+		// A request to cancel can reach the server late and would then end
+		// the next statement of the connection.
+		if conn != nil && ctx.Err() != nil && !conn.IsClosed() {
+			closeConn(conn)
+		}
 		if conn != nil && conn.IsClosed() {
 			conn = nil
 		}
 		r.slots <- conn
 	}()
 	begin := pgx.TxOptions{BeginQuery: fmt.Sprintf("begin isolation level repeatable read, read only; set local statement_timeout = %d", limit.Milliseconds())}
+	if r.background {
+		begin.BeginQuery += "; set local max_parallel_workers_per_gather = 0"
+	}
 	var tx pgx.Tx
 	var err error
 	if conn != nil {
@@ -151,7 +178,7 @@ var selectCall = "SELECT " + strings.Join(rows.CallColumns, ", ") + " FROM calls
 
 // ReadCall implements storage.Reader. Without the day of the call, it
 // looks in the primary key of each stored day.
-func (r *Reader) ReadCall(ctx context.Context, ref storage.CallRef) (*storage.StoredCall, error) {
+func (r *Reader) ReadCall(ctx context.Context, ref storage.CallRef, s access.Scope) (*storage.StoredCall, error) {
 	out := &storage.StoredCall{State: storage.StateNotFound}
 	err := r.read(ctx, "call", func(ctx context.Context, tx pgx.Tx) error {
 		var row *storage.CallRow
@@ -165,7 +192,7 @@ func (r *Reader) ReadCall(ctx context.Context, ref storage.CallRef) (*storage.St
 				row, err = findCall(ctx, tx, ref.UUID, days)
 			}
 		}
-		if err != nil || row == nil {
+		if err != nil || row == nil || !s.Allows(row.Nodes) {
 			return err
 		}
 		out.State, out.Row = storage.StateFound, *row

@@ -19,6 +19,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
@@ -40,6 +43,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ratelog"
+	"github.com/peker-cloud/aztarn/internal/search/deep"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/maintain"
 )
@@ -70,10 +74,18 @@ type Runtime struct {
 	// listener, the admin socket and its audit file.
 	Authority *pki.Authority
 	Tokens    *state.Tokens
+	APITokens *access.Tokens
 	NodeStore *state.NodeStore
 	Audit     *admin.FileSink
 	Agents    *agentsrv.Server
 	Admin     *admin.Server
+
+	// API is the REST API, which Serve opens unless api.enabled is false,
+	// and AccessLog its record.
+	API       *api.Server
+	AccessLog *accesslog.Log
+	// Deep has the deep searches: nil without the API or without a database.
+	Deep *deep.Manager
 
 	// HEP receives HEP v2 and v3 from the configured sources.
 	HEP *hepsrv.Server
@@ -145,6 +157,9 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
 	}
 	rt.Tokens = state.NewTokens(st, clk.Now)
+	if rt.APITokens, err = access.OpenTokens(st, func() int { return rt.Config().API.MaxTokens }, clk, rt.Metrics); err != nil {
+		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
+	}
 	rt.loadNodes()
 	rt.Router = ingest.NewRouter(ingest.LocalOwner{N: cfg.Assembly.Shards}, cfg.Assembly.Shards, cfg.Assembly.Inbox, FlowCap(cfg))
 	rt.Corrector = clockcorr.New(ClockConfig(cfg), rt.Events.Add, rt.Metrics)
@@ -188,7 +203,7 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	}
 	rt.Admin = admin.New(admin.Deps{
 		Status: func() any { return rt.StatusView() }, Diag: func() any { return rt.DiagView() },
-		Tokens: rt.Tokens, Store: rt.NodeStore, Nodes: rt.Nodes, Disconnect: rt.Agents.Disconnect, Pin: rt.Authority.Pin,
+		Tokens: rt.Tokens, APITokens: rt.APITokens, Store: rt.NodeStore, Nodes: rt.Nodes, Disconnect: rt.Agents.Disconnect, Pin: rt.Authority.Pin,
 		TokenDefaults: rt.tokenDefaults, Audit: rt.Audit, Clock: clk, Log: rt.Log,
 	})
 	return rt, nil
@@ -293,6 +308,11 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	if err := rt.listenHEP(cfg); err != nil {
 		return err
 	}
+	closeAPI, err := rt.openAPI(cfg)
+	if err != nil {
+		return err
+	}
+	defer closeAPI()
 	rt.Observe = observe.NewServer(rt.Metrics, rt.failing)
 	if err := rt.Observe.Listen(cfg.Observe.Listen); err != nil {
 		return err
@@ -319,6 +339,15 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 		shards.Go(func() { rt.Shard(ctx, rt, i) })
 	}
 	go rt.gauges(ctx)
+	var tokens sync.WaitGroup
+	defer tokens.Wait()
+	tokens.Go(func() { rt.APITokens.Run(ctx) })
+	// Deep searches stop with ctx; closing the storage waits for them.
+	var searches sync.WaitGroup
+	defer searches.Wait()
+	if rt.Deep != nil {
+		searches.Go(func() { rt.Deep.Run(ctx) })
+	}
 	// Maintenance stops with ctx; closing the storage waits for it.
 	var maintenance sync.WaitGroup
 	defer maintenance.Wait()
@@ -351,12 +380,14 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 		}()
 	}
 
+	apiDone := rt.serveAPI(ctx)
+
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	defer signal.Stop(hup)
 	hepUDP, hepTCP, hepTLS := rt.HEP.Addrs()
 	rt.Log.Info("collector started", "agents", rt.Agents.Addr().String(), "observe", rt.Observe.Addr().String(),
-		"hep_udp", addrString(hepUDP), "hep_tcp", addrString(hepTCP), "hep_tls", addrString(hepTLS), "shards", rt.Router.Shards(), "state_dir", cfg.State.Dir)
+		"hep_udp", addrString(hepUDP), "hep_tcp", addrString(hepTCP), "hep_tls", addrString(hepTLS), "api", rt.apiAddr(), "shards", rt.Router.Shards(), "state_dir", cfg.State.Dir)
 	close(rt.started)
 
 	for {
@@ -369,6 +400,8 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 			rt.Log.Info("collector stopping")
 			shutdown, cancel := context.WithTimeout(context.Background(), rt.Config().Shutdown.Timeout.D())
 			defer cancel()
+			// Nobody asks for calls that are about to be closed.
+			rt.stopAPI(shutdown, apiDone)
 			// Sessions end after their current batch is acknowledged; no
 			// item is routed after the router closes.
 			if err := rt.Agents.Shutdown(shutdown); err != nil {

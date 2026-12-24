@@ -33,6 +33,13 @@ storage:
   retention:
     calls: 90d
     details: 30d
+api:
+  # On an address of the network, the API needs a certificate (api.tls) or
+  # the reverse proxies that encrypt for it.
+  listen: 192.0.2.5:9063
+  trusted_proxies: [192.0.2.7]
+search:
+  max_range: 14d
 observe:
   listen: 127.0.0.1:9062
 log:

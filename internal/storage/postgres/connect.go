@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgconn/ctxwatch"
 
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -126,6 +127,12 @@ func (o Options) connect(ctx context.Context, r Role) (*pgx.Conn, error) {
 	if o.dial != nil {
 		c.DialFunc = o.dial
 	}
+	if r == RoleReader {
+		// A reader who leaves ends the statement in the server too.
+		c.BuildContextWatcherHandler = func(pc *pgconn.PgConn) ctxwatch.Handler {
+			return &pgconn.CancelRequestContextWatcherHandler{Conn: pc, DeadlineDelay: readGrace}
+		}
+	}
 	c.RuntimeParams["application_name"] = "aztarn " + string(r)
 	c.RuntimeParams["timezone"] = "UTC"
 	c.RuntimeParams["search_path"] = "pg_catalog"
@@ -175,7 +182,7 @@ func sqlState(err error) string {
 // classify maps an error to those of the storage interface: a server that
 // goes away, refuses connections or shuts down is unavailable.
 func classify(err error) error {
-	if err == nil || errors.Is(err, storage.ErrUnavailable) {
+	if err == nil || errors.Is(err, storage.ErrUnavailable) || errors.Is(err, storage.ErrDayDropped) {
 		return err
 	}
 	code := sqlState(err)

@@ -20,6 +20,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly/goldenstage"
 	"github.com/peker-cloud/aztarn/internal/collector/closer"
@@ -344,7 +345,20 @@ func runStorageSize(ctx context.Context, env *SystemEnv) ([]Measurement, error) 
 	return []Measurement{{BudgetID: "storage.call_size", Values: []float64{t}}, {BudgetID: "storage.bytes_per_call", Values: []float64{g}}}, nil
 }
 
-func runStorageOpen(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
+// openData is dataset.days days of typical calls, and calls to open.
+type openData struct {
+	db    *benchDB
+	s     *postgres.Store
+	refs  []storage.CallRef // half of them in the fullest day
+	about string            // its size, for the report
+}
+
+func (d *openData) close() {
+	d.s.Close()
+	d.db.stop()
+}
+
+func fillOpenData(ctx context.Context, env *SystemEnv) (d *openData, err error) {
 	ds := env.Profile.Dataset
 	if ds.Days < 1 || ds.CallsTargetDay < 1 {
 		return nil, errors.New("the profile has no dataset")
@@ -362,7 +376,6 @@ func runStorageOpen(ctx context.Context, env *SystemEnv) ([]Measurement, error) 
 	if err != nil {
 		return nil, err
 	}
-	defer db.stop()
 	last := storage.DateOf(time.Now()).Add(-1)
 	var days []storage.Date
 	for i := range ds.Days {
@@ -370,23 +383,28 @@ func runStorageOpen(ctx context.Context, env *SystemEnv) ([]Measurement, error) 
 	}
 	s, err := db.open(ctx, days...)
 	if err != nil {
+		db.stop()
 		return nil, err
 	}
-	defer s.Close()
+	d = &openData{db: db, s: s}
+	defer func() {
+		if err != nil {
+			d.close()
+		}
+	}()
 	start := time.Now()
-	var refs []storage.CallRef
 	total := 0
-	for i, d := range days {
+	for i, day := range days {
 		n, step := other, max(1, other*ds.Days/benchOpens)
 		if i == 0 { // half of the calls to open are in the full day
 			n, step = full, max(1, full/benchOpens)
 		}
-		ids, err := fill(ctx, s, templates, d, n, step)
+		ids, err := fill(ctx, s, templates, day, n, step)
 		if err != nil {
 			return nil, err
 		}
 		for _, id := range ids {
-			refs = append(refs, storage.CallRef{UUID: id, Day: d})
+			d.refs = append(d.refs, storage.CallRef{UUID: id, Day: day})
 		}
 		total += n
 	}
@@ -398,26 +416,50 @@ func runStorageOpen(ctx context.Context, env *SystemEnv) ([]Measurement, error) 
 	if err != nil {
 		return nil, err
 	}
+	d.about = fmt.Sprintf("%d calls in %d days, %d in the fullest, %d MiB, written in %s", total, len(days), full, bytes>>20, filled.Round(time.Second))
+	return d, nil
+}
+
+// times opens up to benchOpens of the calls in random order, one after the
+// other, and returns the milliseconds that each took.
+func (d *openData) times(open func(storage.CallRef) error) ([]float64, error) {
+	mrand.Shuffle(len(d.refs), func(i, j int) { d.refs[i], d.refs[j] = d.refs[j], d.refs[i] })
+	var took []float64
+	for _, ref := range d.refs[:min(len(d.refs), benchOpens)] {
+		start := time.Now()
+		if err := open(ref); err != nil {
+			return nil, fmt.Errorf("opening %s: %w", ref.UUID, err)
+		}
+		took = append(took, float64(time.Since(start).Microseconds())/1000)
+	}
+	return took, nil
+}
+
+func runStorageOpen(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
+	d, err := fillOpenData(ctx, env)
+	if err != nil {
+		return nil, err
+	}
+	defer d.close()
 	// One read opens the connection; it is not measured.
-	if _, err := s.Days(ctx); err != nil {
+	if _, err := d.s.Days(ctx); err != nil {
 		return nil, err
 	}
 	p95 := func(withDay bool) (float64, error) {
-		mrand.Shuffle(len(refs), func(i, j int) { refs[i], refs[j] = refs[j], refs[i] })
-		var took []float64
-		for _, ref := range refs[:min(len(refs), benchOpens)] {
+		took, err := d.times(func(ref storage.CallRef) error {
 			if !withDay {
 				ref.Day = storage.Date(0)
 			}
-			start := time.Now()
-			c, err := s.ReadCall(ctx, ref)
-			if err != nil || c.State != storage.StateFound {
-				return 0, fmt.Errorf("opening %s: %v %v", ref.UUID, c, err)
+			c, err := d.s.ReadCall(ctx, ref, access.Everything())
+			if err == nil && c.State != storage.StateFound {
+				err = fmt.Errorf("it is %v", c.State)
 			}
-			took = append(took, float64(time.Since(start).Microseconds())/1000)
+			return err
+		})
+		if err != nil {
+			return 0, err
 		}
-		slices.Sort(took)
-		return took[(len(took)*95+99)/100-1], nil
+		return percentile(took, 95), nil
 	}
 	with, err := p95(true)
 	if err != nil {
@@ -427,8 +469,7 @@ func runStorageOpen(ctx context.Context, env *SystemEnv) ([]Measurement, error) 
 	if err != nil {
 		return nil, err
 	}
-	fmt.Fprintf(os.Stderr, "bench: storage-open: %d calls in %d days, %d in the fullest, %d MiB, written in %s; p95 %.1f ms when the day is known, %.1f ms when it is not\n",
-		total, len(days), full, bytes>>20, filled.Round(time.Second), with, without)
+	fmt.Fprintf(os.Stderr, "bench: storage-open: %s; p95 %.1f ms when the day is known, %.1f ms when it is not\n", d.about, with, without)
 	return []Measurement{{BudgetID: "call.open_p95", Values: []float64{with, without}}}, nil
 }
 

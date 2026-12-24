@@ -4,6 +4,8 @@
 package main
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -11,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/tools/docgen/gen"
 	"github.com/peker-cloud/aztarn/tools/docslib"
 )
@@ -157,8 +161,8 @@ func TestMissingCatalogKeyFails(t *testing.T) {
 // Requirements: 012/FR-011
 func TestGeneratedHeaderAndTranslationHash(t *testing.T) {
 	files := generate(t, fixtureSources(t, fixtureCatalog))
-	if len(files) != 8 {
-		t.Fatalf("%d files, want 8 (4 pages × 2 languages)", len(files))
+	if len(files) != 10 {
+		t.Fatalf("%d files, want 10 (5 pages × 2 languages)", len(files))
 	}
 	for name, body := range files {
 		if !strings.HasPrefix(body, docslib.GeneratedHeader+"\n---\n") {
@@ -198,12 +202,71 @@ func TestRunWritesFiles(t *testing.T) {
 	if err := os.WriteFile(term, []byte(fixtureTerminology), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	copySources(t, root)
 	if err := Run(root); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"docs/en/reference/error-codes.md", "docs/es/glossary/index.md"} {
+	for _, p := range []string{"docs/en/reference/error-codes.md", "internal/api/openapi.json", "docs/es/glossary/index.md"} {
 		if _, err := os.Stat(filepath.Join(root, p)); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+// copySources copies the Go files whose comments the API reference shows.
+func copySources(t *testing.T, root string) {
+	t.Helper()
+	from := filepath.Join("..", "..")
+	err := filepath.WalkDir(filepath.Join(from, "internal"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+			return err
+		}
+		rel, err := filepath.Rel(from, p)
+		if err != nil {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		to := filepath.Join(root, rel)
+		return errors.Join(os.MkdirAll(filepath.Dir(to), 0o755), os.WriteFile(to, b, 0o644))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Requirements: 004/FR-011
+func TestAPIReference(t *testing.T) {
+	pages, err := gen.Generate(gen.Default(filepath.Join("..", "..")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := gen.Files(pages)
+	doc := string(files["internal/api/openapi.json"])
+	for _, w := range []string{`"openapi": "3.0.3"`, `"url": "/api/v1"`, `"operationId": "getCallsByUuid"`, `"x-aztarn-permission": "calls.view"`, `"name": "AGPL-3.0-or-later"`} {
+		if !strings.Contains(doc, w) {
+			t.Errorf("the document lacks %s", w)
+		}
+	}
+	for _, lang := range docslib.Languages {
+		page := string(files["docs/"+lang+"/reference/api.md"])
+		for _, e := range api.Describe() {
+			if !strings.Contains(page, "\n"+e.Method+" "+api.Base+e.Path+"\n") {
+				t.Errorf("%s: no %s %s", lang, e.Method, e.Path)
+			}
+		}
+		for _, f := range query.Fields() {
+			if !strings.Contains(page, "\n| `"+f.Name+"`") {
+				t.Errorf("%s: no search field %s", lang, f.Name)
+			}
+		}
+	}
+	// A type of which the sources are not there cannot be described.
+	src := gen.Default(t.TempDir())
+	src.Terminology = filepath.Join("..", "..", "docs", "speckit", "terminology.md")
+	if _, err := gen.Generate(src); err == nil || !strings.Contains(err.Error(), "internal/api") {
+		t.Errorf("without the sources: %v", err)
 	}
 }

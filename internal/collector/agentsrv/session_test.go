@@ -305,6 +305,14 @@ func TestListenerRefusals(t *testing.T) {
 	if m.Counter("collector_agent_handshake_refused_total", RefusedCert).Value() != 2 {
 		t.Errorf("cert refusals %d", m.Counter("collector_agent_handshake_refused_total", RefusedCert).Value())
 	}
+	// A refused connection is counted a moment before its place is free.
+	if err := waitFor(func() bool {
+		f.srv.mu.Lock()
+		defer f.srv.mu.Unlock()
+		return f.srv.conns == 0
+	}); err != nil {
+		t.Fatal(err)
+	}
 	// Connection cap of one: the second connection gets AZ-1020.
 	a, _ := f.connect(t, cr, "boot-1")
 	b := f.dial(t, cr)

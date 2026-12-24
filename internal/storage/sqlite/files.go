@@ -166,14 +166,20 @@ func dsn(path, params string) string {
 	return (&url.URL{Scheme: "file", Path: p}).String() + "?mode=rw&_pragma=busy_timeout(5000)&" + params
 }
 
+// idleConn is how long a connection without use is kept.
+const idleConn = 5 * time.Minute
+
 // openFile opens an existing file for reads.
 func openFile(path string) (*file, error) {
 	r, err := sql.Open("sqlite", dsn(path, "_pragma=query_only(1)"))
 	if err != nil {
 		return nil, err
 	}
-	r.SetMaxOpenConns(maxReads)
-	r.SetMaxIdleConns(1)
+	r.SetMaxOpenConns(maxReads + storage.MaxBackground)
+	// A search beside a deep search must not open the file each time. What
+	// nobody uses for a while gives its cache back.
+	r.SetMaxIdleConns(2)
+	r.SetConnMaxIdleTime(idleConn)
 	return &file{read: r}, nil
 }
 
@@ -201,18 +207,18 @@ func (f *files) path(k storage.TypeDay) string {
 }
 
 // access is what a file is opened for.
-type access int
+type openMode int
 
 const (
-	toRead   access = iota
-	toWrite         // an existing file
-	toCreate        // to write, also a new file
+	toRead   openMode = iota
+	toWrite           // an existing file
+	toCreate          // to write, also a new file
 )
 
 // acquire returns the file of a day, which stays open until release. It is
 // nil when there is none and a is not toCreate: a day without a file holds
 // nothing.
-func (f *files) acquire(ctx context.Context, k storage.TypeDay, a access) (*file, error) {
+func (f *files) acquire(ctx context.Context, k storage.TypeDay, a openMode) (*file, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.closed {

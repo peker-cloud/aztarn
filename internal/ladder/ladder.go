@@ -40,31 +40,46 @@ func (l Line) Write(b *strings.Builder) {
 	fmt.Fprintf(b, "%10s  %s -> %s  %s%s\n", l.At, l.Src, l.Dst, l.Message, mark)
 }
 
-// Stored returns the lines of a stored call. The hops keep their stored
+// Hop is a message of a stored call.
+type Hop struct {
+	*callv1.Hop
+	Late bool // it arrived after the call was stored
+}
+
+// Merge returns the messages of a stored call. The hops keep their stored
 // order; each late one goes before the first hop with a later time.
+func Merge(d *callv1.CallDetail, additions []*callv1.LateAddition) []Hop {
+	var hops []Hop
+	for _, h := range d.GetHops() {
+		if len(h.GetObservations()) > 0 {
+			hops = append(hops, Hop{h, false})
+		}
+	}
+	at := func(h *callv1.Hop) int64 { return h.GetObservations()[0].GetCorrectedNs() }
+	for _, a := range additions {
+		for _, h := range a.GetHops() {
+			if len(h.GetObservations()) == 0 {
+				continue
+			}
+			i := slices.IndexFunc(hops, func(x Hop) bool { return at(x.Hop) > at(h) })
+			if i < 0 {
+				i = len(hops)
+			}
+			hops = slices.Insert(hops, i, Hop{h, true})
+		}
+	}
+	return hops
+}
+
+// Stored returns the lines of a stored call, in the order of Merge.
 func Stored(d *callv1.CallDetail, additions []*callv1.LateAddition) []Line {
 	type hop struct {
 		obs  *callv1.Observation
 		late bool
 	}
 	var hops []hop
-	for _, h := range d.GetHops() {
-		if o := h.GetObservations(); len(o) > 0 {
-			hops = append(hops, hop{o[0], false})
-		}
-	}
-	for _, a := range additions {
-		for _, h := range a.GetHops() {
-			if len(h.GetObservations()) == 0 {
-				continue
-			}
-			o := h.GetObservations()[0]
-			i := slices.IndexFunc(hops, func(x hop) bool { return x.obs.GetCorrectedNs() > o.GetCorrectedNs() })
-			if i < 0 {
-				i = len(hops)
-			}
-			hops = slices.Insert(hops, i, hop{o, true})
-		}
+	for _, h := range Merge(d, additions) {
+		hops = append(hops, hop{h.GetObservations()[0], h.Late})
 	}
 	if len(hops) == 0 {
 		return nil

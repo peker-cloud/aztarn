@@ -137,6 +137,7 @@ func standaloneConfig(t *testing.T, dir string) (*config.Config, string) {
 		t.Fatal(errs)
 	}
 	cfg.Observe.Listen, cfg.Agents.Listen, cfg.HEP.Listen.UDP = "127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"
+	cfg.API.Listen = "127.0.0.1:0"
 	cfg.Admin.Socket = filepath.Join(t.TempDir(), "admin.sock")
 	cfg.Timeouts.CloseGrace = config.Duration(200 * time.Millisecond)
 	return cfg, path
@@ -176,7 +177,7 @@ func TestStandalone(t *testing.T) {
 	eventually(t, "calls stored", func() bool { return sumFiles(t, dir, "1", "call", "true") == calls })
 	st := rt.StatusView().Storage
 	if want := today.Add(cfg.Storage.Maintenance.PrepareDays).String(); st.Backend != config.BackendSQLite || st.State != StorageReady || st.Schema != sqlite.KnownSchema() ||
-		st.PreparedUntil != want || st.Days[storage.TypeCall] != 2 || st.Bytes == nil || *st.Bytes == 0 || st.FreePct == nil || st.LastMaintenance == nil || st.LastMaintenance.Result != storage.JobOK {
+		st.PreparedUntil != want || st.Days[storage.TypeCall] != 2 || st.Bytes == nil || *st.Bytes == 0 || st.FreePct == nil || st.LastMaintenance == nil || st.LastMaintenance.At.Location() != time.UTC || st.LastMaintenance.Result != storage.JobOK {
 		t.Errorf("status %+v", st)
 	}
 	// 9 days are more than the 7 of the defaults, also after a reload.

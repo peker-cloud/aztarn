@@ -17,6 +17,7 @@ import (
 	"filippo.io/age"
 	"golang.org/x/term"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/errcode"
@@ -104,7 +105,7 @@ func runBackup(ctx context.Context, env *Env, args []string) int {
 	}
 	if o.Recipient == nil {
 		fmt.Fprintln(env.Stderr, env.Loc.T("cli.backup.warning"))
-		kinds := []string{"ca_key", "tokens", "config"}
+		kinds := []string{"ca_key", "tokens", "api_tokens", "access", "config"}
 		if *secrets {
 			kinds = append(kinds, "credentials")
 		}
@@ -124,6 +125,12 @@ func runBackup(ctx context.Context, env *Env, args []string) int {
 		printKeyFiles(info, rep.LeftOut)
 	}
 	return ExitOK
+}
+
+func printTokens(w io.Writer, l []access.Token) {
+	for i := range l {
+		fmt.Fprintf(w, "  %s  %s\n", l[i].ID, l[i].Name)
+	}
 }
 
 func printKeyFiles(w io.Writer, l []backup.KeyFile) {
@@ -230,6 +237,18 @@ func runRestore(ctx context.Context, env *Env, args []string) int {
 	}
 	if res.AuditKept != "" {
 		say("audit_kept", res.AuditKept)
+	}
+	if res.AccessKept != "" {
+		say("access_kept", res.AccessKept)
+	}
+	if n := len(res.TokensRevoked); n > 0 {
+		say("tokens_revoked", n)
+		printTokens(env.Stdout, res.TokensRevoked)
+	}
+	if n := len(res.TokensValid); n > 0 {
+		say("tokens_valid", n)
+		printTokens(env.Stdout, res.TokensValid)
+		say("tokens_revoke")
 	}
 	if len(res.Missing) > 0 {
 		say("missing")
