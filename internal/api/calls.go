@@ -347,6 +347,20 @@ func stream[T any](c *call, head any, field string, items iter.Seq[T]) error {
 	if err != nil {
 		return err
 	}
+	return writeList(c.ctx, w, h, field, items)
+}
+
+// WriteJSON writes a call as GET /calls/{uuid} does.
+func (o *Opened) WriteJSON(ctx context.Context, w io.Writer) error {
+	h, err := json.Marshal(&o.CallHead)
+	if err != nil {
+		return err
+	}
+	return writeList(ctx, w, h, "messages", o.Messages)
+}
+
+// writeList writes an object that is already encoded, with one more field.
+func writeList[T any](ctx context.Context, w io.Writer, h []byte, field string, items iter.Seq[T]) error {
 	name, _ := json.Marshal(field)
 	if _, err := w.Write(append(append(append(h[:len(h)-1], ','), name...), ':', '[')); err != nil {
 		return err
@@ -354,7 +368,7 @@ func stream[T any](c *call, head any, field string, items iter.Seq[T]) error {
 	e, first := json.NewEncoder(w), true
 	e.SetEscapeHTML(false)
 	for x := range items {
-		if err := c.ctx.Err(); err != nil {
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if !first {
@@ -367,7 +381,7 @@ func stream[T any](c *call, head any, field string, items iter.Seq[T]) error {
 			return err
 		}
 	}
-	_, err = io.WriteString(w, "]}\n")
+	_, err := io.WriteString(w, "]}\n")
 	return err
 }
 

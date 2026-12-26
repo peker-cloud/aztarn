@@ -1,0 +1,252 @@
+// SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// The detail of a call: the ladder in the place of the list, the captured
+// text on request, and a call in progress while it goes on.
+
+import { copy, tell } from "./app.js";
+import { Format, absent } from "./format.js";
+import { Ladder, identify } from "./ladder.js";
+import { Reader } from "./raw.js";
+import { Stream } from "./stream.js";
+import { readable, t } from "./text.js";
+
+const messagesEvery = 2000; // ms between two requests of the messages
+const valuesEvery = 5000; // and of the other values alone
+
+const byID = (id) => document.getElementById(id);
+const page = byID("call").dataset;
+const format = new Format(document.documentElement.lang, t("ui.js.months"), page.zone);
+const list = byID("list"); // nothing when only the summary is stored
+
+async function ask(address, passive) {
+  const answer = await fetch(address, { headers: passive ? { "Aztarn-Passive": "1" } : {} });
+  if (answer.status === 401) {
+    location.reload(); // the server answers with the sign-in screen
+    await new Promise(() => {});
+  }
+  if (!answer.ok) {
+    const text = await answer.text();
+    let said = text;
+    try {
+      const { error } = JSON.parse(text);
+      said = `${error.code}: ${error.message}`;
+    } catch {
+      // A line of text.
+    }
+    throw new Error(said);
+  }
+  return answer.json();
+}
+
+const messages = (passive) => ask(`/api/v1/calls/${page.uuid}?raw=false`, passive);
+
+// The captured text of the whole call comes with the first message that is
+// selected, and again for one that came later. The server counts all of it
+// as one reading of this visit.
+
+const texts = new Map();
+let loading = null;
+
+async function read(row) {
+  if (!texts.has(row.id)) {
+    loading ??= ask(page.raw).then((call) => {
+      identify(call);
+      for (const m of call.messages) for (const o of m.observations) texts.set(o.id, o);
+    }).finally(() => (loading = null));
+    await loading;
+  }
+  return texts.get(row.id);
+}
+
+let ladder = null;
+const rawButton = byID("raw-button");
+const reader = page.raw && byID("raw") ? new Reader(byID("raw"), format, read, close) : null;
+
+function close() {
+  reader.hide();
+  ladder.clear();
+  rawButton.setAttribute("aria-expanded", "false");
+  mark(null);
+  byID("flow").querySelector('.hop[tabindex="0"]')?.focus();
+}
+
+/** mark writes the message that is selected in the address, so that a link
+ *  leads to it. */
+function mark(seq) {
+  const here = new URL(location.href);
+  if (seq === null) here.searchParams.delete("m");
+  else here.searchParams.set("m", seq);
+  here.searchParams.delete("page");
+  history.replaceState(history.state, "", here);
+}
+
+function choose(row) {
+  mark(row.m.seq);
+  if (!reader) return;
+  rawButton.setAttribute("aria-expanded", "true");
+  reader.show(row);
+}
+
+const live = byID("live");
+
+function say(text) {
+  if (!live) return;
+  live.hidden = false;
+  live.textContent = text;
+}
+
+async function begin() {
+  const call = await messages(false);
+  if (call.messages.length > 0) {
+    const place = document.createElement("div");
+    ladder = new Ladder(place, format, choose);
+    list.replaceChildren(place);
+    ladder.show(call);
+    performance.mark("ladder"); // the first messages can be read (SC-003)
+    if (Number(page.m) > 0) ladder.find(Number(page.m));
+    if (reader) {
+      rawButton.hidden = false;
+      rawButton.addEventListener("click", () => (reader.open ? close() : ladder.select(ladder.current)));
+    }
+  }
+  return call;
+}
+
+// A call in progress.
+
+function follow({ call: { call_id: id }, messages: { length: known } }) {
+  let wantMessages = false;
+  let timer = 0;
+  let due = 0;
+  let last = 0;
+  let over = false;
+
+  const refresh = async () => {
+    timer = 0;
+    last = Date.now();
+    const both = wantMessages;
+    wantMessages = false;
+    try {
+      const [call, values] = await Promise.all([both ? messages(true) : null, ask(page.refresh, true)]);
+      if (call) {
+        known = Math.max(known, call.messages.length);
+        ladder?.show(call);
+      }
+      show(values);
+    } catch {
+      if (both) later(true, messagesEvery); // the stream says when nothing is current
+    }
+  };
+
+  const later = (withMessages, after) => {
+    wantMessages ||= withMessages;
+    const at = Math.max(last + after, Date.now());
+    if (timer && due <= at) return;
+    clearTimeout(timer);
+    due = at;
+    timer = setTimeout(refresh, at - Date.now());
+  };
+
+  let here = false;
+  const end = () => {
+    if (over) return;
+    over = true;
+    stream.close();
+    say(t("ui.js.call.ended"));
+    later(true, 0);
+  };
+  const changed = (call) => {
+    if (call.call_uuid !== page.uuid) return false;
+    here = true;
+    later(call.messages > known, call.messages > known ? messagesEvery : valuesEvery);
+    return true;
+  };
+  const query = `callid:"${id.replace(/["\\]/g, "\\$&")}"`;
+  const stream = new Stream(`/api/v1/live/events?q=${encodeURIComponent(query)}`, {
+    call: ({ call }) => changed(call),
+    ready: () => here || end(), // it ended before the stream began
+    call_closed: ({ call }) => call.call_uuid === page.uuid && end(),
+    gap: () => {
+      here = false; // the current calls follow, or a change
+      later(true, messagesEvery);
+    },
+  }, (state, when, code) => {
+    if (over) return;
+    if (state === "current") say(t("ui.js.call.live"));
+    else if (state === "old") say(t("ui.js.call.old", when ? format.exact(when) : absent));
+    else say(t("ui.js.call.refused", code ?? absent));
+  });
+}
+
+/** put writes a value, or that it is not known. */
+function put(el, value) {
+  if (value) {
+    const text = readable(value);
+    if (el.textContent !== text) el.textContent = text;
+    return;
+  }
+  const none = document.createElement("span");
+  none.textContent = absent;
+  none.title = t("ui.js.absent");
+  el.replaceChildren(none);
+}
+
+function show({ values, remarks, media }) {
+  for (const el of document.querySelectorAll("[data-value]")) put(el, values[el.dataset.value]);
+  const notices = byID("notices");
+  if ([...notices.children].map((x) => x.textContent).join("\n") !== remarks.map((x) => x.text).join("\n")) {
+    notices.replaceChildren(...remarks.map((x) => {
+      const el = document.createElement("div");
+      el.className = `notice ${x.class}`;
+      el.textContent = x.text;
+      return el;
+    }));
+  }
+  const streams = byID("streams");
+  if (!streams) return;
+  const numbers = [...streams.closest("table").querySelectorAll("th")].map((x) => x.className);
+  streams.replaceChildren(...media.map((cells) => {
+    const row = document.createElement("tr");
+    row.append(...cells.map((value, i) => {
+      const el = document.createElement("td");
+      el.className = numbers[i];
+      put(el, value);
+      return el;
+    }));
+    return row;
+  }));
+  byID("no-media").hidden = media.length > 0;
+  streams.closest(".scroll").hidden = media.length === 0;
+}
+
+// Escape closes the captured text first, and then leaves the call.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !reader?.open || document.querySelector("dialog[open]")) return;
+  e.preventDefault();
+  close();
+}, { capture: true });
+
+// The way back to the list keeps the place in it.
+byID("back").addEventListener("click", (e) => {
+  const from = document.referrer && new URL(document.referrer);
+  if (from && from.origin === location.origin && from.pathname === "/search" && history.length > 1) {
+    e.preventDefault();
+    history.back();
+  }
+});
+
+const link = byID("copy-link");
+link.hidden = false;
+link.addEventListener("click", async () => {
+  tell(await copy(location.href) ? t("ui.js.copied") : t("ui.js.not_copied_link"));
+});
+
+if (list) {
+  try {
+    const call = await begin();
+    if (page.state === "live") follow(call);
+  } catch (e) {
+    say(`${t("ui.js.call.not_loaded")} ${e.message}`);
+  }
+}

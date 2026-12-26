@@ -1,12 +1,93 @@
 ---
 title: Call detail and call flow
 section: 6
-status: stub
+status: complete
 ---
 
 # Call detail and call flow
 
-This page is written when the feature it documents is built (specification 005, 006). It will cover:
+Open a call from the list of the [search](screens.md#search), with a click or with `Enter`. The page shows what the nodes observed of it: a summary, the messages, the media and the clock corrections. A dash (–) always means **not observed or not measured**, never zero.
 
-- Reading the call flow (ladder diagram)
-- Media path analysis and findings
+## Summary
+
+- **State** is in progress or ended. **How it ended** says why the collector took the call for ended: a BYE, a final status, or a time without messages or media.
+- **Ended by** is who released the call. Beside it are the final status, the `Reason` header and the Q.850 cause, when a message had them.
+- **First sender** and **Last receiver** are the two ends of the path that the nodes saw. They are not always the telephones.
+
+**Copy link** copies the address of the page. Whoever opens it needs a token that may see the call.
+
+## The ladder
+
+Time goes down. Each vertical line is an address, under the name of the first node that saw it. Each arrow is a message, from the address that sent it to the one that received it. An answer has the method that it answers: `200 (INVITE)`.
+
+The order is the one in which things happened: an answer never comes before its request, even when the clocks of the nodes differ.
+
+| You see | It means |
+|---|---|
+| `×2` beside the time | Two nodes saw the same message. Open it to see each one, with its own time |
+| A dashed arrow, *Retransmission* | The same message was sent again |
+| *Late* | The message reached the collector after others that came later |
+| `+4 ms` | The time was corrected by that much, because the clock of the node differs. Point at it to see the node |
+| `+4 ms, estimated (66%)` | The same, but nobody measured the difference: it was estimated from messages that two nodes saw, with that confidence |
+
+A notice above the ladder says when the start of the call was not observed, when messages were beyond the limits of a call, and when the corrected times contradict the order of SIP.
+
+### Read a message
+
+Select a message to read it as it was captured. The text is loaded at that moment, and this leaves a reading in the [access record](../security/audit-log.md): one for each time that you open the call, however many messages you select. Opening the call, or a link to one of its messages, leaves none.
+
+- Characters that cannot be seen, and bytes that are not text, are written out, such as `\xff`. **Exact bytes** shows every byte.
+- **Copy** copies the message. With bytes that are not text, it copies what you see.
+- Long messages are shown in part; a button shows the rest.
+
+Your token needs the permission `calls.view_raw`. Without it you see the ladder and the measurements, and a notice.
+
+### Keys
+
+| Key | What it does |
+|---|---|
+| `j` `k`, or the arrows down and up | Next and previous message |
+| `Page Down`, `Page Up`, `Home`, `End` | Move further |
+| Arrows right and left | Show and hide each node of a message that several saw |
+| `Enter` | Read the message |
+| `r` | Show and hide the captured text |
+| `Esc` | Close the captured text; then, back to the list |
+
+## A call in progress
+
+New messages and media counters appear by themselves, and the message that you selected stays selected. The page says when the call ends, and when its values are not current because the connection was lost. Following a call does not keep your session open.
+
+## Media path
+
+There is a row for each stream and each node that measured it, so you can compare the same stream at two points of the network. When the loss is 0% at one node and 5% at the next, the packets were lost between them.
+
+- **Direction** is from who offered the media in the SDP, or from who answered the offer.
+- **Address in the SDP** compares the address that was announced with the one observed. They differ behind a NAT.
+- **Packets, loss, jitter** and **longest gap** are what the node measured.
+- The columns **RTCP** are what the two ends reported about the same stream: the packets that the sender says it sent, and the loss and jitter that the receiver says it had. Not every device sends reports.
+
+A stream that only the reports tell of has a row without measurements.
+
+## Clock corrections
+
+The last table has what was added to the times of each node, and where that comes from: measured by the agent, estimated against another node, or not known. In the last case the times are as they were captured. [Clocks and ordering](../concepts/clocks-and-ordering.md) explains how this works.
+
+## When only the summary is there
+
+The messages and measurements of a call can be gone while its summary stays. The page says why:
+
+- **Their retention ended.** See [retention](../administration/retention.md).
+- **They are only in the archive.** An administrator can [bring them back](../administration/archive.md) with the command that the page shows.
+- **They were too large** to be stored, or cannot be read.
+
+A call that does not exist and one that your token may not see have the same page.
+
+## Without JavaScript
+
+The messages are a table, in pages of 200, and each one opens on a page of its own. There, each message that you open is one reading in the access record.
+
+## Not available yet
+
+- Findings, quality values (MOS) and the comparison of a stream along its path: specification 006.
+- The other legs of the same call: specification 007.
+- Export to pcap, and audio: specification 010.

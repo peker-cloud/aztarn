@@ -63,6 +63,40 @@ func (c *Clock) Forward(d time.Duration) {
 	c.mu.Unlock()
 }
 
+// NewTicker ticks as time passes, with the moments of this clock: a
+// collector compares them with those of its messages.
+func (c *Clock) NewTicker(d time.Duration) clock.Ticker {
+	t := &ticker{Ticker: c.Clock.NewTicker(d), c: make(chan time.Time, 1), stop: make(chan struct{})}
+	go func() {
+		for {
+			select {
+			case <-t.stop:
+				return
+			case <-t.Ticker.C():
+				select {
+				case t.c <- c.Now():
+				default: // nobody took the last one, as with any ticker
+				}
+			}
+		}
+	}()
+	return t
+}
+
+type ticker struct {
+	clock.Ticker
+	c    chan time.Time
+	stop chan struct{}
+	once sync.Once
+}
+
+func (t *ticker) C() <-chan time.Time { return t.c }
+
+func (t *ticker) Stop() {
+	t.Ticker.Stop()
+	t.once.Do(func() { close(t.stop) })
+}
+
 type lines struct {
 	mu sync.Mutex
 	b  []byte

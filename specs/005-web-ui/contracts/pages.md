@@ -11,7 +11,8 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 | `GET /live` | `calls.view` | no | yes | no | `live.search` | Live panel; `q` |
 | `GET /live/panel` | `calls.view` | no | yes | yes | `live.subscribe`, `live.end` | Stream, see [live-panel.md](./live-panel.md) |
 | `GET /search` | `calls.view` | no | no | no | `search` | `q`, `from`, `to`, `last`, `cursor`, `saved`; `field`, `op`, `value` are the assisted filter. Only `q` with absolute `from` and `to`, in UTC, answers with results; any other form is redirected to it, and `last` counts over `from` and `to`. Without parameters nothing is searched |
-| `GET /calls/{uuid}` | `calls.view` | no | no | no | – | Call detail without raw SIP; `m` selects a message, `page` without script |
+| `GET /calls/{uuid}` | `calls.view` | no | no | no | – | Call detail without raw SIP; `m` brings a message into sight and does not read it, `page` without script |
+| `GET /calls/{uuid}/state` | `calls.view` | no | no | yes | – | JSON with the texts of the page, except its messages, for the script of a call in progress |
 | `GET /calls/{uuid}/raw` | `calls.view_raw` | no | no | no | `call.read_raw`, once per visit | JSON as in the API; `visit` |
 | `GET /calls/{uuid}/messages/{seq}` | `calls.view_raw` | no | no | no | `call.read_raw` | One message, for browsers without script |
 | `GET /compare` | `calls.view` | no | no | no | `call.read_raw`, one per call | `a`, `b`, `all` |
@@ -50,4 +51,4 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 
 ## Keyboard (FR-007)
 
-Off with the preference, and never while a field has the focus: `/` search, `j` `k` or arrows next and previous row, `Enter` open, `Esc` back, `r` raw SIP, `g l` live, `g s` search, `g n` nodes, `?` help. Every function has a visible control as well.
+Off with the preference, and never while a field has the focus: `/` search, `j` `k` or arrows next and previous row, `Enter` open, `Esc` back (first it closes the raw SIP), `r` raw SIP, arrows right and left unfold and fold a message that several nodes saw, `g l` live, `g s` search, `g n` nodes, `?` help. Every function has a visible control as well.

@@ -23,6 +23,19 @@ func table() []page {
 			title: "ui.search.title", wide: true, navigation: &entry{order: 2, icon: "search", keys: "g s"}, serve: searchPage,
 		},
 		{
+			method: http.MethodGet, path: "/calls/{uuid}", rule: access.Rule{Permission: access.ViewCalls}, params: []string{"m", "page"},
+			title: "ui.detail.title", wide: true, serve: callPage,
+		},
+		{method: http.MethodGet, path: "/calls/{uuid}/state", rule: access.Rule{Permission: access.ViewCalls}, passive: true, file: true, serve: callState},
+		{
+			method: http.MethodGet, path: "/calls/{uuid}/raw", rule: access.Rule{Permission: access.ViewRaw}, params: []string{"visit"},
+			records: []accesslog.Action{accesslog.CallReadRaw}, file: true, serve: callRaw,
+		},
+		{
+			method: http.MethodGet, path: "/calls/{uuid}/messages/{seq}", rule: access.Rule{Permission: access.ViewRaw},
+			records: []accesslog.Action{accesslog.CallReadRaw}, title: "ui.detail.message.title", wide: true, serve: messagePage,
+		},
+		{
 			method: http.MethodPost, path: "/sign-in", rule: public, monitoring: true, records: session, title: "ui.sign_in.title",
 			form: []string{"token", "monitoring", "next", "zone"}, serve: signIn,
 		},

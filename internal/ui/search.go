@@ -385,12 +385,6 @@ func (q *request) callTable(c *api.Calls) html.Node {
 	newest, oldest := c.Calls[0].FirstAt, c.Calls[len(c.Calls)-1].FirstAt
 	times := f.Over(oldest, newest)
 	data := func(s string) html.Node { return html.Data(s) }
-	or := func(s *string) html.Node {
-		if s == nil || *s == "" {
-			return absent()
-		}
-		return html.Data(*s)
-	}
 	list := func(s []string) html.Node {
 		if len(s) == 0 {
 			return absent()
@@ -399,7 +393,7 @@ func (q *request) callTable(c *api.Calls) html.Node {
 	}
 	columns := []column{
 		{html.T("ui.call.start", times.Heading()), false, func(c *api.FoundCall) html.Node {
-			return html.Time(html.Class("time"), html.DateTime(c.FirstAt.UTC().Format(time.RFC3339Nano)), html.Data(times.Cell(c.FirstAt)))
+			return html.A(html.Href(q.to("/calls/{uuid}", c.CallUUID)), html.Time(html.Class("time"), html.DateTime(c.FirstAt.UTC().Format(time.RFC3339Nano)), html.Data(times.Cell(c.FirstAt))))
 		}},
 		{html.T("ui.call.caller"), false, func(c *api.FoundCall) html.Node { return or(c.Caller) }},
 		{html.T("ui.call.callee"), false, func(c *api.FoundCall) html.Node { return or(c.Callee) }},

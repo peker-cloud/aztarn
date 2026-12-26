@@ -279,6 +279,50 @@ th:last-child, td:last-child { padding-right: 16px; }
 .bars rect { fill: var(--track); }
 .bars rect + rect { fill: var(--accent); }
 
+/* The detail of a call. */
+.parties { overflow-wrap: anywhere; min-width: 0; }
+dl.facts { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 7px 22px; padding-top: 2px; }
+dl.facts > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; }
+#notices { display: grid; gap: 8px; }
+#notices:empty { display: none; }
+tr[aria-current] { box-shadow: inset 3px 0 var(--accent); }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1280px) { .columns:has(.reader:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(380px, 40%); } }
+
+/* The ladder. The scripts have the height of a row and the width of a lane
+   too. */
+.ladder { max-height: max(320px, calc(100vh - 190px)); overflow: auto; overflow-anchor: none; border-top: 1px solid var(--border); border-radius: 0 0 14px 14px; }
+.ladder .lanes, .ladder .hop { display: flex; width: max-content; min-width: 100%; }
+.ladder .lanes { position: sticky; top: 0; z-index: 1; background: var(--card); border-bottom: 1px solid var(--border); font-size: 11.5px; color: var(--text-tertiary); }
+.ladder .when { position: sticky; left: 0; z-index: 1; flex: none; display: flex; align-items: center; gap: 6px; width: 168px; padding: 0 8px 0 16px; background: var(--card); }
+.ladder .names { display: flex; }
+.lane { width: 200px; padding: 6px 8px; text-align: center; }
+.lane.first { box-shadow: inset 1px 0 var(--border); }
+.lane b, .lane span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane b { min-height: 17px; color: var(--text); text-align: left; }
+.hop { height: 34px; cursor: pointer; }
+.hop:hover, .hop:hover .when { background: linear-gradient(var(--accent-tint), var(--accent-tint)), var(--card); }
+.hop[aria-selected="true"], .hop[aria-selected="true"] .when { background: linear-gradient(var(--accent-tint), var(--accent-tint)), var(--card); }
+.hop:focus-visible { outline-offset: -2px; }
+.fold { min-height: 20px; padding: 0 6px; border-radius: 10px; font-size: 11.5px; }
+.way { position: relative; }
+.way svg, .ladder .space { display: block; }
+.way .line { stroke: var(--border); }
+.way .arrow { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.way .again { stroke-dasharray: 5 4; }
+.way .head { fill: var(--accent); }
+.way text { fill: var(--text); font-size: 12px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.way .name { font-weight: 600; }
+.way .mark { fill: var(--text-secondary); font-size: 11.5px; }
+.more .arrow { stroke: var(--sev-info); }
+.more .head { fill: var(--sev-info); }
+
+.reader { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 12px 16px 16px; border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
+.reader header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.reader > .caption { overflow-wrap: anywhere; }
+.reader pre.raw { max-height: max(260px, calc(100vh - 330px)); }
+pre.raw.bytes { white-space: pre; overflow-wrap: normal; }
+
 pre.raw { padding: 12px 14px; background: var(--raw); border: 1px solid var(--divider); border-radius: 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 dialog { max-width: min(480px, calc(100vw - 32px)); padding: 24px; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 30px 60px rgba(16,24,40,.3); }
@@ -299,6 +343,10 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; text-align: center
 
 /* A theme of the system with fixed colors draws no backgrounds. */
 @media (forced-colors: active) {
+  .way .arrow, .way .line { stroke: CanvasText; }
+  .way .head, .way text, .way .mark { fill: CanvasText; }
+  .way text { stroke: Canvas; }
+  .hop[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
   .dot, .bars rect { forced-color-adjust: none; }
   .segmented [aria-current], .sidebar nav li a[aria-current] { outline: 2px solid; }
 }

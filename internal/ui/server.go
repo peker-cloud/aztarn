@@ -42,6 +42,8 @@ type Server struct {
 	o      Options
 	pages  *pages
 	search func(*api.Caller, api.SearchRequest) (*api.Calls, error)
+	open   func(c *api.Caller, uuid string) (*api.Opened, error) // without captured text
+	visits visits
 }
 
 // New checks the table of pages.
@@ -52,7 +54,7 @@ func newServer(o Options, rows []page) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{o: o, pages: p, search: (*api.Caller).Search}, nil
+	return &Server{o: o, pages: p, search: (*api.Caller).Search, open: func(c *api.Caller, uuid string) (*api.Opened, error) { return c.OpenCall(uuid, false) }}, nil
 }
 
 // request is what a page answers.

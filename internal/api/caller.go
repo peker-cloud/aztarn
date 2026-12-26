@@ -232,6 +232,43 @@ type Opened struct {
 // OpenCall opens a call, wherever it is. With raw, and the permission for
 // it, the messages have their captured text, and it leaves a record.
 func (c *Caller) OpenCall(uuid string, raw bool) (*Opened, error) {
+	return c.open(uuid, raw, always)
+}
+
+// OpenCallOnce opens a call with its captured text for somebody who may have
+// read it a moment ago. once gets what leaves the record, and calls it
+// unless there is one of the same visit.
+func (c *Caller) OpenCallOnce(uuid string, once func(record func() error) error) (*Opened, error) {
+	return c.open(uuid, true, func(_ int, record func() error) error { return once(record) })
+}
+
+// OpenMessage opens one message of a call with its captured text, by its
+// position. It leaves a record each time.
+func (c *Caller) OpenMessage(uuid string, seq int) (*Opened, *Message, error) {
+	out, err := c.open(uuid, true, func(count int, record func() error) error {
+		if seq < 1 || seq > count {
+			return errcode.New(errcode.APINotFound)
+		}
+		return record()
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	for m := range out.Messages {
+		if m.Seq == seq {
+			return out, &m, nil
+		}
+	}
+	return nil, nil, errcode.New(errcode.APINotFound) // only its summary is stored
+}
+
+// reading decides about captured text that is about to be returned: how many
+// messages have it, and what leaves the access record.
+type reading func(count int, record func() error) error
+
+func always(_ int, record func() error) error { return record() }
+
+func (c *Caller) open(uuid string, raw bool, read reading) (*Opened, error) {
 	id, withheld, err := c.opening(uuid, raw)
 	if err != nil {
 		return nil, err
@@ -255,7 +292,10 @@ func (c *Caller) OpenCall(uuid string, raw bool) (*Opened, error) {
 	for _, a := range found.Additions {
 		out.RTCP = append(out.RTCP, rtcp(a.GetRtcp())...)
 	}
-	out.Messages, out.Count, err = c.messages(d, found.Additions, withheld == nil, &accesslog.Object{Call: id.String()})
+	if withheld != nil {
+		read = nil
+	}
+	out.Messages, out.Count, err = c.messages(d, found.Additions, read, &accesslog.Object{Call: id.String()})
 	if err != nil {
 		return nil, err
 	}
@@ -277,18 +317,20 @@ func (c *Caller) opening(uuid string, raw bool) (id writeq.UUID, withheld *strin
 	return id, nil, nil
 }
 
-// messages returns the messages of a detail and how many they are. When they
-// have their captured text, the access record is written first.
-func (c *Caller) messages(d *callv1.CallDetail, late []*callv1.LateAddition, raw bool, object *accesslog.Object) (iter.Seq[Message], int, error) {
+// messages returns the messages of a detail and how many they are. With
+// read they have their captured text, and the access record is written
+// first.
+func (c *Caller) messages(d *callv1.CallDetail, late []*callv1.LateAddition, read reading, object *accesslog.Object) (iter.Seq[Message], int, error) {
 	hops := ladder.Merge(d, late)
-	if raw && len(hops) > 0 {
-		if err := c.record(accesslog.Record{Action: accesslog.CallReadRaw, Object: object}); err != nil {
+	if read != nil && len(hops) > 0 {
+		record := func() error { return c.record(accesslog.Record{Action: accesslog.CallReadRaw, Object: object}) }
+		if err := read(len(hops), record); err != nil {
 			return nil, 0, err
 		}
 	}
 	return func(yield func(Message) bool) {
 		for i, h := range hops {
-			if !yield(message(i+1, h, raw)) {
+			if !yield(message(i+1, h, read != nil)) {
 				return
 			}
 		}

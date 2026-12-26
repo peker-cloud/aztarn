@@ -89,7 +89,11 @@ func transactionEndpoints(o *Options) []endpoint {
 					return errcode.New(errcode.APINotFound)
 				}
 				head := TransactionHead{Transaction: transaction(&t.Row), DetailState: string(t.State), RawWithheld: withheld, Corrections: corrections(t.Detail.GetCorrections())}
-				messages, _, err := c.messages(t.Detail, nil, withheld == nil, &accesslog.Object{Transaction: id.String()})
+				read := reading(always)
+				if withheld != nil {
+					read = nil
+				}
+				messages, _, err := c.messages(t.Detail, nil, read, &accesslog.Object{Transaction: id.String()})
 				if err != nil {
 					return err
 				}

@@ -207,6 +207,28 @@ func (v *Visit) Refuse(err error, place string, l i18n.Localizer) Refusal {
 	return v.s.refused(v.ctx, err, refusedRequest{v.ID, place, v.From, v.Who}, l)
 }
 
+// Stream answers with something that is long and is made while it is sent.
+func (v *Visit) Stream(kind string, write func(io.Writer) error) error {
+	v.timer.Stop()
+	_ = http.NewResponseController(v.w).SetWriteDeadline(time.Now().Add(v.s.sendWithin))
+	h := v.w.Header()
+	h.Set("Content-Type", kind)
+	h.Set("Vary", "Accept-Encoding")
+	if !AcceptsGzip(v.r) {
+		v.w.WriteHeader(http.StatusOK)
+		return write(v.w)
+	}
+	h.Set("Content-Encoding", "gzip")
+	v.w.WriteHeader(http.StatusOK)
+	z := fast.Get().(*gzip.Writer)
+	defer fast.Put(z)
+	z.Reset(v.w)
+	if err := write(z); err != nil {
+		return err
+	}
+	return z.Close()
+}
+
 // Send answers with a document of any type, compressed when that helps.
 func (v *Visit) Send(status int, kind string, body []byte) error {
 	v.timer.Stop()

@@ -5,6 +5,8 @@ package ui
 
 import (
 	"slices"
+	"strconv"
+	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
@@ -44,10 +46,25 @@ func NewWith(o Options, more ...page) (*Server, error) {
 // Finds answers the searches of the pages instead of the collector.
 func (s *Server) Finds(f func(*api.Caller, api.SearchRequest) (*api.Calls, error)) { s.search = f }
 
+// Opens answers how a call is opened by the pages instead of the collector.
+func (s *Server) Opens(f func(*api.Caller, string) (*api.Opened, error)) { s.open = f }
+
 // Rows returns the table of a server.
 func (s *Server) Rows() (out []Row) {
 	for _, p := range s.pages.rows {
 		out = append(out, Row{p.method, p.path, p.rule, p.anyone, p.monitoring, p.file, p.records, p.params})
 	}
 	return out
+}
+
+// Remembers returns how many visits a server knows after n others began.
+func Remembers(n int, now time.Time) (known int, firstAgain bool) {
+	var v visits
+	none := func() error { return nil }
+	for i := range n {
+		_ = v.once(visit{"s", "c", strconv.Itoa(i)}, now, none)
+	}
+	known = len(v.recorded)
+	_ = v.once(visit{"s", "c", "0"}, now, func() error { firstAgain = true; return nil })
+	return known, firstAgain
 }

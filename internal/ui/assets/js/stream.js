@@ -22,6 +22,7 @@ export class Stream {
   #retry = 0;
   #stale = 0;
   #rest = 0;
+  #over = false;
 
   /** events are functions by the name of the event. state is called with
    *  "current", "old" or "refused", when the last event came, and the AZ code
@@ -34,8 +35,17 @@ export class Stream {
     this.#seen();
   }
 
+  /** close is for a stream that is not needed any more. */
+  close() {
+    this.#over = true;
+    clearTimeout(this.#rest);
+    this.#close();
+    clearTimeout(this.#stale);
+  }
+
   #seen() {
     clearTimeout(this.#rest);
+    if (this.#over) return;
     if (document.hidden) {
       this.#rest = setTimeout(() => this.#close(), hiddenFor);
     } else if (!this.#source && !this.#retry) {
@@ -73,6 +83,7 @@ export class Stream {
       }
     });
     source.onopen = () => {
+      if (source !== this.#source) return;
       clearTimeout(this.#stale);
       this.#stale = 0;
       this.#tries = 0;

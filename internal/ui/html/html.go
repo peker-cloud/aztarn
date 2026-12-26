@@ -389,6 +389,10 @@ func Type(s string) Attr { return Attr{name: "type", value: Data(s)} }
 // Role is that of an element for assistive technology.
 func Role(s string) Attr { return Attr{name: "role", value: Data(s)} }
 
+// Reached puts an element in the way of the Tab key, such as a region that
+// scrolls.
+func Reached() Attr { return Attr{name: "tabindex", value: Data("0")} }
+
 // Method is that of a form.
 func Method(s string) Attr { return Attr{name: "method", value: Data(s)} }
 

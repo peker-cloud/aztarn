@@ -1,13 +1,94 @@
 ---
 title: Detalle de llamada y diagrama de flujo SIP
 section: 6
-status: stub
-source_sha256: ae7d033e831157b233819407e19f5cb56d79e43d700580a16edf63506f0058cb
+status: complete
+source_sha256: 5fa7592356a41163341b765ca5fe40a2986ecf5a02a79985660114af39e00031
 ---
 
 # Detalle de llamada y diagrama de flujo SIP
 
-Esta página se escribe cuando se construye la funcionalidad que documenta (especificación 005, 006). Cubrirá:
+Abra una llamada desde la lista de la [búsqueda](screens.md#búsqueda), con un clic o con `Enter`. La página muestra lo que los nodos observaron de ella: un resumen, los mensajes, los medios y las correcciones de reloj. Un guion (–) siempre significa **no observado o no medido**, nunca cero.
 
-- Cómo leer el diagrama de flujo SIP
-- Análisis de la ruta de media y hallazgos
+## Resumen
+
+- **Estado** es en curso o terminada. **Cómo terminó** dice por qué el recolector dio la llamada por terminada: un BYE, un estado final, o un tiempo sin mensajes ni medios.
+- **Finalizada por** es quién liberó la llamada. Junto a eso están el estado final, el encabezado `Reason` y la causa Q.850, cuando un mensaje los tenía.
+- **Primer emisor** y **Último receptor** son los dos extremos del camino que vieron los nodos. No siempre son los teléfonos.
+
+**Copiar enlace** copia la dirección de la página. Quien la abra necesita un token que pueda ver la llamada.
+
+## El diagrama
+
+El tiempo va hacia abajo. Cada línea vertical es una dirección, bajo el nombre del primer nodo que la vio. Cada flecha es un mensaje, desde la dirección que lo envió hasta la que lo recibió. Una respuesta tiene el método al que responde: `200 (INVITE)`.
+
+El orden es aquel en que ocurrieron las cosas: una respuesta nunca va antes de su solicitud, aunque los relojes de los nodos difieran.
+
+| Usted ve | Significa |
+|---|---|
+| `×2` junto a la hora | Dos nodos vieron el mismo mensaje. Ábralo para ver cada uno, con su propia hora |
+| Una flecha punteada, *Retransmisión* | El mismo mensaje se envió otra vez |
+| *Tardío* | El mensaje llegó al recolector después de otros posteriores |
+| `+4 ms` | La hora se corrigió en esa cantidad, porque el reloj del nodo difiere. Apunte a la marca para ver el nodo |
+| `+4 ms, estimado (66 %)` | Lo mismo, pero nadie midió la diferencia: se estimó con mensajes que vieron dos nodos, con esa confianza |
+
+Un aviso sobre el diagrama dice cuándo no se observó el inicio de la llamada, cuándo hubo mensajes que superaron los límites de una llamada y cuándo las horas corregidas contradicen el orden de SIP.
+
+### Leer un mensaje
+
+Seleccione un mensaje para leerlo como se capturó. El texto se carga en ese momento, y eso deja una lectura en el [registro de acceso](../security/audit-log.md): una por cada vez que abre la llamada, sin importar cuántos mensajes seleccione. Abrir la llamada, o un enlace a uno de sus mensajes, no deja ninguna.
+
+- Los caracteres que no se pueden ver, y los bytes que no son texto, se escriben, por ejemplo `\xff`. **Bytes exactos** muestra cada byte.
+- **Copiar** copia el mensaje. Si tiene bytes que no son texto, copia lo que usted ve.
+- Los mensajes largos se muestran en parte; un botón muestra el resto.
+
+Su token necesita el permiso `calls.view_raw`. Sin él verá el diagrama y las mediciones, y un aviso.
+
+### Teclas
+
+| Tecla | Qué hace |
+|---|---|
+| `j` `k`, o las flechas abajo y arriba | Mensaje siguiente y anterior |
+| `Av Pág`, `Re Pág`, `Inicio`, `Fin` | Moverse más lejos |
+| Flechas derecha e izquierda | Mostrar y ocultar cada nodo de un mensaje que vieron varios |
+| `Enter` | Leer el mensaje |
+| `r` | Mostrar y ocultar el texto capturado |
+| `Esc` | Cerrar el texto capturado; después, volver a la lista |
+
+## Una llamada en curso
+
+Los mensajes nuevos y los contadores de medios aparecen solos, y el mensaje que seleccionó sigue seleccionado. La página dice cuándo termina la llamada, y cuándo sus valores no están actualizados porque se perdió la conexión. Seguir una llamada no mantiene abierta su sesión.
+
+## Camino de los medios
+
+Hay una fila por cada flujo y cada nodo que lo midió, así puede comparar el mismo flujo en dos puntos de la red. Cuando la pérdida es 0 % en un nodo y 5 % en el siguiente, los paquetes se perdieron entre ellos.
+
+- **Sentido** es de quien ofreció los medios en el SDP, o de quien respondió la oferta.
+- **Dirección en el SDP** compara la dirección que se anunció con la observada. Difieren detrás de un NAT.
+- **Paquetes, pérdida, jitter** y **pausa más larga** son lo que midió el nodo.
+- Las columnas **RTCP** son lo que los dos extremos informaron sobre el mismo flujo: los paquetes que el emisor dice que envió, y la pérdida y el jitter que el receptor dice que tuvo. No todos los dispositivos envían informes.
+
+Un flujo que solo aparece en los informes tiene una fila sin mediciones.
+
+## Correcciones de reloj
+
+La última tabla tiene lo que se sumó a las horas de cada nodo, y de dónde sale: medido por el agente, estimado contra otro nodo, o desconocido. En el último caso las horas están como se capturaron. [Relojes y ordenamiento](../concepts/clocks-and-ordering.md) explica cómo funciona.
+
+## Cuando solo está el resumen
+
+Los mensajes y las mediciones de una llamada pueden no estar mientras su resumen se conserva. La página dice por qué:
+
+- **Terminó su retención.** Vea [retención](../administration/retention.md).
+- **Están solo en el archivo.** Un administrador puede [traerlos](../administration/archive.md) con el comando que muestra la página.
+- **Eran demasiado grandes** para guardarse, o no se pueden leer.
+
+Una llamada que no existe y una que su token no puede ver tienen la misma página.
+
+## Sin JavaScript
+
+Los mensajes son una tabla, en páginas de 200, y cada uno se abre en una página propia. Ahí, cada mensaje que abre es una lectura en el registro de acceso.
+
+## Todavía no disponible
+
+- Hallazgos, valores de calidad (MOS) y la comparación de un flujo a lo largo de su camino: especificación 006.
+- Los otros tramos de la misma llamada: especificación 007.
+- Exportar a pcap, y audio: especificación 010.
