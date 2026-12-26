@@ -28,6 +28,9 @@ var sourceName = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
 // isAbs accepts a Linux absolute path, or one of the OS running the check.
 func isAbs(p string) bool { return path.IsAbs(p) || filepath.IsAbs(p) }
 
+// ValidSourceName tells whether a HEP source can have a name.
+func ValidSourceName(s string) bool { return sourceName.MatchString(s) }
+
 func keyPath(i int) string { return fmt.Sprintf("hep.sources[%d]", i) }
 
 // Validate applies the rules of contracts/configuration.md and

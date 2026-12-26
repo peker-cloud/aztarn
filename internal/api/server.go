@@ -179,6 +179,21 @@ func (s *Server) Status() *statusview.APIStatus {
 	return out
 }
 
+// CertificateNotice returns the end of validity of the certificate when it is
+// close, and whether newer files could not be used.
+func (s *Server) CertificateNotice() (notAfter *time.Time, unusable bool) {
+	c := s.cert
+	if c == nil {
+		return nil, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.notAfter.Sub(c.clk.Now()) <= certificateNotice {
+		notAfter = new(c.notAfter.UTC())
+	}
+	return notAfter, c.loadError != nil
+}
+
 // Close closes the listener and every connection at once.
 func (s *Server) Close() {
 	_ = s.srv.Close()

@@ -66,6 +66,12 @@ func table() []page {
 		{method: http.MethodPost, path: "/saved-searches", rule: access.Rule{Permission: access.ViewCalls}, form: savedFields, title: "ui.saved.title", wide: true, serve: createSaved},
 		{method: http.MethodPost, path: "/saved-searches/{id}", rule: access.Rule{Permission: access.ViewCalls}, form: savedFields, title: "ui.saved.title", wide: true, serve: changeSaved},
 		{method: http.MethodPost, path: "/saved-searches/{id}/delete", rule: access.Rule{Permission: access.ViewCalls}, title: "ui.saved.title", serve: deleteSaved},
+		{method: http.MethodGet, path: "/nodes", rule: access.Rule{Permission: access.ViewCalls}, title: "ui.nodes.title", wide: true, navigation: &entry{order: 4, icon: "nodes", keys: "g n"}, serve: nodesPage},
+		{method: http.MethodPost, path: "/nodes/enroll", rule: manageNodes, form: enrollFields, title: "ui.nodes.token.title", wide: true, serve: enroll},
+		{method: http.MethodGet, path: "/nodes/hep-source", rule: manageNodes, params: hepFields, title: "ui.hep.title", wide: true, serve: hepPage},
+		{method: http.MethodGet, path: "/nodes/{id}/revoke", rule: manageNodes, title: "ui.nodes.revoke.title", serve: revokePage},
+		{method: http.MethodPost, path: "/nodes/{id}/revoke", rule: manageNodes, title: "ui.nodes.revoke.title", serve: revoke},
+		{method: http.MethodGet, path: "/system", rule: manageSettings, title: "ui.system.title", wide: true, navigation: &entry{order: 5, icon: "system"}, serve: systemPage},
 		{
 			method: http.MethodPost, path: "/sign-in", rule: public, monitoring: true, records: session, title: "ui.sign_in.title",
 			form: []string{"token", "monitoring", "next", "zone"}, serve: signIn,

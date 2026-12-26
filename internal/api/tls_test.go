@@ -116,6 +116,9 @@ func TestCertificateRenewal(t *testing.T) {
 	if e := r.taken(); len(e) != 1 || !served(t, addr, ca).Equal(second.Leaf) {
 		t.Errorf("without its key, on a reload: %+v", e)
 	}
+	if _, unusable := r.s.CertificateNotice(); !unusable {
+		t.Error("the notice does not say that the files are not in use")
+	}
 	p.putKey(second)
 	r.set(func(c *config.API) { c.TLS.CertFile, c.TLS.KeyFile = "", "" })
 	r.s.Reload()
@@ -149,6 +152,9 @@ func TestCertificateExpiry(t *testing.T) {
 	if e := r.taken(); len(e) != 0 {
 		t.Errorf("15 days before: %+v", e)
 	}
+	if at, unusable := r.s.CertificateNotice(); at != nil || unusable {
+		t.Errorf("15 days before, the notice has %v %v", at, unusable)
+	}
 	if v := r.reg.Gauge("collector_api_certificate_expiry_timestamp_seconds").Value(); v != float64(end.Unix()) {
 		t.Errorf("the metric has %v", v)
 	}
@@ -161,6 +167,9 @@ func TestCertificateExpiry(t *testing.T) {
 		e := r.taken()
 		if step.reason == "" && len(e) != 0 || step.reason != "" && (len(e) != 1 || e[0].Reason != step.reason || e[0].Type.Code() != errcode.APICertificateExpiring) {
 			t.Errorf("%s: %+v", step.at, e)
+		}
+		if at, unusable := r.s.CertificateNotice(); at == nil || !at.Equal(end) || unusable {
+			t.Errorf("%s: the notice has %v %v", step.at, at, unusable)
 		}
 	}
 }

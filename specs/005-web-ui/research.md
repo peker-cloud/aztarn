@@ -106,7 +106,9 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 ## R-12. Nodes, HEP sources and state of the system (FR-014, FR-016)
 
 - **Decision**: Enrolling and revoking use the functions of 004, and leave the audit record of 004 with the token as author. The form of a HEP source changes nothing on the server: it writes the heplify command and, with a key, the lines for the configuration. A key is generated in the browser and never sent.
-- **Notices** (storage paused, certificate, drops) come from the events and the state that 004 already gives, only to those who have `settings.manage` without a limit to nodes.
+- **heplify**: the options are those of the usage of heplify 2.1.2 (`-i`, `-m`, `-hs`, `-hi`, `-hp`, `-nt`, `-skipverify`). Every word is quoted for the shell. When the transport has no listener yet, the lines include it, and the page says that it needs a restart. Over TLS heplify checks the certificate, so the page says what the source must trust.
+- **The token once**: the page with it is not kept (`no-store`), and a script empties it when the person leaves, because browsers keep whole pages for "back".
+- **Notices** (storage paused, certificate, drops) come from the events and the state that 004 already gives, only to those who have `settings.manage` without a limit to nodes. They read what the collector has in memory: `StorageView` asks the database, which is too much for every page.
 
 ## R-13. Languages, numbers and times (FR-005, FR-028, SC-004)
 

@@ -355,6 +355,8 @@ func TestCallOfFiveThousandMessages(t *testing.T) {
 	uuid := r.Live(id, count)
 	p := searching(t, r, browser.Options{})
 	open(p, r, uuid)
+	// The browser writes the entry some time after it paints.
+	p.Until(`performance.getEntriesByName("first-contentful-paint").length > 0`)
 	paint := browser.Eval[float64](p, `performance.getEntriesByName("first-contentful-paint")[0].startTime`)
 	ready := browser.Eval[float64](p, `performance.getEntriesByName("ladder")[0].startTime`)
 	t.Logf("the first messages after %.0f ms, the ladder after %.0f ms", paint, ready)

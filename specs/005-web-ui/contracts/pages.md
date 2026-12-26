@@ -24,12 +24,12 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 | `POST /saved-searches` | `calls.view` | no | no | no | – | Create: `name`, `q`, `last` or `from` and `to`, `shared` |
 | `POST /saved-searches/{id}` | `calls.view` | no | no | no | – | Change, with the version that was read. After another change the page says how the search is now, with the form again |
 | `POST /saved-searches/{id}/delete` | `calls.view` | no | no | no | – | |
-| `GET /nodes` | `calls.view` | no | no | no | – | Its nodes |
-| `POST /nodes/enroll` | `nodes.manage` | yes | no | no | audit | Command with the token, once |
-| `GET /nodes/hep-source` | `nodes.manage` | yes | no | no | – | Command and configuration lines |
-| `GET /nodes/{id}/revoke` | `nodes.manage` | yes | no | no | – | Confirmation with the name |
+| `GET /nodes` | `calls.view` | no | no | no | – | Its nodes; with `nodes.manage`, also the form of a new agent |
+| `POST /nodes/enroll` | `nodes.manage` | yes | no | no | audit | `node`, `address`, `ttl`. The command with the token, once. "Back" shows the page without it |
+| `GET /nodes/hep-source` | `nodes.manage` | yes | no | no | – | `name`, `addresses`, `id`, `interface`, `server`, `transport`, `no_key`. Command and configuration lines. No parameter for a key |
+| `GET /nodes/{id}/revoke` | `nodes.manage` | yes | no | no | – | Confirmation with the name. Only agents: a HEP source ends in the configuration |
 | `POST /nodes/{id}/revoke` | `nodes.manage` | yes | no | no | audit | |
-| `GET /system` | `settings.manage` | yes | no | no | – | Collector, storage, events |
+| `GET /system` | `settings.manage` | yes | no | no | – | Collector, storage, the latest 200 events |
 | `GET /preferences`, `POST /preferences` | – (session) | no | yes | no | – | |
 | `GET /about` | – (session) | no | yes | no | – | Also shown as a dialog |
 | `GET /license` | public | – | yes | – | – | Text of the license, embedded |
@@ -44,6 +44,18 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 - An action that worked answers 303 to its result, so that reloading does not repeat it. The enrollment token is the exception: its page answers directly and is not kept.
 - An unknown parameter is refused (AZ-1308), as in the API.
 - A form that is refused comes back with what was typed, except a token.
+
+## Notices (FR-016)
+
+On every page of a person with `settings.manage` and no limit to nodes, never on a monitoring screen. They are read from memory, without a question to the database, and each links to its part of `/system`.
+
+| Notice | While |
+|---|---|
+| Writes paused, with what was measured and its limit | The storage is paused |
+| The storage does not accept writes | The last write failed |
+| End of the certificate of the API | 14 days before, and after it |
+| The new certificate files cannot be used | The earlier ones stay in use |
+| Data dropped, or deleted before its time: how many events, and the latest | 24 h after an event AZ-1161, AZ-1162, AZ-1214 or AZ-1215 |
 
 ## Session in the API
 

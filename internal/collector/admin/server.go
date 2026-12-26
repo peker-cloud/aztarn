@@ -121,7 +121,7 @@ type Deps struct {
 	// APITokens are those of the API (spec 004).
 	APITokens *access.Tokens
 	Store     *state.NodeStore
-	Nodes     nodes.Nodes
+	Nodes     *nodes.Registry
 	// Disconnect ends the session of a revoked node at once.
 	Disconnect func(node string)
 	// Pin is the CA pin embedded in tokens.
@@ -336,6 +336,9 @@ func (s *Server) RevokeNode(by state.Actor, node string) (*RevokeReply, error) {
 	if s.d.Disconnect != nil {
 		s.d.Disconnect(node)
 	}
+	s.d.Nodes.Update(node, nodes.KindAgent, nodes.AuthCertificate, func(st *nodes.Status) {
+		st.Revoked, st.Connection = &nodes.Revocation{At: rec.Revoked.At, Actor: rec.Revoked.Actor}, nodes.Revoked
+	})
 	s.d.Log.Info("agent revoked", "node", node, "actor", by.String())
 	return &RevokeReply{V: Version, Node: node, RevokedAt: rec.Revoked.At}, nil
 }

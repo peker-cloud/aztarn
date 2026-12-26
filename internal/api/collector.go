@@ -16,6 +16,8 @@ type Collector interface {
 	StatusView() statusview.Status
 	StorageView() *statusview.StorageStatus
 	RecentEvents(n int) []observe.Event
+	Notices() statusview.Notices
+	SetupView() statusview.Setup
 }
 
 // Events is the answer of GET /collector/events.

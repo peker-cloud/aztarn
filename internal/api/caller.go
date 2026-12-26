@@ -392,11 +392,11 @@ func (c *Caller) CreateEnrollmentToken(r EnrollmentRequest) (*EnrollmentToken, e
 		}
 	}
 	if r.Node != "" && !state.ValidNodeID(r.Node) {
-		return nil, invalid("node is not a name of a-z, 0-9 and -")
+		return nil, errcode.New(errcode.APIRequestInvalid, errcode.Say("node.error.name"))
 	}
 	if r.Address != "" {
-		if _, _, err := net.SplitHostPort(r.Address); err != nil {
-			return nil, invalid("address is not host:port")
+		if host, port, err := net.SplitHostPort(r.Address); err != nil || host == "" || port == "" {
+			return nil, errcode.New(errcode.APIRequestInvalid, errcode.Say("node.error.address"))
 		}
 	}
 	t, err := c.s.o.Admin.CreateToken(c.actor(), r.Node, ttl, r.Address)
@@ -585,6 +585,12 @@ func (c *Caller) CancelDeepSearch(id string) (*DeepSearch, error) {
 
 // CollectorStatus returns the state of the collector.
 func (c *Caller) CollectorStatus() statusview.Status { return c.s.o.Collector.StatusView() }
+
+// Notices returns what every page says about the state of the collector.
+func (c *Caller) Notices() statusview.Notices { return c.s.o.Collector.Notices() }
+
+// Setup returns what connecting a node needs to know.
+func (c *Caller) Setup() statusview.Setup { return c.s.o.Collector.SetupView() }
 
 // CollectorStorage returns the state of the storage.
 func (c *Caller) CollectorStorage() *statusview.StorageStatus { return c.s.o.Collector.StorageView() }

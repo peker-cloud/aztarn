@@ -208,11 +208,11 @@ description: "Task list for the web UI (005)"
 
 **Independent Test**: Each action through the pages, with its effect through the API and in the audit.
 
-- [ ] T073 [P] [US6] Page tests in `internal/ui/{nodes,system}_test.go`: the enrollment token once and not after "back"; revoking needs its confirmation; the audit names the token of the person; the heplify command for each transport with names that need quoting; the page says that nothing was created and no key reaches the server; notices only for those who may see them (FR-014, FR-016, FR-022)
-- [ ] T074 [US6] Write nodes in `internal/ui/nodes.go` and `internal/ui/assets/js/hep.js`, with the key made in the browser; check the flags of the command against the official documentation of heplify (FR-014, R-12) (depends on T073)
-- [ ] T075 [US6] Write the state of the system, storage and events in `internal/ui/system.go`, and the notices in `internal/ui/frame.go` (FR-016) (depends on T073)
-- [ ] T076 [US6] Browser tests in `internal/ui/e2e/admin_test.go`, both languages and themes: the five scenarios, `Accessible` (FR-014, FR-016; SC-005) (depends on T074, T075)
-- [ ] T077 [P] [US6] Write the screens in `docs/{en,es}/administration/nodes.md` and `docs/{en,es}/installation/hep-sources.md`
+- [X] T073 [P] [US6] Page tests in `internal/ui/{nodes,system}_test.go`: the enrollment token once and not after "back"; revoking needs its confirmation; the audit names the token of the person; the heplify command for each transport with names that need quoting; the page says that nothing was created and no key reaches the server; notices only for those who may see them (FR-014, FR-016, FR-022)
+- [X] T074 [US6] Write nodes in `internal/ui/nodes.go` and `internal/ui/assets/js/hep.js`, with the key made in the browser; check the flags of the command against the official documentation of heplify (FR-014, R-12) (depends on T073)
+- [X] T075 [US6] Write the state of the system, storage and events in `internal/ui/system.go`, and the notices in `internal/ui/frame.go` (FR-016) (depends on T073)
+- [X] T076 [US6] Browser tests in `internal/ui/e2e/admin_test.go`, both languages and themes: the five scenarios, `Accessible` (FR-014, FR-016; SC-005) (depends on T074, T075)
+- [X] T077 [P] [US6] Write the screens in `docs/{en,es}/administration/nodes.md` and `docs/{en,es}/installation/hep-sources.md`
 
 ---
 

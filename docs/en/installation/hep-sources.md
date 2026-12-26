@@ -10,6 +10,8 @@ Nodes that cannot run the agent can send HEP to the collector: heplify, the HEP 
 
 ## Allow a source
 
+The screen **Nodes**, with **Prepare a HEP source**, writes the lines and commands of this page with your values, and makes the key: see [Nodes and enrollment](../administration/nodes.md#prepare-a-hep-source).
+
 Only listed sources are accepted. Everything else is refused and counted.
 
 ```yaml
@@ -58,6 +60,8 @@ heplify -i eth0 -m SIPRTCP -hs 192.0.2.5:9064 -hi 2001 -hp "$HEP_KEY"
 ```
 
 `-hs` is the collector, `-hi` the capture ID and `-hp` the key. `-nt tcp` or `-nt tls` changes the transport. Option names can differ between versions; `heplify -h` lists them.
+
+Over TLS heplify checks the certificate of the collector. With the internal CA, the source must trust `/var/lib/aztarn/collector/ca.crt` of the collector: add it to the certificates that its system trusts, and use in `-hs` one of the names of `agents.server_names`. `-skipverify` encrypts without checking who answers.
 
 ## PBX HEP modules
 

@@ -57,6 +57,15 @@ func Names() (states, reasons, skipped map[string]string) {
 	return deepStates, deepReasons, deepSkipped
 }
 
+// SystemNames returns the values of the status view that the pages have a
+// text for.
+func SystemNames() (failing, storage, days, events map[string]string) {
+	return systemFailing, systemStorage, systemDays, systemEvents
+}
+
+// Shell is the line that a page writes for some words.
+func Shell(words ...string) string { return shell(words...) }
+
 // Rows returns the table of a server.
 func (s *Server) Rows() (out []Row) {
 	for _, p := range s.pages.rows {

@@ -52,6 +52,10 @@ func (c *collectorDouble) RecentEvents(n int) []observe.Event {
 	return []observe.Event{{Type: observe.EventClockOffset, Subject: "edge-a", At: t0}}
 }
 
+func (c *collectorDouble) Notices() statusview.Notices { return statusview.Notices{} }
+
+func (c *collectorDouble) SetupView() statusview.Setup { return statusview.Setup{} }
+
 func openState(t *testing.T) state.State {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "state")
@@ -123,6 +127,12 @@ func TestNodeEndpoints(t *testing.T) {
 	a.fail = nil
 	if v := answer[RevokedNode](r, post("/nodes/edge-b/revoke", "")); v.Node != "edge-b" || !store.Revoked("edge-b") || ended != "edge-b" {
 		t.Errorf("%+v", v)
+	}
+	// Also without a session that ends.
+	for _, n := range answer[Nodes](r, asked{path: "/nodes", token: "all"}).Nodes {
+		if (n.ID == "edge-b") != (n.Connection == nodes.Revoked && n.RevokedAt != nil) {
+			t.Errorf("after revoking: %+v", n)
+		}
 	}
 	r.failed(r.do(post("/nodes/edge-z/revoke", "")), 404, errcode.APINotFound)
 	a.fail = errors.New("secret")

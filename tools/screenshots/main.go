@@ -25,6 +25,9 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/collector/nodes"
+	"github.com/peker-cloud/aztarn/internal/collector/observe"
+	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/testkit/browser"
 	"github.com/peker-cloud/aztarn/internal/testkit/webrig"
 )
@@ -58,6 +61,18 @@ var images = []image{
 		p.Follow("#deep-form button.primary")
 		p.Until(`document.getElementById("progress").value === 1 && document.querySelector("#matches tr")`)
 	}},
+	{"nodes", func(p *browser.Page, r *webrig.Rig) {
+		connected(r)
+		p.Go(r.URL + "/nodes")
+	}},
+	{"hep-source", func(p *browser.Page, r *webrig.Rig) {
+		p.Go(r.URL + "/nodes/hep-source?" + url.Values{"name": {"edge-proxy"}, "addresses": {"192.0.2.10"}, "interface": {"eth0"}, "server": {"192.0.2.5:9064"}}.Encode())
+		p.Until(`!document.getElementById("key-made").hidden`)
+	}},
+	{"system", func(p *browser.Page, r *webrig.Rig) {
+		r.Events.Add(observe.Event{Type: observe.EventClockOffset, Subject: "edge-b", Value: 812, Threshold: 500, Unit: "ms", At: r.Clock.Now()})
+		p.Go(r.URL + "/system")
+	}},
 	{"call-detail", func(p *browser.Page, r *webrig.Rig) { openCall(p, r, "three-node-skew-50ms") }},
 	{"call-detail-raw", func(p *browser.Page, r *webrig.Rig) {
 		openCall(p, r, "three-node-skew-50ms")
@@ -68,6 +83,23 @@ var images = []image{
 		openCall(p, r, "one-way-media")
 		browser.Eval[bool](p, `(document.getElementById("streams").scrollIntoView({ block: "center" }), true)`)
 	}},
+}
+
+// connected has two agents and a HEP source.
+func connected(r *webrig.Rig) {
+	now := r.Clock.Now()
+	for i, id := range []string{"edge-a", "edge-b"} {
+		until := now.Add(80 * 24 * time.Hour)
+		if err := r.NodeStore.Enroll(id, state.Cert{Serial: "01", NotAfter: until}, now); err != nil {
+			panic(err)
+		}
+		r.Nodes.Update(id, nodes.KindAgent, nodes.AuthCertificate, func(n *nodes.Status) {
+			n.Connection, n.LastDataAt, n.Cert = nodes.Connected, now, &nodes.Cert{Serial: "01", NotAfter: until}
+			n.Clock = &nodes.Clock{OffsetNS: int64(i*812+1) * 1_000_000, Source: "measured", Confidence: 1}
+			n.Drops = map[string]uint64{"queue_full": uint64(3 * i)}
+		})
+	}
+	r.Nodes.HEPPacket("edge-proxy", 2001, nodes.AuthHEPKey, now)
 }
 
 // talk begins the calls in progress of the live panel, once.

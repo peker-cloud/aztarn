@@ -93,10 +93,11 @@ func (q *request) source() html.Node {
 // notices are what a person has to know on every page.
 func (q *request) notices() []html.Part {
 	now, end := q.s.o.Clock.Now(), q.Who.ExpiresAt
+	out := q.systemNotices()
 	if q.Who.Kind != access.KindToken || end.Sub(now) > access.TokenNotice {
-		return nil
+		return out
 	}
-	return []html.Part{notice("warning", "warning", html.T("ui.token.expires", q.Who.Name, q.format.Date(end), q.Who.ID))}
+	return append(out, notice("warning", "warning", html.T("ui.token.expires", q.Who.Name, q.format.Date(end), q.Who.ID)))
 }
 
 // notice says something with an icon and words.

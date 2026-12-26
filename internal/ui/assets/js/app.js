@@ -47,6 +47,11 @@ export function say(text) {
   if (place) place.textContent = text;
 }
 
+// What is shown once is not kept by the browser for the way back.
+addEventListener("pagehide", () => {
+  for (const el of document.querySelectorAll("[data-once]")) el.textContent = t("ui.js.once");
+});
+
 let gone = 0;
 
 /** tell announces something and shows it for a moment. */

@@ -21,6 +21,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/peker-cloud/aztarn/internal/collector/config"
+	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/testkit/browser"
 	"github.com/peker-cloud/aztarn/internal/testkit/webrig"
@@ -221,8 +222,11 @@ func TestParameters(t *testing.T) {
 	uuid := r.Live(id, 1)
 	saved := created(t, r, secret, "saved-searches", `{"name": "One", "query": "code:200", "last": "1h"}`)
 	job := created(t, r, secret, "deep-searches", `{"text": "example", "last": "1h"}`)
+	if err := r.NodeStore.Enroll("edge-x", state.Cert{Serial: "01", NotAfter: r.Clock.Now().Add(time.Hour)}, r.Clock.Now()); err != nil {
+		t.Fatal(err)
+	}
 	var addresses []string
-	address := strings.NewReplacer("{uuid}", uuid, "{seq}", "1", "/saved-searches/{id}", "/saved-searches/"+saved, "/deep-searches/{id}", "/deep-searches/"+job).Replace
+	address := strings.NewReplacer("/nodes/{id}", "/nodes/edge-x", "{uuid}", uuid, "{seq}", "1", "/saved-searches/{id}", "/saved-searches/"+saved, "/deep-searches/{id}", "/deep-searches/"+job).Replace
 	for _, row := range ui.List() {
 		// The answers of files that do not exist have no body.
 		if row.Method != "GET" || strings.HasPrefix(row.Path, "/assets/") {
