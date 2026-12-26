@@ -17,7 +17,8 @@ func (q *request) asset(name string) html.Address {
 type view struct {
 	title  html.Text
 	body   []html.Part
-	script string // a file of assets/js, besides app.js
+	script string    // a file of assets/js, besides app.js
+	side   html.Part // of the sidebar, below the navigation
 }
 
 // show sends a page inside the frame, for who is signed in.
@@ -35,7 +36,7 @@ func (q *request) show(status int, v view) error {
 		html.A(html.Class("skip"), html.Href(q.here().At("content")), html.T("ui.skip")),
 		html.Div(
 			html.Class(class),
-			html.Div(html.Class("sidebar"), q.brand(), q.navigation(), q.footer()),
+			html.Div(html.Class("sidebar"), q.brand(), q.navigation(), v.side, q.footer()),
 			html.Div(
 				html.Header(html.Class("toolbar"), html.H1(html.Class("title"), v.title)),
 				html.Main(append(content, v.body...)...),

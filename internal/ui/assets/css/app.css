@@ -39,6 +39,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   --sev-info-text: light-dark(#4B5260, #B4BAC4);
   --sev-info-tint: light-dark(#EEF1F5, #2A3039);
   --leg-b: light-dark(#8A5CF6, #A78BFA);
+  --cancelled: light-dark(#0E8F8A, #1F9A93);
   --track: light-dark(#E9ECF1, #343B46);
   --raw: light-dark(#F4F6F9, #171B20);
   --control-top: light-dark(#FFFFFF, #363D48);
@@ -178,7 +179,7 @@ label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
 
 .field { display: grid; gap: 5px; }
 .field [aria-invalid="true"] { border-color: var(--sev-critical); }
-.form { display: grid; gap: 14px; }
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .actions > li { min-width: 0; }
 
@@ -226,6 +227,24 @@ summary.button::-webkit-details-marker { display: none; }
 .plot svg { display: block; width: 100%; height: 130px; border-bottom: 1px solid var(--border); }
 .plot rect { fill: var(--accent); }
 .plot rect:hover { fill: var(--accent-strong); }
+/* The outcomes of calls: told apart also by their place, the key, the tips and
+   the table. None is the color of an error or a warning. */
+.plot.stacked rect { stroke: var(--card); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.plot rect[data-href] { cursor: pointer; }
+.plot rect.failed { fill: var(--text-secondary); }
+.plot rect.cancelled { fill: var(--cancelled); }
+.plot rect.other { fill: var(--leg-b); }
+.plot rect.going { fill: var(--accent-tint); stroke: var(--accent); }
+.plot rect[data-href]:hover { fill: var(--accent-strong); }
+.plot .week { fill: none; stroke: var(--text-tertiary); stroke-width: 1.5px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-secondary); }
+.key li { display: flex; align-items: center; gap: 6px; }
+.swatch { width: 10px; height: 10px; border-radius: 2px; background: var(--accent); }
+.swatch.failed { background: var(--text-secondary); }
+.swatch.cancelled { background: var(--cancelled); }
+.swatch.other { background: var(--leg-b); }
+.swatch.going { background: var(--accent-tint); border: 1px solid var(--accent); }
+.swatch.week { width: 14px; height: 0; border-radius: 0; background: none; border-top: 2px dashed var(--text-tertiary); }
 .ends { display: flex; justify-content: space-between; gap: 12px; }
 
 .segmented { display: inline-flex; padding: 2px; background: var(--track); border-radius: 8px; }
@@ -236,6 +255,7 @@ summary.button::-webkit-details-marker { display: none; }
 
 .badge { display: inline-block; padding: 1px 7px; border-radius: 9px; background: var(--accent-tint); color: var(--accent-strong); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--sev-info); box-shadow: inset 0 -1px 2px rgba(0,0,0,.25), inset 0 1px 1px rgba(255,255,255,.6); }
+.dot.off { background: none; box-shadow: inset 0 0 0 2px var(--sev-info); }
 .dot.ok { background: var(--ok); }
 .dot.warning { background: var(--sev-warning); }
 .dot.critical { background: var(--sev-critical); }
@@ -277,10 +297,25 @@ th:first-child, td:first-child { padding-left: 16px; }
 th:last-child, td:last-child { padding-right: 16px; }
 
 /* Packets in each direction. */
-.bars { display: grid; gap: 3px; width: 120px; }
+.bars { display: grid; gap: 3px; min-width: 120px; }
+.bars span { font-size: 11.5px; line-height: 1.2; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .bars svg { display: block; width: 100%; height: 6px; }
 .bars rect { fill: var(--track); }
 .bars rect + rect { fill: var(--accent); }
+
+/* The live panel. */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 18px; }
+#live { gap: 18px; }
+#moving { margin-inline-end: 4px; }
+#current { position: sticky; top: 64px; z-index: 1; }
+.over { color: var(--text-tertiary); }
+#rows td:nth-child(4) { min-width: 150px; }
+#rows td:nth-child(5) { min-width: 80px; }
+.lists { display: grid; gap: 4px; }
+.lists > .caption { padding: 0 8px; }
+.lists li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; padding: 5px 8px; }
+.lists li b { overflow-wrap: anywhere; font-weight: 550; }
+.lists li .caption { grid-column: 2; }
 
 /* The detail of a call. */
 .parties { overflow-wrap: anywhere; min-width: 0; }
@@ -339,7 +374,8 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; text-align: center
   .window { grid-template-columns: minmax(0, 1fr); margin: 0; min-height: 100vh; border: 0; border-radius: 0; grid-template-rows: auto 1fr; background: var(--window); }
   .sidebar { flex-flow: row wrap; align-items: center; gap: 8px; padding: 8px 10px; position: static; height: auto; background: var(--sidebar); border-bottom: 1px solid var(--border); }
   .sidebar nav ul { display: flex; flex-wrap: wrap; gap: 2px; }
-  .sidebar .lists { display: none; }
+  .sidebar .lists { order: 1; flex-basis: 100%; }
+  .sidebar .lists ul { display: flex; flex-wrap: wrap; gap: 4px 18px; }
   .sidebar footer { margin: 0 0 0 auto; display: flex; flex-wrap: wrap; gap: 12px; }
 }
 
@@ -353,6 +389,6 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; text-align: center
   .way .head, .way text, .way .mark { fill: CanvasText; }
   .way text { stroke: Canvas; }
   .hop[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
-  .dot, .bars rect { forced-color-adjust: none; }
+  .dot, .bars rect, .plot rect, .plot .week, .swatch { forced-color-adjust: none; }
   .segmented [aria-current], .sidebar nav li a[aria-current] { outline: 2px solid; }
 }

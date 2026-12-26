@@ -6,7 +6,7 @@ status: complete
 
 # Screens
 
-The web interface shows what the collector knows, to whoever has a token. This page explains the frame that every screen shares, and the search. A screen is only listed when it exists in your version and your token may open it.
+The web interface shows what the collector knows, to whoever has a token. This page explains the frame that every screen shares, the live panel and the search. A screen is only listed when it exists in your version and your token may open it.
 
 ## Sign in
 
@@ -29,9 +29,31 @@ The interface follows the language, the time zone and the light or dark theme of
 | Key | What it does |
 |---|---|
 | `/` | Goes to the search field |
+| `g` then `l` | Opens the live panel |
 | `g` then `s` | Opens the search |
 | `j`, `k` or the arrows | The next and the previous row of a list |
 | `Home`, `End` | The first and the last row |
+
+## Live
+
+The first screen: what happens now. It changes by itself, without loading the page again.
+
+- **Calls in progress** and **Calls today** count every call that you may see. Today begins at midnight in the time zone of your browser, and includes the calls that are still in progress.
+- **Calls per minute, last hour** puts each call in the minute in which it began, by how it ended. The dashed line is the same hour one week before. When that day is not stored, the screen says so and there is no line. Select a step to search its calls, or open **Table** for the numbers, which are links too. These counts are read once per minute.
+- **The list** has the newest 50 calls in progress. The bars are the RTP packets from each side, drawn against the larger one of the call: an almost empty bar beside a full one is media in one direction. A dash means that no media of that side was observed.
+- **Nodes**, in the sidebar, have their connection, their calls in progress, and how far their clock is from that of the collector.
+
+The filter is for the list only. It takes the [search language](search.md) with the fields that a call in progress has, for example `state:confirmed` or `node:edge-1`. The address of the page has the filter, so you can keep it as a bookmark.
+
+**The rows keep their place** while the pointer moves over them or one has the focus. Calls that end meanwhile say *Ended*, and a button shows how many are new. The list continues when you leave it, or one minute after the pointer stops.
+
+**When the values are not current** the page says since when, and connects again by itself. That is so after 5 seconds without connection. A person can have four live streams open at the same time, and a panel is one: another tab shows the state when it was loaded, with the code of the reason. A tab that nobody sees stops after 10 seconds, and continues when you go back to it.
+
+When the collector needs its time to receive and store calls, the panel changes every 5 seconds and says so.
+
+### A screen on a wall
+
+Sign in with **Monitoring screen** marked, best with a token of its own that only has the permission to view calls. The panel then stays open although nobody uses it, until the token expires or is revoked. Everything else asks to sign in. Add a filter to the address to show one node only, or limit the token to it.
 
 ## Search
 

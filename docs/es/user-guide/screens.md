@@ -2,12 +2,12 @@
 title: Pantallas
 section: 6
 status: complete
-source_sha256: ffe0207d3fbc07b67008e33ebd215ada8b99eb0abdbf9deaa7cf8b3d16d6b91a
+source_sha256: 4e612ebc007758e641ec1f6ad2adbc22619d75de53d99f8543854235f873fc57
 ---
 
 # Pantallas
 
-La interfaz web muestra lo que el recolector sabe, a quien tenga un token. Esta página explica el marco que comparten todas las pantallas, y la búsqueda. Una pantalla aparece solo cuando existe en su versión y su token puede abrirla.
+La interfaz web muestra lo que el recolector sabe, a quien tenga un token. Esta página explica el marco que comparten todas las pantallas, el panel en vivo y la búsqueda. Una pantalla aparece solo cuando existe en su versión y su token puede abrirla.
 
 ## Iniciar sesión
 
@@ -30,9 +30,31 @@ La interfaz sigue el idioma, la zona horaria y el tema claro u oscuro de su nave
 | Tecla | Qué hace |
 |---|---|
 | `/` | Va al campo de búsqueda |
+| `g` y después `l` | Abre el panel en vivo |
 | `g` y después `s` | Abre la búsqueda |
 | `j`, `k` o las flechas | La fila siguiente y la anterior de una lista |
 | `Inicio`, `Fin` | La primera fila y la última |
+
+## En vivo
+
+La primera pantalla: lo que pasa ahora. Cambia sola, sin volver a cargar la página.
+
+- **Llamadas en curso** y **Llamadas de hoy** cuentan todas las llamadas que puede ver. Hoy comienza a la medianoche en la zona horaria de su navegador, e incluye las llamadas que siguen en curso.
+- **Llamadas por minuto, última hora** pone cada llamada en el minuto en que inició, según cómo terminó. La línea discontinua es la misma hora de una semana antes. Cuando ese día no está guardado, la pantalla lo dice y no hay línea. Seleccione un tramo para buscar sus llamadas, o abra **Tabla** para ver los números, que también son enlaces. Estos recuentos se leen una vez por minuto.
+- **La lista** tiene las 50 llamadas en curso más nuevas. Las barras son los paquetes RTP de cada lado, dibujados contra el mayor de la llamada: una barra casi vacía junto a una llena es audio en una sola dirección. Un guion significa que no se observó audio de ese lado.
+- **Nodos**, en la barra lateral, tienen su conexión, sus llamadas en curso y cuánto se aparta su reloj del reloj del recolector.
+
+El filtro es solo para la lista. Acepta el [lenguaje de búsqueda](search.md) con los campos que tiene una llamada en curso, por ejemplo `state:confirmed` o `node:edge-1`. La dirección de la página tiene el filtro, así que puede guardarla como marcador.
+
+**Las filas conservan su lugar** mientras el puntero se mueve sobre ellas o una tiene el foco. Las llamadas que terminan mientras tanto dicen *Finalizada*, y un botón muestra cuántas hay nuevas. La lista continúa cuando la deja, o un minuto después de que el puntero se detiene.
+
+**Cuando los valores no son actuales** la página dice desde cuándo, y se vuelve a conectar sola. Eso ocurre después de 5 segundos sin conexión. Una persona puede tener abiertas cuatro transmisiones en vivo a la vez, y un panel es una: otra pestaña muestra el estado de cuando se cargó, con el código del motivo. Una pestaña que nadie ve se detiene después de 10 segundos, y continúa cuando vuelve a ella.
+
+Cuando el recolector necesita su tiempo para recibir y guardar llamadas, el panel cambia cada 5 segundos y lo dice.
+
+### Una pantalla en la pared
+
+Inicie sesión con **Pantalla de monitoreo** marcada, mejor con un token propio que solo tenga el permiso de ver llamadas. El panel queda entonces abierto aunque nadie lo use, hasta que el token vence o se revoca. Todo lo demás pide iniciar sesión. Agregue un filtro a la dirección para mostrar un solo nodo, o limite el token a él.
 
 ## Búsqueda
 

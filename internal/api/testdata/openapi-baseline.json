@@ -3279,7 +3279,9 @@
           "dst",
           "node_ids",
           "messages",
-          "flows"
+          "flows",
+          "rtp_from_caller",
+          "rtp_from_callee"
         ],
         "properties": {
           "call_uuid": {
@@ -3347,6 +3349,24 @@
             "type": "integer",
             "format": "int64",
             "description": "How many media flows."
+          },
+          "rtp_from_caller": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LiveTotals"
+              }
+            ],
+            "nullable": true,
+            "description": "Null while the direction is not known."
+          },
+          "rtp_from_callee": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LiveTotals"
+              }
+            ],
+            "nullable": true,
+            "description": "Null while the direction is not known."
           }
         }
       },
@@ -3535,6 +3555,26 @@
             "type": "integer",
             "format": "int64",
             "description": "How many."
+          }
+        }
+      },
+      "LiveTotals": {
+        "type": "object",
+        "description": "The counters of one direction of a call in progress, from the node that saw most packets of it.",
+        "required": [
+          "packets",
+          "lost"
+        ],
+        "properties": {
+          "packets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },

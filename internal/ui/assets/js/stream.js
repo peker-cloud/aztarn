@@ -10,7 +10,7 @@ const longest = 30_000; // ms between two tries
 
 // The end of these is the end of the session. The page is asked for again,
 // and the server answers with the sign-in screen.
-const signedOut = new Set(["expired", "revoked", "renewed", "signed_out", "idle"]);
+const signedOut = new Set(["expired", "revoked", "renewed", "sign_out", "idle", "max", "limit"]);
 
 export class Stream {
   #url;
@@ -77,7 +77,9 @@ export class Stream {
     on("end", ({ reason }) => {
       if (signedOut.has(reason)) {
         this.#close();
-        location.reload();
+        // When this page signs out it is leaving already: a reload would
+        // cancel that.
+        setTimeout(() => location.reload(), 500);
       } else {
         this.#again(1000);
       }
@@ -119,8 +121,8 @@ export class Stream {
         return;
       }
       if (!answer.ok) {
-        const body = await answer.json().catch(() => null);
-        this.#state("refused", this.#last, body?.error?.code);
+        const said = await answer.text().catch(() => "");
+        this.#state("refused", this.#last, /AZ-\d{4}/.exec(said)?.[0]);
         this.#again(longest);
         return;
       }

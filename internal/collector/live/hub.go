@@ -74,12 +74,34 @@ type IndexRow struct {
 	FirstAt  time.Time      `json:"first_at"`
 	Hops     int            `json:"hops"`
 	Flows    int            `json:"flows"`
+	Media    Media          `json:"media"`
 
 	// Rev counts the rows of the index: the later of two rows of a call
 	// has the higher one.
 	Rev uint64 `json:"-"`
 
 	values atomic.Pointer[query.Values]
+}
+
+// Media are the RTP totals of each direction, as a stored call has them.
+type Media struct {
+	FromCaller *Totals `json:"from_caller"` // nil while the direction is not known
+	FromCallee *Totals `json:"from_callee"`
+}
+
+// Same tells whether both have the same totals.
+func (m Media) Same(o Media) bool {
+	return m.FromCaller.same(o.FromCaller) && m.FromCallee.same(o.FromCallee)
+}
+
+// Totals are those of the node that saw most of a direction.
+type Totals struct {
+	Packets uint64 `json:"packets"`
+	Lost    uint64 `json:"lost"`
+}
+
+func (t *Totals) same(o *Totals) bool {
+	return t == o || t != nil && o != nil && *t == *o
 }
 
 // Values are the row as the search language sees it. They are made once
@@ -103,7 +125,7 @@ func (r *IndexRow) Values() *query.Values {
 // of a call.
 func (r *IndexRow) Same(o *IndexRow) bool {
 	return r.State == o.State && r.Partial == o.Partial && r.Caller == o.Caller && r.Callee == o.Callee && r.FromURI == o.FromURI && r.ToURI == o.ToURI &&
-		r.Src == o.Src && r.Dst == o.Dst && r.FirstAt.Equal(o.FirstAt) && r.Hops == o.Hops && r.Flows == o.Flows && slices.Equal(r.NodeIDs, o.NodeIDs)
+		r.Src == o.Src && r.Dst == o.Dst && r.FirstAt.Equal(o.FirstAt) && r.Hops == o.Hops && r.Flows == o.Flows && r.Media.Same(o.Media) && slices.Equal(r.NodeIDs, o.NodeIDs)
 }
 
 // matches tells whether somebody who asked q within a scope sees the row.

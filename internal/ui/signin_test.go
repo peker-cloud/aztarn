@@ -4,6 +4,7 @@
 package ui_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -47,7 +48,7 @@ func (s *site) with(more ...ui.Row) {
 	s.t.Helper()
 	pages := ui.Pages(more...)
 	var err error
-	if s.ui, err = ui.NewWith(ui.Options{API: s.API, SourceURL: s.Config().Server.SourceURL, Clock: s.Clock, Metrics: s.Metrics, Log: s.Log}, pages...); err != nil {
+	if s.ui, err = ui.NewWith(ui.Options{API: s.API, Panels: s.Panels, SourceURL: s.Config().Server.SourceURL, Clock: s.Clock, Metrics: s.Metrics, Log: s.Log}, pages...); err != nil {
 		s.t.Fatal(err)
 	}
 }
@@ -78,6 +79,11 @@ func (s *site) do(a asked) *http.Response {
 	}
 	for k, v := range a.header {
 		r.Header.Set(k, v)
+	}
+	if strings.HasPrefix(a.path, "/live/panel") { // a stream ends when the browser leaves
+		ctx, leave := context.WithTimeout(s.t.Context(), 100*time.Millisecond)
+		defer leave()
+		r = r.WithContext(ctx)
 	}
 	w := httptest.NewRecorder()
 	s.ui.ServeHTTP(w, r)

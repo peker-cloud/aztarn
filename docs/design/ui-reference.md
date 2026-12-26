@@ -31,7 +31,8 @@ Avoid: orange accents, monospace fonts outside raw SIP and code, heavy gradients
 | `--sev-warning` | `#E8A317` (text `#8C5B00`, tint `#FDF3DC`) | Warning findings, values above a warning threshold |
 | `--sev-notice` | `#1769E0` (text `#0F4FAE`, tint `#E7EFFC`) | Notice findings |
 | `--sev-info` | `#8A94A3` (text `#4B5260`, tint `#EEF1F5`) | Info findings |
-| `--leg-b` | `#8A5CF6` | Second leg in call flows (dashed when probable) |
+| `--leg-b` | `#8A5CF6` | Second leg in call flows (dashed when probable); calls closed without an end in the chart of the live panel |
+| `--cancelled` | `#0E8F8A` | Cancelled calls in the chart of the live panel. The others are `--accent`, `--text-secondary` and an outline: none looks like a severity |
 | `--track` | `#E9ECF1` | Track of RTP bars and segmented controls |
 | `--raw` | `#F4F6F9` | Block of raw SIP and code |
 | `--control-top`, `--control` | `#FFFFFF`, `#F3F5F8` | Gradient of a default button; fields |
@@ -66,6 +67,7 @@ Red, amber and green are reserved for severity, status and quality scales; they 
 | `--sev-notice` | `#3D8BF2` (text `#A3CAFB`, tint `#1C2C45`) |
 | `--sev-info` | `#8A94A3` (text `#B4BAC4`, tint `#2A3039`) |
 | `--leg-b` | `#A78BFA` |
+| `--cancelled` | `#1F9A93` |
 | `--track` | `#343B46` |
 | `--raw` | `#171B20` |
 | `--control-top`, `--control` | `#363D48`, `#2C323B` |

@@ -56,6 +56,16 @@ type LiveCall struct {
 	NodeIDs  []string  `json:"node_ids"` // every node that observed it
 	Messages int       `json:"messages"` // how many messages, retransmissions included
 	Flows    int       `json:"flows"`    // how many media flows
+
+	RTPFromCaller *LiveTotals `json:"rtp_from_caller"` // null while the direction is not known
+	RTPFromCallee *LiveTotals `json:"rtp_from_callee"` // null while the direction is not known
+}
+
+// LiveTotals are the counters of one direction of a call in progress, from
+// the node that saw most packets of it.
+type LiveTotals struct {
+	Packets uint64 `json:"packets"`
+	Lost    uint64 `json:"lost"`
 }
 
 // LiveCalls is the answer of GET /live/calls.
@@ -155,8 +165,15 @@ func liveCall(r *live.IndexRow) LiveCall {
 	return LiveCall{
 		CallUUID: r.CallUUID, CallID: r.CallID, State: string(r.State), Partial: r.Partial, FirstAt: r.FirstAt.UTC(),
 		Caller: text(r.Caller), Callee: text(r.Callee), FromURI: text(r.FromURI), ToURI: text(r.ToURI), Src: address(r.Src), Dst: address(r.Dst),
-		NodeIDs: array(r.NodeIDs), Messages: r.Hops, Flows: r.Flows,
+		NodeIDs: array(r.NodeIDs), Messages: r.Hops, Flows: r.Flows, RTPFromCaller: liveTotals(r.Media.FromCaller), RTPFromCallee: liveTotals(r.Media.FromCallee),
 	}
+}
+
+func liveTotals(t *live.Totals) *LiveTotals {
+	if t == nil {
+		return nil
+	}
+	return &LiveTotals{t.Packets, t.Lost}
 }
 
 func liveChange(e *live.Event) *LiveChange {
@@ -222,7 +239,7 @@ type liveStream struct {
 }
 
 // add counts a stream within the limits.
-func (s *Server) addStream(c *call) (*liveStream, error) {
+func (s *Server) addStream(c *Caller, w http.ResponseWriter) (*liveStream, error) {
 	cfg := s.o.Config()
 	s.streams.mu.Lock()
 	defer s.streams.mu.Unlock()
@@ -235,7 +252,7 @@ func (s *Server) addStream(c *call) (*liveStream, error) {
 	if len(s.streams.open) >= cfg.MaxStreams || mine >= cfg.MaxStreamsPerIdentity {
 		return nil, errcode.New(errcode.APITooManyStreams)
 	}
-	st := &liveStream{who: c.who, session: c.session, control: http.NewResponseController(c.w), to: c.w, over: make(chan struct{})}
+	st := &liveStream{who: c.who, session: c.session, control: http.NewResponseController(w), to: w, over: make(chan struct{})}
 	st.buffer = bufio.NewWriterSize(st, streamBuffer)
 	if s.streams.stop {
 		st.end(endShutdown)
@@ -340,22 +357,21 @@ func (st *liveStream) send(b []byte, flush bool) error {
 	return st.flush()
 }
 
-// follow answers GET /live/events.
-func follow(c *call, o *Options) error {
-	text := c.params.Get("q")
+// stream answers with a live stream of the calls that match text, within
+// the limits of streams and with its records. join subscribes to what send
+// then sends; began is called when nothing can refuse it any more.
+func (c *Caller) stream(w http.ResponseWriter, text string, join func(*query.Query, access.Scope) (leave func(), err error), began func(), send func(*liveStream) error) error {
 	q, err := query.Parse(text, query.Live)
 	object := &accesslog.Object{Query: &text}
 	var st *liveStream
 	if err == nil {
-		st, err = c.s.addStream(c)
+		st, err = c.s.addStream(c, w)
 	}
-	var sub *live.Subscription
 	if err == nil {
 		defer c.s.removeStream(st)
-		if sub, err = o.Live.Subscribe(q, c.scope); err != nil {
-			err = errcode.Wrap(errcode.APITooManyStreams, err)
-		} else {
-			defer sub.Close()
+		var leave func()
+		if leave, err = join(q, c.scope); err == nil {
+			defer leave()
 		}
 	}
 	// A token or session that ended before the stream was counted did not end
@@ -371,16 +387,68 @@ func follow(c *call, o *Options) error {
 			c.s.o.Log.Error("the end of a live stream was not recorded", "request_id", c.id, "error", err)
 		}
 	}()
-	c.timer.Stop()
-	c.status, c.answered = http.StatusOK, c.s.o.Clock.Now()
-	h := c.w.Header()
+	began()
+	h := w.Header()
 	h.Set("Content-Type", "text/event-stream; charset=utf-8")
 	h.Set("X-Accel-Buffering", "no") // a proxy that collects events delays them
-	c.w.WriteHeader(http.StatusOK)
-	if err := c.follow(st, sub, o.Live, q); err != nil && !errors.Is(err, errOver) {
+	w.WriteHeader(http.StatusOK)
+	if err := send(st); err != nil && !errors.Is(err, errOver) {
 		c.s.o.Log.Debug("a live stream was cut", "request_id", c.id, "error", err)
 	}
 	return nil // what was sent stands: each event is whole
+}
+
+// follow answers GET /live/events.
+func follow(c *call, o *Options) error {
+	var sub *live.Subscription
+	var q *query.Query
+	return c.stream(c.w, c.params.Get("q"), func(asked *query.Query, s access.Scope) (func(), error) {
+		var err error
+		q = asked
+		if sub, err = o.Live.Subscribe(q, s); err != nil {
+			return nil, errcode.Wrap(errcode.APITooManyStreams, err)
+		}
+		return sub.Close, nil
+	}, func() {
+		c.timer.Stop()
+		c.status, c.answered = http.StatusOK, c.s.o.Clock.Now()
+	}, func(st *liveStream) error { return c.follow(st, sub, o.Live, q) })
+}
+
+// Feed is what a live stream of a page sends.
+type Feed interface {
+	Wake() <-chan struct{} // tells that Next has something
+	Next() []byte          // whole events, or nothing
+	Close()
+}
+
+// feed sends what a Feed has until the stream has to end.
+func (c *Caller) feed(st *liveStream, gone <-chan struct{}, f Feed) error {
+	clk := c.s.o.Clock
+	beat, longest := clk.NewTicker(heartbeat), clk.NewTimer(c.s.o.Config().StreamMax.D())
+	defer beat.Stop()
+	defer longest.Stop()
+	for {
+		var err error
+		select {
+		case <-st.over:
+			_ = st.send(sse("end", 0, LiveEnd{st.ending()}), true)
+			return errOver
+		case <-longest.C():
+			st.end(endDuration)
+		case <-gone:
+			return errOver
+		case <-beat.C():
+			err = st.send([]byte(":\n\n"), true)
+		case <-f.Wake():
+			if b := f.Next(); len(b) > 0 && st.ending() == "" {
+				err = st.send(b, true)
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
 }
 
 var errOver = errors.New("api: the stream is over")

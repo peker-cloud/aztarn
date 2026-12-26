@@ -20,6 +20,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/session"
 	"github.com/peker-cloud/aztarn/internal/ui/format"
 	"github.com/peker-cloud/aztarn/internal/ui/html"
+	"github.com/peker-cloud/aztarn/internal/ui/panel"
 )
 
 // policy is what a page may load and where it may send something (R-05).
@@ -31,6 +32,7 @@ const typeHTML = "text/html; charset=utf-8"
 type Options struct {
 	API       *api.Server // with sessions
 	SourceURL string      // server.source_url
+	Panels    *panel.Boards
 	Clock     clock.Clock
 	Metrics   *metrics.Registry
 	Log       *slog.Logger
@@ -122,7 +124,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.o.Metrics.Counter("collector_ui_requests_total", place, strconv.Itoa(q.w.status)).Inc()
-	s.o.Metrics.Histogram("collector_ui_request_seconds", place).Observe(s.o.Clock.Now().Sub(q.Began).Seconds())
+	end := q.Streamed
+	if end.IsZero() {
+		end = s.o.Clock.Now()
+	}
+	s.o.Metrics.Histogram("collector_ui_request_seconds", place).Observe(end.Sub(q.Began).Seconds())
 	if cut {
 		panic(http.ErrAbortHandler) // so that the browser does not take it for a whole answer
 	}

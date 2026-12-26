@@ -76,7 +76,7 @@ At most 1,000. In backups. Deleted when the token is revoked or no longer listed
 
 ## Live row: what 005 adds *(memory, 002)*
 
-`media`: totals of packets, lost and expected for each direction (from the caller, from the callee), absent while the direction is not known, and the time of the last change.
+`media`: totals of packets and lost for each direction (from the caller, from the callee), absent while the direction is not known.
 
 ## Visit *(memory)*
 

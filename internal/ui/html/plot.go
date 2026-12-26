@@ -26,3 +26,15 @@ func Rect(x, y, w, h float64, p ...Part) Node {
 func Tip(t Text) Node { return el("title", []Part{t}) }
 
 func number(v float64) string { return strconv.FormatFloat(v, 'f', -1, 32) }
+
+// Trace is a line through points, each with its x and its y.
+func Trace(points [][2]float64, p ...Part) Node {
+	var b []byte
+	for i, at := range points {
+		if i > 0 {
+			b = append(b, ' ')
+		}
+		b = append(append(append(b, number(at[0])...), ','), number(at[1])...)
+	}
+	return el("polyline", append([]Part{Attr{name: "points", value: Data(string(b))}}, p...))
+}

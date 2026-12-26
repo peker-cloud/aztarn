@@ -275,6 +275,23 @@ func (q *request) examples() html.Node {
 	)
 }
 
+// mistake shows what was typed with its mistake marked, and what could be
+// meant.
+func (q *request) mistake(text string, x *api.Refusal, where query.Place, to func(string) html.Address) html.Node {
+	at, end := x.Details.Position, x.Details.Position+x.Details.Length
+	mark := html.Data(text[at:end])
+	if at == end {
+		mark = html.Data("…")
+	}
+	out := []html.Node{html.P(html.Class("typed"), html.Code(html.Data(text[:at]), html.B(html.Class("mistake"), html.ID("mistake"), mark), html.Data(text[end:])))}
+	if meant := query.Meant(text, where); len(meant) > 0 {
+		out = append(out, html.P(html.T("ui.search.meant")), html.Ul(html.Class("actions"), html.Each(meant, func(s string) html.Node {
+			return html.Li(html.A(html.Class("button"), html.Href(to(s)), html.Code(html.Data(s))))
+		})))
+	}
+	return html.Group(out...)
+}
+
 // notSearched says why there are no results, and what can be done.
 func (q *request) notSearched(text string, rng query.RangeText, x *api.Refusal) []html.Part {
 	why := []html.Part{html.ID("why"), html.Role("alert"), q.why(x)}
@@ -283,21 +300,12 @@ func (q *request) notSearched(text string, rng query.RangeText, x *api.Refusal) 
 	c := x.Error.Code
 	switch {
 	case x.Details != nil && slices.Contains([]errcode.Code{errcode.QueryInvalid, errcode.QueryUnknownField, errcode.QueryFieldNotHere, errcode.QueryLimit}, c):
-		at, end := x.Details.Position, x.Details.Position+x.Details.Length
-		mark := html.Data(text[at:end])
-		if at == end {
-			mark = html.Data("…")
-		}
-		body = append(body, html.P(html.Class("typed"), html.Code(html.Data(text[:at]), html.B(html.Class("mistake"), html.ID("mistake"), mark), html.Data(text[end:]))))
-		if meant := query.Meant(text, query.Calls); len(meant) > 0 {
-			body = append(body, html.P(html.T("ui.search.meant")), html.Ul(html.Class("actions"), html.Each(meant, func(s string) html.Node {
-				a := q.to("/search").With("q", s)
-				if absolute {
-					a = q.searched(s, from, to)
-				}
-				return html.Li(html.A(html.Class("button"), html.Href(a), html.Code(html.Data(s))))
-			})))
-		}
+		body = append(body, q.mistake(text, x, query.Calls, func(s string) html.Address {
+			if absolute {
+				return q.searched(s, from, to)
+			}
+			return q.to("/search").With("q", s)
+		}))
 	case c == errcode.SearchRangeTooLong && absolute:
 		_, most := q.SearchRanges()
 		body = append(body, html.P(html.A(html.Class("button"), html.Href(q.searched(text, to.Add(-most), to)), html.T("ui.search.shorter", q.format.Time(to.Add(-most))))))

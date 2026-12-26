@@ -22,6 +22,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/search/saved"
 	"github.com/peker-cloud/aztarn/internal/session"
 	"github.com/peker-cloud/aztarn/internal/ui"
+	"github.com/peker-cloud/aztarn/internal/ui/panel"
 )
 
 // apiStop bounds how long a stop waits for answers in progress: the calls
@@ -86,7 +87,18 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 		return nil, err
 	}
 	if o.Sessions != nil {
-		pages, err := ui.New(ui.Options{API: s, SourceURL: cfg.Server.SourceURL, Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log})
+		var load deep.Load
+		p := panel.Options{
+			Hub: rt.Hub, Nodes: rt.Nodes.List, Pending: rt.Aggregates.Pending, Clock: rt.Clock, Metrics: rt.Metrics,
+			Pressed: func() bool {
+				return load.Look(rt.Clock.Now(), rt.pressure(), rt.Config().DeepSearch.PauseQueuePct) != ""
+			},
+		}
+		if o.Searcher != nil {
+			p.Counts = o.Searcher.Counts
+		}
+		rt.Panels = panel.New(p)
+		pages, err := ui.New(ui.Options{API: s, Panels: rt.Panels, SourceURL: cfg.Server.SourceURL, Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log})
 		if err != nil {
 			return nil, err
 		}
@@ -156,6 +168,7 @@ func (rt *Runtime) serveAPI(ctx context.Context) <-chan struct{} {
 	serving.Go(func() { rt.API.Run(ctx) })
 	if rt.Sessions != nil {
 		serving.Go(func() { rt.Sessions.Run(ctx) })
+		serving.Go(func() { rt.Panels.Run(ctx) })
 	}
 	serving.Go(func() {
 		if err := rt.API.Serve(); err != nil {

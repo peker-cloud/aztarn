@@ -501,7 +501,7 @@ func TestSearchRecords(t *testing.T) {
 	if x := s.do(asked{path: path}); x.StatusCode != http.StatusSeeOther || !strings.HasPrefix(x.Header.Get("Location"), "/sign-in?next=%2Fsearch%3F") {
 		t.Errorf("without a session: %d %s", x.StatusCode, x.Header.Get("Location"))
 	}
-	if first := s.do(asked{path: "/", cookie: cookie}); first.Header.Get("Location") != "/search" {
+	if first := s.do(asked{path: "/", cookie: cookie}); first.Header.Get("Location") != "/live" {
 		t.Errorf("the first screen is %q", first.Header.Get("Location"))
 	}
 }

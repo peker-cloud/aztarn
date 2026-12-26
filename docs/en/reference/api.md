@@ -859,6 +859,8 @@ A call in progress. What is not known is null.
 | `node_ids` | list of string | Every node that observed it. |
 | `messages` | integer | How many messages, retransmissions included. |
 | `flows` | integer | How many media flows. |
+| `rtp_from_caller` | [LiveTotals](#livetotals) or null | Null while the direction is not known. |
+| `rtp_from_callee` | [LiveTotals](#livetotals) or null | Null while the direction is not known. |
 
 ### LiveCalls
 
@@ -941,6 +943,15 @@ Says that the current calls were sent.
 | Field | Type | Description |
 |---|---|---|
 | `calls` | integer | How many. |
+
+### LiveTotals
+
+The counters of one direction of a call in progress, from the node that saw most packets of it.
+
+| Field | Type | Description |
+|---|---|---|
+| `packets` | integer |  |
+| `lost` | integer |  |
 
 ### LiveUpdate
 

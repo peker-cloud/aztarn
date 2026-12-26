@@ -36,4 +36,8 @@ budgets:
   - {id: api.live_p95,            metric: api_live_p95,              comparator: lt, value: 2000, unit: ms,              source: spec 004 SC-009}
   - {id: deep.share,              metric: deep_search_share_10s,     comparator: le, value: 50,   unit: percent_of_core, source: spec 004 SC-003}
   - {id: deep.search_p95,         metric: deep_search_p95_increase,  comparator: le, value: 25,   unit: percent,         source: spec 004 SC-003}
+  - {id: ui.panels_cpu,           metric: ui_panels_cpu,             comparator: le, value: 25,   unit: percent_of_core, source: spec 005 SC-009}
+  - {id: ui.panels_rss,           metric: ui_panels_rss,             comparator: le, value: 64,   unit: MiB,             source: spec 005 SC-009}
+  - {id: ui.panels_p95,           metric: ui_panels_p95,             comparator: le, value: 2000, unit: ms,              source: spec 005 SC-002}
+  - {id: ui.panels_drops,         metric: ui_panels_drops,           comparator: eq, value: 0,    unit: count,           source: spec 005 SC-009}
   - {id: deep.drops,              metric: deep_search_drops,         comparator: eq, value: 0,    unit: count,           source: spec 004 SC-003}

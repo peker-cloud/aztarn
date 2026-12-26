@@ -197,7 +197,7 @@ type Manager struct {
 	jobs []*job // in the order of their creation
 	wake chan struct{}
 	turn uint64
-	load load
+	load Load
 	stop bool
 }
 

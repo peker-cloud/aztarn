@@ -98,7 +98,7 @@ var (
 		"sev-info-text":     {"info", "card", "row"},
 	}
 	shapes = map[string][]string{
-		"accent": {"window", "card", "row", "sidebar"}, "leg-b": {"card", "row"}, "sev-critical": {"card", "row"},
+		"accent": {"window", "card", "row", "sidebar"}, "leg-b": {"card", "row"}, "cancelled": {"card"}, "text-secondary": {"card"}, "sev-critical": {"card", "row"},
 	}
 )
 

@@ -47,6 +47,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/session"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/maintain"
+	"github.com/peker-cloud/aztarn/internal/ui/panel"
 )
 
 func init() { cli.CollectorRun = Run }
@@ -86,6 +87,7 @@ type Runtime struct {
 	API       *api.Server
 	AccessLog *accesslog.Log
 	Sessions  *session.Store // nil without the web interface
+	Panels    *panel.Boards  // with Sessions
 	// Deep has the deep searches: nil without the API or without a database.
 	Deep *deep.Manager
 

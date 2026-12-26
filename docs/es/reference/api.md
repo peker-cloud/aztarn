@@ -4,7 +4,7 @@ title: Referencia de la API
 section: 5
 status: complete
 generated: docgen:api
-source_sha256: 0ed336b3d803a8c0375280c2b7d566fc396952ce4c3b871125bc38f395e9ac50
+source_sha256: c3859bbd71ea6d3090ff47f6a5ecfdfb954e5b9c5594ab4c8ec01e5cf15279f8
 ---
 
 # Referencia de la API
@@ -860,6 +860,8 @@ A call in progress. What is not known is null.
 | `node_ids` | lista de string | Every node that observed it. |
 | `messages` | integer | How many messages, retransmissions included. |
 | `flows` | integer | How many media flows. |
+| `rtp_from_caller` | [LiveTotals](#livetotals) o null | Null while the direction is not known. |
+| `rtp_from_callee` | [LiveTotals](#livetotals) o null | Null while the direction is not known. |
 
 ### LiveCalls
 
@@ -942,6 +944,15 @@ Says that the current calls were sent.
 | Campo | Tipo | Descripción |
 |---|---|---|
 | `calls` | integer | How many. |
+
+### LiveTotals
+
+The counters of one direction of a call in progress, from the node that saw most packets of it.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `packets` | integer |  |
+| `lost` | integer |  |
 
 ### LiveUpdate
 

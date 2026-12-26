@@ -6,6 +6,7 @@
 // elements: a call can have thousands. The space of the others is that of an
 // empty drawing, whose size is an attribute and not a style.
 
+import { shape } from "./svg.js";
 import { readable, t } from "./text.js";
 
 const height = 34; // of a row; the style sheet has it too
@@ -33,13 +34,6 @@ export const what = (m) => readable(m.method ?? (m.status === null ? m.cseq_meth
 const element = (name, className, text) => {
   const el = document.createElement(name);
   if (className) el.className = className;
-  if (text !== undefined) el.textContent = text;
-  return el;
-};
-
-const shape = (name, attributes, text) => {
-  const el = document.createElementNS("http://www.w3.org/2000/svg", name);
-  for (const [k, v] of Object.entries(attributes)) el.setAttribute(k, v);
   if (text !== undefined) el.textContent = text;
   return el;
 };

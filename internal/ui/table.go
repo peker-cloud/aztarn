@@ -19,6 +19,14 @@ func table() []page {
 		{method: http.MethodGet, path: "/", anyone: true, monitoring: true, title: "ui.home.title", serve: home},
 		{method: http.MethodGet, path: "/sign-in", rule: public, monitoring: true, params: []string{"next"}, title: "ui.sign_in.title", serve: signInPage},
 		{
+			method: http.MethodGet, path: "/live", rule: access.Rule{Permission: access.ViewCalls}, monitoring: true, records: []accesslog.Action{accesslog.LiveSearch}, params: []string{"q"},
+			title: "ui.live.title", wide: true, navigation: &entry{order: 1, icon: "live", keys: "g l"}, serve: livePage,
+		},
+		{
+			method: http.MethodGet, path: "/live/panel", rule: access.Rule{Permission: access.ViewCalls}, monitoring: true, passive: true,
+			records: []accesslog.Action{accesslog.LiveSubscribe, accesslog.LiveEnd}, params: []string{"q", "size"}, file: true, serve: livePanel,
+		},
+		{
 			method: http.MethodGet, path: "/search", rule: access.Rule{Permission: access.ViewCalls}, records: []accesslog.Action{accesslog.Search}, params: searchParams,
 			title: "ui.search.title", wide: true, navigation: &entry{order: 2, icon: "search", keys: "g s"}, serve: searchPage,
 		},

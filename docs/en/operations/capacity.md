@@ -94,12 +94,13 @@ These were measured one at a time, with the data in memory and no calls arriving
 |---|---|---|
 | Open a call through the API with its raw SIP | 331,395 calls in 30 days | p95 25.9 ms |
 | 100 live streams of 25 tokens | More than 5,000 simultaneous calls, 50 new ones per second on two nodes | p95 1.4 s from capture to client, no event lost. The collector went from 26 % to at most 73 % of one core, and from 276 to at most 353 MiB |
+| 20 live panels of the web interface, 5 filters | The same load, on a virtual machine of 8 cores | p95 1.2 s from capture to panel, nothing dropped. They added between 1 and 5 % of one core, and 8 MiB |
 | Deep search over 100,000 and 300,000 short calls | SQLite, PostgreSQL | 0.06 to 0.13 ms per call. At most 49.6 % of one core over 10 s |
 | Searches while a deep search works | 50 new calls per second | p95 from 4.3 to 4.7 ms with SQLite, no increase with PostgreSQL, nothing dropped |
 
 What to plan for:
 
-- **Processor**: half a core for deep searches (`deep_search.cpu_cores`) while one works, and half a core for 100 live streams.
+- **Processor**: half a core for deep searches (`deep_search.cpu_cores`) while one works, and half a core for 100 live streams of the API. Live panels cost little: those with the same filter share one, whoever looks at them.
 - **Connections**: with PostgreSQL the collector uses at most 7 at the same time. One of them is for deep searches and is open only while one works; with `deep_search.cpu_cores` above one there can be 10 in total.
 - **Disk of `state.dir`**: up to 256 MiB for the access record, and the matches of deep searches for 24 hours.
 

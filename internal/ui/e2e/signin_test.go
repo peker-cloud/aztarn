@@ -85,7 +85,7 @@ func TestSignIn(t *testing.T) {
 			shot(p, "sign-in-refused-"+name)
 
 			signIn(p, soon)
-			at(t, p, r.URL+"/search")
+			at(t, p, r.URL+"/live")
 			if got := p.Text(".notice"); !strings.Contains(got, x.date) || !strings.Contains(got, "support desk") {
 				t.Errorf("notice %q", got)
 			}
@@ -121,7 +121,7 @@ func TestSignInWithoutScript(t *testing.T) {
 	p := browser.Open(t, browser.Options{NoScript: true})
 	p.Go(r.URL + "/")
 	signIn(p, secret)
-	at(t, p, r.URL+"/search")
+	at(t, p, r.URL+"/live")
 	p.Follow(".sidebar form button")
 	at(t, p, r.URL+"/sign-in")
 }
@@ -137,19 +137,17 @@ func TestAccessEndsWithAPageOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.Go(r.URL + "/")
-	at(t, p, r.URL+"/sign-in")
+	p.Until(`location.href === "` + r.URL + `/sign-in?next=%2Flive" && document.readyState === "complete"`)
 	signIn(p, secret)
 	if !strings.Contains(p.Text("[role=alert]"), "AZ-1400") {
 		t.Error("the old secret signs in")
 	}
 	signIn(p, renewed)
-	at(t, p, r.URL+"/search")
+	at(t, p, r.URL+"/live")
 	if _, _, err := r.APITokens.Revoke(id, operator, nil); err != nil {
 		t.Fatal(err)
 	}
-	p.Go(r.URL + "/")
-	at(t, p, r.URL+"/sign-in")
+	p.Until(`location.href === "` + r.URL + `/sign-in?next=%2Flive"`)
 }
 
 // Requirements: 005/FR-024
@@ -177,12 +175,12 @@ func TestAnotherSite(t *testing.T) {
 	p.Allow("asked another host")
 	p.Go(r.URL + "/")
 	signIn(p, secret)
-	at(t, p, r.URL+"/search")
+	at(t, p, r.URL+"/live")
 
 	// A link works, although the browser holds the cookie back at first.
 	p.Go(address)
 	p.Click("a")
-	p.Until(`location.href === "` + r.URL + `/search" && document.querySelector(".sidebar")`)
+	p.Until(`location.href === "` + r.URL + `/live" && document.querySelector(".sidebar")`)
 
 	// A form does not, and the session goes on.
 	p.Go(address)
@@ -191,5 +189,5 @@ func TestAnotherSite(t *testing.T) {
 		t.Errorf("the page says %q", got)
 	}
 	p.Go(r.URL + "/")
-	at(t, p, r.URL+"/search")
+	at(t, p, r.URL+"/live")
 }

@@ -2,7 +2,7 @@
 title: Planificación de capacidad y dimensionamiento
 section: 8
 status: complete
-source_sha256: c6d150b5ed6c274269797d3ed9d983bb58d59bbbb9129e10ab2548eefe95fe03
+source_sha256: 3a610c85ea4b053c4297c216b71c10ca7bd1d214f490ee9da73bdb54fe012456
 ---
 
 # Planificación de capacidad y dimensionamiento
@@ -95,12 +95,13 @@ Se midieron de a una, con los datos en memoria y sin llamadas entrando. Un día 
 |---|---|---|
 | Abrir una llamada por la API con su SIP sin procesar | 331.395 llamadas en 30 días | p95 25,9 ms |
 | 100 transmisiones en vivo de 25 tokens | Más de 5.000 llamadas simultáneas, 50 nuevas por segundo en dos nodos | p95 1,4 s desde la captura hasta el cliente, ningún evento perdido. El colector pasó del 26 % a un máximo de 73 % de un núcleo, y de 276 a un máximo de 353 MiB |
+| 20 paneles en vivo de la interfaz web, 5 filtros | La misma carga, en una máquina virtual de 8 núcleos | p95 1,2 s desde la captura hasta el panel, nada descartado. Agregaron entre 1 y 5 % de un núcleo, y 8 MiB |
 | Búsqueda profunda sobre 100.000 y 300.000 llamadas cortas | SQLite, PostgreSQL | 0,06 a 0,13 ms por llamada. Como máximo 49,6 % de un núcleo en 10 s |
 | Búsquedas mientras trabaja una búsqueda profunda | 50 llamadas nuevas por segundo | p95 de 4,3 a 4,7 ms con SQLite, sin aumento con PostgreSQL, nada descartado |
 
 Qué prever:
 
-- **Procesador**: medio núcleo para las búsquedas profundas (`deep_search.cpu_cores`) mientras una trabaja, y medio núcleo para 100 transmisiones en vivo.
+- **Procesador**: medio núcleo para las búsquedas profundas (`deep_search.cpu_cores`) mientras una trabaja, y medio núcleo para 100 transmisiones en vivo de la API. Los paneles en vivo cuestan poco: los que tienen el mismo filtro comparten uno, sin importar quién los mira.
 - **Conexiones**: con PostgreSQL el colector usa como máximo 7 a la vez. Una de ellas es para las búsquedas profundas y está abierta solo mientras una trabaja; con `deep_search.cpu_cores` por encima de uno puede haber 10 en total.
 - **Disco de `state.dir`**: hasta 256 MiB para el registro de acceso, y las coincidencias de las búsquedas profundas durante 24 horas.
 

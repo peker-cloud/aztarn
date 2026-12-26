@@ -24,6 +24,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/testkit/browser"
 	"github.com/peker-cloud/aztarn/internal/testkit/webrig"
 )
@@ -43,6 +44,11 @@ const (
 // first one is before signing in.
 var images = []image{
 	{"sign-in", nil},
+	{"live", func(p *browser.Page, r *webrig.Rig) {
+		talk(r)
+		p.Go(r.URL + "/live")
+		p.Until(`document.getElementById("current").hidden`)
+	}},
 	{"search", func(p *browser.Page, r *webrig.Rig) {
 		p.Go(r.URL + "/search?" + url.Values{"q": {"node:node-a"}, "from": {"2026-01-15T09:30:00Z"}, "to": {"2026-01-15T10:10:00Z"}}.Encode())
 		p.Until(drawnSearch)
@@ -57,6 +63,28 @@ var images = []image{
 		openCall(p, r, "one-way-media")
 		browser.Eval[bool](p, `(document.getElementById("streams").scrollIntoView({ block: "center" }), true)`)
 	}},
+}
+
+// talk begins the calls in progress of the live panel, once.
+func talk(r *webrig.Rig) {
+	if rows, _ := r.Hub.Query(nil, access.Everything(), 1); len(rows) > 0 {
+		return
+	}
+	for i, answers := range [][]string{{"200 OK"}, {"200 OK"}, {"100 Trying", "180 Ringing"}, {"100 Trying"}} {
+		id, at := fmt.Sprintf("live-%d@example.com", i), r.Clock.Now().Add(-time.Duration(95-27*i)*time.Second)
+		from, to := fmt.Sprintf("<sip:555010%d@example.com>;tag=a", i), fmt.Sprintf("<sip:555020%d@example.net>", i)
+		r.Play(webrig.Message{Node: "edge-a", At: at, First: "INVITE sip:5550200@example.net SIP/2.0", CallID: id, CSeq: "1 INVITE", From: from, To: to})
+		for n, x := range answers {
+			r.Play(webrig.Message{Node: "edge-a", At: at.Add(time.Duration(n+1) * time.Second), Src: webrig.Bob, Dst: webrig.Alice, First: "SIP/2.0 " + x, CallID: id, CSeq: "1 INVITE", From: from, To: to + ";tag=b"})
+		}
+		r.Live(id, 1+len(answers))
+		if answers[0] != "200 OK" {
+			continue
+		}
+		a, b := fmt.Sprintf("192.0.2.10:%d", 4000+2*i), fmt.Sprintf("198.51.100.20:%d", 4000+2*i)
+		r.PlayMedia(webrig.Media{Node: "edge-a", CallID: id, Src: a, Dst: b, At: at, SSRC: uint32(2*i + 1), Packets: 4650 - 1350*uint64(i)})
+		r.PlayMedia(webrig.Media{Node: "edge-a", CallID: id, Src: b, Dst: a, At: at, SSRC: uint32(2*i + 2), Packets: []uint64{4648, 61}[i], Back: true})
+	}
 }
 
 func openCall(p *browser.Page, r *webrig.Rig, golden string) {

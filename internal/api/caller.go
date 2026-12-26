@@ -339,21 +339,29 @@ func (c *Caller) messages(d *callv1.CallDetail, late []*callv1.LateAddition, rea
 
 // LiveCalls returns the calls in progress that match a query.
 func (c *Caller) LiveCalls(text string) (*LiveCalls, error) {
-	q, err := query.Parse(text, query.Live)
 	out := LiveCalls{Calls: []LiveCall{}}
-	rec := accesslog.Record{Action: accesslog.LiveSearch, Object: &accesslog.Object{Query: &text}}
-	if err == nil {
+	if err := c.LookLive(text, func(q *query.Query, s access.Scope) int {
 		var rows []*live.IndexRow
-		rows, out.More = c.s.o.Live.Query(q, c.scope, live.MaxRows)
+		rows, out.More = c.s.o.Live.Query(q, s, live.MaxRows)
 		for _, r := range rows {
 			out.Calls = append(out.Calls, liveCall(r))
 		}
-		rec.Calls = new(len(rows))
-	}
-	if err := c.recordOutcome(rec, err); err != nil {
+		return len(rows)
+	}); err != nil {
 		return nil, err
 	}
 	return &out, nil
+}
+
+// LookLive lets look read the calls in progress that match a query within
+// what the caller may see, and records how many it says that it read.
+func (c *Caller) LookLive(text string, look func(*query.Query, access.Scope) int) error {
+	q, err := query.Parse(text, query.Live)
+	rec := accesslog.Record{Action: accesslog.LiveSearch, Object: &accesslog.Object{Query: &text}}
+	if err == nil {
+		rec.Calls = new(look(q, c.scope))
+	}
+	return c.recordOutcome(rec, err)
 }
 
 // Nodes returns the nodes that the caller may see.

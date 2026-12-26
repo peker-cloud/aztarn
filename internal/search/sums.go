@@ -151,6 +151,12 @@ func timeSteps(rng query.Range, step time.Duration, zone string) []time.Time {
 	return append(out, rng.To)
 }
 
+// StartOfDay returns when the day that has a moment began in a time zone.
+func StartOfDay(t time.Time, zone *time.Location) time.Time {
+	y, m, d := t.In(zone).Date()
+	return startOfDay(y, m, d, zone)
+}
+
 // startOfDay returns the first moment of a day. A clock that is changed at
 // midnight can show midnight twice, or never.
 func startOfDay(y int, m time.Month, d int, loc *time.Location) time.Time {

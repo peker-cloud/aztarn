@@ -115,6 +115,7 @@ type Media struct {
 	At           time.Time
 	SSRC         uint32
 	Packets      uint64
+	Back         bool   // from the callee
 	CNAME        string // with one, there is a report of its sender too
 }
 
@@ -125,10 +126,13 @@ func (r *Rig) PlayMedia(m Media) {
 		a := netip.MustParseAddrPort(s)
 		return &agentv1.Endpoint{Ip: a.Addr().AsSlice(), Port: uint32(a.Port())}
 	}
-	jitter := 1.5
+	jitter, way := 1.5, agentv1.Direction_DIRECTION_OFFERER_TO_ANSWERER
+	if m.Back {
+		way = agentv1.Direction_DIRECTION_ANSWERER_TO_OFFERER
+	}
 	key := &agentv1.FlowKey{Src: end(m.Src), Dst: end(m.Dst)}
 	it, err := ingest.FromFlowSnapshot(m.Node, &agentv1.FlowSnapshot{
-		Key: key, CallId: []byte(m.CallID), Direction: agentv1.Direction_DIRECTION_OFFERER_TO_ANSWERER,
+		Key: key, CallId: []byte(m.CallID), Direction: way,
 		Stats: &agentv1.RtpStats{
 			Packets: m.Packets, Received: m.Packets, Expected: m.Packets, Ssrc: m.SSRC, FirstAtNs: m.At.UnixNano(), LastAtNs: m.At.Add(time.Second).UnixNano(), ClockRate: 8000, JitterMs: &jitter,
 		},

@@ -22,6 +22,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
+	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/session"
 )
 
@@ -94,12 +95,13 @@ func (s *Server) bound(w http.ResponseWriter, r *http.Request) (ctx context.Cont
 // Visit is a request of a page. It passes the limits of a request of the
 // API, and has a session where that one has a token.
 type Visit struct {
-	ID      string
-	Began   time.Time
-	From    netip.Addr
-	Secure  bool             // the browser speaks HTTPS
-	Session *session.Session // nil for nobody
-	Who     *access.Identity
+	ID       string
+	Began    time.Time
+	Streamed time.Time // when a live stream began; zero for any other answer
+	From     netip.Addr
+	Secure   bool             // the browser speaks HTTPS
+	Session  *session.Session // nil for nobody
+	Who      *access.Identity
 
 	s      *Server
 	w      http.ResponseWriter
@@ -227,6 +229,21 @@ func (v *Visit) Stream(kind string, write func(io.Writer) error) error {
 		return err
 	}
 	return z.Close()
+}
+
+// Follow answers with a live stream of a page. join gets what was asked and
+// what the caller may see.
+func (v *Visit) Follow(c *Caller, text string, join func(*query.Query, access.Scope) (Feed, error)) error {
+	var f Feed
+	return c.stream(v.w, text, func(q *query.Query, s access.Scope) (leave func(), err error) {
+		if f, err = join(q, s); err != nil {
+			return nil, err
+		}
+		return f.Close, nil
+	}, func() {
+		v.timer.Stop()
+		v.Streamed = v.s.o.Clock.Now()
+	}, func(st *liveStream) error { return c.feed(st, v.r.Context().Done(), f) })
 }
 
 // Send answers with a document of any type, compressed when that helps.
