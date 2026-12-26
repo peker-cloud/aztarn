@@ -2,12 +2,12 @@
 title: Lenguaje de búsqueda
 section: 6
 status: complete
-source_sha256: 04ff14da4edb86006ddefa043cee6565b880fbbdd20b3b1159187878b1dcf0dd
+source_sha256: 196a1a74b328e6143e42aab135d273d3d057f8ea6bf133aff2d24e4d9614d3b9
 ---
 
 # Lenguaje de búsqueda
 
-Una línea de texto encuentra llamadas: condiciones de la forma `campo:valor`, una al lado de la otra. El mismo lenguaje sirve para las llamadas guardadas, las llamadas en curso y las solicitudes fuera de llamadas. Esta página lo explica; la [guía de la API](../integrations/api-guide.md) muestra cómo enviarlo. La interfaz web, que llega con la especificación 005, también lo usa.
+Una línea de texto encuentra llamadas: condiciones de la forma `campo:valor`, una al lado de la otra. El mismo lenguaje sirve para las llamadas guardadas, las llamadas en curso y las solicitudes fuera de llamadas. Esta página lo explica; la [guía de la API](../integrations/api-guide.md) muestra cómo enviarlo, y [Pantallas](screens.md#búsqueda) cómo buscar con el navegador.
 
 ## Para empezar
 
@@ -39,7 +39,7 @@ from:1155* code:>=500 duration:<3s -ua:"probe"
 - `-` antes de una condición o de un paréntesis: no se tiene que cumplir.
 - Un valor con espacios va entre comillas: `ua:"Example PBX"`. Dentro de las comillas, escriba `\"` para una comilla y `\\` para una barra invertida.
 
-Un texto sin campo se rechaza, porque adivinar el campo ocultaría qué se buscó.
+Un texto sin campo se rechaza, porque adivinar el campo ocultaría qué se buscó. La [pantalla de búsqueda](screens.md#búsqueda) agrega el campo a un texto que es solo un número o un Call-ID, y lo muestra.
 
 ## Valores
 

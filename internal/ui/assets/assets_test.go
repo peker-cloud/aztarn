@@ -83,7 +83,7 @@ func TestServe(t *testing.T) {
 func TestContents(t *testing.T) {
 	other := regexp.MustCompile(`(?i)(https?:)?//[a-z0-9-]+\.[a-z]`)
 	written := regexp.MustCompile(`innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|setAttribute\(\s*["'](on|style|href|src)|\.style\b|createContextualFragment|DOMParser|srcdoc`)
-	imports := regexp.MustCompile(`(?:from|import) ?\(?["']([^"']+)["']`)
+	imports := regexp.MustCompile(`(?:from |import ?\(?)["']([^"']+)["']`)
 	for name, f := range served().files {
 		text := strings.ReplaceAll(string(f.body), "http://www.w3.org/2000/svg", "")
 		if m := other.FindString(text); m != "" {

@@ -15,8 +15,9 @@ func (q *request) asset(name string) html.Address {
 
 // view is a page inside the frame.
 type view struct {
-	title html.Text
-	body  []html.Part
+	title  html.Text
+	body   []html.Part
+	script string // a file of assets/js, besides app.js
 }
 
 // show sends a page inside the frame, for who is signed in.
@@ -26,7 +27,11 @@ func (q *request) show(status int, v view) error {
 		class = "window wide"
 	}
 	content := append([]html.Part{html.Class("content"), html.ID("content")}, q.notices()...)
-	return q.document(status, html.Document{Title: v.title, Body: []html.Part{
+	var modules []html.Address
+	if v.script != "" {
+		modules = append(modules, q.asset(v.script))
+	}
+	return q.document(status, html.Document{Title: v.title, Modules: modules, Body: []html.Part{
 		html.A(html.Class("skip"), html.Href(q.here().At("content")), html.T("ui.skip")),
 		html.Div(
 			html.Class(class),

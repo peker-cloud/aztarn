@@ -26,7 +26,7 @@ document.addEventListener("click", async (e) => {
     el.closest("dialog")?.close();
   } else {
     const from = document.getElementById(el.dataset.copy);
-    if (from) say(await copy(from.value ?? from.textContent) ? t("ui.js.copied") : t("ui.js.not_copied"));
+    if (from) tell(await copy(from.value ?? from.textContent) ? t("ui.js.copied") : t("ui.js.not_copied"));
   }
 });
 
@@ -45,4 +45,16 @@ export async function copy(text) {
 export function say(text) {
   const place = document.getElementById("said");
   if (place) place.textContent = text;
+}
+
+let gone = 0;
+
+/** tell announces something and shows it for a moment. */
+export function tell(text) {
+  say(text);
+  const place = document.getElementById("said");
+  if (!place) return;
+  place.className = "said";
+  clearTimeout(gone);
+  gone = setTimeout(() => (place.className = "unseen"), 4000);
 }

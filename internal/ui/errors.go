@@ -40,5 +40,5 @@ func (q *request) errorPage(x *api.Refusal) error {
 	if q.Who == nil {
 		return q.alone(x.Status, title, body...)
 	}
-	return q.show(x.Status, view{title, body})
+	return q.show(x.Status, view{title: title, body: body})
 }

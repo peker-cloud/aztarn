@@ -12,3 +12,7 @@ func blur() chromedp.Action[chromedp.Void] {
 }
 
 func focusOn(css string) chromedp.Action[chromedp.Void] { return chromedp.Focus(chromedp.CSS(css)) }
+
+func back() chromedp.Action[chromedp.Void] {
+	return chromedp.Evaluate[chromedp.Void]("setTimeout(() => history.back())")
+}

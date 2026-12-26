@@ -156,6 +156,7 @@ func (r *Rig) store(corpus, dir string) (last time.Time) {
 	}
 	cl.SetDayRule(storage.DayRule{MaxDuration: 24 * time.Hour})
 	var batch []writeq.Record
+	minutes := &writeq.AggregateRows{}
 	days := map[storage.Date]bool{}
 	for _, c := range cases {
 		loaded, err := assemblystage.Load(c)
@@ -166,6 +167,9 @@ func (r *Rig) store(corpus, dir string) (last time.Time) {
 		for _, call := range calls {
 			rec := cl.Record(call)
 			batch = append(batch, rec)
+			minutes.Rows = append(minutes.Rows, writeq.AggregateRow{
+				RowID: rec.UUID.String(), Minute: rec.FirstAt.Truncate(time.Minute), Node: call.Nodes[0], SourceAddr: call.Src.Addr().String(), Kind: writeq.KindOutcome, Name: call.Result(), Count: 1,
+			})
 			days[rec.Day] = true
 			r.Calls[c.ID] = append(r.Calls[c.ID], rec.UUID)
 			if rec.LastAt.After(last) {
@@ -181,7 +185,7 @@ func (r *Rig) store(corpus, dir string) (last time.Time) {
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	if err := s.Write(r.t.Context(), batch); err != nil {
+	if err := s.Write(r.t.Context(), append(batch, minutes)); err != nil {
 		r.t.Fatal(err)
 	}
 	if err := s.Close(); err != nil {

@@ -10,7 +10,7 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 | `POST /sign-out` | – (session) | no | yes | no | `session.end` | |
 | `GET /live` | `calls.view` | no | yes | no | `live.search` | Live panel; `q` |
 | `GET /live/panel` | `calls.view` | no | yes | yes | `live.subscribe`, `live.end` | Stream, see [live-panel.md](./live-panel.md) |
-| `GET /search` | `calls.view` | no | no | no | `search` | `q`, `from`, `to`, `last`, `cursor`, `saved` |
+| `GET /search` | `calls.view` | no | no | no | `search` | `q`, `from`, `to`, `last`, `cursor`, `saved`; `field`, `op`, `value` are the assisted filter. Only `q` with absolute `from` and `to`, in UTC, answers with results; any other form is redirected to it, and `last` counts over `from` and `to`. Without parameters nothing is searched |
 | `GET /calls/{uuid}` | `calls.view` | no | no | no | – | Call detail without raw SIP; `m` selects a message, `page` without script |
 | `GET /calls/{uuid}/raw` | `calls.view_raw` | no | no | no | `call.read_raw`, once per visit | JSON as in the API; `visit` |
 | `GET /calls/{uuid}/messages/{seq}` | `calls.view_raw` | no | no | no | `call.read_raw` | One message, for browsers without script |

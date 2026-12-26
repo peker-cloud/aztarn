@@ -155,6 +155,23 @@ func (c *Caller) Search(r SearchRequest) (*Calls, error) {
 	return &out, nil
 }
 
+// SearchRanges returns the range of a search that has none, and the longest
+// one.
+func (c *Caller) SearchRanges() (without, most time.Duration) {
+	s := c.s.o.Search()
+	return s.DefaultRange.D(), s.MaxRange.D()
+}
+
+// Counts adds the counts per minute.
+func (c *Caller) Counts(r search.CountRequest) (*search.Counts, error) {
+	s, err := c.searcher()
+	if err != nil {
+		return nil, err
+	}
+	r.Identity = c.who
+	return s.Counts(c.ctx, r)
+}
+
 // SearchTransactions finds requests outside calls.
 func (c *Caller) SearchTransactions(r SearchRequest) (*Transactions, error) {
 	p, err := c.search(accesslog.TransactionsSearch, "/transactions", r, func(s Searcher, r search.Request) (*search.Page, error) { return s.Transactions(c.ctx, r) })

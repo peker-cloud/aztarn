@@ -398,6 +398,9 @@ func AutoComplete(s string) Attr { return Attr{name: "autocomplete", value: Data
 // InputMode is the keyboard of a telephone.
 func InputMode(s string) Attr { return Attr{name: "inputmode", value: Data(s)} }
 
+// Step is how finely a field counts: 1 for a time with its seconds.
+func Step(s string) Attr { return Attr{name: "step", value: Data(s)} }
+
 // Lang is the language of a text that is not that of the page.
 func Lang(s string) Attr { return Attr{name: "lang", value: Data(s)} }
 

@@ -1,12 +1,84 @@
 ---
 title: Pantallas
 section: 6
-status: stub
-source_sha256: 0a4bc6146616c444b5d1e9e708c9b2d7e373a3950686a9ee3e5dfa2ee1281a5f
+status: complete
+source_sha256: eadaaad6ec1cd85c46d22dc53db27836f30830a0dc498e48b399c7d5b9208b3f
 ---
 
 # Pantallas
 
-Esta página se escribe cuando se construye la funcionalidad que documenta (especificación 005). Cubrirá:
+La interfaz web muestra lo que el recolector sabe, a quien tenga un token. Esta página explica el marco que comparten todas las pantallas, y la búsqueda. Una pantalla aparece solo cuando existe en su versión y su token puede abrirla.
 
-- Cada pantalla y lo que muestra
+## Iniciar sesión
+
+Abra la dirección del recolector, por ejemplo `https://aztarn.example.com`, y escriba un token de la API. El administrador [lo crea](../administration/sso-and-tokens.md). El navegador no guarda el token: recibe una sesión con los permisos, los nodos y el vencimiento del token.
+
+- Una sesión termina cuando la cierra, cuando nadie la usa durante 12 horas, después de 7 días, o cuando el token vence o se revoca. El administrador puede cambiar ambos tiempos.
+- Después de que termina, la página siguiente pide el token y luego lo lleva a donde estaba.
+- Cuando su token vence en 14 días o menos, todas las pantallas lo dicen, con el ID que el administrador necesita para renovarlo.
+- **Pantalla de monitoreo** es para una pantalla en la pared. Su sesión abre solo el panel en vivo, sin importar lo que permita el token.
+
+La interfaz sigue el idioma, la zona horaria y el tema claro u oscuro de su navegador. El idioma es inglés o español.
+
+## El marco
+
+- A la izquierda están las pantallas que puede abrir, el nombre de su token y cómo cerrar la sesión. En una ventana angosta están arriba.
+- **Código fuente** lleva al código fuente de la versión en ejecución.
+- Un error tiene un código como `AZ-1305`, qué significa y qué revisar. El número de la solicitud lo encuentra en el registro del recolector.
+- Un guion (–) es un valor que no se observó o no se midió. Nunca es un cero.
+
+| Tecla | Qué hace |
+|---|---|
+| `/` | Va al campo de búsqueda |
+| `g` y después `s` | Abre la búsqueda |
+| `j`, `k` o las flechas | La fila siguiente y la anterior de una lista |
+| `Inicio`, `Fin` | La primera fila y la última |
+
+## Búsqueda
+
+Alcanza con un número o un Call-ID: escríbalo, elija el período y presione Intro. La pantalla escribe la condición por usted, así ve qué se buscó. Para lo demás están el [lenguaje de búsqueda](search.md) y **Agregar un filtro**, que arma una condición con un campo, una comparación y un valor.
+
+Cada condición se convierte en una ficha dentro del campo. Para cambiar una, selecciónela; la cruz la quita. Con el teclado:
+
+| Tecla | Qué hace |
+|---|---|
+| Espacio, después de una condición | La convierte en ficha |
+| Flecha abajo y después Intro | Toma un campo o un valor sugerido |
+| Flecha izquierda | Va a las fichas |
+| Intro, en una ficha | La cambia |
+| Suprimir, en una ficha | La quita |
+
+Nada se busca mientras escribe. Cuando el texto tiene un error, queda como lo escribió, con el error marcado y, cuando se puede saber, lo que quizás quiso decir.
+
+### Resultados
+
+Las llamadas más nuevas van primero, 50 por página. El título dice cuántas hay solo cuando se sabe; si no, dice que hay más.
+
+- **Una búsqueda que llega a su límite de tiempo** muestra lo que encontró, desde cuándo está completa y un enlace para continuar.
+- **Un período mayor que el máximo** (`search.max_range`, 7 días) no se busca. Obtiene un gráfico y una tabla con cuántas llamadas hubo en él. Cuentan todas las llamadas que puede ver, sin sus condiciones. Abra un día o una hora para buscar ahí. Un número entero o un Call-ID entero se pueden buscar en cualquier período.
+- **Un campo que esta versión no mide**, como `mos`, se nombra. Una lista vacía no dice entonces nada sobre las llamadas.
+- **Notas** marca las llamadas cuyo inicio no se observó, aquellas de las que solo se conserva el resumen y las traídas del archivo.
+
+Cuando sale de la lista y vuelve, el período, las condiciones y la fila están como los dejó. La lista se lee de nuevo, lo que deja otro registro de acceso.
+
+### Compartir una búsqueda
+
+La dirección de una página con resultados siempre tiene su período como dos momentos fijos, también cuando eligió la última hora. Quien la abre ve el mismo período, con las llamadas que su propio token puede ver.
+
+- **Copiar enlace** copia esa dirección.
+- **Copiar enlace hasta ahora** copia una que cuenta hacia atrás desde el momento en que alguien la abre.
+- **Volver a buscar hasta ahora** la abre.
+
+### Qué contiene una dirección
+
+Las condiciones están en la dirección: eso es lo que hace que un enlace funcione. Por eso **una dirección puede contener números de teléfono**. Queda en el historial del navegador, y un proxy inverso delante del recolector la escribe en su registro. El recolector no escribe direcciones en su registro; su [registro de acceso](../security/audit-log.md) tiene cada búsqueda, con quién la hizo.
+
+Para que los números no queden en el registro del proxy, desactive ese registro para Aztarn. En nginx:
+
+```nginx
+access_log off;
+```
+
+La página nunca envía su dirección a otros sitios. Lo que un navegador guarda para volver a una lista es el ID interno de una llamada, nunca un número.
+
+Sin JavaScript la búsqueda funciona igual, salvo las sugerencias, los cambios de fichas sueltas y los botones que copian.

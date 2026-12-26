@@ -206,7 +206,7 @@ func TestSignInRefusesEveryTokenAlike(t *testing.T) {
 		t.Error("no limit of failures")
 	}
 	s.Clock.Forward(time.Second)
-	if r := s.do(asked{path: "/", cookie: cookie}); r.StatusCode != http.StatusOK {
+	if r := s.do(asked{path: "/search", cookie: cookie}); r.StatusCode != http.StatusOK {
 		t.Errorf("the session: %d", r.StatusCode)
 	}
 	s.signIn(good, false)
@@ -318,7 +318,7 @@ func TestSignInLeadsToThePage(t *testing.T) {
 			t.Errorf("%s from another site: %d", path, r.StatusCode)
 		}
 	}
-	if r := s.do(asked{path: "/", cookie: cookie}); r.StatusCode != http.StatusOK {
+	if r := s.do(asked{path: "/search", cookie: cookie}); r.StatusCode != http.StatusOK {
 		t.Errorf("signed out by another site: %d", r.StatusCode)
 	}
 	// The second one of the same address and minute is only counted.
@@ -342,20 +342,20 @@ func TestSessionRecords(t *testing.T) {
 	if c := r.Cookies(); r.StatusCode != http.StatusSeeOther || r.Header.Get("Location") != "/sign-in" || len(c) != 1 || c[0].Value != "" || c[0].MaxAge >= 0 {
 		t.Errorf("signing out: %d %v", r.StatusCode, c)
 	}
-	if r := s.do(asked{path: "/", cookie: cookie}); r.StatusCode != http.StatusSeeOther {
+	if r := s.do(asked{path: "/search", cookie: cookie}); r.StatusCode != http.StatusSeeOther {
 		t.Errorf("after signing out: %d", r.StatusCode)
 	}
 	// A second sign-in in the same browser ends the first session.
 	first := s.signIn(secret, true)
 	r = s.do(asked{method: "POST", path: "/sign-in", cookie: first, form: url.Values{"token": {secret}}})
-	if r := s.do(asked{path: "/", cookie: first}); r.StatusCode != http.StatusSeeOther {
+	if r := s.do(asked{path: "/search", cookie: first}); r.StatusCode != http.StatusSeeOther {
 		t.Errorf("the session before: %d", r.StatusCode)
 	}
 	second := r.Cookies()[0].Name + "=" + r.Cookies()[0].Value
 	if _, ended, err := s.APITokens.Revoke(id, state.Actor{User: "root"}, nil); err != nil || ended[access.EndedSessions] != 1 {
 		t.Errorf("%v %v", ended, err)
 	}
-	if r := s.do(asked{path: "/", cookie: second}); r.StatusCode != http.StatusSeeOther {
+	if r := s.do(asked{path: "/search", cookie: second}); r.StatusCode != http.StatusSeeOther {
 		t.Errorf("after the revocation: %d", r.StatusCode)
 	}
 	want := []string{
@@ -397,13 +397,13 @@ func TestFrameAndNotices(t *testing.T) {
 	source := s.Config().Server.SourceURL
 	for lang, x := range map[string]struct{ expires, out string }{"en": {"expires on", "Sign out"}, "es-AR,es;q=0.9,en;q=0.5": {"vence el", "Cerrar sesión"}} {
 		h := map[string]string{"Accept-Language": lang}
-		body := text(s.do(asked{path: "/", cookie: soon(13*24*time.Hour, "soon "+lang[:2]), header: h}))
+		body := text(s.do(asked{path: "/search", cookie: soon(13*24*time.Hour, "soon "+lang[:2]), header: h}))
 		for _, want := range []string{x.expires, x.out, source, `<html lang="` + lang[:2] + `"`, "soon " + lang[:2]} {
 			if !strings.Contains(body, want) {
 				t.Errorf("%s: no %q in %s", lang, want, body)
 			}
 		}
-		if strings.Contains(text(s.do(asked{path: "/", cookie: soon(20*24*time.Hour, "later "+lang[:2]), header: h})), x.expires) {
+		if strings.Contains(text(s.do(asked{path: "/search", cookie: soon(20*24*time.Hour, "later "+lang[:2]), header: h})), x.expires) {
 			t.Errorf("%s: a notice 20 days before", lang)
 		}
 		if body := text(s.do(asked{path: "/sign-in", header: h})); !strings.Contains(body, source) {

@@ -39,8 +39,9 @@ type Options struct {
 // Server answers the pages. It does so on the listener of the API, with its
 // limits.
 type Server struct {
-	o     Options
-	pages *pages
+	o      Options
+	pages  *pages
+	search func(*api.Caller, api.SearchRequest) (*api.Calls, error)
 }
 
 // New checks the table of pages.
@@ -51,7 +52,7 @@ func newServer(o Options, rows []page) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{o: o, pages: p}, nil
+	return &Server{o: o, pages: p, search: (*api.Caller).Search}, nil
 }
 
 // request is what a page answers.
@@ -268,6 +269,6 @@ func (q *request) document(status int, d html.Document) error {
 	d.Lang = q.loc.Lang()
 	d.Title = html.T("ui.title", d.Title)
 	d.Favicon, d.Styles = q.asset("favicon.svg"), []html.Address{q.asset("app.css")}
-	d.Modules = []html.Address{q.asset("app.js")}
+	d.Modules = append([]html.Address{q.asset("app.js")}, d.Modules...)
 	return q.Send(status, typeHTML, d.Append(nil))
 }

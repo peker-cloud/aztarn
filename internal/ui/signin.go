@@ -101,5 +101,5 @@ func home(q *request) error {
 	if list := q.s.pages.navigation(q.Who, q.monitoring()); len(list) > 0 {
 		return q.redirect(q.to(list[0].path))
 	}
-	return q.show(http.StatusOK, view{html.T("ui.home.title"), []html.Part{html.Div(html.Class("card empty"), html.P(html.T("ui.home.empty")))}})
+	return q.show(http.StatusOK, view{title: html.T("ui.home.title"), body: []html.Part{html.Div(html.Class("card empty"), html.P(html.T("ui.home.empty")))}})
 }

@@ -74,6 +74,8 @@ type Options struct {
 	Event        func(observe.Event)
 	Log          *slog.Logger
 
+	// Search has the ranges of a search, for the pages.
+	Search func() config.Search
 	// What the endpoints show and do. Without a database Searcher and
 	// Transactions are nil.
 	Searcher     Searcher

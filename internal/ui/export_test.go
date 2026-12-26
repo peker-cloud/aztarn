@@ -8,6 +8,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/api"
 )
 
 // Row is what a row of the table declares, for the tests from outside, which
@@ -39,6 +40,9 @@ func Pages(rows ...Row) (out []page) {
 func NewWith(o Options, more ...page) (*Server, error) {
 	return newServer(o, slices.Concat(table(), more))
 }
+
+// Finds answers the searches of the pages instead of the collector.
+func (s *Server) Finds(f func(*api.Caller, api.SearchRequest) (*api.Calls, error)) { s.search = f }
 
 // Rows returns the table of a server.
 func (s *Server) Rows() (out []Row) {

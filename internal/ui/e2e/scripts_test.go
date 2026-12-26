@@ -82,6 +82,28 @@ window.done = true;`, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Wr
 	}
 }
 
+// The scripts divide a query as the collector does.
+//
+// Requirements: 005/FR-012
+func TestPartsOfTheBrowser(t *testing.T) {
+	examples, err := os.ReadFile("../../query/testdata/parts.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := browser.Open(t, browser.Options{})
+	p.Go(site(t, "en", "", `
+import { parts } from "./parts.js";
+const same = (text) => parts(text).map(([from, to]) => text.slice(from, to));
+const examples = await (await fetch("/examples")).json();
+window.ran = examples.length;
+window.wrong = examples.filter((x) => JSON.stringify(same(x.text)) !== JSON.stringify(x.parts)).map((x) => JSON.stringify([x, same(x.text)]));`,
+		func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(examples) }))
+	p.Until("window.wrong")
+	if wrong := browser.Eval[[]string](p, "window.wrong"); len(wrong) != 0 || browser.Eval[int](p, "window.ran") < 10 {
+		t.Error(wrong)
+	}
+}
+
 // Requirements: 005/FR-007
 func TestShortcutsAndLists(t *testing.T) {
 	const body = `<a href="#live" data-key="g l">Live</a> <label>Query <input id="q" data-key="/"></label> <button data-dialog="help" data-key="?">Help</button>

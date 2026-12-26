@@ -53,9 +53,10 @@ func TestElements(t *testing.T) {
 		`<p></p>`:           P(If(no, Class("x")), nil, If(no, Data("y")), Group()),
 		`<p class="x"></p>`: P(If(!no, Class("x"))),
 		// The parser drops the first line break of these.
-		"<pre>\n\nINVITE</pre>":           Pre(Data("\nINVITE")),
-		"<textarea>\nx</textarea>":        TextArea(Data("x")),
-		`<br>`:                            Br(),
+		"<pre>\n\nINVITE</pre>":    Pre(Data("\nINVITE")),
+		"<textarea>\nx</textarea>": TextArea(Data("x")),
+		`<br>`:                     Br(),
+		`<svg viewBox="0 0 12.5 40" preserveAspectRatio="none" role="img" aria-label="x"><rect x="1" y="2.5" width="3" height="4"><title>&lt;b&gt;</title></rect></svg>`: Plot(12.5, 40, AriaLabel(Data("x")), Rect(1, 2.5, 3, 4, Tip(Data("<b>")))),
 		`<button type="submit"></button>`: Button(Type("submit")),
 	} {
 		if got := render(n); got != want {
@@ -123,7 +124,7 @@ func TestAddresses(t *testing.T) {
 // Requirements: 005/FR-004
 func TestNoWayAround(t *testing.T) {
 	var files []*ast.File
-	for _, name := range []string{"html.go", "address.go", "icon.go", "doc.go"} {
+	for _, name := range []string{"html.go", "address.go", "icon.go", "plot.go", "doc.go"} {
 		f, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
 		if err != nil {
 			t.Fatal(err)
@@ -137,7 +138,7 @@ func TestNoWayAround(t *testing.T) {
 	texts := map[string]bool{ // functions that take a text, looked at one by one
 		"T": true, "Data": true, "Class": true, "ID": true, "For": true, "Name": true, "Value": true, "Type": true, "DataAttr": true, "Aria": true, "Role": true,
 		"Icon": true, "NewPaths": true, "To": true, "With": true, "At": true, "Parse": true, "Match": true, "External": true, "Method": true, "AutoComplete": true,
-		"Lang": true, "Scope": true, "InputMode": true, "DateTime": true,
+		"Lang": true, "Scope": true, "InputMode": true, "DateTime": true, "Step": true,
 	}
 	n := 0
 	for _, f := range files {

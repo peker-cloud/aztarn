@@ -43,7 +43,7 @@ func TestWebInterface(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || resp.Request.URL.Path != "/" {
+	if resp.StatusCode != http.StatusOK || resp.Request.URL.Path != "/search" {
 		t.Fatalf("%d at %s", resp.StatusCode, resp.Request.URL)
 	}
 	// The same session is accepted by the API.

@@ -86,8 +86,11 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 
 - **Decision**: The address of a results page always has an absolute range. A search with "last hour" is answered with a redirection to the address with `from` and `to`, before anything is read or recorded. So the address can be copied, reloaded and shared, and shows the same period. "Search again until now" and "copy as a relative link" are actions.
 - **Tokens**: `internal/query` gives the parts of a text with their positions; the server draws the tokens. While somebody types there are only suggestions of field names and closed values, from the field catalog, in the browser. No request is made.
-- **Only a number or a Call-ID**: a text without a field name that has digits only becomes `number:`, and one with `@` becomes `callid:`. The screen shows the query that resulted. Any other text without a field offers the fields and a deep search.
-- **Back to the list**: pages are not stored by the browser, so the list is read again: the first page leaves a new record, the following ones have their cursor in the address. The row and the position are kept in the session storage of the tab, without captured data: only the internal ID of the call.
+- **Assisted filter**: its field, comparison and value are part of the same form, and the server adds the condition to the text before the redirection. So it works without JavaScript.
+- **Relative ranges** are in whole seconds. "Until now" keeps the length of the period and moves its end.
+- **Counts of a long range** are those of every call that the person may see, because they are not kept by condition; the screen says so. The step is the shortest one of the API with at most 200 bars, or a day.
+- **Only a number or a Call-ID**: a text without a field name that has digits only becomes `number:`, and one with `@` becomes `callid:`. Separators such as `+`, spaces and dashes are accepted in a number of up to 18 digits. The screen shows the query that resulted. Any other text without a field offers the queries that it could mean and a deep search.
+- **Back to the list**: pages are not stored by the browser, so the list is read again: the first page leaves a new record, the following ones have their cursor in the address. The browser restores the position. The row is kept in the state of that entry of the history, without captured data: only the internal ID of the call. The session storage of the tab would need the address, with its numbers, as a key.
 - **Addresses contain numbers**: this is what makes links work. They stay in the history of the browser and in the log of a proxy; the guide says so, with how to turn that log off.
 
 ## R-11. Comparing two calls (FR-027)

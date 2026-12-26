@@ -6,7 +6,7 @@ status: complete
 
 # Search language
 
-One line of text finds calls: conditions of the form `field:value`, side by side. The same language works for stored calls, for calls in progress and for requests outside calls. This page explains it; the [API guide](../integrations/api-guide.md) shows how to send it. The web interface, which arrives with specification 005, uses it too.
+One line of text finds calls: conditions of the form `field:value`, side by side. The same language works for stored calls, for calls in progress and for requests outside calls. This page explains it; the [API guide](../integrations/api-guide.md) shows how to send it, and [Screens](screens.md#search) how to search with the browser.
 
 ## Start here
 
@@ -38,7 +38,7 @@ from:1155* code:>=500 duration:<3s -ua:"probe"
 - `-` before a condition or a parenthesis: it must not hold.
 - A value with spaces goes between quotes: `ua:"Example PBX"`. Inside quotes, write `\"` for a quote and `\\` for a backslash.
 
-A text without a field is refused, because guessing a field would hide what was searched.
+A text without a field is refused, because guessing a field would hide what was searched. The [search screen](screens.md#search) adds the field to a text that is only a number or a Call-ID, and shows it.
 
 ## Values
 
