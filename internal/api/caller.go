@@ -442,6 +442,20 @@ func (c *Caller) SavedSearch(id string) (*SavedSearch, error) {
 	return c.savedSearch(c.s.o.Saved.Get(c.who, id))
 }
 
+// SavedNames returns the same searches as they are stored, without looking
+// whether each one can be run: every page lists them.
+func (c *Caller) SavedNames() []saved.Search { return c.s.o.Saved.List(c.who) }
+
+// MaySavedSearch tells whether the caller can change and delete a saved
+// search.
+func (c *Caller) MaySavedSearch(id string) (change, remove bool) {
+	x, err := c.s.o.Saved.Get(c.who, id)
+	if err != nil {
+		return false, false
+	}
+	return c.s.o.Saved.May(c.who, &x)
+}
+
 // CreateSavedSearch saves a search.
 func (c *Caller) CreateSavedSearch(r SavedSearchRequest) (*SavedSearch, error) {
 	return c.savedSearch(c.s.o.Saved.Create(c.who, r.values()))
@@ -463,6 +477,15 @@ func (c *Caller) jobs() (*deep.Manager, error) {
 		return nil, errcode.New(errcode.APIStorageNotAvailable)
 	}
 	return c.s.o.Deep, nil
+}
+
+// DeepSearchLimits returns what a deep search can ask for.
+func (c *Caller) DeepSearchLimits() (deep.Limits, error) {
+	m, err := c.jobs()
+	if err != nil {
+		return deep.Limits{}, err
+	}
+	return m.Limits(), nil
 }
 
 // CreateDeepSearch starts a deep search.

@@ -115,7 +115,19 @@ A text inside the messages, such as the content of a header, is found by a [deep
 
 ## Save a search
 
-A search that you repeat can be kept with a name. The examples use the command `api` of the [API guide](../integrations/api-guide.md#create-a-token):
+A search that you repeat can be kept with a name.
+
+### With the screen
+
+Run the search, select **Save this search** and give it a name. Choose whether its period counts back from the moment when somebody runs it, or always is the one on the screen. Unless you mark **Everybody who can view calls sees it**, only you see it.
+
+It appears in the sidebar of every screen, your own first and then those that others share, with their owner. The sidebar has up to 20; the search screen without a search has them all, with their query and period.
+
+To change one, open it, change the conditions or the period, search, and select **Change**: it saves what is on the screen. The page says when that is not what is saved. If you changed the search in another window meanwhile, nothing is overwritten: the page shows how it is saved now and asks again.
+
+### With the API
+
+The examples use the command `api` of the [API guide](../integrations/api-guide.md#create-a-token):
 
 ```bash
 api http://127.0.0.1:9063/api/v1/saved-searches -H 'Content-Type: application/json' -d '{"name": "Busy, last day", "query": "code:486", "last": "24h", "shared": true}'

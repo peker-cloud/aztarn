@@ -53,7 +53,7 @@ const (
 	chips   = `[...document.querySelectorAll("[data-tokens] .chip")].map((x) => x.dataset.token)`
 	focused = `(document.activeElement.id || document.activeElement.dataset.row || document.activeElement.textContent)`
 	// Nothing goes past the edge, also where the window hides it.
-	inside = `[...document.querySelectorAll(".content *, .toolbar *")].filter((e) => !e.closest(".scroll *, datalist, option, .unseen") && e.getBoundingClientRect().right > Math.min(innerWidth, document.querySelector(".content").getBoundingClientRect().right) + 0.5).map((e) => e.outerHTML.slice(0, 90))`
+	inside = `[...document.querySelectorAll(".content *, .toolbar *")].filter((e) => e.checkVisibility() && !e.closest(".scroll *, datalist, option, .unseen") && e.getBoundingClientRect().right > Math.min(innerWidth, document.querySelector(".content").getBoundingClientRect().right) + 0.5).map((e) => e.outerHTML.slice(0, 90))`
 )
 
 func tokens(p *browser.Page) string { return strings.Join(browser.Eval[[]string](p, chips), " ") }

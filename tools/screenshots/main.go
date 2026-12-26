@@ -53,6 +53,11 @@ var images = []image{
 		p.Go(r.URL + "/search?" + url.Values{"q": {"node:node-a"}, "from": {"2026-01-15T09:30:00Z"}, "to": {"2026-01-15T10:10:00Z"}}.Encode())
 		p.Until(drawnSearch)
 	}},
+	{"deep-search", func(p *browser.Page, r *webrig.Rig) {
+		p.Go(r.URL + "/deep-searches?" + url.Values{"text": {"tag="}, "header": {"To"}, "code": {"200"}, "from": {"2026-01-15T09:30:00Z"}, "to": {"2026-01-15T10:10:00Z"}}.Encode())
+		p.Follow("#deep-form button.primary")
+		p.Until(`document.getElementById("progress").value === 1 && document.querySelector("#matches tr")`)
+	}},
 	{"call-detail", func(p *browser.Page, r *webrig.Rig) { openCall(p, r, "three-node-skew-50ms") }},
 	{"call-detail-raw", func(p *browser.Page, r *webrig.Rig) {
 		openCall(p, r, "three-node-skew-50ms")

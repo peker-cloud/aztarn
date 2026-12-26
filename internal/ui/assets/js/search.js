@@ -280,6 +280,7 @@ for (const button of document.querySelectorAll("[data-link]")) {
   button.addEventListener("click", async () => {
     const link = new URL(button.dataset.link === "again" ? byID("again").href : location.href);
     link.searchParams.delete("cursor"); // it works only for who got it
+    link.searchParams.delete("saved"); // the query and the period are here
     tell(await copy(link.href) ? t("ui.js.copied") : t("ui.js.not_copied_link"));
   });
 }

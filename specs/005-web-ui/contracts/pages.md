@@ -10,19 +10,19 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 | `POST /sign-out` | – (session) | no | yes | no | `session.end` | |
 | `GET /live` | `calls.view` | no | yes | no | `live.search` | Live panel; `q` |
 | `GET /live/panel` | `calls.view` | no | yes | yes | `live.subscribe`, `live.end` | Stream, see [live-panel.md](./live-panel.md) |
-| `GET /search` | `calls.view` | no | no | no | `search` | `q`, `from`, `to`, `last`, `cursor`, `saved`; `field`, `op`, `value` are the assisted filter. Only `q` with absolute `from` and `to`, in UTC, answers with results; any other form is redirected to it, and `last` counts over `from` and `to`. Without parameters nothing is searched |
+| `GET /search` | `calls.view` | no | no | no | `search` | `q`, `from`, `to`, `last`, `cursor`, `saved`; `field`, `op`, `value` are the assisted filter. Only `q` with absolute `from` and `to`, in UTC, answers with results; any other form is redirected to it, and `last` counts over `from` and `to`. `saved` alone is redirected to its query and range at that moment, and stays in the address: it only says which saved search the page offers to change. Without parameters nothing is searched, and the page lists the saved searches |
 | `GET /calls/{uuid}` | `calls.view` | no | no | no | – | Call detail without raw SIP; `m` brings a message into sight and does not read it, `page` without script |
 | `GET /calls/{uuid}/state` | `calls.view` | no | no | yes | – | JSON with the texts of the page, except its messages, for the script of a call in progress |
 | `GET /calls/{uuid}/raw` | `calls.view_raw` | no | no | no | `call.read_raw`, once per visit | JSON as in the API; `visit` |
 | `GET /calls/{uuid}/messages/{seq}` | `calls.view_raw` | no | no | no | `call.read_raw` | One message, for browsers without script |
 | `GET /compare` | `calls.view` | no | no | no | `call.read_raw`, one per call | `a`, `b`, `all` |
-| `GET /deep-searches` | `deep_search` | no | no | no | – | List and form |
-| `POST /deep-searches` | `deep_search` | no | no | no | `deep_search.create` | |
-| `GET /deep-searches/{id}` | `deep_search` | no | no | no | `deep_search.read_matches` | State and matches; `cursor` |
-| `GET /deep-searches/{id}/state` | `deep_search` | no | no | yes | – | JSON of the job, for the progress |
+| `GET /deep-searches` | `deep_search` | no | no | no | – | List and form; `q`, `text`, `regex`, `case_sensitive`, `header`, `method`, `code`, `last`, `from`, `to` fill in the form and start nothing |
+| `POST /deep-searches` | `deep_search` | no | no | no | `deep_search.create` | The same fields |
+| `GET /deep-searches/{id}` | `deep_search` | no | no | no | `deep_search.read_matches` | State and matches, 100 on a page; `cursor`. The record is of the first page, as in the API |
+| `GET /deep-searches/{id}/state` | `deep_search` | no | no | yes | – | JSON with the texts of the page, for the progress. With the `cursor` that a page gave, also the matches found since then |
 | `POST /deep-searches/{id}/cancel` | `deep_search` | no | no | no | `deep_search.cancel` | |
-| `POST /saved-searches` | `calls.view` | no | no | no | – | Create |
-| `POST /saved-searches/{id}` | `calls.view` | no | no | no | – | Change, with the version that was read |
+| `POST /saved-searches` | `calls.view` | no | no | no | – | Create: `name`, `q`, `last` or `from` and `to`, `shared` |
+| `POST /saved-searches/{id}` | `calls.view` | no | no | no | – | Change, with the version that was read. After another change the page says how the search is now, with the form again |
 | `POST /saved-searches/{id}/delete` | `calls.view` | no | no | no | – | |
 | `GET /nodes` | `calls.view` | no | no | no | – | Its nodes |
 | `POST /nodes/enroll` | `nodes.manage` | yes | no | no | audit | Command with the token, once |
@@ -51,4 +51,4 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 
 ## Keyboard (FR-007)
 
-Off with the preference, and never while a field has the focus: `/` search, `j` `k` or arrows next and previous row, `Enter` open, `Esc` back (first it closes the raw SIP), `r` raw SIP, arrows right and left unfold and fold a message that several nodes saw, `g l` live, `g s` search, `g n` nodes, `?` help. Every function has a visible control as well.
+Off with the preference, and never while a field has the focus: `/` search, `j` `k` or arrows next and previous row, `Enter` open, `Esc` back (first it closes the raw SIP), `r` raw SIP, arrows right and left unfold and fold a message that several nodes saw, `g l` live, `g s` search, `g d` deep search, `g n` nodes, `?` help. Every function has a visible control as well.

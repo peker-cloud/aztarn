@@ -317,6 +317,28 @@ th:last-child, td:last-child { padding-right: 16px; }
 .lists li b { overflow-wrap: anywhere; font-weight: 550; }
 .lists li .caption { grid-column: 2; }
 
+/* Saved searches: in the sidebar, and with what is open. */
+.lists li a { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 8px; margin: -5px -8px; padding: 5px 8px; border-radius: 8px; color: var(--text); overflow-wrap: anywhere; }
+.lists li a:hover { background: var(--divider); text-decoration: none; }
+.lists li a[aria-current] { background: var(--accent-tint); color: var(--accent-strong); font-weight: 600; }
+.lists li a[aria-current] .caption { color: inherit; }
+.card > header { min-width: 0; }
+.card > header h2 { min-width: 0; overflow-wrap: anywhere; }
+.card > header > details[open] { flex-basis: 100%; }
+.card > header > details[open] > summary { margin-bottom: 12px; }
+.card > header > details p { overflow-wrap: anywhere; }
+.line > .check { min-height: 30px; }
+.line .field.grow { flex: 1 1 320px; }
+#all-saved td { min-width: 120px; }
+
+/* Deep searches. */
+progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.what { display: inline-flex; flex-wrap: wrap; gap: 5px; max-width: 100%; }
+.what .chip { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+td.wide { min-width: 220px; white-space: normal; }
+.caption.block { display: block; min-width: 190px; max-width: 340px; white-space: normal; }
+td.context { min-width: 320px; white-space: normal; overflow-wrap: anywhere; }
+
 /* The detail of a call. */
 .parties { overflow-wrap: anywhere; min-width: 0; }
 dl.facts { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 7px 22px; padding-top: 2px; }

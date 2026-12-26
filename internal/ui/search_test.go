@@ -46,11 +46,17 @@ func (s *site) see(path, cookie string) seen {
 	s.Clock.Forward(time.Second) // below the rate of the API
 	r := s.do(asked{path: path, cookie: cookie})
 	x := seen{status: r.StatusCode, body: text(r)}
-	var err error
-	if x.Node, err = parse.Parse(strings.NewReader(x.body)); err != nil {
-		s.t.Fatal(err)
-	}
+	x.Node = parsed(s.t, x.body)
 	return x
+}
+
+func parsed(t *testing.T, body string) *parse.Node {
+	t.Helper()
+	n, err := parse.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 func attr(n *parse.Node, name string) (string, bool) {

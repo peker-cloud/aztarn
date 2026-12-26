@@ -6,6 +6,7 @@ package html
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -313,6 +314,9 @@ func P(p ...Part) Node { return el("p", p) }
 // Pre is a text with its line breaks.
 func Pre(p ...Part) Node { return el("pre", p) }
 
+// Progress is how much of something is done, with Max and Value.
+func Progress(p ...Part) Node { return el("progress", p) }
+
 // Section is a part of the page with its title.
 func Section(p ...Part) Node { return el("section", p) }
 
@@ -404,6 +408,12 @@ func InputMode(s string) Attr { return Attr{name: "inputmode", value: Data(s)} }
 
 // Step is how finely a field counts: 1 for a time with its seconds.
 func Step(s string) Attr { return Attr{name: "step", value: Data(s)} }
+
+// Max is the value that is everything.
+func Max(v float64) Attr { return Attr{name: "max", value: Data(number(v))} }
+
+// MaxLength is the longest text of a field.
+func MaxLength(n int) Attr { return Attr{name: "maxlength", value: Data(strconv.Itoa(n))} }
 
 // Lang is the language of a text that is not that of the page.
 func Lang(s string) Attr { return Attr{name: "lang", value: Data(s)} }

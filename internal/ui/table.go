@@ -44,6 +44,29 @@ func table() []page {
 			records: []accesslog.Action{accesslog.CallReadRaw}, title: "ui.detail.message.title", wide: true, serve: messagePage,
 		},
 		{
+			method: http.MethodGet, path: "/deep-searches", rule: access.Rule{Permission: access.DeepSearch}, params: deepFields,
+			title: "ui.deep.title", wide: true, navigation: &entry{order: 3, icon: "deep", keys: "g d"}, serve: deepPage,
+		},
+		{
+			method: http.MethodPost, path: "/deep-searches", rule: access.Rule{Permission: access.DeepSearch}, records: []accesslog.Action{accesslog.DeepSearchCreate}, form: deepFields,
+			title: "ui.deep.title", wide: true, serve: createDeep,
+		},
+		{
+			method: http.MethodGet, path: "/deep-searches/{id}", rule: access.Rule{Permission: access.DeepSearch}, records: []accesslog.Action{accesslog.DeepSearchMatches}, params: []string{"cursor"},
+			title: "ui.deep.one", wide: true, serve: deepResult,
+		},
+		{
+			method: http.MethodGet, path: "/deep-searches/{id}/state", rule: access.Rule{Permission: access.DeepSearch}, passive: true, params: []string{"cursor"},
+			file: true, serve: deepState,
+		},
+		{
+			method: http.MethodPost, path: "/deep-searches/{id}/cancel", rule: access.Rule{Permission: access.DeepSearch}, records: []accesslog.Action{accesslog.DeepSearchCancel},
+			title: "ui.deep.one", wide: true, serve: cancelDeep,
+		},
+		{method: http.MethodPost, path: "/saved-searches", rule: access.Rule{Permission: access.ViewCalls}, form: savedFields, title: "ui.saved.title", wide: true, serve: createSaved},
+		{method: http.MethodPost, path: "/saved-searches/{id}", rule: access.Rule{Permission: access.ViewCalls}, form: savedFields, title: "ui.saved.title", wide: true, serve: changeSaved},
+		{method: http.MethodPost, path: "/saved-searches/{id}/delete", rule: access.Rule{Permission: access.ViewCalls}, title: "ui.saved.title", serve: deleteSaved},
+		{
 			method: http.MethodPost, path: "/sign-in", rule: public, monitoring: true, records: session, title: "ui.sign_in.title",
 			form: []string{"token", "monitoring", "next", "zone"}, serve: signIn,
 		},

@@ -194,11 +194,11 @@ description: "Task list for the web UI (005)"
 
 **Independent Test**: Each action through the pages, with its effect seen through the API.
 
-- [ ] T068 [P] [US5] Page tests in `internal/ui/{saved,deep}_test.go`: private and shared, a change with an old version, one that cannot be interpreted; `header:` offers a deep search and starts nothing; each state and reason of a job; matches with their message; progress is passive; the owner and the manager (FR-012, FR-022, FR-023)
-- [ ] T069 [US5] Write saved searches in `internal/ui/saved.go`, in the sidebar and in the search page (FR-012) (depends on T068)
-- [ ] T070 [US5] Write deep searches in `internal/ui/deep.go` and `internal/ui/assets/js/deep.js`: form, list, progress, matches that open the call at their message, calls not looked into (FR-012, FR-029) (depends on T068)
-- [ ] T071 [US5] Browser tests in `internal/ui/e2e/searches_test.go`, both languages and themes: the four scenarios, saved searches found again after a renewal, `Accessible` (FR-012, FR-032; SC-005, SC-012) (depends on T069, T070)
-- [ ] T072 [P] [US5] Write the screens in `docs/{en,es}/user-guide/deep-search.md` and `docs/{en,es}/user-guide/search.md`
+- [X] T068 [P] [US5] Page tests in `internal/ui/{saved,deep}_test.go`: private and shared, a change with an old version, one that cannot be interpreted; `header:` offers a deep search and starts nothing; each state and reason of a job; matches with their message; progress is passive; the owner and the manager (FR-012, FR-022, FR-023)
+- [X] T069 [US5] Write saved searches in `internal/ui/saved.go`, in the sidebar and in the search page (FR-012) (depends on T068)
+- [X] T070 [US5] Write deep searches in `internal/ui/deep.go` and `internal/ui/assets/js/deep.js`: form, list, progress, matches that open the call at their message, calls not looked into (FR-012, FR-029) (depends on T068)
+- [X] T071 [US5] Browser tests in `internal/ui/e2e/searches_test.go`, both languages and themes: the four scenarios, saved searches found again after a renewal, `Accessible` (FR-012, FR-032; SC-005, SC-012) (depends on T069, T070)
+- [X] T072 [P] [US5] Write the screens in `docs/{en,es}/user-guide/deep-search.md` and `docs/{en,es}/user-guide/search.md`
 
 ---
 

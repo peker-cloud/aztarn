@@ -26,11 +26,15 @@ import (
 
 // searchParams are those of the address. The last three are the fields of
 // the assisted filter, which end up in q.
-var searchParams = []string{"q", "from", "to", "last", "cursor", "field", "op", "value"}
+// saved is a saved search: alone it leads to its query and range.
+var searchParams = []string{"q", "from", "to", "last", "cursor", "saved", "field", "op", "value"}
 
 func searchPage(q *request) error {
 	if len(q.params) == 0 {
-		return q.searchView(http.StatusOK, "", query.RangeText{}, nil, q.examples())
+		return q.searchView(http.StatusOK, "", query.RangeText{}, nil, q.savedTable(), q.examples())
+	}
+	if len(q.params) == 1 && q.params.Has("saved") {
+		return q.openSaved(q.params.Get("saved"))
 	}
 	text, rng, to := q.asked()
 	if to != nil {
@@ -75,12 +79,12 @@ func (q *request) asked() (text string, rng query.RangeText, to *html.Address) {
 
 // searched is the address of a search.
 func (q *request) searched(text string, from, to time.Time) html.Address {
-	return q.to("/search").With("q", text).With("from", from.UTC().Format(time.RFC3339Nano)).With("to", to.UTC().Format(time.RFC3339Nano))
+	return q.withSaved(q.to("/search").With("q", text).With("from", from.UTC().Format(time.RFC3339Nano)).With("to", to.UTC().Format(time.RFC3339Nano)))
 }
 
 // again is the address of the same search over the latest time.
 func (q *request) again(text string, length time.Duration) html.Address {
-	return q.to("/search").With("q", text).With("last", query.LastText(length))
+	return q.withSaved(q.to("/search").With("q", text).With("last", query.LastText(length)))
 }
 
 func canonical(s string) bool {
@@ -103,7 +107,7 @@ func (q *request) location() *time.Location {
 }
 
 func (q *request) searchView(status int, text string, rng query.RangeText, x *api.Refusal, more ...html.Part) error {
-	return q.show(status, view{title: html.T("ui.search.title"), body: append([]html.Part{q.searchForm(text, rng, x)}, more...), script: "search.js"})
+	return q.show(status, view{title: html.T("ui.search.title"), body: append([]html.Part{q.searchForm(text, rng, x), q.savedCard(text, rng)}, more...), script: "search.js"})
 }
 
 // ranges are the common choices.
@@ -167,6 +171,7 @@ func (q *request) searchForm(text string, rng query.RangeText, x *api.Refusal) h
 			html.P(html.Class("caption"), html.T("ui.search.zone", cmp.Or(q.zone(), "UTC"))),
 		),
 		q.assisted(),
+		html.If(q.params.Has("saved"), html.Input(html.Type("hidden"), html.Name("saved"), html.Value(q.params.Get("saved")))),
 	)
 }
 
@@ -278,18 +283,23 @@ func (q *request) examples() html.Node {
 // mistake shows what was typed with its mistake marked, and what could be
 // meant.
 func (q *request) mistake(text string, x *api.Refusal, where query.Place, to func(string) html.Address) html.Node {
-	at, end := x.Details.Position, x.Details.Position+x.Details.Length
-	mark := html.Data(text[at:end])
-	if at == end {
-		mark = html.Data("…")
-	}
-	out := []html.Node{html.P(html.Class("typed"), html.Code(html.Data(text[:at]), html.B(html.Class("mistake"), html.ID("mistake"), mark), html.Data(text[end:])))}
+	out := []html.Node{marked(text, x)}
 	if meant := query.Meant(text, where); len(meant) > 0 {
 		out = append(out, html.P(html.T("ui.search.meant")), html.Ul(html.Class("actions"), html.Each(meant, func(s string) html.Node {
 			return html.Li(html.A(html.Class("button"), html.Href(to(s)), html.Code(html.Data(s))))
 		})))
 	}
 	return html.Group(out...)
+}
+
+// marked shows a text with its mistake marked.
+func marked(text string, x *api.Refusal) html.Node {
+	at, end := x.Details.Position, x.Details.Position+x.Details.Length
+	mark := html.Data(text[at:end])
+	if at == end {
+		mark = html.Data("…")
+	}
+	return html.P(html.Class("typed"), html.Code(html.Data(text[:at]), html.B(html.Class("mistake"), html.ID("mistake"), mark), html.Data(text[end:])))
 }
 
 // notSearched says why there are no results, and what can be done.
@@ -304,8 +314,8 @@ func (q *request) notSearched(text string, rng query.RangeText, x *api.Refusal) 
 			if absolute {
 				return q.searched(s, from, to)
 			}
-			return q.to("/search").With("q", s)
-		}))
+			return q.withSaved(q.to("/search").With("q", s))
+		}), q.inside(text, rng))
 	case c == errcode.SearchRangeTooLong && absolute:
 		_, most := q.SearchRanges()
 		body = append(body, html.P(html.A(html.Class("button"), html.Href(q.searched(text, to.Add(-most), to)), html.T("ui.search.shorter", q.format.Time(to.Add(-most))))))
@@ -371,6 +381,7 @@ func (q *request) results(text string, c *api.Calls) []html.Part {
 		html.Button(html.Type("button"), html.Hidden, html.DataAttr("link", ""), html.Icon("link"), html.T("ui.search.copy")),
 		html.Button(html.Type("button"), html.Hidden, html.DataAttr("link", "again"), html.Icon("clock"), html.T("ui.search.copy_relative")),
 		html.A(html.Class("button"), html.ID("again"), html.Href(q.again(text, to.Sub(from))), html.Icon("refresh"), html.T("ui.search.again")),
+		q.saveThis(text, query.RangeText{From: q.params.Get("from"), To: q.params.Get("to")}),
 	)
 	var body html.Node = html.Div(html.Class("empty"), html.P(html.T("ui.search.none")))
 	if len(c.Calls) > 0 {
@@ -470,8 +481,12 @@ func outcome(c *api.Call) html.Node {
 // errorCode colors a SIP status from 400 to 699, whatever its cause: SIP
 // calls all of them errors (docs/design/ui-reference.md).
 func errorCode(status string) html.Part {
+	return html.If(isErrorCode(status), html.Class("error-code"))
+}
+
+func isErrorCode(status string) bool {
 	n, err := strconv.Atoi(status)
-	return html.If(err == nil && n >= 400 && n < 700, html.Class("error-code"))
+	return err == nil && n >= 400 && n < 700
 }
 
 func endedBy(who *string) html.Node {

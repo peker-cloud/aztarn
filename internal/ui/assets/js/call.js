@@ -231,7 +231,7 @@ document.addEventListener("keydown", (e) => {
 // The way back to the list keeps the place in it.
 byID("back").addEventListener("click", (e) => {
   const from = document.referrer && new URL(document.referrer);
-  if (from && from.origin === location.origin && from.pathname === "/search" && history.length > 1) {
+  if (from && from.origin === location.origin && (from.pathname === "/search" || from.pathname.startsWith("/deep-searches/")) && history.length > 1) {
     e.preventDefault();
     history.back();
   }

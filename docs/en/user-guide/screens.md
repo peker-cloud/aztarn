@@ -6,7 +6,7 @@ status: complete
 
 # Screens
 
-The web interface shows what the collector knows, to whoever has a token. This page explains the frame that every screen shares, the live panel and the search. A screen is only listed when it exists in your version and your token may open it.
+The web interface shows what the collector knows, to whoever has a token. This page explains the frame that every screen shares, the live panel and the search. The [deep search](deep-search.md#with-the-screen) and [saved searches](search.md#save-a-search) are in their own guides. A screen is only listed when it exists in your version and your token may open it.
 
 ## Sign in
 
@@ -31,6 +31,7 @@ The interface follows the language, the time zone and the light or dark theme of
 | `/` | Goes to the search field |
 | `g` then `l` | Opens the live panel |
 | `g` then `s` | Opens the search |
+| `g` then `d` | Opens the deep search |
 | `j`, `k` or the arrows | The next and the previous row of a list |
 | `Home`, `End` | The first and the last row |
 

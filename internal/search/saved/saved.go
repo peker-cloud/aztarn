@@ -21,13 +21,14 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/i18n"
 	"github.com/peker-cloud/aztarn/internal/query"
 )
 
 // Bounds (data-model.md Saved search).
 const (
 	MaxTotal = 2000
-	maxName  = 100
+	MaxName  = 100
 )
 
 // Owner is who saved a search.
@@ -193,12 +194,14 @@ func (s *Store) check(text string, r query.RangeText, now time.Time) error {
 	return rng.Check(q, s.o.MaxRange())
 }
 
-func invalid(why string) error { return errcode.New(errcode.APIRequestInvalid, why) }
+func invalid(key string, args ...any) error {
+	return errcode.New(errcode.APIRequestInvalid, errcode.Say(key, args...))
+}
 
 // fixed turns the range that was asked for into the one that is kept.
 func fixed(r query.RangeText, now time.Time) (Range, error) {
 	if r.Last == "" && (r.From == "" || r.To == "") {
-		return Range{}, invalid("a saved search needs last, or both from and to")
+		return Range{}, invalid(i18n.Key("saved_search.error.range"))
 	}
 	rng, err := r.Parse(now, 0)
 	if err != nil {
@@ -212,13 +215,13 @@ func fixed(r query.RangeText, now time.Time) (Range, error) {
 
 // apply sets the values of x, the search at position i or a new one at -1.
 func (s *Store) apply(x *Search, v *Values, i int) error {
-	if n := utf8.RuneCountInString(v.Name); n < 1 || n > maxName || strings.TrimSpace(v.Name) != v.Name ||
+	if n := utf8.RuneCountInString(v.Name); n < 1 || n > MaxName || strings.TrimSpace(v.Name) != v.Name ||
 		strings.ContainsFunc(v.Name, func(r rune) bool { return !unicode.IsPrint(r) || r == utf8.RuneError }) {
-		return invalid(fmt.Sprintf("the name must have 1 to %d printable characters, without spaces around them", maxName))
+		return invalid(i18n.Key("saved_search.error.name"), MaxName)
 	}
 	for j := range s.all {
 		if o := &s.all[j]; j != i && o.Owner.Kind == x.Owner.Kind && o.Owner.ID == x.Owner.ID && o.Name == v.Name {
-			return invalid("another search of this owner has this name")
+			return invalid(i18n.Key("saved_search.error.same_name"))
 		}
 	}
 	now := s.o.Clock.Now()
@@ -268,7 +271,7 @@ func (s *Store) Create(who *access.Identity, v Values) (Search, error) {
 }
 
 // ErrNotOwner refuses a change of the search of somebody else.
-var ErrNotOwner = invalid("only its owner can change or delete this search")
+var ErrNotOwner = invalid(i18n.Key("saved_search.error.owner"))
 
 // Change replaces the values of a search. version is the one that was read:
 // after another change it is AZ-1333.
@@ -300,6 +303,17 @@ func (s *Store) Change(who *access.Identity, id string, version int, v Values) (
 	return x, nil
 }
 
+// removes tells whether who can delete a search that they see.
+func (s *Store) removes(who *access.Identity, x *Search) bool {
+	return owns(who, x) || s.ended(x.Owner) && who.Can(access.ManageSettings) && who.Scope.All()
+}
+
+// May tells what who can do with a search that they see, so that a page
+// offers nothing else.
+func (s *Store) May(who *access.Identity, x *Search) (change, remove bool) {
+	return owns(who, x), s.removes(who, x)
+}
+
 // Delete deletes a search of who, or a shared one whose owner ended when who
 // administers the installation.
 func (s *Store) Delete(who *access.Identity, id string) (Search, error) {
@@ -310,7 +324,7 @@ func (s *Store) Delete(who *access.Identity, id string) (Search, error) {
 		return Search{}, err
 	}
 	x := s.all[i]
-	if !owns(who, &x) && (!s.ended(x.Owner) || !who.Can(access.ManageSettings) || !who.Scope.All()) {
+	if !s.removes(who, &x) {
 		return Search{}, ErrNotOwner
 	}
 	return x, s.save(slices.Delete(slices.Clone(s.all), i, i+1))

@@ -2,7 +2,7 @@
 title: Lenguaje de búsqueda
 section: 6
 status: complete
-source_sha256: 196a1a74b328e6143e42aab135d273d3d057f8ea6bf133aff2d24e4d9614d3b9
+source_sha256: e7bfe9168c6a0739271257bb3d49b5ec41fc8b1b4e02557df70f43df0d5cf3fd
 ---
 
 # Lenguaje de búsqueda
@@ -116,7 +116,19 @@ Un texto dentro de los mensajes, como el contenido de un encabezado, lo encuentr
 
 ## Guardar una búsqueda
 
-Una búsqueda que repite se puede guardar con un nombre. Los ejemplos usan el comando `api` de la [guía de la API](../integrations/api-guide.md#crear-un-token):
+Una búsqueda que repite se puede guardar con un nombre.
+
+### Con la pantalla
+
+Ejecute la búsqueda, seleccione **Guardar esta búsqueda** y póngale un nombre. Elija si su período cuenta hacia atrás desde el momento en que alguien la ejecuta, o es siempre el que está en pantalla. Si no marca **La ven todos los que pueden ver llamadas**, solo usted la ve.
+
+Aparece en la barra lateral de todas las pantallas, primero las suyas y después las que otros comparten, con su propietario. La barra tiene hasta 20; la pantalla de búsqueda sin una búsqueda las tiene todas, con su consulta y su período.
+
+Para cambiar una, ábrala, cambie las condiciones o el período, busque, y seleccione **Cambiar**: guarda lo que está en pantalla. La página avisa cuando eso no es lo que está guardado. Si mientras tanto cambió la búsqueda en otra ventana, nada se sobrescribe: la página muestra cómo está guardada ahora y pregunta de nuevo.
+
+### Con la API
+
+Los ejemplos usan el comando `api` de la [guía de la API](../integrations/api-guide.md#crear-un-token):
 
 ```bash
 api http://127.0.0.1:9063/api/v1/saved-searches -H 'Content-Type: application/json' -d '{"name": "Busy, last day", "query": "code:486", "last": "24h", "shared": true}'

@@ -10,15 +10,18 @@ package security
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/chromedp/chromedp"
 
 	"github.com/peker-cloud/aztarn/internal/collector/config"
+	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/testkit/browser"
 	"github.com/peker-cloud/aztarn/internal/testkit/webrig"
 	"github.com/peker-cloud/aztarn/internal/ui"
@@ -33,6 +36,9 @@ const added = `document.contentType !== "text/html" ? [] : [...document.querySel
 
 // tabs are open at the same time, so that the tests take less.
 const tabs = 3
+
+// addressTabs is for the addresses, which are thousands of small pages.
+const addressTabs, formTabs = 4, 3
 
 func corpus(t *testing.T) (out []string) {
 	t.Helper()
@@ -153,11 +159,55 @@ func TestCapturedText(t *testing.T) {
 		return browser.Eval[int](p, `document.querySelectorAll("tbody tr[data-row]").length`) == len(texts)
 	})
 	clean(t, p, "the list")
+	// The text around a match, written by the server and by the script, which
+	// writes what is found while the page is open.
+	for _, byScript := range []bool{false, true} {
+		r.Clock.Forward(10 * time.Second) // under the 30 s after which a drop has no known time
+		if byScript {
+			r.Metrics.Counter("collector_drops_total", writeq.ReasonQueueFull).Inc() // it is paused
+		}
+		p.Go(r.URL + "/deep-searches?" + url.Values{"text": {"x-text"}, "method": {"BYE"}, "last": {"1h"}}.Encode())
+		p.Follow("#deep-form button.primary")
+		if byScript {
+			if n := browser.Eval[int](p, `document.querySelectorAll("#matches tr").length`); n != 0 {
+				t.Errorf("%d matches before the script", n)
+			}
+		}
+		for !browser.Eval[bool](p, fmt.Sprintf(`document.querySelectorAll("#matches tr").length >= Math.min(%d, 100)`, len(texts))) {
+			r.Clock.Forward(11 * time.Second)
+			if !byScript {
+				p.Go(p.URL())
+			}
+			browser.Eval[bool](p, `new Promise((done) => setTimeout(() => done(true), 500))`)
+		}
+		clean(t, p, fmt.Sprintf("the matches of a deep search, by script: %t", byScript))
+	}
 	each("stored", func(t *testing.T, p *browser.Page, i int, x string) {
 		p.Go(r.URL + "/calls/" + uuids[i])
 		p.Until(`document.querySelectorAll(".hop").length === 4`)
 		clean(t, p, fmt.Sprintf("%q in a stored call", x))
 	})
+}
+
+// created makes something with the API and returns its ID.
+func created(t *testing.T, r *webrig.Rig, secret, what, body string) string {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, r.URL+"/api/v1/"+what, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+secret)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	var x struct{ ID string }
+	if err := json.NewDecoder(res.Body).Decode(&x); err != nil || x.ID == "" {
+		t.Fatalf("%s: %s, %v", what, res.Status, err)
+	}
+	return x.ID
 }
 
 // Every text through every part of every address, and every field of every
@@ -169,8 +219,10 @@ func TestParameters(t *testing.T) {
 	const id = "one@example.com"
 	r.Play(webrig.Message{At: r.Clock.Now(), First: "INVITE sip:5550002@example.com SIP/2.0", CallID: id, CSeq: "1 INVITE"})
 	uuid := r.Live(id, 1)
+	saved := created(t, r, secret, "saved-searches", `{"name": "One", "query": "code:200", "last": "1h"}`)
+	job := created(t, r, secret, "deep-searches", `{"text": "example", "last": "1h"}`)
 	var addresses []string
-	real := strings.NewReplacer("{uuid}", uuid, "{seq}", "1")
+	address := strings.NewReplacer("{uuid}", uuid, "{seq}", "1", "/saved-searches/{id}", "/saved-searches/"+saved, "/deep-searches/{id}", "/deep-searches/"+job).Replace
 	for _, row := range ui.List() {
 		// The answers of files that do not exist have no body.
 		if row.Method != "GET" || strings.HasPrefix(row.Path, "/assets/") {
@@ -179,13 +231,13 @@ func TestParameters(t *testing.T) {
 		for _, x := range corpus(t) {
 			for _, name := range row.Params {
 				if name == "q" { // also as a condition, where it is valid
-					addresses = append(addresses, real.Replace(row.Path)+"?"+url.Values{"q": {`ua:"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(x) + `"`}}.Encode())
+					addresses = append(addresses, address(row.Path)+"?"+url.Values{"q": {`ua:"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(x) + `"`}}.Encode())
 				}
-				addresses = append(addresses, real.Replace(row.Path)+"?"+url.Values{name: {x}}.Encode())
+				addresses = append(addresses, address(row.Path)+"?"+url.Values{name: {x}}.Encode())
 			}
 			for _, part := range strings.Split(row.Path, "/") {
 				if strings.HasPrefix(part, "{") {
-					addresses = append(addresses, real.Replace(strings.Replace(row.Path, part, url.PathEscape(x), 1)))
+					addresses = append(addresses, address(strings.Replace(row.Path, part, url.PathEscape(x), 1)))
 				}
 			}
 			if row.Path == "/" {
@@ -193,7 +245,7 @@ func TestParameters(t *testing.T) {
 			}
 		}
 	}
-	for tab := range tabs {
+	for tab := range addressTabs {
 		t.Run(fmt.Sprintf("addresses-%d", tab+1), func(t *testing.T) {
 			t.Parallel()
 			p := browser.Open(t, browser.Options{})
@@ -204,7 +256,7 @@ func TestParameters(t *testing.T) {
 					t.Log("the last address:", here)
 				}
 			}()
-			for i := tab; i < len(addresses); i += tabs {
+			for i := tab; i < len(addresses); i += addressTabs {
 				here = addresses[i]
 				p.Go(r.URL + here)
 				clean(t, p, here)
@@ -212,30 +264,94 @@ func TestParameters(t *testing.T) {
 			}
 		})
 	}
-	// A form that this site sends itself, with what a person can put in it.
-	t.Run("forms", func(t *testing.T) {
-		t.Parallel()
-		p := browser.Open(t, browser.Options{})
-		for _, row := range ui.List() {
-			for _, name := range row.Form {
-				for _, x := range corpus(t) {
-					p.Go(r.URL + "/sign-in")
-					text, _ := json.Marshal(x)
-					p.Do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf(`(() => {
-  const f = document.createElement("form");
-  f.method = "post"; f.action = %q; f.id = "sent";
-  const i = document.createElement("input");
-  i.name = %q; i.value = %s;
-  const b = document.createElement("button");
-  b.textContent = "send";
-  f.append(i, b);
-  document.querySelector("main").prepend(f);
-})()`, real.Replace(row.Path), name, text)))
-					p.Follow("#sent button")
-					clean(t, p, row.Path+" "+name+" "+x)
-					r.Clock.Forward(time.Minute)
+	// A form that this site sends itself, with what a person can put in it:
+	// every text in all its fields at once, which a refused form shows again,
+	// and a third of them in each field alone, for what is said about it.
+	type sending struct {
+		path  string
+		names []string
+		text  string
+	}
+	var forms []sending
+	for _, row := range ui.List() {
+		if len(row.Form) == 0 {
+			continue
+		}
+		for i, x := range corpus(t) {
+			forms = append(forms, sending{address(row.Path), row.Form, x})
+			for k, name := range row.Form {
+				if (i+k)%3 == 0 {
+					forms = append(forms, sending{address(row.Path), []string{name}, x})
 				}
 			}
 		}
-	})
+	}
+	for tab := range formTabs {
+		t.Run(fmt.Sprintf("forms-%d", tab+1), func(t *testing.T) {
+			t.Parallel()
+			p := browser.Open(t, browser.Options{})
+			signIn(p, r, secret)
+			for i := tab; i < len(forms); i += formTabs {
+				f := forms[i]
+				text, _ := json.Marshal(f.text)
+				names, _ := json.Marshal(f.names)
+				p.Do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf(`(() => {
+  const f = document.createElement("form");
+  f.method = "post"; f.action = %q; f.id = "sent";
+  for (const name of %s) {
+    const i = document.createElement("input");
+    i.name = name; i.value = %s;
+    f.append(i);
+  }
+  const b = document.createElement("button");
+  b.textContent = "send";
+  f.append(b);
+  document.querySelector("main").prepend(f);
+})()`, f.path, names, text)))
+				p.Follow("#sent button")
+				if strings.HasPrefix(p.URL(), r.URL+"/sign-in") && f.path != "/sign-in" {
+					t.Fatalf("%+v: signed out", f)
+				}
+				clean(t, p, fmt.Sprintf("%+v", f))
+				if f.path == "/sign-in" {
+					signIn(p, r, secret)
+				}
+				r.Clock.Forward(20 * time.Second)
+			}
+		})
+	}
+}
+
+// Every text as the name of a saved search, which every screen shows, and as
+// what a deep search looks for.
+//
+// Requirements: 005/FR-004
+func TestNames(t *testing.T) {
+	r, secret := start(t)
+	p := browser.Open(t, browser.Options{})
+	signIn(p, r, secret)
+	for _, x := range corpus(t) {
+		r.Clock.Forward(10 * time.Second)
+		p.Go(r.URL + "/search?q=code:200&last=1h")
+		p.Click("#save summary")
+		name, _ := json.Marshal(x)
+		p.Do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf(`document.getElementById("new-name").value = %s; undefined`, name)))
+		p.Follow("#save button")
+		// A name with characters that are not seen is refused.
+		seen := !strings.ContainsFunc(x, func(c rune) bool { return !unicode.IsPrint(c) }) && strings.TrimSpace(x) == x
+		if browser.Eval[bool](p, `document.querySelector("#saved-search h2") !== null`) != seen {
+			t.Errorf("%q: saved: %t: %s", x, !seen, p.Text("main"))
+		}
+		clean(t, p, fmt.Sprintf("%q as a name", x))
+		p.Go(r.URL + "/deep-searches?" + url.Values{"text": {x}, "last": {"1h"}}.Encode())
+		p.Follow("#deep-form button.primary")
+		if !strings.HasPrefix(p.URL(), r.URL+"/deep-searches/") {
+			t.Errorf("%q: not started: %s", x, p.Text("main"))
+		}
+		clean(t, p, fmt.Sprintf("%q in a deep search", x))
+	}
+	for _, path := range []string{"/search", "/deep-searches"} {
+		p.Go(r.URL + path)
+		clean(t, p, path)
+	}
 }

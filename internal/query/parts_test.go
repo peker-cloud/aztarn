@@ -173,3 +173,28 @@ func TestCompose(t *testing.T) {
 		}
 	}
 }
+
+// Requirements: 005/FR-012
+func TestInside(t *testing.T) {
+	for s, want := range map[string][2]string{
+		"header:X-Campaign":              {"header:X-Campaign", ""},
+		`to:1* header:"X-Campaign=7731"`: {`to:1* header:"X-Campaign=7731"`, ""},
+		"John Smith":                     {"", "John Smith"},
+		`"John Smith"`:                   {"", "John Smith"},
+		"to:*0142 alice code:486":        {"to:*0142 code:486", "alice"},
+		"alice OR code:486":              {"", "alice OR code:486"},
+		"-alice":                         {"", "-alice"},
+		"alice header:X-Campaign":        {"header:X-Campaign", "alice"},
+		"code:486":                       {},
+		"too:1":                          {},
+		"method:OPTIONS":                 {},
+		"to:":                            {},
+		"":                               {},
+		strings.Repeat("a ", 3000):       {},
+	} {
+		q, text, ok := query.Inside(s)
+		if ok != (want != [2]string{}) || q != want[0] || text != want[1] {
+			t.Errorf("%.40q: %q, %q, %v", s, q, text, ok)
+		}
+	}
+}

@@ -36,7 +36,7 @@ func (q *request) show(status int, v view) error {
 		html.A(html.Class("skip"), html.Href(q.here().At("content")), html.T("ui.skip")),
 		html.Div(
 			html.Class(class),
-			html.Div(html.Class("sidebar"), q.brand(), q.navigation(), v.side, q.footer()),
+			html.Div(html.Class("sidebar"), q.brand(), q.navigation(), v.side, q.savedList(), q.footer()),
 			html.Div(
 				html.Header(html.Class("toolbar"), html.H1(html.Class("title"), v.title)),
 				html.Main(append(content, v.body...)...),

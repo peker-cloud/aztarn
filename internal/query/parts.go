@@ -151,6 +151,38 @@ func Meant(s string, p Place) (out []string) {
 	return out
 }
 
+// Inside returns the deep search that a text for the search of calls could
+// mean: the same query, when it has header: conditions, and what has no field
+// as a text to find inside the messages.
+func Inside(s string) (q, text string, ok bool) {
+	if _, err := Parse(s, Calls); err == nil {
+		return "", "", false
+	}
+	q = strings.TrimSpace(s)
+	var words []string
+	for {
+		_, err := Parse(q, DeepSearch)
+		if err == nil {
+			break
+		}
+		e, is := errors.AsType[*Error](err)
+		if !is || !withoutField(e) || wordEnd(q, e.Position) == e.Position {
+			if len(words) == 0 {
+				return "", "", false
+			}
+			return "", strings.TrimSpace(s), true // without the words the rest says nothing
+		}
+		end := wordEnd(q, e.Position)
+		words = append(words, q[e.Position:end])
+		q = strings.TrimSpace(strings.TrimSpace(q[:e.Position]) + " " + strings.TrimSpace(q[end:]))
+	}
+	text = strings.Join(words, " ")
+	if len(words) == 1 && len(text) > 2 && text[0] == '"' && text[len(text)-1] == '"' {
+		text = text[1 : len(text)-1]
+	}
+	return q, text, true
+}
+
 func withoutField(e *Error) bool {
 	if len(e.args) != 2 {
 		return false

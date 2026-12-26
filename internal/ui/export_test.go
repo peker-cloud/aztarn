@@ -49,6 +49,14 @@ func (s *Server) Finds(f func(*api.Caller, api.SearchRequest) (*api.Calls, error
 // Opens answers how a call is opened by the pages instead of the collector.
 func (s *Server) Opens(f func(*api.Caller, string) (*api.Opened, error)) { s.open = f }
 
+// Follows answers how far a deep search is instead of the collector.
+func (s *Server) Follows(f func(*api.Caller, string) (*api.DeepSearch, error)) { s.job = f }
+
+// Names returns the values of the API that the pages have a text for.
+func Names() (states, reasons, skipped map[string]string) {
+	return deepStates, deepReasons, deepSkipped
+}
+
 // Rows returns the table of a server.
 func (s *Server) Rows() (out []Row) {
 	for _, p := range s.pages.rows {

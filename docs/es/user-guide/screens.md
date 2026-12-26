@@ -2,12 +2,12 @@
 title: Pantallas
 section: 6
 status: complete
-source_sha256: 4e612ebc007758e641ec1f6ad2adbc22619d75de53d99f8543854235f873fc57
+source_sha256: 49fe06488e4dfe898e2c00e2810a3a39d2ad027890666f37faba786e687c9512
 ---
 
 # Pantallas
 
-La interfaz web muestra lo que el recolector sabe, a quien tenga un token. Esta página explica el marco que comparten todas las pantallas, el panel en vivo y la búsqueda. Una pantalla aparece solo cuando existe en su versión y su token puede abrirla.
+La interfaz web muestra lo que el recolector sabe, a quien tenga un token. Esta página explica el marco que comparten todas las pantallas, el panel en vivo y la búsqueda. La [búsqueda profunda](deep-search.md#con-la-pantalla) y las [búsquedas guardadas](search.md#guardar-una-búsqueda) están en sus propias guías. Una pantalla aparece solo cuando existe en su versión y su token puede abrirla.
 
 ## Iniciar sesión
 
@@ -32,6 +32,7 @@ La interfaz sigue el idioma, la zona horaria y el tema claro u oscuro de su nave
 | `/` | Va al campo de búsqueda |
 | `g` y después `l` | Abre el panel en vivo |
 | `g` y después `s` | Abre la búsqueda |
+| `g` y después `d` | Abre la búsqueda profunda |
 | `j`, `k` o las flechas | La fila siguiente y la anterior de una lista |
 | `Inicio`, `Fin` | La primera fila y la última |
 

@@ -30,6 +30,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/i18n"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/storage"
@@ -86,8 +87,11 @@ const (
 	ReasonStorage = "storage" // failed
 	ReasonDisk    = "disk"
 
-	ReasonRequest = "request" // cancelled
-	reasonToken   = "token_"  // with the state of the token
+	ReasonRequest      = "request" // cancelled
+	ReasonTokenRevoked = reasonToken + string(access.TokenRevoked)
+	ReasonTokenExpired = reasonToken + string(access.TokenExpired)
+
+	reasonToken = "token_" // with the state of the token
 )
 
 // Reasons why a call was not looked into, or not whole.
@@ -325,7 +329,9 @@ func (m *Manager) Counts() map[State]int {
 	return out
 }
 
-func refuse(why string) error { return errcode.New(errcode.APIRequestInvalid, why) }
+func refuse(key string, args ...any) error {
+	return errcode.New(errcode.APIRequestInvalid, errcode.Say(key, args...))
+}
 
 // prepare checks a request and makes its job.
 func (m *Manager) prepare(who *access.Identity, r *Request, now time.Time) (*job, error) {
@@ -348,17 +354,17 @@ func (m *Manager) prepare(who *access.Identity, r *Request, now time.Time) (*job
 	})
 	switch {
 	case len(r.Text) > MaxText:
-		return nil, refuse(fmt.Sprintf("text is longer than %d bytes", MaxText))
+		return nil, refuse(i18n.Key("deep_search.error.long"), MaxText)
 	case r.Text == "" && r.Header == "" && len(look.Headers) == 0:
-		return nil, refuse("a deep search needs text, header, or a header: condition in the query")
+		return nil, refuse(i18n.Key("deep_search.error.nothing"))
 	case r.Text == "" && (r.Regex || r.CaseSensitive):
-		return nil, refuse("regex and case_sensitive need text")
+		return nil, refuse(i18n.Key("deep_search.error.options"))
 	case r.Header != "" && !query.HeaderName(r.Header):
-		return nil, refuse("header is not the name of a header")
+		return nil, refuse(i18n.Key("deep_search.error.header"))
 	case r.Method != "" && !query.HeaderName(r.Method): // a token too
-		return nil, refuse("method is not the name of a method")
+		return nil, refuse(i18n.Key("deep_search.error.method"))
 	case r.Code != 0 && (r.Code < 100 || r.Code > 699):
-		return nil, refuse("code is not a number from 100 to 699")
+		return nil, refuse(i18n.Key("deep_search.error.code"))
 	}
 	match, err := newMatcher(look)
 	if err != nil {
@@ -434,6 +440,18 @@ func (m *Manager) Create(who *access.Identity, r Request, record func(Job) error
 	m.count()
 	m.signal()
 	return m.view(j), nil
+}
+
+// Limits are what a request can ask for now.
+type Limits struct {
+	Enabled      bool
+	Without, Max time.Duration // the range of one that has none, and the longest
+}
+
+// Limits returns those of the configuration.
+func (m *Manager) Limits() Limits {
+	c := m.o.Config()
+	return Limits{Enabled: c.Enabled, Without: m.o.DefaultRange(), Max: c.MaxRange.D()}
 }
 
 // free tells whether a job can run at once; m.mu is held.
