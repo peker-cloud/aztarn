@@ -191,7 +191,7 @@ export class Ladder {
 
   #row(i) {
     const { m, o, more, id } = this.#rows[i];
-    const row = cell("div", more ? "hop more" : "hop", "row");
+    const row = cell("div", more ? "hop more" : m.status >= 400 ? "hop error" : "hop", "row");
     row.setAttribute("aria-rowindex", String(i + 2));
     row.setAttribute("aria-selected", String(id === this.#chosen));
     row.tabIndex = i === this.#at ? 0 : -1;

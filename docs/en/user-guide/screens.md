@@ -56,6 +56,7 @@ The newest calls come first, 50 on a page. The title says how many there are onl
 - **A search that reaches its time limit** shows what it found, from when on it is complete, and a link to continue.
 - **A period over the maximum** (`search.max_range`, 7 days) is not searched. You get a chart and a table of how many calls there were in it. They count every call that you may see, without your conditions. Open a day or an hour to search in it. A whole number or a whole Call-ID can be searched over any period.
 - **A field that this version does not measure**, such as `mos`, is named. An empty list then says nothing about the calls.
+- **Outcome** is *Answered* or the final code. The error codes of SIP, from 400 to 699, are in red.
 - **Notes** marks calls whose start was not observed, those of which only the summary is stored, and those brought back from the archive.
 
 When you leave the list and go back, the period, the conditions and the row are as you left them. The list is read again, which leaves another access record.

@@ -2,7 +2,7 @@
 title: Detalle de llamada y diagrama de flujo SIP
 section: 6
 status: complete
-source_sha256: 5fa7592356a41163341b765ca5fe40a2986ecf5a02a79985660114af39e00031
+source_sha256: 75c8e8cece057459540b59af73d6063a86644c9824c6fafe826f1e79d1e20532
 ---
 
 # Detalle de llamada y diagrama de flujo SIP
@@ -27,6 +27,7 @@ El orden es aquel en que ocurrieron las cosas: una respuesta nunca va antes de s
 |---|---|
 | `×2` junto a la hora | Dos nodos vieron el mismo mensaje. Ábralo para ver cada uno, con su propia hora |
 | Una flecha punteada, *Retransmisión* | El mismo mensaje se envió otra vez |
+| Una flecha roja | Una respuesta con un código de error de SIP, de 400 a 699. Incluye los de una llamada normal, como `401`, que pide una contraseña |
 | *Tardío* | El mensaje llegó al recolector después de otros posteriores |
 | `+4 ms` | La hora se corrigió en esa cantidad, porque el reloj del nodo difiere. Apunte a la marca para ver el nodo |
 | `+4 ms, estimado (66 %)` | Lo mismo, pero nadie midió la diferencia: se estimó con mensajes que vieron dos nodos, con esa confianza |

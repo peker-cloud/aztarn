@@ -30,6 +30,8 @@ const (
 	// what names the messages that are drawn, in their order
 	hops     = `[...document.querySelectorAll(".hop")].map((x) => x.querySelector(".name").textContent)`
 	selected = `(document.querySelector('.hop[aria-selected="true"] .unseen')?.textContent ?? "")`
+	// messages whose color is not that of their code
+	notRed = `[...document.querySelectorAll(".hop:not(.more)")].filter((x) => /^[4-6]\d\d /.test(x.querySelector(".name").textContent) !== (getComputedStyle(x.querySelector(".arrow")).stroke !== getComputedStyle(document.querySelector(".hop .arrow")).stroke)).map((x) => x.textContent)`
 	// each message as the API has it, in the words of the ladder
 	expected = `fetch("/api/v1/calls/" + document.getElementById("call").dataset.uuid + "?raw=false").then((x) => x.json()).then((c) => c.messages.map((m) => m.method ?? m.status + " (" + m.cseq_method + ")"))`
 )
@@ -94,6 +96,9 @@ func TestCall(t *testing.T) {
 				browser.Accessible(t, p)
 				shot(p, "call-"+golden+"-"+name)
 				all := p.Text("#flow")
+				if odd := browser.Eval[[]string](p, notRed); len(odd) != 0 {
+					t.Errorf("%s: red is for error codes: %q", golden, odd)
+				}
 				switch golden {
 				case "hep-node-estimated":
 					if !strings.Contains(all, x.estimated) {
@@ -312,6 +317,27 @@ func TestCallInProgress(t *testing.T) {
 		t.Errorf("at the end, selected %q", got)
 	}
 	shot(p, "call-ended")
+}
+
+// An error code that arrives while somebody looks gets its color too.
+//
+// Requirements: 005/FR-006, 005/FR-011
+func TestErrorCodeInProgress(t *testing.T) {
+	r := quick(t)
+	at := r.Clock.Now()
+	r.Play(webrig.Message{At: at, First: "INVITE sip:5550002@example.com SIP/2.0", CallID: "refused@example.com", CSeq: "1 INVITE"})
+	uuid := r.Live("refused@example.com", 1)
+	p := searching(t, r, browser.Options{})
+	open(p, r, uuid)
+	p.Until(`document.getElementById("live").textContent.startsWith("In progress") && !document.querySelector(".error-code")`)
+	r.Play(webrig.Message{At: at.Add(20 * time.Millisecond), First: "SIP/2.0 486 Busy Here", CallID: "refused@example.com", CSeq: "1 INVITE", Src: webrig.Bob, Dst: webrig.Alice})
+	p.Until(hops + `.join() === "INVITE,486 (INVITE)"`)
+	if odd := browser.Eval[[]string](p, notRed); len(odd) != 0 {
+		t.Errorf("red is for error codes: %q", odd)
+	}
+	r.Clock.Forward(40 * time.Second)
+	p.Until(`document.querySelector("[data-value=outcome].error-code")?.textContent === "486"`)
+	browser.Accessible(t, p)
 }
 
 // SC-003: the first messages within a second, and no pause over 100 ms.

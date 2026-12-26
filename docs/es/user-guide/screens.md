@@ -2,7 +2,7 @@
 title: Pantallas
 section: 6
 status: complete
-source_sha256: eadaaad6ec1cd85c46d22dc53db27836f30830a0dc498e48b399c7d5b9208b3f
+source_sha256: ffe0207d3fbc07b67008e33ebd215ada8b99eb0abdbf9deaa7cf8b3d16d6b91a
 ---
 
 # Pantallas
@@ -57,6 +57,7 @@ Las llamadas más nuevas van primero, 50 por página. El título dice cuántas h
 - **Una búsqueda que llega a su límite de tiempo** muestra lo que encontró, desde cuándo está completa y un enlace para continuar.
 - **Un período mayor que el máximo** (`search.max_range`, 7 días) no se busca. Obtiene un gráfico y una tabla con cuántas llamadas hubo en él. Cuentan todas las llamadas que puede ver, sin sus condiciones. Abra un día o una hora para buscar ahí. Un número entero o un Call-ID entero se pueden buscar en cualquier período.
 - **Un campo que esta versión no mide**, como `mos`, se nombra. Una lista vacía no dice entonces nada sobre las llamadas.
+- **Resultado** es *Atendida* o el código final. Los códigos de error de SIP, de 400 a 699, están en rojo.
 - **Notas** marca las llamadas cuyo inicio no se observó, aquellas de las que solo se conserva el resumen y las traídas del archivo.
 
 Cuando sale de la lista y vuelve, el período, las condiciones y la fila están como los dejó. La lista se lee de nuevo, lo que deja otro registro de acceso.

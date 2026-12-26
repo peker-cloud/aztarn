@@ -44,7 +44,7 @@ type Options struct {
 // dialog, an uncaught error, an error in the console, something that the
 // content policy refused, or a request to another host.
 type Page struct {
-	t      *testing.T
+	t      testing.TB
 	ctx    context.Context
 	script bool
 
@@ -65,13 +65,19 @@ var one struct {
 // Main runs the tests of a package that opens pages, and stops the browser.
 func Main(m *testing.M) {
 	code := m.Run()
+	Stop()
+	os.Exit(code)
+}
+
+// Stop ends the browser, if a page started it.
+func Stop() {
 	one.Lock()
+	defer one.Unlock()
 	if one.stop != nil {
 		_ = chromedp.Cancel(one.ctx)
 		one.stop()
+		one.ctx, one.stop = nil, nil
 	}
-	one.Unlock()
-	os.Exit(code)
 }
 
 func start() (context.Context, error) {
@@ -97,7 +103,7 @@ func start() (context.Context, error) {
 
 // Open returns an empty page. Without a browser the test is skipped, or
 // fails with STRICT=1.
-func Open(t *testing.T, o Options) *Page {
+func Open(t testing.TB, o Options) *Page {
 	t.Helper()
 	parent, err := start()
 	if errors.Is(err, ErrNotFound) && os.Getenv("STRICT") != "1" {

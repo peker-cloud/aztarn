@@ -27,7 +27,7 @@ Avoid: orange accents, monospace fonts outside raw SIP and code, heavy gradients
 | `--accent-strong` | `#0F4FAE` | Selected text, hover |
 | `--accent-tint` | `rgba(23,105,224,.13)` | Selected sidebar item, badges (`#E7EFFC`) |
 | `--ok` | `#2BA84A` | Within threshold, node connected |
-| `--sev-critical` | `#E0362C` (text `#C4241B`, tint `#FDECEA`) | Critical findings, failed responses |
+| `--sev-critical` | `#E0362C` (text `#C4241B`, tint `#FDECEA`) | Critical findings, SIP error codes, mistakes in a form, actions that cannot be undone |
 | `--sev-warning` | `#E8A317` (text `#8C5B00`, tint `#FDF3DC`) | Warning findings, values above a warning threshold |
 | `--sev-notice` | `#1769E0` (text `#0F4FAE`, tint `#E7EFFC`) | Notice findings |
 | `--sev-info` | `#8A94A3` (text `#4B5260`, tint `#EEF1F5`) | Info findings |
@@ -38,7 +38,7 @@ Avoid: orange accents, monospace fonts outside raw SIP and code, heavy gradients
 | `--control-border` | `rgba(0,0,0,.14)` | Border of controls |
 | `--primary-top`, `--primary` | `#2872DB`, `#1769E0` | Gradient of the primary button, with white text |
 
-Red, amber and green are reserved for severity, status and quality scales; they are never decorative. A finding's color always comes from its effective severity, so the same condition looks different under different analysis profiles.
+Red, amber and green are reserved for severity, status and quality scales; they are never decorative. A SIP status from 400 to 699 is red wherever it is shown, in the text of a list and in the arrow and label of a ladder, always and whatever its cause: SIP itself calls it an error, so the color repeats a fact and decides nothing. Aztarn informs and does not alarm: every other observed value, such as a loss or a duration, is shown in the color of the text and complete, and no screen highlights or leaves out a value by its own choice. Only a threshold that an operator configured gives those a color. A finding's color always comes from its effective severity, so the same condition looks different under different analysis profiles.
 
 ### Color (dark theme)
 
@@ -108,7 +108,7 @@ All text and status colors must meet WCAG 2.1 AA contrast in both themes, on eve
 - **Concurrency chart**: area for active calls (accent with light fill), line for calls with active findings (red), dashed gray line for the same period last week; annotation of notable moments.
 - **Switch**: 36 × 20 px, blue gradient when on.
 - **Badges**: count badges in `--accent-tint`; state badges ("firing") in the critical tint.
-- **Call flow ladder**: lanes per node with name and IP header row; messages as arrows with the label above; leg A solid accent, leg B `--leg-b` dashed when probable; duplicates in gray; time-correction marker "+4 ms" in the label; selected row tinted `rgba(23,105,224,.10)`; rows virtualized.
+- **Call flow ladder**: lanes per node with name and IP header row; messages as arrows with the label above; an answer from 400 to 699 in red; leg A solid accent, leg B `--leg-b` dashed when probable; duplicates in gray; time-correction marker "+4 ms" in the label; selected row tinted `rgba(23,105,224,.10)`; rows virtualized.
 - **Raw SIP pane**: block in `--raw` with monospace text, wrapped, scrollable.
 - **Diagnostics panel**: header with the analysis profile in use and a "Re-evaluate" control; findings list ordered by severity, each with severity dot, rule name, measured value against threshold, evidence links (jump to message, stream or time range), acknowledge and suppress actions; suggestions in a separate collapsible section shown only when the user's assistance level includes them.
 - **About dialog**: centered card with the 64 px icon, "Aztarn", version with commit and its date, the Wellington quotation in italics with its attribution, "Made by Benjamín Peker" and the link https://peker.cloud, "Free software · GNU AGPL v3 or later" with a link to the license text, a "Source code" link to the running version, and a Close button. The sidebar footer repeats the "Source code" link. It does not explain the name or the icon.

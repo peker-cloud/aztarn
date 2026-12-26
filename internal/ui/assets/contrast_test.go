@@ -92,7 +92,7 @@ var (
 		"accent-text":       {"window", "sidebar", "toolbar", "card", "row", "subtle", "row under the pointer", "row under the pointer, even"},
 		"accent-strong":     {"window", "sidebar", "toolbar", "card", "row", "chip", "badge", "badge in the sidebar", "selected in the sidebar", "row under the pointer", "row under the pointer, even"},
 		"on-primary":        {"primary top", "primary"},
-		"sev-critical-text": {"critical", "card", "row", "button top", "button"},
+		"sev-critical-text": {"critical", "card", "row", "row under the pointer", "row under the pointer, even", "button top", "button"},
 		"sev-warning-text":  {"warning", "card", "row"},
 		"sev-notice-text":   {"notice", "card", "row"},
 		"sev-info-text":     {"info", "card", "row"},

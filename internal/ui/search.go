@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -455,7 +456,14 @@ func outcome(c *api.Call) html.Node {
 	case *c.Outcome == "answered":
 		return html.T("ui.outcome.answered")
 	}
-	return html.Data(*c.Outcome)
+	return html.Span(errorCode(*c.Outcome), html.Data(*c.Outcome))
+}
+
+// errorCode colors a SIP status from 400 to 699, whatever its cause: SIP
+// calls all of them errors (docs/design/ui-reference.md).
+func errorCode(status string) html.Part {
+	n, err := strconv.Atoi(status)
+	return html.If(err == nil && n >= 400 && n < 700, html.Class("error-code"))
 }
 
 func endedBy(who *string) html.Node {

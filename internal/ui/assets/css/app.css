@@ -244,6 +244,9 @@ summary.button::-webkit-details-marker { display: none; }
 
 .kpi { font-size: 30px; font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; }
 
+/* The number says it; the color only finds it. */
+.error-code, .error-code a { color: var(--sev-critical-text); }
+
 /* A notice says what it is with an icon and words, not only with a color. */
 .notice { display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; border-radius: 10px; background: var(--sev-info-tint); color: var(--sev-info-text); }
 .notice.notice-level { background: var(--sev-notice-tint); color: var(--sev-notice-text); }
@@ -314,6 +317,9 @@ tr[aria-current] { box-shadow: inset 3px 0 var(--accent); }
 .way text { fill: var(--text); font-size: 12px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
 .way .name { font-weight: 600; }
 .way .mark { fill: var(--text-secondary); font-size: 11.5px; }
+.error .arrow { stroke: var(--sev-critical); }
+.error .head { fill: var(--sev-critical); }
+.error .name { fill: var(--sev-critical-text); }
 .more .arrow { stroke: var(--sev-info); }
 .more .head { fill: var(--sev-info); }
 

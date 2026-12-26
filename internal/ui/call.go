@@ -64,7 +64,7 @@ func callPage(q *request) error {
 			),
 			html.Dl(html.Class("body pairs facts"), html.Each(q.summary(c), func(p fact) html.Node {
 				id := html.If(p.name == "call_id", html.ID("call-id"))
-				return html.Div(html.Dt(p.term), html.Dd(id, html.DataAttr("value", p.name), or(p.value)))
+				return html.Div(html.Dt(p.term), html.Dd(id, html.DataAttr("value", p.name), html.If(p.name == "outcome" || p.name == "release_status", errorCode(deref(p.value))), or(p.value)))
 			})),
 		)...),
 		html.Div(html.ID("notices"), html.Each(q.remarks(c), func(r remark) html.Node { return notice(r.Class, r.Class, html.P(html.Data(r.Text))) })),
@@ -366,6 +366,9 @@ func (q *request) messageRow(c *api.Opened, m *api.Message, chosen int, raw bool
 	}
 	o := &m.Observations[0]
 	var name html.Node = html.Data(what(m))
+	if m.Status != nil {
+		name = html.Span(errorCode(strconv.Itoa(*m.Status)), name)
+	}
 	if raw {
 		name = html.A(html.Href(q.to("/calls/{uuid}/messages/{seq}", c.Call.CallUUID, strconv.Itoa(m.Seq))), name)
 	}

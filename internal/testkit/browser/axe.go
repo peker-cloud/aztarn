@@ -34,7 +34,7 @@ func (p *Page) Violations() []Violation {
 }
 
 // Accessible fails the test for every violation, with its rule and element.
-func Accessible(t *testing.T, p *Page) {
+func Accessible(t testing.TB, p *Page) {
 	t.Helper()
 	for _, v := range p.Violations() {
 		t.Errorf("%s: %s: %s\n%s\n%s", p.URL(), v.Rule, v.Help, v.Element, strings.TrimSpace(v.Why))

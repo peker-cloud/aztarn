@@ -194,6 +194,7 @@ function put(el, value) {
 
 function show({ values, remarks, media }) {
   for (const el of document.querySelectorAll("[data-value]")) put(el, values[el.dataset.value]);
+  for (const el of document.querySelectorAll("[data-value=outcome], [data-value=release_status]")) el.classList.toggle("error-code", /^[4-6]\d\d$/.test(el.textContent));
   const notices = byID("notices");
   if ([...notices.children].map((x) => x.textContent).join("\n") !== remarks.map((x) => x.text).join("\n")) {
     notices.replaceChildren(...remarks.map((x) => {

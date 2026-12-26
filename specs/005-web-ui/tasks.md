@@ -154,9 +154,9 @@ description: "Task list for the web UI (005)"
 
 **Purpose**: The maintainer sees real screens before the rest is built (plan, delivery order 4).
 
-- [ ] T053 Write `tools/screenshots/main.go`: images of a list of pages from golden data in both languages and themes, repeatable, with only documentation addresses and fictitious numbers; and `make screenshots` (012 FR-012)
-- [ ] T054 Show the maintainer the images of sign-in, search and call detail, light and dark, at 1440 and 1920 px. **Stop here until they answer**
-- [ ] T055 Apply their corrections: first in `docs/design/ui-reference.md`, then in `internal/ui/assets/css/app.css` and the pages; run T013, T035, T042 and T050 again (FR-006) (depends on T054)
+- [X] T053 Write `tools/screenshots/main.go`: images of a list of pages from golden data in both languages and themes, repeatable, with only documentation addresses and fictitious numbers; and `make screenshots` (012 FR-012)
+- [X] T054 Show the maintainer the images of sign-in, search and call detail, light and dark, at 1440 and 1920 px. **Stop here until they answer**
+- [X] T055 Apply their corrections: first in `docs/design/ui-reference.md`, then in `internal/ui/assets/css/app.css` and the pages; run T013, T035, T042 and T050 again (FR-006) (depends on T054). Their answer: the look stays as it is, with complete information; SIP error codes (400 to 699) are red in the search, the call detail and the ladder, and no other observed value has a color
 
 ---
 

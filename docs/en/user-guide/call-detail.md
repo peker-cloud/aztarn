@@ -26,6 +26,7 @@ The order is the one in which things happened: an answer never comes before its 
 |---|---|
 | `×2` beside the time | Two nodes saw the same message. Open it to see each one, with its own time |
 | A dashed arrow, *Retransmission* | The same message was sent again |
+| A red arrow | An answer with an error code of SIP, from 400 to 699. This includes the ones of a normal call, such as `401`, which asks for a password |
 | *Late* | The message reached the collector after others that came later |
 | `+4 ms` | The time was corrected by that much, because the clock of the node differs. Point at it to see the node |
 | `+4 ms, estimated (66%)` | The same, but nobody measured the difference: it was estimated from messages that two nodes saw, with that confidence |

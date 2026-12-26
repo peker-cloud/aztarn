@@ -18,7 +18,7 @@ Feature 012 creates the `Makefile`, and feature 011 later adds `version`, `chang
 | `make docs-gen` | Regenerates `docs/{en,es}/reference/*` only | No | 0 / 1 |
 | `make docs-translated PAGE=<path>` | Updates `source_sha256` in the `es` page after a translator has updated it | No | 0 / 1 |
 | `make docs-links-external` | Checks external links in the docs | **Yes** | 0 / 1 |
-| `make screenshots` | `tools/screenshots` regenerates `docs/{en,es}/images/*.png` from the e2e environment | No | 0 / 1 |
+| `make screenshots` | `tools/screenshots` regenerates `docs/{en,es}/images/*.png` from the e2e environment, with a second image `<name>-dark.png` for the dark theme. Directly, `go run ./tools/screenshots -docs <dir> -size 1920x1080 -only <name>,…` writes others for a review | No | 0 / 1 |
 | `make pull-test-images` | Pulls the pinned PostgreSQL image used by the storage harness (the one online setup step) | **Yes** | 0 / 1 |
 
 ## Variables

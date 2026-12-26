@@ -7,6 +7,7 @@ package webrig
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector"
+	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	assemblystage "github.com/peker-cloud/aztarn/internal/collector/assembly/goldenstage"
 	"github.com/peker-cloud/aztarn/internal/collector/closer"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -37,7 +39,7 @@ type Rig struct {
 	Clock *Clock
 	Calls map[string][]writeq.UUID // stored calls of each golden case
 
-	t    *testing.T
+	t    testing.TB
 	logs lines
 }
 
@@ -118,7 +120,7 @@ func (r *Rig) Logs() string {
 
 // Start runs a collector ten minutes after the last golden call. corpus is
 // the directory testdata/golden, or empty for a collector without calls.
-func Start(t *testing.T, corpus string, change ...func(*config.Config)) *Rig {
+func Start(t testing.TB, corpus string, change ...func(*config.Config)) *Rig {
 	t.Helper()
 	dir := t.TempDir()
 	stateDir, data, path := filepath.Join(dir, "state"), filepath.Join(dir, "data"), filepath.Join(dir, "standalone.yaml")
@@ -177,6 +179,23 @@ func Start(t *testing.T, corpus string, change ...func(*config.Config)) *Rig {
 	return r
 }
 
+// ending is why a collector that keeps running closes the call: the golden
+// stage closes every call at the end of its capture.
+func ending(c *assembly.Call) string {
+	switch c.Outcome {
+	case assembly.Terminating:
+		return assembly.CloseBye
+	case assembly.Failed:
+		if c.Cancelled() {
+			return assembly.CloseCancel
+		}
+		return assembly.CloseFailureResponse
+	case assembly.Confirmed:
+		return assembly.CloseNoMedia
+	}
+	return assembly.CloseUnanswered
+}
+
 // store writes the golden calls and returns the end of the last one.
 func (r *Rig) store(corpus, dir string) (last time.Time) {
 	r.t.Helper()
@@ -198,7 +217,10 @@ func (r *Rig) store(corpus, dir string) (last time.Time) {
 			r.t.Fatal(err)
 		}
 		calls, _ := assemblystage.Assemble(loaded)
-		for _, call := range calls {
+		for i, call := range calls {
+			// The same in every run, and with it the order of a list.
+			id := sha256.Sum256(fmt.Appendf(nil, "%s %d", c.ID, i))
+			call.UUID, call.CloseReason = assembly.UUID(id[:16]), ending(call)
 			rec := cl.Record(call)
 			batch = append(batch, rec)
 			minutes.Rows = append(minutes.Rows, writeq.AggregateRow{
