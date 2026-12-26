@@ -424,6 +424,9 @@ func MaxLength(n int) Attr { return Attr{name: "maxlength", value: Data(strconv.
 // List is the ID of the DataList of a field.
 func List(s string) Attr { return Attr{name: "list", value: Data(s)} }
 
+// Of is the ID of the form of a field or button that is outside of it.
+func Of(s string) Attr { return Attr{name: "form", value: Data(s)} }
+
 // Lang is the language of a text that is not that of the page.
 func Lang(s string) Attr { return Attr{name: "lang", value: Data(s)} }
 

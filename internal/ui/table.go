@@ -44,6 +44,10 @@ func table() []page {
 			records: []accesslog.Action{accesslog.CallReadRaw}, title: "ui.detail.message.title", wide: true, serve: messagePage,
 		},
 		{
+			method: http.MethodGet, path: "/compare", rule: access.Rule{Permission: access.ViewCalls}, params: []string{"a", "b", "all", "call"}, several: "call",
+			records: []accesslog.Action{accesslog.CallReadRaw}, title: "ui.compare.title", wide: true, serve: comparePage,
+		},
+		{
 			method: http.MethodGet, path: "/deep-searches", rule: access.Rule{Permission: access.DeepSearch}, params: deepFields,
 			title: "ui.deep.title", wide: true, navigation: &entry{order: 3, icon: "deep", keys: "g d"}, serve: deepPage,
 		},

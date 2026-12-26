@@ -95,9 +95,9 @@ The first reading of raw SIP of a visit leaves one `call.read_raw`; the followin
 |---|---|---|
 | first, second | UUID | Both visible to the person |
 | rows | list | At most 500 messages of each call |
-| rows.state | `equal`, `different`, `only_first`, `only_second` | |
-| rows.differences | list | Header or SDP line, value on each side, and `unique` when it is always different between calls (tags, branches, Call-ID and others of R-11) |
-| summary | object | Codecs, times to ringing and answer, duration, final status and release, of each side; absent when not observed |
+| rows.state | `equal`, `different`, `only_first`, `only_second` | `equal` when nothing that is shown differs |
+| rows.differences | list | First line, header, line of SDP or of another body; its value on each side, absent when that message does not have it; and `unique` when only what R-11 calls *of each call* differs. A line that only one side has is always a difference |
+| summary | list | The values of the summary of a call, as its page shows them, and the time to its answer: codecs, times to ringing and answer, duration, final status, release, addresses and others, of each side; absent when not observed. They differ when what is shown differs. Call-ID and the moments of the call are `unique` |
 
 ## Access record: actions added (004)
 

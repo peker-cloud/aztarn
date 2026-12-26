@@ -339,6 +339,21 @@ td b { font-weight: 600; }
 #nodes .caption { min-width: 0; max-width: 220px; }
 #nodes .number .caption { width: max-content; margin-left: auto; }
 
+/* Two calls side by side. What differs has a sign, and is underlined. */
+.compare { table-layout: fixed; min-width: 900px; }
+.compare th:first-child { width: 62px; }
+.compare th:nth-child(2) { width: 190px; }
+.compare td, .compare tbody th { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.compare a { text-decoration: underline; }
+.compare tbody th { padding: 6px 10px; border-bottom: 1px solid var(--divider); }
+.compare tbody tr:nth-child(even) { background: none; }
+.compare tr.message { border-top: 1px solid var(--border); }
+.compare [data-state="equal"] .sign { color: var(--text-tertiary); }
+.compare tr.difference { background: var(--row-alt); }
+.sign { display: inline-block; min-width: 18px; font-weight: 700; font-size: 14px; line-height: 1.3; text-align: center; }
+.differs { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+input.choice[type="checkbox"] { margin-right: 10px; vertical-align: -3px; }
+
 /* The choice before signing in, and the help of the shortcuts. */
 .alone .display { padding-top: 16px; border-top: 1px solid var(--divider); }
 .alone .display .field { flex: 1 1 110px; }

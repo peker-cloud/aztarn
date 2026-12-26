@@ -44,7 +44,7 @@ export function rows(container) {
     const letter = e.key === "j" || e.key === "k";
     if (letter && document.documentElement.dataset.shortcuts === "off") return;
     if (!inside && (!letter || e.target !== document.body)) return;
-    if (inside && e.target.matches("input, select, textarea")) return;
+    if (inside && e.target.matches("input:not([type=checkbox]), select, textarea")) return;
     if (e.key in steps) {
       e.preventDefault();
       move(steps[e.key]);

@@ -187,6 +187,11 @@ func TestCapturedText(t *testing.T) {
 		p.Go(r.URL + "/calls/" + uuids[i])
 		p.Until(`document.querySelectorAll(".hop").length === 4`)
 		clean(t, p, fmt.Sprintf("%q in a stored call", x))
+		p.Go(r.URL + "/compare?" + url.Values{"a": {uuids[i]}, "b": {uuids[(i+1)%len(uuids)]}, "all": {"1"}}.Encode())
+		if browser.Eval[int](p, `document.querySelectorAll("#aligned .difference").length`) == 0 {
+			t.Errorf("%q: nothing to compare", x)
+		}
+		clean(t, p, fmt.Sprintf("%q in a comparison", x))
 	})
 }
 

@@ -2,7 +2,7 @@
 title: Detalle de llamada y diagrama de flujo SIP
 section: 6
 status: complete
-source_sha256: 75c8e8cece057459540b59af73d6063a86644c9824c6fafe826f1e79d1e20532
+source_sha256: 845ae89709ce281924778564155ee70cfdd81368fafae4050a4355f85cdb06c0
 ---
 
 # Detalle de llamada y diagrama de flujo SIP
@@ -73,6 +73,28 @@ Un flujo que solo aparece en los informes tiene una fila sin mediciones.
 ## Correcciones de reloj
 
 La última tabla tiene lo que se sumó a las horas de cada nodo, y de dónde sale: medido por el agente, estimado contra otro nodo, o desconocido. En el último caso las horas están como se capturaron. [Relojes y ordenamiento](../concepts/clocks-and-ordering.md) explica cómo funciona.
+
+## Comparar dos llamadas
+
+En la lista de la [búsqueda](screens.md#búsqueda), marque la casilla de dos llamadas y seleccione **Comparar**. La página las pone lado a lado: primero sus valores, como los códecs, los tiempos y cómo terminaron, y después sus mensajes.
+
+Cada mensaje está junto a su equivalente en la otra llamada, con el tiempo desde el inicio de su propia llamada. Debajo está lo que difiere: la primera línea, cada encabezado y cada línea del SDP. El orden de los encabezados no es una diferencia.
+
+| Signo | Significa |
+|---|---|
+| `=` | Igual |
+| `≠` | Distinto. En un encabezado o una línea de SDP, la parte que difiere está subrayada |
+| `−` | Solo en la primera llamada |
+| `+` | Solo en la segunda llamada |
+
+Algunos valores nunca son iguales en dos llamadas: los momentos de la llamada, los tags, los branch, el Call-ID, los números de secuencia, la respuesta a un pedido de contraseña, la sesión y los puertos del SDP, y otros de ese tipo. Se omiten. **Mostrar también los valores propios de cada llamada** los muestra.
+
+- El tiempo de cada mensaje se muestra y no se marca. Los tiempos hasta el timbre y hasta la respuesta, y la duración, se comparan con los demás valores.
+- Se comparan los primeros 500 mensajes de cada llamada. La página dice cuándo una llamada tiene más.
+- Sin el permiso `calls.view_raw` se comparan los valores y el orden de los mensajes, pero no los encabezados ni el SDP. La página lo dice.
+- Una comparación con texto capturado deja dos lecturas en el [registro de acceso](../security/audit-log.md), una por cada llamada. Mostrar los valores propios de cada llamada, o intercambiar los lados, las lee de nuevo.
+
+La dirección de la página se puede compartir: tiene los ID internos de las dos llamadas, y ningún número.
 
 ## Cuando solo está el resumen
 

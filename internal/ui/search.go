@@ -367,6 +367,7 @@ func (q *request) results(text string, c *api.Calls) []html.Part {
 		html.Button(html.Type("button"), html.Hidden, html.DataAttr("link", ""), html.Icon("link"), html.T("ui.search.copy")),
 		html.Button(html.Type("button"), html.Hidden, html.DataAttr("link", "again"), html.Icon("clock"), html.T("ui.search.copy_relative")),
 		html.A(html.Class("button"), html.ID("again"), html.Href(q.again(text, to.Sub(from))), html.Icon("refresh"), html.T("ui.search.again")),
+		html.If(len(c.Calls) > 1, html.Button(html.Type("submit"), html.ID("compare-button"), html.Of("compare"), html.Title(html.T("ui.search.compare.about")), html.Icon("compare"), html.T("ui.search.compare"))),
 		q.saveThis(text, query.RangeText{From: q.params.Get("from"), To: q.params.Get("to")}),
 	)
 	var body html.Node = html.Div(html.Class("empty"), html.P(html.T("ui.search.none")))
@@ -376,6 +377,9 @@ func (q *request) results(text string, c *api.Calls) []html.Part {
 	foot := html.Div(html.Class("body actions"),
 		html.If(!first, html.A(html.Class("button"), html.Href(q.searched(text, from, to)), html.T("ui.search.first"))),
 		html.If(c.Next != nil && !c.Partial, html.A(html.Class("button"), html.ID("next"), html.Href(next), html.T("ui.search.next"), html.Icon("right"))))
+	if len(c.Calls) > 1 {
+		out = append(out, html.Form(html.ID("compare"), html.Hidden, html.Method("get"), html.Action(q.to("/compare"))))
+	}
 	return append(out, html.Div(html.Class("card"), head, body, html.If(!first || c.Next != nil && !c.Partial, foot)))
 }
 
@@ -389,7 +393,7 @@ type column struct {
 func (q *request) callTable(c *api.Calls) html.Node {
 	f := q.format
 	newest, oldest := c.Calls[0].FirstAt, c.Calls[len(c.Calls)-1].FirstAt
-	times := f.Over(oldest, newest)
+	times, several := f.Over(oldest, newest), len(c.Calls) > 1
 	data := func(s string) html.Node { return html.Data(s) }
 	list := func(s []string) html.Node {
 		if len(s) == 0 {
@@ -399,7 +403,11 @@ func (q *request) callTable(c *api.Calls) html.Node {
 	}
 	columns := []column{
 		{html.T("ui.call.start", times.Heading()), false, func(c *api.FoundCall) html.Node {
-			return html.A(html.Href(q.to("/calls/{uuid}", c.CallUUID)), html.Time(html.Class("time"), html.DateTime(c.FirstAt.UTC().Format(time.RFC3339Nano)), html.Data(times.Cell(c.FirstAt))))
+			at := times.Cell(c.FirstAt)
+			return html.Group(
+				choice(several, c, at),
+				html.A(html.Href(q.to("/calls/{uuid}", c.CallUUID)), html.Time(html.Class("time"), html.DateTime(c.FirstAt.UTC().Format(time.RFC3339Nano)), html.Data(at))),
+			)
 		}},
 		{html.T("ui.call.caller"), false, func(c *api.FoundCall) html.Node { return or(c.Caller) }},
 		{html.T("ui.call.callee"), false, func(c *api.FoundCall) html.Node { return or(c.Callee) }},
@@ -435,6 +443,14 @@ func (q *request) callTable(c *api.Calls) html.Node {
 			return html.Tr(html.DataAttr("row", c.CallUUID), html.Each(columns, func(x column) html.Node { return html.Td(class(x), x.cell(&c)) }))
 		})),
 	))
+}
+
+// choice chooses a call of a list, to compare it with another one.
+func choice(several bool, c *api.FoundCall, at string) html.Node {
+	if !several {
+		return html.Group()
+	}
+	return html.Input(html.Type("checkbox"), html.Class("choice"), html.Name("call"), html.Value(c.CallUUID), html.Of("compare"), html.AriaLabel(html.T("ui.search.choose", at, deref(c.Caller), deref(c.Callee))))
 }
 
 // absent is a value that was not observed or not measured, never a zero.

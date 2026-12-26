@@ -74,6 +74,9 @@ var images = []image{
 		p.Go(r.URL + "/system")
 	}},
 	{"preferences", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/preferences") }},
+	{"compare", func(p *browser.Page, r *webrig.Rig) {
+		p.Go(r.URL + "/compare?" + url.Values{"a": {r.Calls["busy"][0].String()}, "b": {r.Calls["codec-change"][0].String()}}.Encode())
+	}},
 	{"call-detail", func(p *browser.Page, r *webrig.Rig) { openCall(p, r, "three-node-skew-50ms") }},
 	{"call-detail-raw", func(p *browser.Page, r *webrig.Rig) {
 		openCall(p, r, "three-node-skew-50ms")

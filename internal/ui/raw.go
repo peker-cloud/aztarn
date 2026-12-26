@@ -5,7 +5,6 @@ package ui
 
 import (
 	"crypto/rand"
-	"encoding/base64"
 	"encoding/hex"
 	"io"
 	"net/http"
@@ -135,12 +134,7 @@ func way(o *api.Observation) html.Node {
 // capturedText is a message as it is read: the end of its lines is not
 // shown, any other byte that is not text is.
 func capturedText(o *api.Observation) string {
-	s := deref(o.Raw)
-	if deref(o.RawEncoding) == "base64" {
-		b, _ := base64.StdEncoding.DecodeString(s) // written by the API
-		s = string(b)
-	}
-	return strings.ReplaceAll(s, "\r\n", "\n")
+	return strings.ReplaceAll(o.Text(), "\r\n", "\n")
 }
 
 func deref(s *string) string {

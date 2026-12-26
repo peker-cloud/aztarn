@@ -31,6 +31,7 @@ type page struct {
 	passive    bool // it does not count as use of the session
 	records    []accesslog.Action
 	params     []string // of the address; every other one is refused
+	several    string   // the one of params that can be given more than once
 	form       []string // fields of the body of a POST; every other one is refused
 	title      string   // catalog key
 	file       bool     // it answers something that is not a page: a file, data or a stream
@@ -139,7 +140,7 @@ func (r *page) query(raw string) (url.Values, error) {
 		return nil, errcode.New(errcode.APIRequestInvalid, "the query of the address is not encoded correctly")
 	}
 	for name, values := range got {
-		if !slices.Contains(r.params, name) || len(values) > 1 {
+		if !slices.Contains(r.params, name) || len(values) > 1 && name != r.several {
 			return nil, errcode.New(errcode.APIRequestInvalid, fmt.Sprintf("unknown parameter %q, or given twice", name))
 		}
 	}

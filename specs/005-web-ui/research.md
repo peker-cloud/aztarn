@@ -99,7 +99,11 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 
 ## R-11. Comparing two calls (FR-027)
 
-- **Decision**: `internal/calldiff` receives two details and returns aligned rows. Messages are aligned by the longest common sequence over (request or answer, method, direction, class), then header by header, and SDP line by line. Tags, branches, Call-ID, `CSeq` number, `Date`, and session ID and version of SDP are *of each call*: hidden unless asked for.
+- **Decision**: `internal/calldiff` receives two details and returns aligned rows. Messages are aligned by the longest common sequence over (request or answer, method, direction, class, sent again or not), then header by header, and SDP line by line. Of two alignments with as many pairs, the one with more equal statuses is taken: a 180 goes beside a 180, not beside a 100. A direction is that of the path on which the first request went.
+- **Of each call**, and hidden unless asked for: tags, branches, Call-ID, the numbers of `CSeq`, `RSeq` and `RAck`, `Date`, `Timestamp`, `Session-ID`, the nonce, response and count of a digest, and `Content-Length`, which follows from the body; in SDP, the ID and version of the session, the ports of the media, ICE credentials and candidates, SSRC and the keys of SRTP. Port 0 refuses the media, and is a difference. So is a header that only one of the messages has.
+- The order of different headers, their case and their compact names are not differences. Messages are read without the SIP parser, which refuses what is not valid: it can be what somebody looks for.
+- **Times**: each message has its time since the start of its call. It is shown and not marked, because it is never the same twice; the times to ringing and answer and the duration are compared in the summary.
+- **Selection**: a checkbox in each row of the search, which works without JavaScript. A person cannot choose a third one.
 - It runs on the server, reads raw SIP and leaves one record for each call. Without that permission it compares times, codecs, states and addresses.
 - At most 500 messages of each call are compared; the screen says when there are more.
 

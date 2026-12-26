@@ -140,13 +140,13 @@ func on(t *testing.T, r *webrig.Rig, p *browser.Page) (out []string) {
 	agent(t, r, "edge-1")
 	is := map[string][]string{
 		"/":        nil, // leads to the first page
-		"/sign-in": {"/sign-in"}, "/live": {"/live"}, "/search": {"/search", strings.TrimPrefix(everything(r, ""), r.URL), "/search?q=code:"}, "/calls/{uuid}": {call},
+		"/sign-in": {"/sign-in"}, "/live": {"/live"}, "/search": {"/search", strings.TrimPrefix(everything(r, ""), r.URL), "/search?q=code:"}, "/calls/{uuid}": {call}, "/compare": {"/compare?all=1&a=" + r.Calls["busy"][0].String() + "&b=" + r.Calls["early-media"][0].String()},
 		"/calls/{uuid}/messages/{seq}": {call + "/messages/1"}, "/deep-searches": {"/deep-searches"}, "/deep-searches/{id}": {job}, "/nodes": {"/nodes"},
 		"/nodes/hep-source": {"/nodes/hep-source", "/nodes/hep-source?name=proxy&addresses=192.0.2.10"}, "/nodes/{id}/revoke": {"/nodes/edge-1/revoke"}, "/system": {"/system"}, "/preferences": {"/preferences?saved=1"},
 		// Not pages: a stream, JSON and files.
 		"/live/panel": nil, "/calls/{uuid}/state": nil, "/calls/{uuid}/raw": nil, "/deep-searches/{id}/state": nil, "/license": nil, "/assets/{hash}/{file}": nil,
 		// Not in this version yet.
-		"/compare": nil, "/about": nil,
+		"/about": nil,
 	}
 	b, err := os.ReadFile("../../../specs/005-web-ui/contracts/pages.md")
 	if err != nil {

@@ -236,11 +236,11 @@ description: "Task list for the web UI (005)"
 
 **Independent Test**: Golden pairs with known differences.
 
-- [ ] T083 [P] [US8] Tests in `internal/calldiff/calldiff_test.go`: golden pairs, a retransmission on one side, headers in another order, SDP by line, values of each call left out unless asked for, 500 messages, equal calls without a difference (FR-027, R-11)
-- [ ] T084 [US8] Implement the alignment in `internal/calldiff/calldiff.go` with `data-model.md` `Comparison.first`, `Comparison.second`, `Comparison.rows`, `Comparison.rows.state`, `Comparison.rows.differences` and `Comparison.summary` (FR-027) (depends on T083)
-- [ ] T085 [US8] Write the page in `internal/ui/compare.go`, reached from the selection of the search; without raw SIP it compares what the person may see, and says so (FR-012, FR-027) (depends on T084)
-- [ ] T086 [US8] Browser tests in `internal/ui/e2e/compare_test.go`, both languages and themes: the two scenarios, two readings recorded, `Accessible` (FR-027; SC-005) (depends on T085)
-- [ ] T087 [P] [US8] Add the comparison to `docs/{en,es}/user-guide/call-detail.md`
+- [X] T083 [P] [US8] Tests in `internal/calldiff/calldiff_test.go`: golden pairs, a retransmission on one side, headers in another order, SDP by line, values of each call left out unless asked for, 500 messages, equal calls without a difference (FR-027, R-11)
+- [X] T084 [US8] Implement the alignment in `internal/calldiff/calldiff.go` with `data-model.md` `Comparison.first`, `Comparison.second`, `Comparison.rows`, `Comparison.rows.state`, `Comparison.rows.differences` and `Comparison.summary` (FR-027) (depends on T083)
+- [X] T085 [US8] Write the page in `internal/ui/compare.go`, reached from the selection of the search; without raw SIP it compares what the person may see, and says so (FR-012, FR-027) (depends on T084)
+- [X] T086 [US8] Browser tests in `internal/ui/e2e/compare_test.go`, both languages and themes: the two scenarios, two readings recorded, `Accessible` (FR-027; SC-005) (depends on T085)
+- [X] T087 [P] [US8] Add the comparison to `docs/{en,es}/user-guide/call-detail.md`
 
 ---
 

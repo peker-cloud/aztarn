@@ -16,7 +16,7 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 | `GET /calls/{uuid}/state` | `calls.view` | no | no | yes | – | JSON with the texts of the page, except its messages, for the script of a call in progress |
 | `GET /calls/{uuid}/raw` | `calls.view_raw` | no | no | no | `call.read_raw`, once per visit | JSON as in the API; `visit` |
 | `GET /calls/{uuid}/messages/{seq}` | `calls.view_raw` | no | no | no | `call.read_raw` | One message, for browsers without script |
-| `GET /compare` | `calls.view` | no | no | no | `call.read_raw`, one per call | `a`, `b`, `all` |
+| `GET /compare` | `calls.view` | no | no | no | `call.read_raw`, one per call | `a` and `b`, the calls; `all` shows also what every call has of its own. `call`, twice, comes from the form of the search and leads to `a` and `b` |
 | `GET /deep-searches` | `deep_search` | no | no | no | – | List and form; `q`, `text`, `regex`, `case_sensitive`, `header`, `method`, `code`, `last`, `from`, `to` fill in the form and start nothing |
 | `POST /deep-searches` | `deep_search` | no | no | no | `deep_search.create` | The same fields |
 | `GET /deep-searches/{id}` | `deep_search` | no | no | no | `deep_search.read_matches` | State and matches, 100 on a page; `cursor`. The record is of the first page, as in the API |

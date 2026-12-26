@@ -147,6 +147,19 @@ type Observation struct {
 	RawEncoding *string   `json:"raw_encoding"` // `utf8` or `base64`
 }
 
+// Text returns the message as it was captured, also when it is not text.
+// Without its captured text it is empty.
+func (o *Observation) Text() string {
+	switch {
+	case o.Raw == nil:
+		return ""
+	case o.RawEncoding != nil && *o.RawEncoding == "base64":
+		b, _ := base64.StdEncoding.DecodeString(*o.Raw) // written by message
+		return string(b)
+	}
+	return *o.Raw
+}
+
 // Correction is the clock correction of a node.
 type Correction struct {
 	Node             string  `json:"node"`

@@ -294,6 +294,20 @@ if (calls) {
     const row = e.target.closest("[data-row]")?.dataset.row;
     if (row && history.state?.row !== row) history.replaceState({ ...history.state, row }, "");
   });
+
+  // Two calls are chosen to compare them.
+  const compare = byID("compare-button");
+  const choices = [...calls.querySelectorAll(".choice")];
+  const count = () => {
+    const n = choices.filter((x) => x.checked).length;
+    compare.disabled = n !== 2;
+    for (const x of choices) x.disabled = n >= 2 && !x.checked;
+  };
+  if (compare) {
+    calls.addEventListener("change", count);
+    count();
+  }
+
   const was = history.state?.row;
   const row = was && calls.querySelector(`[data-row="${CSS.escape(was)}"]`);
   if (row) {

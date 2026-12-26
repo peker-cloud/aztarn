@@ -113,6 +113,8 @@ The newest calls come first, 50 on a page unless your preferences say another nu
 
 When you leave the list and go back, the period, the conditions and the row are as you left them. The list is read again, which leaves another access record.
 
+To put two calls of the list side by side, mark their boxes and select **Compare**: see [Compare two calls](call-detail.md#compare-two-calls).
+
 ### Share a search
 
 The address of a page with results always has its period as two fixed times, also when you chose the last hour. Whoever opens it sees the same period, with the calls that their own token may see.

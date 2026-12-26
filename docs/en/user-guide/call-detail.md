@@ -73,6 +73,28 @@ A stream that only the reports tell of has a row without measurements.
 
 The last table has what was added to the times of each node, and where that comes from: measured by the agent, estimated against another node, or not known. In the last case the times are as they were captured. [Clocks and ordering](../concepts/clocks-and-ordering.md) explains how this works.
 
+## Compare two calls
+
+In the list of the [search](screens.md#search), mark the box of two calls and select **Compare**. The page puts them side by side: first their values, such as codecs, times and how they ended, and then their messages.
+
+Each message is beside its equivalent in the other call, with the time since the start of its own call. Below it is what differs: the first line, each header, and each line of the SDP. The order of the headers is not a difference.
+
+| Sign | It means |
+|---|---|
+| `=` | Equal |
+| `≠` | Different. In a header or a line of SDP, the part that differs is underlined |
+| `−` | Only in the first call |
+| `+` | Only in the second call |
+
+Some values are never the same in two calls: the moments of the call, tags, branches, the Call-ID, sequence numbers, the answer to a request for a password, the session and the ports of the SDP, and others of that kind. They are left out. **Show also the values of each call** shows them.
+
+- The time of each message is shown and not marked. The times to ringing and to the answer, and the duration, are compared with the other values.
+- The first 500 messages of each call are compared. The page says when a call has more.
+- Without the permission `calls.view_raw`, the values and the order of the messages are compared, but not headers nor SDP. The page says so.
+- A comparison with captured text leaves two readings in the [access record](../security/audit-log.md), one for each call. Showing the values of each call, or swapping the sides, reads them again.
+
+The address of the page can be shared: it has the internal IDs of the two calls, and no number.
+
 ## When only the summary is there
 
 The messages and measurements of a call can be gone while its summary stays. The page says why:

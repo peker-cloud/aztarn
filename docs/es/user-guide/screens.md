@@ -2,7 +2,7 @@
 title: Pantallas
 section: 6
 status: complete
-source_sha256: 97cc6604b3d0409fec2e85c9bb1b9c3b557002faa9d3c03223fb7652054f3ca1
+source_sha256: b04651501cc0156df5adbe2f2c91e650eff0352b2f3e902cb040407e3b600e6f
 ---
 
 # Pantallas
@@ -113,6 +113,8 @@ Las llamadas más nuevas van primero, 50 por página si sus preferencias no indi
 - **Notas** marca las llamadas cuyo inicio no se observó, aquellas de las que solo se conserva el resumen y las traídas del archivo.
 
 Cuando sale de la lista y vuelve, el período, las condiciones y la fila están como los dejó. La lista se lee de nuevo, lo que deja otro registro de acceso.
+
+Para poner dos llamadas de la lista lado a lado, marque sus casillas y seleccione **Comparar**: vea [Comparar dos llamadas](call-detail.md#comparar-dos-llamadas).
 
 ### Compartir una búsqueda
 
