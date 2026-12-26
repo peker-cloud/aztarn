@@ -222,11 +222,11 @@ description: "Task list for the web UI (005)"
 
 **Independent Test**: Every page in both languages and themes; two people in different zones.
 
-- [ ] T078 [P] [US7] Preference tests in `internal/session/preferences_test.go`: values, defaults, a value of a later version kept, 1,000 at most, deleted with the token, inside the backup, the same after a renewal (FR-028, FR-032; SC-012)
-- [ ] T079 [US7] Implement preferences in `internal/session/preferences.go` with `data-model.md` `Preferences.identity`, `Preferences.language`, `Preferences.zone`, `Preferences.theme`, `Preferences.page_size` and `Preferences.shortcuts`, and include them in `internal/storage/backup/` (FR-028) (depends on T078)
-- [ ] T080 [US7] Write the page in `internal/ui/preferences.go`, the choice before signing in, and the help of the shortcuts in `internal/ui/assets/js/keys.js` (FR-007, FR-008, FR-028) (depends on T079)
-- [ ] T081 [US7] Browser tests in `internal/ui/e2e/preferences_test.go`: the three scenarios; preferences found again after a renewal; every page of the table in both languages without a text of the other; the examples of T010 in the browser; every shortcut and its visible control (FR-005, FR-007, FR-028; SC-004) (depends on T080)
-- [ ] T082 [P] [US7] Write preferences, languages, themes and the table of keyboard shortcuts in `docs/{en,es}/user-guide/screens.md` (FR-007, FR-028)
+- [X] T078 [P] [US7] Preference tests in `internal/session/preferences_test.go`: values, defaults, a value of a later version kept, 1,000 at most, deleted with the token, inside the backup, the same after a renewal (FR-028, FR-032; SC-012)
+- [X] T079 [US7] Implement preferences in `internal/session/preferences.go` with `data-model.md` `Preferences.identity`, `Preferences.language`, `Preferences.zone`, `Preferences.theme`, `Preferences.page_size` and `Preferences.shortcuts`, and include them in `internal/storage/backup/` (FR-028) (depends on T078)
+- [X] T080 [US7] Write the page in `internal/ui/preferences.go`, the choice before signing in, and the help of the shortcuts in `internal/ui/assets/js/keys.js` (FR-007, FR-008, FR-028) (depends on T079)
+- [X] T081 [US7] Browser tests in `internal/ui/e2e/preferences_test.go`: the three scenarios; preferences found again after a renewal; every page of the table in both languages without a text of the other; the examples of T010 in the browser; every shortcut and its visible control (FR-005, FR-007, FR-028; SC-004) (depends on T080)
+- [X] T082 [P] [US7] Write preferences, languages, themes and the table of keyboard shortcuts in `docs/{en,es}/user-guide/screens.md` (FR-007, FR-028)
 
 ---
 

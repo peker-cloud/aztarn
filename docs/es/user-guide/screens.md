@@ -2,12 +2,12 @@
 title: Pantallas
 section: 6
 status: complete
-source_sha256: 49fe06488e4dfe898e2c00e2810a3a39d2ad027890666f37faba786e687c9512
+source_sha256: 97cc6604b3d0409fec2e85c9bb1b9c3b557002faa9d3c03223fb7652054f3ca1
 ---
 
 # Pantallas
 
-La interfaz web muestra lo que el recolector sabe, a quien tenga un token. Esta página explica el marco que comparten todas las pantallas, el panel en vivo y la búsqueda. La [búsqueda profunda](deep-search.md#con-la-pantalla) y las [búsquedas guardadas](search.md#guardar-una-búsqueda) están en sus propias guías. Una pantalla aparece solo cuando existe en su versión y su token puede abrirla.
+La interfaz web muestra lo que el recolector sabe, a quien tenga un token. Esta página explica el marco que comparten todas las pantallas, sus preferencias, el panel en vivo y la búsqueda. La [búsqueda profunda](deep-search.md#con-la-pantalla) y las [búsquedas guardadas](search.md#guardar-una-búsqueda) están en sus propias guías. Una pantalla aparece solo cuando existe en su versión y su token puede abrirla.
 
 ## Iniciar sesión
 
@@ -18,14 +18,19 @@ Abra la dirección del recolector, por ejemplo `https://aztarn.example.com`, y e
 - Cuando su token vence en 14 días o menos, todas las pantallas lo dicen, con el ID que el administrador necesita para renovarlo.
 - **Pantalla de monitoreo** es para una pantalla en la pared. Su sesión abre solo el panel en vivo, sin importar lo que permita el token.
 
-La interfaz sigue el idioma, la zona horaria y el tema claro u oscuro de su navegador. El idioma es inglés o español.
+La interfaz sigue el idioma, la zona horaria y el tema claro u oscuro de su navegador. El idioma es inglés o español; un navegador en cualquier otro idioma recibe inglés. Debajo del formulario puede elegir otro idioma u otro tema para este navegador. Después de iniciar la sesión, valen primero sus [preferencias](#preferencias).
 
 ## El marco
 
 - A la izquierda están las pantallas que puede abrir, el nombre de su token y cómo cerrar la sesión. En una ventana angosta están arriba.
+- **Preferencias** y **Atajos de teclado** están debajo del nombre de su token.
 - **Código fuente** lleva al código fuente de la versión en ejecución.
 - Un error tiene un código como `AZ-1305`, qué significa y qué revisar. El número de la solicitud lo encuentra en el registro del recolector.
 - Un guion (–) es un valor que no se observó o no se midió. Nunca es un cero.
+
+### Atajos de teclado
+
+Presione `?`, o seleccione **Atajos de teclado**, para ver las teclas que su token puede usar. Todo lo que hace una tecla tiene también un botón o un enlace.
 
 | Tecla | Qué hace |
 |---|---|
@@ -33,16 +38,40 @@ La interfaz sigue el idioma, la zona horaria y el tema claro u oscuro de su nave
 | `g` y después `l` | Abre el panel en vivo |
 | `g` y después `s` | Abre la búsqueda |
 | `g` y después `d` | Abre la búsqueda profunda |
-| `j`, `k` o las flechas | La fila siguiente y la anterior de una lista |
+| `g` y después `n` | Abre los nodos |
+| `j`, `k` o las flechas abajo y arriba | La fila siguiente y la anterior de una lista, o el mensaje de una llamada |
 | `Inicio`, `Fin` | La primera fila y la última |
+| `Intro` | Abre la fila |
+| Flechas derecha e izquierda | Despliegan y pliegan un mensaje que vieron varios nodos |
+| `r` | Muestra u oculta el SIP sin procesar |
+| `Esc` | Cierra el SIP sin procesar, o vuelve a la lista |
+| `?` | Muestra la ayuda |
+
+Ninguna tecla hace esto mientras escribe en un campo.
+
+## Preferencias
+
+Lo que elige se guarda con su token: es igual en cualquier navegador y en todas sus pantallas, y se conserva después de renovar el token. Cuando se revoca el token, se borra. Nadie más ve un cambio.
+
+| Preferencia | Valores | Sin elegir |
+|---|---|---|
+| Idioma | Inglés o español | El del navegador |
+| Tema | Claro u oscuro | El del sistema operativo |
+| Zona horaria | Un nombre como `America/Buenos_Aires` o `UTC` | La del navegador cuando inició la sesión |
+| Filas por página | 25, 50, 100 o 200, en el panel en vivo y la búsqueda | 50 |
+| Atajos de teclado | Activados o desactivados | Activados |
+
+- El idioma cambia los textos y cómo se escriben las fechas y los números. Los métodos, códigos y encabezados SIP están siempre como se capturaron.
+- Cada hora que muestra una pantalla tiene su zona horaria. Dos personas en zonas distintas que abren el mismo enlace ven el mismo período, cada una en su hora.
+- Con los atajos desactivados, las letras y los signos no hacen nada. Las flechas, `Intro`, `Inicio` y `Fin` siguen funcionando en una lista.
 
 ## En vivo
 
 La primera pantalla: lo que pasa ahora. Cambia sola, sin volver a cargar la página.
 
-- **Llamadas en curso** y **Llamadas de hoy** cuentan todas las llamadas que puede ver. Hoy comienza a la medianoche en la zona horaria de su navegador, e incluye las llamadas que siguen en curso.
+- **Llamadas en curso** y **Llamadas de hoy** cuentan todas las llamadas que puede ver. Hoy comienza a la medianoche en su zona horaria, e incluye las llamadas que siguen en curso.
 - **Llamadas por minuto, última hora** pone cada llamada en el minuto en que inició, según cómo terminó. La línea discontinua es la misma hora de una semana antes. Cuando ese día no está guardado, la pantalla lo dice y no hay línea. Seleccione un tramo para buscar sus llamadas, o abra **Tabla** para ver los números, que también son enlaces. Estos recuentos se leen una vez por minuto.
-- **La lista** tiene las 50 llamadas en curso más nuevas. Las barras son los paquetes RTP de cada lado, dibujados contra el mayor de la llamada: una barra casi vacía junto a una llena es audio en una sola dirección. Un guion significa que no se observó audio de ese lado.
+- **La lista** tiene las llamadas en curso más nuevas, 50 si sus preferencias no indican otro número. Las barras son los paquetes RTP de cada lado, dibujados contra el mayor de la llamada: una barra casi vacía junto a una llena es audio en una sola dirección. Un guion significa que no se observó audio de ese lado.
 - **Nodos**, en la barra lateral, tienen su conexión, sus llamadas en curso y cuánto se aparta su reloj del reloj del recolector.
 
 El filtro es solo para la lista. Acepta el [lenguaje de búsqueda](search.md) con los campos que tiene una llamada en curso, por ejemplo `state:confirmed` o `node:edge-1`. La dirección de la página tiene el filtro, así que puede guardarla como marcador.
@@ -75,7 +104,7 @@ Nada se busca mientras escribe. Cuando el texto tiene un error, queda como lo es
 
 ### Resultados
 
-Las llamadas más nuevas van primero, 50 por página. El título dice cuántas hay solo cuando se sabe; si no, dice que hay más.
+Las llamadas más nuevas van primero, 50 por página si sus preferencias no indican otro número. El título dice cuántas hay solo cuando se sabe; si no, dice que hay más.
 
 - **Una búsqueda que llega a su límite de tiempo** muestra lo que encontró, desde cuándo está completa y un enlace para continuar.
 - **Un período mayor que el máximo** (`search.max_range`, 7 días) no se busca. Obtiene un gráfico y una tabla con cuántas llamadas hubo en él. Cuentan todas las llamadas que puede ver, sin sus condiciones. Abra un día o una hora para buscar ahí. Un número entero o un Call-ID entero se pueden buscar en cualquier período.

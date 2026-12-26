@@ -83,6 +83,13 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 			return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
 		}
 	}
+	if o.Sessions != nil {
+		if rt.Preferences, err = session.OpenPreferences(session.PreferenceOptions{
+			State: rt.State, Identity: rt.APITokens.Identity, Gone: rt.APITokens.Gone, Expired: rt.expired, Log: rt.Log,
+		}); err != nil {
+			return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
+		}
+	}
 	if s, err = api.New(o); err != nil {
 		return nil, err
 	}
@@ -98,7 +105,7 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 			p.Counts = o.Searcher.Counts
 		}
 		rt.Panels = panel.New(p)
-		pages, err := ui.New(ui.Options{API: s, Panels: rt.Panels, SourceURL: cfg.Server.SourceURL, Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log})
+		pages, err := ui.New(ui.Options{API: s, Panels: rt.Panels, Preferences: rt.Preferences, SourceURL: cfg.Server.SourceURL, Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log})
 		if err != nil {
 			return nil, err
 		}
@@ -112,11 +119,23 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 	rt.APITokens.OnEnd(access.EndedSaved, o.Saved.EndToken)
 	if rt.Sessions != nil {
 		rt.APITokens.OnEnd(access.EndedSessions, rt.Sessions.EndToken)
+		rt.APITokens.OnEnd(access.EndedPreferences, rt.Preferences.EndToken)
 	}
 	if rt.Deep != nil {
 		rt.APITokens.OnEnd(access.EndedDeepSearches, rt.Deep.EndToken)
 	}
 	return s.Close, nil
+}
+
+// expired returns when the API tokens that are not valid any more ended.
+func (rt *Runtime) expired() map[string]time.Time {
+	out := map[string]time.Time{}
+	for _, t := range rt.APITokens.List(true) {
+		if _, ok := rt.APITokens.Identity(t.ID); !ok {
+			out[t.ID] = t.ExpiresAt
+		}
+	}
+	return out
 }
 
 // recordEnd writes the end of a session that no request asked for; signing

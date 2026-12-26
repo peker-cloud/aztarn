@@ -7,6 +7,7 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 | `GET /` | – (session) | no | yes | no | – | To the first screen that the person may open |
 | `GET /sign-in` | public | – | yes | – | – | Form: token, monitoring screen, language; source code link |
 | `POST /sign-in` | public | – | yes | – | `session.begin`, `session.end` | Session and the page that was asked for |
+| `POST /sign-in/display` | public | – | yes | – | – | `language`, `theme`, `next`: in the cookie `aztarn-display`, which has no identity. Then to the sign-in page |
 | `POST /sign-out` | – (session) | no | yes | no | `session.end` | |
 | `GET /live` | `calls.view` | no | yes | no | `live.search` | Live panel; `q` |
 | `GET /live/panel` | `calls.view` | no | yes | yes | `live.subscribe`, `live.end` | Stream, see [live-panel.md](./live-panel.md) |
@@ -30,7 +31,7 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 | `GET /nodes/{id}/revoke` | `nodes.manage` | yes | no | no | – | Confirmation with the name. Only agents: a HEP source ends in the configuration |
 | `POST /nodes/{id}/revoke` | `nodes.manage` | yes | no | no | audit | |
 | `GET /system` | `settings.manage` | yes | no | no | – | Collector, storage, the latest 200 events |
-| `GET /preferences`, `POST /preferences` | – (session) | no | yes | no | – | |
+| `GET /preferences`, `POST /preferences` | – (session) | no | yes | no | – | `language`, `zone`, `theme`, `page_size`, `shortcuts`; `saved` only says that it worked. Also the table of the shortcuts |
 | `GET /about` | – (session) | no | yes | no | – | Also shown as a dialog |
 | `GET /license` | public | – | yes | – | – | Text of the license, embedded |
 | `GET /assets/{hash}/{file}` | public | – | yes | – | – | One year of cache |
@@ -63,4 +64,4 @@ On every page of a person with `settings.manage` and no limit to nodes, never on
 
 ## Keyboard (FR-007)
 
-Off with the preference, and never while a field has the focus: `/` search, `j` `k` or arrows next and previous row, `Enter` open, `Esc` back (first it closes the raw SIP), `r` raw SIP, arrows right and left unfold and fold a message that several nodes saw, `g l` live, `g s` search, `g d` deep search, `g n` nodes, `?` help. Every function has a visible control as well.
+The keys of a letter or a sign are off with the preference; the arrows, `Enter`, `Home` and `End` always work in a list that has the focus. None works while a field has the focus: `/` search, `j` `k` or arrows next and previous row, `Enter` open, `Esc` back (first it closes the raw SIP), `r` raw SIP, arrows right and left unfold and fold a message that several nodes saw, `g l` live, `g s` search, `g d` deep search, `g n` nodes, `?` help, a dialog with the keys that the person can use here. Every function has a visible control as well.

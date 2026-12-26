@@ -40,7 +40,7 @@ func searchPage(q *request) error {
 	if to != nil {
 		return q.redirect(*to)
 	}
-	found, err := q.s.search(q.Caller, api.SearchRequest{Query: text, Range: rng, Cursor: q.params.Get("cursor")})
+	found, err := q.s.search(q.Caller, api.SearchRequest{Query: text, Range: rng, Limit: q.choice.PageSize, Cursor: q.params.Get("cursor")})
 	if err != nil {
 		x := q.refusal(err)
 		return q.searchView(x.Status, text, rng, &x, q.notSearched(text, rng, &x)...)
@@ -90,20 +90,6 @@ func (q *request) again(text string, length time.Duration) html.Address {
 func canonical(s string) bool {
 	t, err := time.Parse(time.RFC3339Nano, s)
 	return err == nil && t.UTC().Format(time.RFC3339Nano) == s
-}
-
-func (q *request) zone() string {
-	if q.Session == nil {
-		return ""
-	}
-	return q.Session.Zone
-}
-
-func (q *request) location() *time.Location {
-	if l, err := time.LoadLocation(q.zone()); err == nil {
-		return l
-	}
-	return time.UTC
 }
 
 func (q *request) searchView(status int, text string, rng query.RangeText, x *api.Refusal, more ...html.Part) error {

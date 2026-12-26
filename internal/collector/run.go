@@ -88,6 +88,8 @@ type Runtime struct {
 	AccessLog *accesslog.Log
 	Sessions  *session.Store // nil without the web interface
 	Panels    *panel.Boards  // with Sessions
+	// Preferences of each person, with Sessions.
+	Preferences *session.Preferences
 	// Deep has the deep searches: nil without the API or without a database.
 	Deep *deep.Manager
 

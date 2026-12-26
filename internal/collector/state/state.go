@@ -38,9 +38,12 @@ const (
 	// FileSessions has the sessions of the web interface, with the hashes of
 	// their secrets (005 R-04). It is in no backup.
 	FileSessions = "sessions.json"
-	fileNodes    = "nodes.json"
-	fileTokens   = "tokens.json"
-	tempPrefix   = ".tmp-"
+	// FilePreferences has what each person chose for the web interface (005
+	// FR-028).
+	FilePreferences = "preferences.json"
+	fileNodes       = "nodes.json"
+	fileTokens      = "tokens.json"
+	tempPrefix      = ".tmp-"
 )
 
 // ErrDirMode: the directory is missing or readable by others (AZ-1101).

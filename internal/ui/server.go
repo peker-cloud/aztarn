@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/clock"
@@ -33,9 +32,11 @@ type Options struct {
 	API       *api.Server // with sessions
 	SourceURL string      // server.source_url
 	Panels    *panel.Boards
-	Clock     clock.Clock
-	Metrics   *metrics.Registry
-	Log       *slog.Logger
+	// Preferences of those who sign in.
+	Preferences *session.Preferences
+	Clock       clock.Clock
+	Metrics     *metrics.Registry
+	Log         *slog.Logger
 }
 
 // Server answers the pages. It does so on the listener of the API, with its
@@ -73,6 +74,8 @@ type request struct {
 	params url.Values        // of the address
 	form   url.Values        // of the body
 
+	choice session.Choice // of the person, or the defaults
+	theme  string         // empty for that of the system
 	loc    i18n.Localizer
 	format *format.Format
 }
@@ -96,7 +99,7 @@ func (a *answer) Unwrap() http.ResponseWriter { return a.ResponseWriter }
 
 // ServeHTTP implements http.Handler.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	q := &request{s: s, w: &answer{ResponseWriter: w}, r: r, loc: i18n.For(language(r.Header.Values("Accept-Language")))}
+	q := &request{s: s, w: &answer{ResponseWriter: w}, r: r}
 	var err error
 	q.Visit, err = s.o.API.Visit(q.w, r)
 	defer q.Close()
@@ -106,7 +109,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Security-Policy", policy)
 	h.Set("Referrer-Policy", "same-origin")
 	h.Set("X-Request-Id", q.ID)
-	q.format = format.New(q.loc.Lang(), time.UTC)
+	q.choose()
 
 	if err == nil {
 		err = q.run()
@@ -156,13 +159,10 @@ func (q *request) run() (err error) {
 	// The files of a page are for anyone: they do not take from the rate of
 	// who opens it.
 	if p == nil || !p.file || !p.rule.Public {
-		if err := q.Identify(p != nil && !p.rule.Public && !p.passive && site == nil); err != nil {
+		err := q.Identify(p != nil && !p.rule.Public && !p.passive && site == nil)
+		q.choose()
+		if err != nil {
 			return err
-		}
-	}
-	if q.Session != nil {
-		if zone, err := time.LoadLocation(q.Session.Zone); err == nil {
-			q.format = format.New(q.loc.Lang(), zone)
 		}
 	}
 	switch {
@@ -275,7 +275,7 @@ func language(accept []string) string {
 
 // document sends a whole page.
 func (q *request) document(status int, d html.Document) error {
-	d.Lang = q.loc.Lang()
+	d.Lang, d.Theme, d.NoShortcuts = q.loc.Lang(), q.theme, !q.choice.Shortcuts
 	d.Title = html.T("ui.title", d.Title)
 	d.Favicon, d.Styles = q.asset("favicon.svg"), []html.Address{q.asset("app.css")}
 	d.Modules = append([]html.Address{q.asset("app.js")}, d.Modules...)

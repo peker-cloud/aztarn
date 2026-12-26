@@ -339,6 +339,17 @@ td b { font-weight: 600; }
 #nodes .caption { min-width: 0; max-width: 220px; }
 #nodes .number .caption { width: max-content; margin-left: auto; }
 
+/* The choice before signing in, and the help of the shortcuts. */
+.alone .display { padding-top: 16px; border-top: 1px solid var(--divider); }
+.alone .display .field { flex: 1 1 110px; }
+.alone .display select { width: 100%; }
+.sidebar footer a { color: var(--text-secondary); }
+.sidebar footer .item { display: flex; align-items: center; gap: 6px; }
+.sidebar footer a[aria-current] { color: var(--accent-strong); font-weight: 600; }
+dl.keys { margin: 0; }
+dialog dl.keys { margin: 14px 0; }
+dl.keys dt { white-space: nowrap; }
+
 /* Deep searches. */
 progress { width: 100%; height: 8px; accent-color: var(--accent); }
 .what { display: inline-flex; flex-wrap: wrap; gap: 5px; max-width: 100%; }

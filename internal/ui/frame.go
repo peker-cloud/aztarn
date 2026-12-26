@@ -43,6 +43,7 @@ func (q *request) show(status int, v view) error {
 			),
 		),
 		html.P(html.ID("said"), html.Class("unseen"), html.Role("status")),
+		q.help(),
 	}})
 }
 
@@ -80,6 +81,8 @@ func (q *request) navigation() html.Part {
 func (q *request) footer() html.Node {
 	return html.Footer(
 		html.P(html.Class("who"), html.Icon("key"), html.Span(html.Class("unseen"), html.T("ui.signed_in_as")), html.Span(html.Data(q.Who.Name))),
+		html.A(html.Class("item"), html.Href(q.to("/preferences")), html.If(q.page != nil && q.page.path == "/preferences", html.Aria("current", "page")), html.Icon("preferences"), html.T("ui.preferences.title")),
+		html.A(html.ID("open-help"), html.Href(q.to("/preferences").At("keys")), html.DataAttr("dialog", "help"), html.DataAttr("key", "?"), html.T("ui.keys.title")),
 		q.source(),
 		html.Form(html.Method("post"), html.Action(q.to("/sign-out")), html.Button(html.Type("submit"), html.Class("plain"), html.Icon("sign-out"), html.T("ui.sign_out"))),
 	)
@@ -112,7 +115,8 @@ func (q *request) alone(status int, title html.Text, parts ...html.Part) error {
 		html.Img(html.Class("mark"), html.Src(q.asset("aztarn-icon.svg")), html.Alt(html.Data(""))),
 		html.H1(title),
 	}, parts...)
+	card = append(card, html.Footer(q.source()))
 	return q.document(status, html.Document{Title: title, Body: []html.Part{
-		html.Div(html.Class("alone"), html.Main(append(card, html.Footer(q.source()))...)),
+		html.Div(html.Class("alone"), html.Main(card...)),
 	}})
 }

@@ -307,6 +307,7 @@ const (
 	EndedDeepSearches = "deep_searches"
 	EndedSessions     = "sessions"       // of the web interface
 	EndedSaved        = "saved_searches" // the private ones, which are deleted
+	EndedPreferences  = "preferences"    // likewise
 )
 
 // OnEnd registers what a token leaves running: fn ends it and returns how

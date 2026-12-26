@@ -73,6 +73,7 @@ var images = []image{
 		r.Events.Add(observe.Event{Type: observe.EventClockOffset, Subject: "edge-b", Value: 812, Threshold: 500, Unit: "ms", At: r.Clock.Now()})
 		p.Go(r.URL + "/system")
 	}},
+	{"preferences", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/preferences") }},
 	{"call-detail", func(p *browser.Page, r *webrig.Rig) { openCall(p, r, "three-node-skew-50ms") }},
 	{"call-detail-raw", func(p *browser.Page, r *webrig.Rig) {
 		openCall(p, r, "three-node-skew-50ms")

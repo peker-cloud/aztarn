@@ -138,7 +138,7 @@ func TestNoWayAround(t *testing.T) {
 	texts := map[string]bool{ // functions that take a text, looked at one by one
 		"T": true, "Data": true, "Class": true, "ID": true, "For": true, "Name": true, "Value": true, "Type": true, "DataAttr": true, "Aria": true, "Role": true,
 		"Icon": true, "NewPaths": true, "To": true, "With": true, "At": true, "Parse": true, "Match": true, "External": true, "Method": true, "AutoComplete": true,
-		"Lang": true, "Scope": true, "InputMode": true, "DateTime": true, "Step": true,
+		"Lang": true, "Scope": true, "InputMode": true, "DateTime": true, "Step": true, "List": true,
 	}
 	n := 0
 	for _, f := range files {
@@ -184,6 +184,10 @@ func TestDocument(t *testing.T) {
 	}
 	if strings.Contains(b, "refresh") {
 		t.Error("it loads again")
+	}
+	d.NoShortcuts = true
+	if b = string(d.Append(nil)); !strings.Contains(b, `<html lang="es" data-theme="dark" data-shortcuts="off">`) {
+		t.Error(b)
 	}
 	d.Again = paths.To("/search").With("q", `"a`)
 	if b = string(d.Append(nil)); !strings.Contains(b, `<meta http-equiv="refresh" content="0;url=/search?q=%22a">`) {

@@ -62,7 +62,7 @@ Then they open the address of the collector, which is that of the API without `/
 sudo aztarn collector api-token renew TOKEN_ID --ttl 180d
 ```
 
-The command shows a new token once. The previous one stops working at once, and its sessions and live streams end. The ID, the name, the permissions, the nodes and the saved searches stay.
+The command shows a new token once. The previous one stops working at once, and its sessions and live streams end. The ID, the name, the permissions, the nodes, the saved searches and the preferences stay.
 
 From 14 days before the end, the web interface tells the person the date and the ID to ask for, and `api-token list` marks the token. An expired token can be renewed for 90 days, while `list --all` shows it. A revoked one cannot (AZ-1404): create another.
 
@@ -83,7 +83,7 @@ sudo aztarn collector api-token revoke TOKEN_ID
 
 It takes effect at once: the next request is refused, and sessions and live streams end. Creating, renewing and revoking leave a record in the [audit log](../security/audit-log.md); if the record cannot be written, nothing is done.
 
-Its private [saved searches](../user-guide/search.md#save-a-search) are deleted with it: share those that you want to keep. If a program cannot stop while its token changes, do not renew it: create a second token, change the program, and revoke the first one when the list shows that it is no longer used. After restoring a backup on a new host, renew the tokens that are still in use, which come back expired: see [Backup and restore](../operations/backup-and-restore.md).
+Its private [saved searches](../user-guide/search.md#save-a-search) are deleted with it, and so are its preferences: share the searches that you want to keep. If a program cannot stop while its token changes, do not renew it: create a second token, change the program, and revoke the first one when the list shows that it is no longer used. After restoring a backup on a new host, renew the tokens that are still in use, which come back expired: see [Backup and restore](../operations/backup-and-restore.md).
 
 ## If a token was exposed
 

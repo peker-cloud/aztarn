@@ -313,7 +313,7 @@ func TestParameters(t *testing.T) {
   document.querySelector("main").prepend(f);
 })()`, f.path, names, text)))
 				p.Follow("#sent button")
-				if strings.HasPrefix(p.URL(), r.URL+"/sign-in") && f.path != "/sign-in" {
+				if strings.HasPrefix(p.URL(), r.URL+"/sign-in") && !strings.HasPrefix(f.path, "/sign-in") {
 					t.Fatalf("%+v: signed out", f)
 				}
 				clean(t, p, fmt.Sprintf("%+v", f))

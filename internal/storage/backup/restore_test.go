@@ -587,6 +587,8 @@ func TestRestoreSessionsAndRenewedTokens(t *testing.T) {
 	renewed, before := h.token(t, "renewed")
 	kept, keptText := h.token(t, "kept")
 	h.put(t, "state/"+state.FileSessions, `[{"id":"session-of-somebody"}]`)
+	chosen := `[{"identity":{"kind":"token","id":"` + kept + `"},"theme":"dark"}]`
+	h.put(t, "state/"+state.FilePreferences, chosen)
 	b, _ := h.backup(t, nil)
 	a, err := Verify(t.Context(), bytes.NewReader(b), nil)
 	if err != nil || len(hashes(a, "state/"+state.FileAPITokens)) != 1 || len(hashes(a, "state/"+state.FileSessions)) != 0 {
@@ -621,6 +623,9 @@ func TestRestoreSessionsAndRenewedTokens(t *testing.T) {
 	slices.Sort(both)
 	if res, err = other.restore(t, b, false); err != nil || !slices.Equal(ids(res.TokensExpired), both) || len(res.TokensValid)+len(res.TokensRenewed) != 0 {
 		t.Errorf("on a new server: %+v %v", res, err)
+	}
+	if got := other.get(t, "state/"+state.FilePreferences); got != chosen {
+		t.Errorf("the preferences on a new server: %s", got)
 	}
 	tokens = other.tokens(t)
 	if _, ok := tokens.Authenticate(keptText); ok {

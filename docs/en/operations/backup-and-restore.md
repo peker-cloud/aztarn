@@ -13,7 +13,7 @@ status: complete
 | Content | Included |
 |---|---|
 | The configuration file | Always |
-| The state directory: internal authority, enrolled nodes, tokens, audit files, access record, saved searches | Always. Without it every agent has to enroll again |
+| The state directory: internal authority, enrolled nodes, tokens, audit files, access record, saved searches, preferences | Always. Without it every agent has to enroll again |
 | Operational data in the database | Always |
 | Stored calls | With `--with-calls` |
 | Credential files that the configuration names | With `--with-secrets`; without it, the command lists them |
@@ -85,7 +85,7 @@ It reads the whole file, compares every part with the manifest and changes nothi
 
 6. Agents reconnect by themselves if the new host has the name or address that they use. They keep their certificates.
 
-7. Look at the API tokens that the command listed. A new host cannot know what was revoked or renewed after the backup, so every token comes back expired. Renew those that are still in use, and give the new token to its owner. Their saved searches stay:
+7. Look at the API tokens that the command listed. A new host cannot know what was revoked or renewed after the backup, so every token comes back expired. Renew those that are still in use, and give the new token to its owner. Their saved searches and preferences stay:
 
    ```bash
    sudo aztarn collector api-token renew ID

@@ -48,7 +48,7 @@ func (s *site) with(more ...ui.Row) {
 	s.t.Helper()
 	pages := ui.Pages(more...)
 	var err error
-	if s.ui, err = ui.NewWith(ui.Options{API: s.API, Panels: s.Panels, SourceURL: s.Config().Server.SourceURL, Clock: s.Clock, Metrics: s.Metrics, Log: s.Log}, pages...); err != nil {
+	if s.ui, err = ui.NewWith(ui.Options{API: s.API, Panels: s.Panels, Preferences: s.Preferences, SourceURL: s.Config().Server.SourceURL, Clock: s.Clock, Metrics: s.Metrics, Log: s.Log}, pages...); err != nil {
 		s.t.Fatal(err)
 	}
 }

@@ -76,6 +76,9 @@ func table() []page {
 			method: http.MethodPost, path: "/sign-in", rule: public, monitoring: true, records: session, title: "ui.sign_in.title",
 			form: []string{"token", "monitoring", "next", "zone"}, serve: signIn,
 		},
+		{method: http.MethodPost, path: "/sign-in/display", rule: public, monitoring: true, form: displayFields, title: "ui.sign_in.title", serve: chooseDisplay},
+		{method: http.MethodGet, path: "/preferences", anyone: true, monitoring: true, params: []string{"saved"}, title: "ui.preferences.title", serve: preferencesPage},
+		{method: http.MethodPost, path: "/preferences", anyone: true, monitoring: true, form: preferenceFields, title: "ui.preferences.title", serve: savePreferences},
 		{method: http.MethodPost, path: "/sign-out", anyone: true, monitoring: true, records: session[1:], title: "ui.sign_out", serve: signOut},
 		{method: http.MethodGet, path: "/license", rule: public, monitoring: true, file: true, serve: license},
 		{

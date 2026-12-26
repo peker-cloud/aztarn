@@ -26,12 +26,9 @@ import (
 // The live panel (R-07, R-08). The page has the state of its moment, which is
 // all that there is without the script or without room for one more stream.
 
-const (
-	liveRows = 50
-	// countsWithin is how long the page waits for the counts of the storage.
-	// The stream brings them later.
-	countsWithin = 2 * time.Second
-)
+// countsWithin is how long the page waits for the counts of the storage. The
+// stream brings them later.
+const countsWithin = 2 * time.Second
 
 func livePage(q *request) error {
 	text := query.Plain(q.params.Get("q"))
@@ -39,7 +36,7 @@ func livePage(q *request) error {
 	err := q.LookLive(text, func(p *query.Query, s access.Scope) int {
 		ctx, cancel := context.WithTimeout(q.r.Context(), countsWithin)
 		defer cancel()
-		shot = q.s.o.Panels.Look(ctx, p, s, liveRows, q.location())
+		shot = q.s.o.Panels.Look(ctx, p, s, q.choice.PageSize, q.location())
 		return len(shot.Rows)
 	})
 	v := view{title: html.T("ui.live.title")}
@@ -48,7 +45,7 @@ func livePage(q *request) error {
 		v.body = append([]html.Part{q.liveFilter(text, &x)}, q.notFiltered(text, &x)...)
 		return q.show(x.Status, v)
 	}
-	list := q.to("/live/panel").With("size", strconv.Itoa(liveRows))
+	list := q.to("/live/panel").With("size", strconv.Itoa(q.choice.PageSize))
 	if text != "" {
 		list = list.With("q", text)
 	}
@@ -74,7 +71,7 @@ func livePage(q *request) error {
 // livePanel sends the changes of the page. The first event says of which
 // version its rows are: another one loads the page again.
 func livePanel(q *request) error {
-	size, err := q.positive("size", liveRows)
+	size, err := q.positive("size", q.choice.PageSize)
 	if err != nil {
 		return err
 	}

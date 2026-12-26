@@ -48,7 +48,7 @@ A request identified by a session is a `session` of who: the access record names
 | page_size | 25, 50, 100, 200 | 50 |
 | shortcuts | on, off | on |
 
-At most 1,000. In backups. Deleted when the token is revoked or no longer listed. A value that this version does not know is read as its default and kept.
+At most 1,000. In backups. Deleted when the token is revoked or no longer listed. A value that this version does not know is read as its default and kept until the person changes it. Over the limit, those of the tokens that ended first go; when none ended, those that nobody changed for the longest time.
 
 ## Page (table, constant)
 

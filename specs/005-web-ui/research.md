@@ -117,6 +117,8 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **No text outside the catalogs**: the text function of the builder takes a key or a value marked as data. A test walks the source and refuses a constant text given as data.
 - **Time zone**: that of the browser, sent by the sign-in page, unless the person chooses one. Without JavaScript, UTC. It is always written next to the time.
 - **Preferences** are in `preferences.json` by identity, at most 1,000, and in backups. Before signing in, language and theme are in a cookie without identity.
+- **Order**: what the person chose; then the cookie, when they chose nothing; then what the browser says. "That of the browser" is no choice, so it follows each browser.
+- **Time zones**: only names that the browser knows too. Names of files of the system, such as `right/UTC`, are refused, because the scripts would stop with them.
 
 ## R-14. Look and accessibility (FR-006 to FR-008, SC-005)
 

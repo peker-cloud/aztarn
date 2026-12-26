@@ -2,7 +2,7 @@
 title: Respaldo y restauración
 section: 8
 status: complete
-source_sha256: e35589ac9cdf29e543ef946f4d85ad020d4a36cb305d3e332fe8f51653c2e290
+source_sha256: 7a5ba90353a53af68e4af74977d84a821073ede10149dfc8871726f01510f13d
 ---
 
 # Respaldo y restauración
@@ -14,7 +14,7 @@ source_sha256: e35589ac9cdf29e543ef946f4d85ad020d4a36cb305d3e332fe8f51653c2e290
 | Contenido | Incluido |
 |---|---|
 | El archivo de configuración | Siempre |
-| El directorio de estado: autoridad interna, nodos enrolados, tokens, archivos de auditoría, registro de acceso, búsquedas guardadas | Siempre. Sin él, todos los agentes tienen que enrolarse de nuevo |
+| El directorio de estado: autoridad interna, nodos enrolados, tokens, archivos de auditoría, registro de acceso, búsquedas guardadas, preferencias | Siempre. Sin él, todos los agentes tienen que enrolarse de nuevo |
 | Datos operativos de la base | Siempre |
 | Llamadas guardadas | Con `--with-calls` |
 | Archivos de credenciales que nombra la configuración | Con `--with-secrets`; sin esa opción, el comando los lista |
@@ -86,7 +86,7 @@ Lee el archivo completo, compara cada parte con el manifiesto y no cambia nada. 
 
 6. Los agentes se reconectan solos si el equipo nuevo tiene el nombre o la dirección que usan. Conservan sus certificados.
 
-7. Mire los tokens de la API que listó el comando. Un equipo nuevo no puede saber qué se revocó o se renovó después del respaldo, así que todos los tokens vuelven vencidos. Renueve los que se siguen usando y entregue el token nuevo a su dueño. Sus búsquedas guardadas se conservan:
+7. Mire los tokens de la API que listó el comando. Un equipo nuevo no puede saber qué se revocó o se renovó después del respaldo, así que todos los tokens vuelven vencidos. Renueve los que se siguen usando y entregue el token nuevo a su dueño. Sus búsquedas guardadas y preferencias se conservan:
 
    ```bash
    sudo aztarn collector api-token renew ID

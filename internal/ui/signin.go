@@ -33,8 +33,10 @@ func (q *request) signInForm(next string, why *api.Refusal) error {
 		form = append(form, html.Div(html.Role("alert"), q.why(why)))
 	}
 	// Only a page of this table is kept.
-	if a, ok := q.s.pages.next(next); ok {
-		form = append(form, html.Input(html.Type("hidden"), html.Name("next"), html.Value(a.String())))
+	a, ok := q.s.pages.next(next)
+	if next = ""; ok {
+		next = a.String()
+		form = append(form, html.Input(html.Type("hidden"), html.Name("next"), html.Value(next)))
 	}
 	return q.alone(status, html.T("ui.sign_in.title"), html.Form(append(
 		form,
@@ -50,7 +52,7 @@ func (q *request) signInForm(next string, why *api.Refusal) error {
 			html.P(html.ID("monitoring-help"), html.Class("caption"), html.T("ui.sign_in.monitoring.help")),
 		),
 		html.Button(html.Type("submit"), html.Class("primary"), html.T("ui.sign_in.submit")),
-	)...))
+	)...), q.displayForm(next))
 }
 
 func signIn(q *request) error {

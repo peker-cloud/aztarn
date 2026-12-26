@@ -6,7 +6,7 @@ status: complete
 
 # Screens
 
-The web interface shows what the collector knows, to whoever has a token. This page explains the frame that every screen shares, the live panel and the search. The [deep search](deep-search.md#with-the-screen) and [saved searches](search.md#save-a-search) are in their own guides. A screen is only listed when it exists in your version and your token may open it.
+The web interface shows what the collector knows, to whoever has a token. This page explains the frame that every screen shares, your preferences, the live panel and the search. The [deep search](deep-search.md#with-the-screen) and [saved searches](search.md#save-a-search) are in their own guides. A screen is only listed when it exists in your version and your token may open it.
 
 ## Sign in
 
@@ -17,14 +17,19 @@ Open the address of the collector, for example `https://aztarn.example.com`, and
 - When your token expires in 14 days or less, every screen says so, with the ID that the administrator needs to renew it.
 - **Monitoring screen** is for a screen on a wall. Its session opens the live panel only, whatever the token may do.
 
-The interface follows the language, the time zone and the light or dark theme of your browser. The language is English or Spanish.
+The interface follows the language, the time zone and the light or dark theme of your browser. The language is English or Spanish; a browser in any other language gets English. Below the form you can choose another language or theme for this browser. After you sign in, your [preferences](#preferences) come first.
 
 ## The frame
 
 - On the left are the screens that you may open, the name of your token, and how to sign out. On a narrow window they are at the top.
+- **Preferences** and **Keyboard shortcuts** are below the name of your token.
 - **Source code** leads to the source code of the version that is running.
 - An error has a code such as `AZ-1305`, what it means and what to check. The number of the request finds it in the log of the collector.
 - A dash (–) is a value that was not observed or not measured. It is never a zero.
+
+### Keyboard shortcuts
+
+Press `?`, or select **Keyboard shortcuts**, to see the keys that your token can use. Everything that a key does has a button or a link as well.
 
 | Key | What it does |
 |---|---|
@@ -32,16 +37,40 @@ The interface follows the language, the time zone and the light or dark theme of
 | `g` then `l` | Opens the live panel |
 | `g` then `s` | Opens the search |
 | `g` then `d` | Opens the deep search |
-| `j`, `k` or the arrows | The next and the previous row of a list |
+| `g` then `n` | Opens the nodes |
+| `j`, `k` or the arrows down and up | The next and the previous row of a list, or message of a call |
 | `Home`, `End` | The first and the last row |
+| `Enter` | Opens the row |
+| Arrows right and left | Unfold and fold a message that several nodes saw |
+| `r` | Shows or hides the raw SIP |
+| `Esc` | Closes the raw SIP, or goes back to the list |
+| `?` | Shows the help |
+
+No key does this while you write in a field.
+
+## Preferences
+
+What you choose is kept with your token: it is the same in every browser and on every screen of yours, and stays after the token is renewed. When the token is revoked, it is deleted. Nobody else sees a change.
+
+| Preference | Values | Without a choice |
+|---|---|---|
+| Language | English or Spanish | That of the browser |
+| Theme | Light or dark | That of the operating system |
+| Time zone | A name such as `America/Buenos_Aires` or `UTC` | That of the browser when you signed in |
+| Rows on a page | 25, 50, 100 or 200, in the live panel and the search | 50 |
+| Keyboard shortcuts | On or off | On |
+
+- The language changes the texts and how dates and numbers are written. SIP methods, codes and headers are always as they were captured.
+- Every time that a screen shows has its time zone. Two people in different zones who open the same link see the same period, each in their own time.
+- With the shortcuts off, letters and signs do nothing. The arrows, `Enter`, `Home` and `End` still work in a list.
 
 ## Live
 
 The first screen: what happens now. It changes by itself, without loading the page again.
 
-- **Calls in progress** and **Calls today** count every call that you may see. Today begins at midnight in the time zone of your browser, and includes the calls that are still in progress.
+- **Calls in progress** and **Calls today** count every call that you may see. Today begins at midnight in your time zone, and includes the calls that are still in progress.
 - **Calls per minute, last hour** puts each call in the minute in which it began, by how it ended. The dashed line is the same hour one week before. When that day is not stored, the screen says so and there is no line. Select a step to search its calls, or open **Table** for the numbers, which are links too. These counts are read once per minute.
-- **The list** has the newest 50 calls in progress. The bars are the RTP packets from each side, drawn against the larger one of the call: an almost empty bar beside a full one is media in one direction. A dash means that no media of that side was observed.
+- **The list** has the newest calls in progress, 50 unless your preferences say another number. The bars are the RTP packets from each side, drawn against the larger one of the call: an almost empty bar beside a full one is media in one direction. A dash means that no media of that side was observed.
 - **Nodes**, in the sidebar, have their connection, their calls in progress, and how far their clock is from that of the collector.
 
 The filter is for the list only. It takes the [search language](search.md) with the fields that a call in progress has, for example `state:confirmed` or `node:edge-1`. The address of the page has the filter, so you can keep it as a bookmark.
@@ -74,7 +103,7 @@ Nothing is searched while you type. When the text has a mistake, it stays as you
 
 ### Results
 
-The newest calls come first, 50 on a page. The title says how many there are only when that is known; otherwise it says that there are more.
+The newest calls come first, 50 on a page unless your preferences say another number. The title says how many there are only when that is known; otherwise it says that there are more.
 
 - **A search that reaches its time limit** shows what it found, from when on it is complete, and a link to continue.
 - **A period over the maximum** (`search.max_range`, 7 days) is not searched. You get a chart and a table of how many calls there were in it. They count every call that you may see, without your conditions. Open a day or an hour to search in it. A whole number or a whole Call-ID can be searched over any period.

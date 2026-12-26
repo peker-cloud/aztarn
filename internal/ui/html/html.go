@@ -239,6 +239,9 @@ func Button(p ...Part) Node { return el("button", p) }
 // Code is a text of a computer.
 func Code(p ...Part) Node { return el("code", p) }
 
+// DataList has what a field suggests, by its ID.
+func DataList(p ...Part) Node { return el("datalist", p) }
+
 // Dd is the value of a term.
 func Dd(p ...Part) Node { return el("dd", p) }
 
@@ -283,6 +286,9 @@ func Img(p ...Part) Node { return el("img", p) }
 
 // Input is a field.
 func Input(p ...Part) Node { return el("input", p) }
+
+// Kbd is a key.
+func Kbd(p ...Part) Node { return el("kbd", p) }
 
 // Label names the field of For.
 func Label(p ...Part) Node { return el("label", p) }
@@ -415,6 +421,9 @@ func Max(v float64) Attr { return Attr{name: "max", value: Data(number(v))} }
 // MaxLength is the longest text of a field.
 func MaxLength(n int) Attr { return Attr{name: "maxlength", value: Data(strconv.Itoa(n))} }
 
+// List is the ID of the DataList of a field.
+func List(s string) Attr { return Attr{name: "list", value: Data(s)} }
+
 // Lang is the language of a text that is not that of the page.
 func Lang(s string) Attr { return Attr{name: "lang", value: Data(s)} }
 
@@ -456,14 +465,16 @@ var (
 
 // Document is a whole page.
 type Document struct {
-	Title   Text
-	Lang    string
-	Theme   string // light or dark; that of the system when empty
-	Favicon Address
-	Styles  []Address
-	Modules []Address // scripts
-	Again   Address   // the page loads this at once
-	Body    []Part
+	Title Text
+	Lang  string
+	Theme string // light or dark; that of the system when empty
+	// NoShortcuts turns the keys of the page off.
+	NoShortcuts bool
+	Favicon     Address
+	Styles      []Address
+	Modules     []Address // scripts
+	Again       Address   // the page loads this at once
+	Body        []Part
 }
 
 // Append writes the page.
@@ -475,6 +486,9 @@ func (d *Document) Append(b []byte) []byte {
 	attr(`<!doctype html><html lang="`, Data(l.Lang()), `"`)
 	if d.Theme != "" {
 		attr(` data-theme="`, Data(d.Theme), `"`)
+	}
+	if d.NoShortcuts {
+		b = append(b, ` data-shortcuts="off"`...)
 	}
 	b = append(b, `><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`...)
 	if d.Again != (Address{}) {

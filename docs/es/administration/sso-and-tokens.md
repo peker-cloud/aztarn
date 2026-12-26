@@ -2,7 +2,7 @@
 title: SSO y tokens
 section: 7
 status: complete
-source_sha256: b55f9cce2c2b7d4ed5053f355ded4e7f3ceeb07a0f9e4cfdd6c998a464ca59ef
+source_sha256: 96eae30f9915cc19c215617021c621e0ff0071eaaca3d4e0a34fb92e1c9b9882
 ---
 
 # SSO y tokens
@@ -63,7 +63,7 @@ Después abre la dirección del colector, que es la de la API sin `/api/v1` (`ht
 sudo aztarn collector api-token renew TOKEN_ID --ttl 180d
 ```
 
-El comando muestra un token nuevo una sola vez. El anterior deja de funcionar en el momento, y terminan sus sesiones y transmisiones en vivo. El ID, el nombre, los permisos, los nodos y las búsquedas guardadas se conservan.
+El comando muestra un token nuevo una sola vez. El anterior deja de funcionar en el momento, y terminan sus sesiones y transmisiones en vivo. El ID, el nombre, los permisos, los nodos, las búsquedas guardadas y las preferencias se conservan.
 
 Desde 14 días antes del fin, la interfaz web le dice a la persona la fecha y el ID que tiene que pedir, y `api-token list` marca el token. Un token vencido se puede renovar durante 90 días, mientras `list --all` lo muestra. Uno revocado no (AZ-1404): cree otro.
 
@@ -84,7 +84,7 @@ sudo aztarn collector api-token revoke TOKEN_ID
 
 Tiene efecto inmediato: la próxima solicitud se rechaza, y terminan las sesiones y transmisiones en vivo. Crear, renovar y revocar dejan un registro en la [auditoría](../security/audit-log.md); si el registro no se puede escribir, no se hace nada.
 
-Sus [búsquedas guardadas](../user-guide/search.md#guardar-una-búsqueda) privadas se borran con él: comparta las que quiere conservar. Si un programa no puede detenerse mientras cambia su token, no lo renueve: cree un segundo token, cambie el programa, y revoque el primero cuando la lista muestre que ya no se usa. Después de restaurar un respaldo en un equipo nuevo, renueve los tokens que se siguen usando, que vuelven vencidos: vea [Respaldo y restauración](../operations/backup-and-restore.md).
+Sus [búsquedas guardadas](../user-guide/search.md#guardar-una-búsqueda) privadas se borran con él, y también sus preferencias: comparta las búsquedas que quiere conservar. Si un programa no puede detenerse mientras cambia su token, no lo renueve: cree un segundo token, cambie el programa, y revoque el primero cuando la lista muestre que ya no se usa. Después de restaurar un respaldo en un equipo nuevo, renueve los tokens que se siguen usando, que vuelven vencidos: vea [Respaldo y restauración](../operations/backup-and-restore.md).
 
 ## Si un token quedó expuesto
 
