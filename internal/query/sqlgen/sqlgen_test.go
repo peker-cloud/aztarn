@@ -108,7 +108,7 @@ func TestInjection(t *testing.T) {
 		t.Fatalf("%d texts", len(corpus))
 	}
 	quote := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
-	texts := []string{"from", "number", "from.raw", "callid", "node", "ua", "codec", "trunk", "finding", "group", "tenant"}
+	texts := []string{"from", "number", "from.raw", "callid", "node", "ua", "codec", "trunk", "finding", "node.first", "group", "tenant"}
 	for name, d := range dialects {
 		for _, field := range texts {
 			same := ""

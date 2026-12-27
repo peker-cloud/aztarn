@@ -90,6 +90,7 @@ const (
 	ReasonRequest      = "request" // cancelled
 	ReasonTokenRevoked = reasonToken + string(access.TokenRevoked)
 	ReasonTokenExpired = reasonToken + string(access.TokenExpired)
+	ReasonTokenChanged = reasonToken + string(access.TokenChanged)
 
 	reasonToken = "token_" // with the state of the token
 )
@@ -557,7 +558,7 @@ func (m *Manager) Cancel(who *access.Identity, id string) (Job, error) {
 // EndToken cancels the jobs of a token that ended, and returns how many
 // there were (access.Tokens OnEnd). Those of a renewed one go on.
 func (m *Manager) EndToken(id string, why access.TokenState) int {
-	if why != access.TokenRevoked && why != access.TokenExpired {
+	if why != access.TokenRevoked && why != access.TokenExpired && why != access.TokenChanged {
 		return 0
 	}
 	m.mu.Lock()

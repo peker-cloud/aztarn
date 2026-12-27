@@ -76,6 +76,7 @@ type dialog struct {
 	callID, fromTag, toTag string
 	a, b                   netip.AddrPort // signalling
 	transport              string
+	hop                    string // sets the branch of a hop between servers apart
 }
 
 func newDialog(id string) *dialog {
@@ -91,7 +92,7 @@ func (d *dialog) msg(start, method string, cseq int, fromCaller, withTo bool, ex
 	if !fromCaller {
 		via = d.b
 	}
-	fmt.Fprintf(&sb, "Via: SIP/2.0/%s %s;branch=z9hG4bK%s%d%s\r\n", d.transport, via, d.fromTag, cseq, method)
+	fmt.Fprintf(&sb, "Via: SIP/2.0/%s %s;branch=z9hG4bK%s%s%d%s\r\n", d.transport, via, d.fromTag, d.hop, cseq, method)
 	from, to := "<sip:alice@example.org>;tag="+d.fromTag, "<sip:bob@example.com>"
 	if withTo {
 		to += ";tag=" + d.toTag
@@ -125,6 +126,12 @@ func sdp(ep netip.AddrPort, version int, proto string, pts []int, attrs ...strin
 			s += "a=rtpmap:0 PCMU/8000\r\n"
 		case 8:
 			s += "a=rtpmap:8 PCMA/8000\r\n"
+		case 9:
+			s += "a=rtpmap:9 G722/8000\r\n"
+		case 13:
+			s += "a=rtpmap:13 CN/8000\r\n"
+		case 18:
+			s += "a=rtpmap:18 G729/8000\r\n"
 		case 101:
 			s += "a=rtpmap:101 telephone-event/8000\r\n"
 		}
@@ -504,7 +511,7 @@ func main() {
 			fail(err)
 		}
 		f.Close()
-		yaml := fmt.Sprintf("id: %s\ndescription: %q\ntags: []\norigin: synthetic\nrequirements: [%s]\nprofiles: []\nreviewed: false\nreviewed_by: \"\"\n",
+		yaml := fmt.Sprintf("id: %s\ndescription: %q\ntags: []\norigin: synthetic\nrequirements: [%s]\nprofiles: [conservative, standard, strict]\nreviewed: false\nreviewed_by: \"\"\n",
 			c.id, c.desc, strings.Join(c.reqs, ", "))
 		if _, err := os.Stat(filepath.Join(dir, "case.yaml")); os.IsNotExist(err) {
 			if err := os.WriteFile(filepath.Join(dir, "case.yaml"), []byte(yaml), 0o644); err != nil {
@@ -513,7 +520,8 @@ func main() {
 		}
 		fmt.Printf("goldencases: %s: %d frames\n", c.id, len(s.frames))
 	}
-	writeMultiNode(root)
+	writeMultiNode(root, mnCases)
+	writeMultiNode(root, qualityCases)
 }
 
 func fail(err error) {

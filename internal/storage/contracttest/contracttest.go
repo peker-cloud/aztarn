@@ -78,6 +78,8 @@ func Run(t *testing.T, f Factory) {
 		{"8_DetailTooLarge", tooLarge},
 		{"9_Paused", paused},
 		{"InvalidRequests", invalid},
+		{"Analysis_EveryValue", analysis},
+		{"Analysis_Days", analysisDays},
 		{"Search_1_7_EveryField", searchFields},
 		{"Search_1_7_Expected", searchExpected},
 		{"Search_1_7_Random", searchRandom},
@@ -233,6 +235,7 @@ func (s *suite) full(n int, day storage.Date, start time.Time) *writeq.CallRecor
 	r.Hops, r.Retransmissions, r.Flows = 7, 1, 2
 	r.Overflow = map[string]uint64{"OPTIONS": 3, "other": 1}
 	r.Corrections = []writeq.Correction{{Node: "edge-a", OffsetNS: -40_000_123, Source: "measured", Confidence: 0.75}}
+	analyzed(r)
 	return r
 }
 

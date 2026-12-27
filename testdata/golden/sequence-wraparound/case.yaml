@@ -3,6 +3,6 @@ description: RTP sequence numbers wrap from 65535 to 0 in both directions withou
 tags: []
 origin: synthetic
 requirements: [001/FR-011]
-profiles: []
-reviewed: true
-reviewed_by: "Benjamin Peker"
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

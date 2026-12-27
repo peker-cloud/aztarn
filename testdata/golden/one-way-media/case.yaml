@@ -3,6 +3,6 @@ description: An answered call where only the caller sends RTP.
 tags: []
 origin: synthetic
 requirements: [001/FR-011]
-profiles: []
-reviewed: true
-reviewed_by: "Benjamin Peker"
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

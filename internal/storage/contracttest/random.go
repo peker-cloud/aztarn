@@ -40,7 +40,7 @@ func (s *suite) goldenCalls() []*writeq.CallRecord {
 		calls, _ := goldenstage.Assemble(r)
 		for _, call := range calls {
 			rec := cl.Record(call)
-			at := day1.Time().Add(time.Duration(len(out)) * time.Hour)
+			at := day1.Time().Add(time.Duration(len(out)) * 30 * time.Minute) // within the two days
 			move := at.Sub(rec.FirstAt)
 			rec.Day, rec.FirstAt, rec.LastAt = storage.DateOf(at), at, rec.LastAt.Add(move)
 			if rec.AnswerAt != nil {
@@ -151,6 +151,11 @@ func (w *writer) measure(f *query.Field, op query.Operator) string {
 			if r.RTPFwd != nil && r.RTPFwd.JitterUS != nil {
 				return float64(*r.RTPFwd.JitterUS) / 1000
 			}
+		case "mos":
+			if r.MOSx100 != nil {
+				return float64(*r.MOSx100) / 100
+			}
+			return 3.5
 		case "loss":
 			for _, t := range []*writeq.RTPTotals{r.RTPFwd, r.RTPRev} {
 				if t != nil && t.Lost > 0 {
@@ -206,6 +211,12 @@ func (w *writer) text(field string, op query.Operator) string {
 		l = r.UserAgents
 	case "codec":
 		l = r.Codecs
+	case "finding":
+		l = r.FindingRules
+	case "node.first":
+		if r.CountNode != nil {
+			l = []string{*r.CountNode}
+		}
 	}
 	v := "nothing"
 	if len(l) > 0 {

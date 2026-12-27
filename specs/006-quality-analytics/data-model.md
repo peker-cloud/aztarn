@@ -11,12 +11,13 @@ Values that are not known are absent, never 0 (Principle I). Reasons and decisio
 | `CallDetail.coverage` | list ≤ 64 | `node_id`, `address`, `peer`, `basis`: `rtp`, `sip` |
 | `CallDetail.node_drops` | list ≤ 64 | `node_id`, `from_ns`, `to_ns`, `reason` |
 | `CallDetail.outcomes` | list ≤ 64 | Rule outcomes, below |
+| `CallDetail.coverage_cut`, `CallDetail.flows_cut` | bool | More coverage than 64, or a flow beyond `limits.flows_per_call`: rules about absent media are not evaluated (`overflow`) |
 
 The schema stays 1: older readers ignore the new fields, and an older block has none.
 
 ### Stream series
 
-`start_ns`, `step_ms` (5,000 × 2ⁿ), and columns of equal length ≤ 240: `packets`, `bytes`, `lost`, `jitter_us` (−1: unknown), `gap` (positions that cover a jump of the counters).
+`start_ns`, `step_ms` (5,000 × 2ⁿ), and columns of equal length ≤ 240: `packets`, `bytes`, `lost`, `jitter_us` (largest of the step; −1: unknown), `gap` (positions that cover a jump of the counters).
 
 ## Call row (`calls.call`)
 
@@ -34,7 +35,7 @@ The schema stays 1: older readers ignore the new fields, and an older block has 
 | `findings` | json ≤ 8 KiB | yes | New. List of Finding |
 | `analysis_ref` | text ≤ 128 | yes | Existing. `profile@version`; absent: not analyzed |
 
-Indexes: `trunk` (existing), `trunk_out` where not null, `(start_at, call_uuid)` where `finding_severity` is not null. SQLite the same. Added by migration; past days get empty columns and are not rewritten.
+Indexes: `trunk` (existing), `trunk_out` where not null, `(start_at, call_uuid)` where `finding_severity` is not null. SQLite the same. Added by migration; past days get empty columns, are not rewritten and do not get the two new indexes, because they have no value to find. The archive of a day has the new columns; an archive written before is read with them absent.
 
 ### Finding
 
@@ -77,7 +78,7 @@ The value of a cell is the sum of its rows, and the largest of the maxima. The r
 
 ## Acknowledgement
 
-`calls.finding_ack`, partitioned by `call_day`, insert only: `id`, `call_day`, `call_uuid`, `rule`, `state` (`acknowledged`, `pending`), `by_id`, `by_name`, `at`, `note` ≤ 500 characters. Index `(call_uuid, rule, id)`. The latest row counts. Its storage-day type `finding_ack` has the retention of `call`: the whole partition is dropped, and never single rows. In standalone mode, a file per day, created with its first row. It is neither frozen nor archived, because a call can be acknowledged on any day. In the backup.
+`calls.finding_ack`, partitioned by `call_day`, insert only: `id` (a UUID that grows with time), `call_day`, `call_uuid`, `rule`, `state` (`acknowledged`, `pending`), `by_id`, `by_name`, `at`, `note` ≤ 500 characters. Index `(call_uuid, rule, id)`. The latest row counts. Its storage-day type `finding_ack` has the retention of `call`: the whole partition is dropped, and never single rows. In standalone mode, a file per day, created with its first row. It is neither frozen nor archived, because a call can be acknowledged on any day. In the backup.
 
 ```text
 pending ──acknowledge──> acknowledged ──undo──> pending
@@ -102,6 +103,10 @@ pending ──acknowledge──> acknowledged ──undo──> pending
 - **Rule change**: `enabled`, `severity`, `parameters`; each optional. Only what differs from the default or was confirmed is present.
 - **Trunk**: `name` (`[a-z0-9][a-z0-9._-]{0,63}`, never changes; `none` and `other` are reserved), `label` ≤ 100, `priority` (0–1000, 100), `enabled`, `matches` (1–64: `network`, `ports`, `nodes`, `header` {`name`, `equals` or `prefix`}), `numbers`, `early_media_expected` (bool).
 - **Normalization rule**: `side` (`caller`, `callee`, `both`), `prefix` (digits), `min_length`, `max_length` (1–32), `remove` (0–16), `add` (≤ 16 digits).
+- **Values**: durations are numbers of seconds; every other number has the unit of its name. `parameters` is an object by name. `rules` is an object by rule. `metrics` has `all`, an object by metric, and `trunks`, an object by trunk with one by metric.
+- **Header, ports, nodes**: `ports` are texts, `5060` or `10000-20000` (at most 16); `nodes` at most 64; the value of a header at most 256 characters. A match without them accepts any.
+- **Cloned profile**: its name follows the rule of a trunk and is not that of a profile of the product; `base` is one of those three.
+- **Origin of a value**: `default` (the product), `profile` (one that was cloned), `installation`, `node`, `trunk`. All but the first count as set.
 - A trunk that an override names cannot be deleted without it. Calls keep the name of a deleted trunk.
 
 ## Suppression (`suppressions.json`, state directory)

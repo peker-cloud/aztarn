@@ -33,6 +33,7 @@ storage:
   retention:
     calls: 90d
     details: 30d
+    quality_minute: 60d
 api:
   # On an address of the network, the API needs a certificate (api.tls) or
   # the reverse proxies that encrypt for it.
@@ -47,3 +48,8 @@ log:
 ui:
   session_idle: 8h
   session_max: 3d
+analysis:
+  series_step: 10s
+  series_max_bytes: 64MiB
+limits:
+  quality_keys: 2000

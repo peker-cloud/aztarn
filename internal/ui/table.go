@@ -34,6 +34,10 @@ func table() []page {
 			method: http.MethodGet, path: "/calls/{uuid}", rule: access.Rule{Permission: access.ViewCalls}, params: []string{"m", "page"},
 			title: "ui.detail.title", wide: true, serve: callPage,
 		},
+		{
+			method: http.MethodGet, path: "/calls/{uuid}/analysis", rule: access.Rule{Permission: access.ViewCalls}, params: []string{"profile"},
+			title: "ui.analysis.title", serve: analysisPage,
+		},
 		{method: http.MethodGet, path: "/calls/{uuid}/state", rule: access.Rule{Permission: access.ViewCalls}, passive: true, file: true, serve: callState},
 		{
 			method: http.MethodGet, path: "/calls/{uuid}/raw", rule: access.Rule{Permission: access.ViewRaw}, params: []string{"visit"},
@@ -75,7 +79,16 @@ func table() []page {
 		{method: http.MethodGet, path: "/nodes/hep-source", rule: manageNodes, params: hepFields, title: "ui.hep.title", wide: true, serve: hepPage},
 		{method: http.MethodGet, path: "/nodes/{id}/revoke", rule: manageNodes, title: "ui.nodes.revoke.title", serve: revokePage},
 		{method: http.MethodPost, path: "/nodes/{id}/revoke", rule: manageNodes, title: "ui.nodes.revoke.title", serve: revoke},
-		{method: http.MethodGet, path: "/system", rule: manageSettings, title: "ui.system.title", wide: true, navigation: &entry{order: 5, icon: "system"}, serve: systemPage},
+		{
+			method: http.MethodGet, path: "/rules", rule: access.Rule{Permission: access.ViewCalls}, params: []string{"saved"},
+			title: "ui.rules.title", wide: true, navigation: &entry{order: 5, icon: "rules", keys: "g r"}, serve: rulesPage,
+		},
+		{method: http.MethodPost, path: "/rules/confirm", rule: manageRules, form: confirmFields, title: "ui.rules.title", wide: true, serve: confirmRules},
+		{method: http.MethodGet, path: "/rules/profiles", rule: manageRules, params: []string{"saved"}, title: "ui.profiles.title", serve: profilesPage},
+		{method: http.MethodPost, path: "/rules/profiles", rule: manageRules, form: profileFields, title: "ui.profiles.title", serve: saveProfiles},
+		{method: http.MethodGet, path: "/rules/{rule}", rule: manageRules, params: []string{"scope", "saved"}, title: "ui.rules.title", serve: rulePage},
+		{method: http.MethodPost, path: "/rules/{rule}", rule: manageRules, form: ruleFields, title: "ui.rules.title", serve: saveRule},
+		{method: http.MethodGet, path: "/system", rule: manageSettings, title: "ui.system.title", wide: true, navigation: &entry{order: 6, icon: "system"}, serve: systemPage},
 		{
 			method: http.MethodPost, path: "/sign-in", rule: public, monitoring: true, records: session, title: "ui.sign_in.title",
 			form: []string{"token", "monitoring", "next", "zone"}, serve: signIn,

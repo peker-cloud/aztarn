@@ -24,10 +24,12 @@ const (
 	DeepSearch     Permission = "deep_search"
 	ManageNodes    Permission = "nodes.manage"
 	ManageSettings Permission = "settings.manage"
+	ManageRules    Permission = "rules.manage"
+	Acknowledge    Permission = "findings.acknowledge"
 )
 
 // Permissions lists them all.
-var Permissions = []Permission{ViewCalls, ViewRaw, DeepSearch, ManageNodes, ManageSettings}
+var Permissions = []Permission{ViewCalls, ViewRaw, DeepSearch, ManageNodes, ManageSettings, ManageRules, Acknowledge}
 
 // Identity is who asks (data-model.md Identity). The zero value has no
 // permission and no data.

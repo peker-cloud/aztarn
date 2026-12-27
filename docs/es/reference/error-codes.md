@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: 7558487abe9361183922a117ee3b87bc5336fd124fc373c98ee8b78c4d0a64d7
+source_sha256: ee5ed5c518a97fb1f5963e834246825658bd59e8c91e5173a25eb871e38b151f
 ---
 
 # Códigos de error
@@ -113,8 +113,19 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1401` | la solicitud vino de otro sitio | Una página de otro sitio intentó que este navegador actuara sobre Aztarn. | Repita la acción desde una página de Aztarn. Detrás de un proxy, verifique que pase la cabecera Host sin cambios. |
 | `AZ-1402` | no está disponible para una pantalla de monitoreo | Esta sesión se abrió como pantalla de monitoreo, que solo muestra el panel en vivo. | Cierre la sesión e inicie otra sin la opción de pantalla de monitoreo. |
 | `AZ-1403` | hay demasiadas sesiones | El número de sesiones abiertas está limitado. | Cierre las sesiones que no se usen, o intente más tarde. |
-| `AZ-1404` | el token de API … no se puede renovar: … | Un token revocado nunca vuelve a ser válido, y un nombre pertenece a un solo token válido. | Cree otro token, o revoque el que tiene el nombre. |
+| `AZ-1404` | el token de API … no se puede cambiar: … | Un token revocado nunca vuelve a ser válido, y un nombre pertenece a un solo token válido. | Cree otro token, o revoque el que tiene el nombre. |
 | `AZ-1405` | la preferencia no es válida: … | Una preferencia tiene un valor que no se acepta. | Elija uno de los valores que ofrece la página. |
+| `AZ-1501` | las definiciones no son válidas: … | Un cambio de las troncales, los números o las reglas tiene un valor que no se acepta. No se cambió nada. | Corrija cada valor que nombra la respuesta y guarde de nuevo. |
+| `AZ-1502` | otra persona cambió antes las definiciones | Las definiciones tienen una versión más nueva que aquella desde la que empezó este cambio. No se cambió nada. | Cárguelas de nuevo, mire qué es distinto y repita el cambio. |
+| `AZ-1503` | se alcanzó un límite de las definiciones: … | Las definiciones tienen límites para que cada llamada se analice en un tiempo conocido. | Quite lo que ya no se usa, o una entradas. |
+| `AZ-1504` | no está en las definiciones: … | Ninguna regla, perfil o supresión tiene este nombre. | Mire la lista de reglas, perfiles y supresiones. |
+| `AZ-1505` | la llamada no tiene detalle para evaluar | Las reglas leen los mensajes y flujos de la llamada, que se conservan menos tiempo que su fila. | Elija una llamada más nueva, o conserve los detalles más tiempo con storage.retention.details. |
+| `AZ-1506` | la llamada no tiene un hallazgo de la regla … | Solo se puede reconocer un hallazgo que la llamada tiene. | Abra la llamada y mire sus hallazgos. |
+| `AZ-1507` | las definiciones guardadas no se pueden leer, así que no se pueden cambiar | El archivo de las definiciones está dañado o es de una versión más nueva. Se usan los valores predeterminados, y un cambio escribiría encima. | Restaure el archivo desde una copia de seguridad, o empiece de nuevo con `aztarn collector definitions reset`. |
+| `AZ-1510` | las definiciones no se pueden leer, así que se usan los valores predeterminados: … | El colector funciona, y las llamadas se analizan con las reglas predeterminadas, sin troncales. | Restaure el archivo desde una copia de seguridad, o empiece de nuevo con `aztarn collector definitions reset`. |
+| `AZ-1511` | más combinaciones de nodo, troncal y destino que limits.quality_keys en un minuto | Las combinaciones sobre el límite se cuentan juntas en other. Ninguna llamada falta en los totales. | Suba limits.quality_keys si la memoria lo permite, o defina menos grupos de destino. |
+| `AZ-1512` | la regla … falló en una llamada: … | La llamada se guardó con los otros hallazgos, y esta regla indica que no se evaluó. | Infórmelo con la versión y la regla. Es un error del programa. |
+| `AZ-1513` | las llamadas se guardan sin evaluar las reglas, porque la cola de escritura se está llenando | Guardar las llamadas está primero. Estas llamadas indican que las reglas no se evaluaron, y se pueden evaluar después. | Mire el almacenamiento: las llamadas llegan más rápido de lo que se escriben. |
 | `AZ-2100` | argumentos no válidos para … | Falta una opción o un argumento, o tiene un formato incorrecto. Ejecute el comando con -h para ver sus opciones. | Ejecute el comando con -h y compare las opciones y argumentos que pasó. |
 | `AZ-2101` | comando desconocido … | El primer argumento debe ser el nombre de un comando. Ejecute 'aztarn --help' para ver la lista de comandos. | Ejecute 'aztarn --help' y revise cómo escribió el comando. |
 | `AZ-2110` | no se puede interpretar la captura … | La entrada no es un archivo pcap o pcapng válido, o usa un tipo de enlace no admitido (Ethernet, 802.1Q, Linux SLL y SLL2, IPv4 e IPv6 sin encapsulado). | Abra el archivo en un visor de capturas para confirmar que es pcap o pcapng, y revise su tipo de enlace. |

@@ -1,0 +1,8 @@
+id: g729-loss
+description: "A G.729 call that loses one packet in fifty from the callee: the estimated MOS uses the reference values of G.729."
+tags: []
+origin: synthetic
+requirements: [006/FR-001, 006/FR-003]
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

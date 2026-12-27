@@ -464,13 +464,11 @@ func (w *walk) adapt(length, took time.Duration) {
 	if w.indexed {
 		return
 	}
-	next := maxStep
-	if took > 0 {
-		if f := float64(stepTarget) / float64(took); f < stepCut {
-			next = time.Duration(float64(length) * max(f, 1.0/stepCut))
-		} else {
-			next = length * stepCut
-		}
+	// A step that was too short for the clock is like any other fast one:
+	// the same search covers the same time again.
+	next := length * stepCut
+	if took > stepTarget/stepCut {
+		next = time.Duration(float64(length) * max(float64(stepTarget)/float64(took), 1.0/stepCut))
 	}
 	w.pos.Step = min(max(next, minStep), maxStep).Truncate(time.Microsecond)
 }

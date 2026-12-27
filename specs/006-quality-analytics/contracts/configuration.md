@@ -7,9 +7,9 @@ Rules, thresholds, trunks and numbers are not here (decision D20). These are lim
 | Key | Default | Meaning |
 |---|---|---|
 | `analysis.series_step` | `5s` | 1s – 60s. For streams that begin afterwards |
-| `analysis.series_max_bytes` | `96MiB` | Memory of all series; `0` keeps none |
-| `limits.quality_keys` | `5000` | Combinations per minute |
-| `storage.retention.quality_minute` | `30d` | Quality and concurrency per minute. Quarters follow `storage.retention.minute_aggregates` |
+| `analysis.series_max_bytes` | `96MiB` | Memory of all series; `0` keeps none, otherwise 1 MiB – 64 GiB |
+| `limits.quality_keys` | `5000` | 100 – 1,000,000. Combinations per minute |
+| `storage.retention.quality_minute` | `30d` | Whole days. Quality and concurrency per minute. Quarters follow `storage.retention.minute_aggregates` |
 
 ## Commands
 
@@ -18,8 +18,8 @@ Rules, thresholds, trunks and numbers are not here (decision D20). These are lim
 | `aztarn collector api-token set-permissions ID --permission P…` | The whole new list. Shows before and after, and what ended | 0; 1 not valid (AZ-1153); 5 not running; 6 denied; 8 unknown or revoked; 9 audit not writable |
 | `aztarn collector definitions show [--effective]` | The document, as JSON | 0; 5; 6 |
 | `aztarn collector definitions check FILE` | All errors with their path; does not need the collector | 0; 1 |
-| `aztarn collector definitions apply FILE [--version N]` | Replaces them; without `--version`, over what there is, after showing the differences and asking | 0; 1; 5; 6; 9; 10 changed meanwhile |
-| `aztarn collector definitions reset` | Defaults again, after asking; the unreadable file is kept with another name | 0; 5; 6; 9 |
+| `aztarn collector definitions apply FILE [--version N] [--yes]` | Replaces them; without `--version`, over what there is, after showing the differences and asking (`--yes`: without asking). `-` reads the standard input | 0; 1; 5; 6; 9; 10 changed meanwhile |
+| `aztarn collector definitions reset [--yes]` | Defaults again, after showing the differences and asking; the unreadable file is kept with another name | 0; 5; 6; 9 |
 | `aztarn collector statistics recompute --from D --to D [--dry-run]` | Per day: calls, rows of difference, or why it cannot | 0; 1; 5; 6; 9; 11 some days not recomputed |
 
 Audit: `api_token.permissions`, `definitions.change`, `definitions.confirm`, `definitions.reset`, `suppression.create`, `suppression.end`, `statistics.recompute`. Access record: `finding.acknowledge`, `finding.undo`.

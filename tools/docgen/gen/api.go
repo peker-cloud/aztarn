@@ -70,9 +70,10 @@ func (o object) MarshalJSON() ([]byte, error) {
 
 // kind is the type of a value in JSON.
 type kind struct {
-	name   string // string, time, bytes, integer, count, number, boolean, any, list, map or the name of an object
+	name   string // string, time, bytes, integer, count, number, boolean, value (of any type), any (object), list, map or the name of an object
 	elem   *kind  // of a list or map
 	object bool
+	null   bool     // an element of a list that can be null
 	values []string // known ones of a named text
 }
 
@@ -242,8 +243,15 @@ func (a *apiTypes) kindOf(t reflect.Type) (kind, error) {
 		if t.Elem().Kind() == reflect.Uint8 {
 			return kind{name: "bytes"}, nil
 		}
-		e, err := a.kindOf(t.Elem())
+		of, null := t.Elem(), false
+		if of.Kind() == reflect.Pointer {
+			of, null = of.Elem(), true
+		}
+		e, err := a.kindOf(of)
+		e.null = null
 		return kind{name: "list", elem: &e}, err
+	case reflect.Interface:
+		return kind{name: "value"}, nil
 	case reflect.Map:
 		if t.Key().Kind() != reflect.String {
 			break
@@ -335,8 +343,14 @@ func (k *kind) schema() object {
 		return object{{"type", "integer"}, {"format", "int64"}, {"minimum", 0}}
 	case "any":
 		return object{{"type", "object"}}
+	case "value":
+		return object{}
 	case "list":
-		return object{{"type", "array"}, {"items", k.elem.schema()}}
+		items := k.elem.schema()
+		if k.elem.null {
+			items = append(items, member{"nullable", true})
+		}
+		return object{{"type", "array"}, {"items", items}}
 	case "map":
 		return object{{"type", "object"}, {"additionalProperties", k.elem.schema()}}
 	}
@@ -453,7 +467,11 @@ func apiDocument(a *apiTypes, list []api.Described) ([]byte, error) {
 		if d.Rule.Public {
 			op = append(op, member{"security", []object{}})
 		} else {
-			op = append(op, member{"x-aztarn-permission", d.Rule.Permission}, member{"x-aztarn-node-tokens", !d.Rule.Whole})
+			op = append(op, member{"x-aztarn-permission", d.Rule.Permission})
+			if d.Rule.Or != "" {
+				op = append(op, member{"x-aztarn-permission-or", d.Rule.Or})
+			}
+			op = append(op, member{"x-aztarn-node-tokens", !d.Rule.Whole})
 		}
 		if len(d.Records) > 0 {
 			op = append(op, member{"x-aztarn-access-record", d.Records})
@@ -576,6 +594,9 @@ func apiBody(src Sources, a *apiTypes, lang string) (string, error) {
 			b.WriteString(" " + t["api.public"])
 		} else {
 			fmt.Fprintf(&b, " "+t["api.permission"], d.Rule.Permission)
+			if d.Rule.Or != "" {
+				fmt.Fprintf(&b, " "+t["api.or"], d.Rule.Or)
+			}
 		}
 		if d.Rule.Whole {
 			b.WriteString(" " + t["api.whole"])
@@ -675,12 +696,18 @@ func (k *kind) shown(t map[string]string) string {
 		return "integer"
 	case "any":
 		return "object"
+	case "value":
+		return "any"
 	case "bytes":
 		return "string (base64)"
 	case "time":
 		return "string (RFC 3339)"
 	case "list":
-		return fmt.Sprintf(t["api.list"], k.elem.shown(t))
+		shown := k.elem.shown(t)
+		if k.elem.null {
+			shown = fmt.Sprintf(t["api.null"], shown)
+		}
+		return fmt.Sprintf(t["api.list"], shown)
 	case "map":
 		return fmt.Sprintf(t["api.map"], k.elem.shown(t))
 	}

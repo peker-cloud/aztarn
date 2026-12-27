@@ -57,6 +57,7 @@ func (c *Call) advance(s *ingest.SIP, correctedNS int64, maxDialogs int) bool {
 				c.State = Confirmed
 				if c.AnsweredNS == 0 {
 					c.AnsweredNS = correctedNS
+					c.answered()
 				}
 			}
 		case s.Status >= 300:

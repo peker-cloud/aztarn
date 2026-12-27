@@ -3,6 +3,6 @@ description: "The caller cancels while the callee answers: the 200 OK crosses th
 tags: []
 origin: synthetic
 requirements: [002/FR-005, 002/FR-008]
-profiles: []
-reviewed: true
-reviewed_by: "Benjamin Peker"
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

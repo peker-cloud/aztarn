@@ -113,7 +113,13 @@ func TestDeepSearch(t *testing.T) {
 		t.Fatalf("to %q", to)
 	}
 	var j api.DeepSearch
-	s.Until("the end of the deep search", func() bool { s.get(secret, "/deep-searches/"+job, &j); return j.EndedAt != nil })
+	s.Until("the end of the deep search", func() bool {
+		// Each request moves the clock by a second, which the search takes for
+		// time that it worked, and rests as long: ask seldom.
+		time.Sleep(200 * time.Millisecond) //aztarn:allow-sleep polls a job of a running server
+		s.get(secret, "/deep-searches/"+job, &j)
+		return j.EndedAt != nil
+	})
 	if j.State != "finished" || j.Matches < 100 || *j.Text != "branch=" || *j.Header != "Via" || *j.Method != "INVITE" || j.Query != "-code:486" {
 		t.Fatalf("%+v", j)
 	}
@@ -261,6 +267,7 @@ func TestDeepSearchStates(t *testing.T) {
 	of := map[string]deep.State{
 		"write_queue": deep.Paused, "drops": deep.Paused, "max_duration": deep.Stopped, "max_results": deep.Stopped, "max_pause": deep.Stopped, "max_space": deep.Stopped,
 		"disabled": deep.Stopped, "storage": deep.Failed, "disk": deep.Failed, "request": deep.Cancelled, "token_revoked": deep.Cancelled, "token_expired": deep.Cancelled,
+		"token_permissions_changed": deep.Cancelled,
 	}
 	if len(of) != len(reasons) {
 		t.Errorf("%d reasons, %d looked at", len(reasons), len(of))
@@ -292,9 +299,9 @@ func TestDeepSearchStates(t *testing.T) {
 		}
 	}
 	p, now := look(func(j *api.DeepSearch) {
-		j.State, j.Slow, j.NotMeasured, j.DroppedDays, j.NodeIDs = "running", true, []string{"mos"}, []string{"2026-12-01"}, []string{"edge-a"}
+		j.State, j.Slow, j.NotMeasured, j.DroppedDays, j.NodeIDs = "running", true, []string{"tenant"}, []string{"2026-12-01"}, []string{"edge-a"}
 	})
-	for _, want := range []string{"read whole", "does not measure: mos", "2026-12-01"} {
+	for _, want := range []string{"read whole", "does not measure: tenant", "2026-12-01"} {
 		if !strings.Contains(p.one("notices"), want) {
 			t.Errorf("no %q in %q", want, p.one("notices"))
 		}

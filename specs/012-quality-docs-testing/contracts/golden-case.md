@@ -17,7 +17,7 @@ testdata/golden/<case-id>/
 └── expected/
     ├── assembly.yaml
     ├── counters.yaml
-    ├── measurements.<profile>.yaml
+    ├── measurements.yaml
     ├── findings.<profile>.yaml
     ├── correlation.yaml
     └── <feature-stage>.yaml  # e.g. registration.yaml (014), export.yaml (010)
@@ -39,6 +39,8 @@ profiles: [conservative, standard]
 clock_skews: {node-b: 40000}
 clock_offsets:               # optional: offsets that change during the capture
   node-c: [{t_us: 0, offset_us: 0}, {t_us: 30000000, offset_us: 20000}]
+node_drops:                  # optional: when a node dropped data (006)
+  node-a: [{from_us: 5000000, to_us: 9000000}]
 reviewed: false
 reviewed_by: ""
 ```
@@ -95,33 +97,52 @@ streams:
     unknown: []                       # fields that cannot be measured, listed by name (Principle I: never 0)
 ```
 
-## `expected/measurements.<profile>.yaml` and `expected/findings.<profile>.yaml`
+## `expected/measurements.yaml`
+
+What 006 measures does not depend on the analysis profile, so there is one file. Times are microseconds; `null` is unknown (never 0). A part (`early`, `answered`) that a stream does not have is absent.
 
 ```yaml
-# measurements
 calls:
   - call_key: c1
-    pdd_us: 820000
-    sdd_us: 15000
-    mos_estimated: {a-to-b: 4.31, b-to-a: 4.28}
-    rtt_us: null                      # null = unknown (no RTCP LSR/DLSR); never 0
+    session: {ring_us: 100000, answer_us: 2000000, srd_us: 100000, sdd_us: 30000, duration_us: 8140000, released_by: caller, final_status: null}
+    media_class: both                   # both | one_way | no_media | null
+    scores:
+      - {direction: from_caller, mos: 4.310, estimated: true, delay_us: 150000, delay_from: assumed}
+    streams:
+      - node: node-a
+        direction: from_caller
+        src: 192.0.2.10:10000
+        dst: 198.51.100.20:20000
+        codec: PCMU
+        answered: {packets: 400, lost: 3, loss_pct: 0.744, max_burst: 1, jitter_mean_us: 125, jitter_max_us: 310, out_of_order: 0, duplicates: 0, silences: 0, first_t_us: 2040000, last_t_us: 10020000}
+        mos: 4.310                      # or null, with the reason
+    reports:
+      - {node: node-a, direction: from_caller, blocks: 2, loss_pct: 0.750, jitter_mean_us: 1200, mos: null}
 ```
 
+## `expected/findings.<profile>.yaml`
+
 ```yaml
-# findings
 calls:
   - call_key: c1
     findings:
       - rule: media.one-way
         rule_version: 1
         severity: warning
-        measured: "b-to-a packets 0 after answer"
-        threshold: "> 0 packets within 10000000 us"
-        evidence: [stream:node-a:b-to-a, hop:7]
-        confidence: null
+        direction: from_callee
+        node: node-a
+        measured: 15 s
+        threshold: 10 s
+        from_us: 2000000
+        to_us: 17000000
+        evidence: [stream:node-a:0, message:4]
+        confidence: 0.900
+    segments: []                        # where a measurement crosses its threshold first
+    not_evaluated:
+      - {rule: media.early-missing, reasons: [disabled]}
 ```
 
-Since 006, each call also has `outcomes`: the rules that were not evaluated, each with its reasons. Rule IDs, parameters and reasons are those of [006](../../006-quality-analytics/contracts/rules.md).
+Every rule that is in neither list was evaluated and its condition was not met. Rule IDs, parameters and reasons are those of [006](../../006-quality-analytics/contracts/rules.md). Evidence of a time range is not repeated, because it is `from_us` to `to_us`.
 
 A profile with no findings is written as `findings: []`, because explicitly empty is what false-positive tests check against (006 SC-001).
 
@@ -140,5 +161,5 @@ links:
 1. `case.yaml` validates against the schema above. `id` equals the directory name, and the requirement IDs exist in the catalog.
 2. The capture is 2 MB or less and readable by `internal/pcapio`. When `origin` is `field-anonymized`, the section header comment shows it was anonymized by aztarn.
 3. At least one expected file is present, and every expected file is canonical (rewriting it gives no change).
-4. `reviewed: true` for every case (the suite fails otherwise, and the check lists the case).
+4. `reviewed: true` for every case (the suite fails otherwise, and the check lists the case). An unreviewed case is compared too: a difference is shown as such.
 5. No email address outside the allowlist in any file of the case (this is also part of the global email scan).

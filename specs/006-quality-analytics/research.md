@@ -11,7 +11,7 @@ Decisions for [plan.md](./plan.md). Each one names the requirements it serves.
 ## R-02. Time series (FR-004, FR-024)
 
 - **Decision**: While a call is active, each stream of each node keeps one point per step: packets, bytes, lost and jitter of that step, as differences between snapshots. The step is 5 s and there are at most 240 points. When a stream reaches 240, neighbors are joined and its step doubles, so a call of 24 h has 135 points of 640 s or more, and never a cut series.
-- **Memory**: a point takes 16 bytes. A stream at its limit takes 3.8 KiB, and a call seen by two nodes 15 KiB. 5,000 calls that all last over 20 minutes take 75 MiB; with the mean of the benchmark (100 s) they take 6 MiB. All series together have a limit (`analysis.series_max_bytes`, 96 MiB); above it, new streams have no series, which is counted and shown as "not kept".
+- **Memory**: a point takes 16 bytes. A stream at its limit takes 3.8 KiB, and a call seen by two nodes 15 KiB. 5,000 calls that all last over 20 minutes take 75 MiB; with the mean of the benchmark (100 s) they take 6 MiB. All series together have a limit (`analysis.series_max_bytes`, 96 MiB); above it, new streams have no series, which is counted and shown as "not kept", and the series that exist join neighbors in place of growing.
 - **Stored** in the detail block as columns of differences (`StreamSeries`), which zstd reduces well. Expected about 0.4 KB for the call of the benchmark; measured with the profile `storage-size`.
 - **A snapshot that jumps** (batches lost, a reconnection): the difference is placed in the step where it arrived, and the step is marked as covering a gap.
 - **Rejected**: Points for each second (five times as much for a chart that is not readable at that detail). Truncating long calls.
@@ -39,8 +39,12 @@ The agent sends nothing for a stream that was announced and never arrived. An ab
 - What remains: SIP that passes through a node in both directions while one direction of the RTP goes by another route. With basis `sip` the finding has a confidence of 0.7, with `rtp` 0.9, and the basis is shown. The numbers are our choice, and documented as such.
 - Both rules look only at the intervals in which the addresses in force (SDP) were covered, neither side was on hold, and the node reported no drop of RTP or of batches. If the longest interval is shorter than the minimum duration, the result is `not_evaluated` with the reason that shortened it.
 - **Reasons** (fixed list): `short`, `not_answered`, `no_media_point`, `not_covered`, `one_direction_observed`, `node_dropped`, `partial_call`, `on_hold`, `not_voice`, `no_rtcp`, `codec_without_reference`, `no_sdp`, `pressure`, `overflow`, `failed`, `disabled`.
+- **Drops of a node** that can hide media, on the collector's clock: `batches_lost` (a jump in the sequence of batches), `agent_restarted` (between two starts), `table_full` (streams that the agent had no room for), `kernel` (packets that the kernel dropped, between two reports of the agent), and `not_received` (the node was behind when the call was closed). Packets that were not RTP, SIP fragments and candidates that expired are not drops of media.
 - **Table of coverage** in memory: node, pair of addresses without ports, and last time in each direction; at most 65,536 entries, the oldest leaves first. It is not kept over a restart: the first calls fill it again.
 - **Silence suppression**: when comfort noise or VAD was negotiated (payload type 13, or G.729 or G.723.1 without `annexb=no` or `annexa=no`), the minimum duration is `min_duration_vad`, 30 s.
+- **On hold**: a section without `sendrecv` on both sides, with port 0 or with address 0.0.0.0, unless another kind of media took its place. A re-INVITE that keeps the addresses does not divide an interval. When a server between the ends has one description on each side, each side is looked at apart.
+- **A call without its end** is `partial_call` and not `short`: it is not known how long it was.
+- **Address mismatch**: the agent compares with the last description of the Call-ID. A server between the ends announces its own address on each side with the same Call-ID, so the rule ignores an address that any description of the call announced.
 - **Rejected**: Asking the agent for its addresses and port ranges (R-01; also wrong behind a mirror port). Treating silence as absence when the node simply has no data: this is what produces false findings.
 
 ## R-05. MOS (FR-003, SC-002)
@@ -51,14 +55,14 @@ The agent sends nothing for a stream that was announced and never arrived. An ab
   - R to MOS with Annex B.
 - **Codecs**: only those of Table I.4 of G.113 (09/2024): G.711 (Ie 0, Bpl 25.1, supposing loss concealment), G.729A (11, 19.0), G.723.1 (15, 16.1), GSM-EFR (5, 10.0). RTP does not tell G.729 from G.729A, so both use that row. G.722, Opus and AMR-WB belong to other scales (G.107.1 and G.107.2): "not estimated", until someone needs them.
 - **BurstR** is supposed to be 1 (random loss), as G.113 recommends for codecs with Bpl under 16, and because the agent sends the longest burst and not their mean.
-- **Delay**: half of the median round-trip time of RTCP, plus the packet time and 40 ms for the jitter buffer. Without RTCP, 0 ms of network delay is supposed and the answer says so (`delay: assumed`).
+- **Delay**: half of the median round-trip time of RTCP, plus the packet time and 40 ms for the jitter buffer. A node between the ends measures the round trip to each end apart, and the whole path is the sum of both halves (`measured`); with the reports of one end only, its half is used and the answer says that it is `partial`. Without RTCP, 0 ms of network delay is supposed and the answer says so (`assumed`).
 - Loss is that of the network at the point nearest to the receiver. Reported values (RTCP-XR) are preferred and shown as reported. The value of the row is the lowest of both directions.
 - **Rejected**: A second model for wideband now (Principle XI). Applying the values of G.711 to unknown codecs: it would invent data.
 
 ## R-06. First segment with observed degradation (FR-007)
 
-- **Decision**: For each direction, points are ordered by the path of the packets: node A is before B when the destination address of the stream at A is the source address at B, or, for the same pair of addresses, when the first packets of the fingerprint were seen earlier at A by more than the uncertainty of the clocks. If the order is not total, there is no segment, with the reason.
-- The segment is the one before the first point whose loss crosses the threshold and is larger than that of the point before by at least half of the threshold; or the one after the last point, when only the report of the receiving endpoint crosses it. Jitter works the same way.
+- **Decision**: For each direction, points are ordered by the path of the packets: node A is before B when the destination address of the stream at A is the source address at B, or, for the same pair of addresses, when the first packets of the fingerprint were seen earlier at A by more than the uncertainty of the clocks (5 ms, on nodes that measure their own offset). If the order is not total, there is no segment, with the reason.
+- The segment is the one before the first point whose loss crosses the threshold and is larger than that of the point before by at least half of the threshold; or the one after the last point, when only the report of the receiving endpoint crosses it. The first segment can also be before the first point: what the sender's own network did. Jitter works the same way, with its mean over the call. A point with fewer than 50 packets is not compared. A segment compares measurements and is no finding: it can exist when the rule had too few packets.
 - The text is "First observed after node X", with both values and the threshold.
 
 ## R-07. Findings while the call is in progress (FR-026, SC-013)

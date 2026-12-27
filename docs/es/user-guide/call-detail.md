@@ -2,7 +2,7 @@
 title: Detalle de llamada y diagrama de flujo SIP
 section: 6
 status: complete
-source_sha256: 48b201daebe79749ee07665b87b5290904e399ac373ed6ad4fa689f17e1905f6
+source_sha256: a6263ebb6d8e7a609930a1840e11f81829a8140c40a74b9566566cc90271d7ce
 ---
 
 # Detalle de llamada y diagrama de flujo SIP
@@ -59,6 +59,18 @@ Su token necesita el permiso `calls.view_raw`. Sin él verá el diagrama y las m
 | `r` | Mostrar y ocultar el texto capturado |
 | `Esc` | Cerrar el texto capturado; después, volver a la lista |
 
+## Diagnóstico
+
+Después del resumen está lo que encontraron las [reglas de análisis](../concepts/analysis.md) cuando terminó la llamada. Cada hallazgo tiene el valor medido, el umbral y si es predeterminado, cuándo y dónde fue, y enlaces a aquello en lo que se basa: un mensaje, un flujo o un momento del gráfico.
+
+Debajo están las reglas cuya condición no se cumplió, y las que no se pudieron evaluar, con el motivo. Así se sabe qué significa una llamada sin hallazgos.
+
+![Un hallazgo de una llamada, y lo que se evaluó](../images/diagnostics.png)
+
+**Evaluar de nuevo** mira la llamada con otro perfil y muestra el resultado junto al guardado, que no cambia.
+
+Cuánto se muestra depende de su nivel de asistencia, en [Preferencias](screens.md). Con "Hallazgos con sugerencias" hay además causas posibles y qué mirar a continuación.
+
 ## Una llamada en curso
 
 Los mensajes nuevos y los contadores de medios aparecen solos, y el mensaje que seleccionó sigue seleccionado. La página dice cuándo termina la llamada, y cuándo sus valores no están actualizados porque se perdió la conexión. Seguir una llamada no mantiene abierta su sesión.
@@ -69,12 +81,27 @@ Hay una fila por cada flujo y cada nodo que lo midió, así puede comparar el mi
 
 ![Los medios de una llamada y sus correcciones de reloj](../images/call-detail-media.png)
 
-- **Sentido** es de quien ofreció los medios en el SDP, o de quien respondió la oferta.
+- **Sentido** es de quien llamó o de quien atendió.
 - **Dirección en el SDP** compara la dirección que se anunció con la observada. Difieren detrás de un NAT.
 - **Paquetes, pérdida, jitter** y **pausa más larga** son lo que midió el nodo.
-- Las columnas **RTCP** son lo que los dos extremos informaron sobre el mismo flujo: los paquetes que el emisor dice que envió, y la pérdida y el jitter que el receptor dice que tuvo. No todos los dispositivos envían informes.
+- **MOS** es estimado, con el motivo cuando no se puede estimar. [Cómo se estima](../concepts/quality.md#mos) dice qué no sabe.
+- Las columnas **RTCP** son lo que los dos extremos informaron sobre el mismo flujo: los paquetes que el emisor dice que envió, y la pérdida, el jitter, la ida y vuelta y el MOS que el receptor dice que tuvo. No todos los dispositivos envían informes: entonces dice "no informado".
 
-Un flujo que solo aparece en los informes tiene una fila sin mediciones.
+Debajo de un valor está su umbral. `▲` marca un valor que está más allá. Un flujo que solo aparece en los informes tiene una fila sin mediciones.
+
+Encima de la tabla están el MOS de lo que oyó cada lado y, cuando un valor cruzó su umbral, el **primer tramo** donde se observó:
+
+> De quien llamó, Pérdida: el primer tramo observado sobre el umbral está entre edge-a y edge-b, con 4,8 % (umbral 3 %). El punto anterior midió 0 %.
+
+Esto compara mediciones: lo que ocurrió está entre esos dos puntos, o antes del primero, o después del último cuando solo lo informó el receptor. Cuando no se conoce el orden de los nodos en el camino, no se indica ningún tramo y está escrito el motivo.
+
+### A lo largo del tiempo
+
+El gráfico tiene los paquetes por segundo, la pérdida y el jitter de cada flujo, en pasos de cinco segundos o más. El primer paso y el último casi nunca están completos, así que muestran menos paquetes por segundo. Las marcas de arriba son los mensajes de la llamada. Una línea de puntos es el umbral.
+
+Pase por encima, o use las flechas del teclado, para leer los valores de un momento. Un clic, o `Enter`, va al mensaje más cercano. **Como tabla** tiene los mismos valores.
+
+![Los paquetes, la pérdida y el jitter de una llamada a lo largo del tiempo](../images/call-detail-series.png)
 
 ## Correcciones de reloj
 

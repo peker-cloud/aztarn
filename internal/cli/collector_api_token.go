@@ -21,6 +21,8 @@ func runCollectorAPIToken(ctx context.Context, env *Env, args []string) int {
 			return runCollectorAPITokenRevoke(ctx, env, args[1:])
 		case "renew":
 			return runCollectorAPITokenRenew(ctx, env, args[1:])
+		case "set-permissions":
+			return runCollectorAPITokenPermissions(ctx, env, args[1:])
 		}
 	}
 	fmt.Fprintln(env.Stderr, env.Loc.T("cli.collector.api_token.usage"))
@@ -83,6 +85,27 @@ func runCollectorAPITokenRenew(ctx context.Context, env *Env, args []string) int
 		return code
 	}
 	return show(env, "api_token_renew", reply, *asJSON)
+}
+
+func runCollectorAPITokenPermissions(ctx context.Context, env *Env, args []string) int {
+	fs, socket := socketFlag(env, "collector api-token set-permissions", "cli.collector.api_token.usage")
+	req := AdminRequest{Cmd: "api_token_set_permissions"}
+	fs.Func("permission", env.Loc.T("cli.collector.api_token.flag.permission.set"), func(v string) error { req.Permissions = append(req.Permissions, v); return nil })
+	asJSON := fs.Bool("json", false, env.Loc.T("cli.collector.flag.json"))
+	pos, code, ok := ParseArgs(env, fs, args)
+	if !ok {
+		return code
+	}
+	if len(pos) != 1 || len(req.Permissions) == 0 {
+		fmt.Fprintln(env.Stderr, env.Loc.T("cli.collector.api_token.usage"))
+		return ExitUsage
+	}
+	req.ID = pos[0]
+	reply, code := admin(ctx, env, *socket, req)
+	if code != ExitOK {
+		return code
+	}
+	return show(env, req.Cmd, reply, *asJSON)
 }
 
 func runCollectorAPITokenRevoke(ctx context.Context, env *Env, args []string) int {

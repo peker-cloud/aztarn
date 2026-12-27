@@ -205,10 +205,16 @@ const (
 	TypeMinute      DayType = "minute"
 	TypeNonInvite   DayType = "non_invite"
 	TypeNonInviteTx DayType = "non_invite_tx"
+	// TypeQualityMinute are the statistics per minute. Those per quarter of
+	// an hour belong to TypeMinute.
+	TypeQualityMinute DayType = "quality_minute"
+	// TypeFindingAck are the acknowledgements of findings, by the day of
+	// their call. Such a day is never frozen.
+	TypeFindingAck DayType = "finding_ack"
 )
 
 // DayTypes lists every data type.
-var DayTypes = []DayType{TypeCall, TypeDetail, TypeMinute, TypeNonInvite, TypeNonInviteTx}
+var DayTypes = []DayType{TypeCall, TypeDetail, TypeMinute, TypeNonInvite, TypeNonInviteTx, TypeQualityMinute, TypeFindingAck}
 
 // DayState is the state of a stored day.
 type DayState string

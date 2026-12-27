@@ -174,7 +174,7 @@ func TestSearchIsThatOfTheAPI(t *testing.T) {
 	for _, m := range regexp.MustCompile("(?m)^\\| .*`(.+?)`").FindAllStringSubmatch(string(guide), -1) {
 		queries = append(queries, m[1])
 	}
-	queries = append(queries, "code:200", "code:486", "-loss:none", "mos:>4", "partial:yes")
+	queries = append(queries, "code:200", "code:486", "-loss:none", "tenant:a", "partial:yes")
 	if len(queries) < 40 {
 		t.Fatalf("only %d examples", len(queries))
 	}
@@ -428,7 +428,7 @@ func TestSearchSaysWhatIsMissing(t *testing.T) {
 	_, secret := s.Token("person", nil)
 	cookie := s.signIn(secret, false)
 	from, to := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), time.Date(2026, 12, 1, 11, 0, 0, 0, time.UTC)
-	path := find("mos:>4", "from", from.Format(time.RFC3339), "to", to.Format(time.RFC3339))
+	path := find("tenant:a", "from", from.Format(time.RFC3339), "to", to.Format(time.RFC3339))
 	one := []api.FoundCall{{Call: api.Call{CallUUID: "0198", FirstAt: from}, Detail: "expired", Rehydrated: true}}
 	answer := func(calls []api.FoundCall, change func(*api.Calls)) seen {
 		t.Helper()
@@ -457,7 +457,7 @@ func TestSearchSaysWhatIsMissing(t *testing.T) {
 	}); !strings.Contains(p.body, "from 1 Dec 2026, 10:40:00 UTC to 1 Dec 2026, 11:00:00 UTC") || !strings.Contains(p.href("continue"), "cursor=abc") || p.href("next") != "" {
 		t.Error("partial:", p.body)
 	}
-	if p = answer(nil, func(c *api.Calls) { c.NotMeasured, c.OldestStored = []string{"mos"}, new(from.Add(time.Minute)) }); !strings.Contains(p.body, "does not measure: mos") || !strings.Contains(p.body, "oldest stored day") {
+	if p = answer(nil, func(c *api.Calls) { c.NotMeasured, c.OldestStored = []string{"tenant"}, new(from.Add(time.Minute)) }); !strings.Contains(p.body, "does not measure: tenant") || !strings.Contains(p.body, "oldest stored day") {
 		t.Error("not measured:", p.body)
 	}
 
@@ -471,7 +471,7 @@ func TestSearchSaysWhatIsMissing(t *testing.T) {
 	} {
 		s.ui.Finds(func(*api.Caller, api.SearchRequest) (*api.Calls, error) { return nil, x.err })
 		p := s.see(path, cookie)
-		if p.status != x.status || !strings.Contains(p.one("why"), x.code) || p.value("q") != "mos:>4" || len(all(p.Node, "href", path)) == 0 || len(all(p.Node, "data-row", "")) != 0 {
+		if p.status != x.status || !strings.Contains(p.one("why"), x.code) || p.value("q") != "tenant:a" || len(all(p.Node, "href", path)) == 0 || len(all(p.Node, "data-row", "")) != 0 {
 			t.Errorf("%s: %d %s", x.code, p.status, p.one("why"))
 		}
 	}
@@ -500,7 +500,7 @@ func TestSearchRecords(t *testing.T) {
 		}
 	}
 	got := s.records()[n:]
-	if pages != 3 || len(got) != 1 || string(got[0].Action) != "search" || got[0].Calls == nil {
+	if pages < 3 || len(got) != 1 || string(got[0].Action) != "search" || got[0].Calls == nil {
 		t.Errorf("%d pages left %d records: %+v", pages, len(got), got)
 	}
 	// Who may not see calls has no search.

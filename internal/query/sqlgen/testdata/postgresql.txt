@@ -289,15 +289,48 @@ calls: trunk:none
 calls: mos:>3.5
 	(((mos_x100::float8 / 100) > $1::float8))
 	[3.5]
-calls: finding:rule-1
+calls: finding:media.loss
 	(((position($1::text IN lower(array_to_string(finding_rules, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(finding_rules) AS e(v) WHERE lower(v COLLATE "C") = $2::text))))
-	[rule-1 rule-1]
+	[media.loss media.loss]
+calls: finding:media.*
+	(((position($1::text IN lower(array_to_string(finding_rules, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(finding_rules) AS e(v) WHERE starts_with(lower(v COLLATE "C"), $2::text)))))
+	[media. media.]
+calls: finding:none
+	(((analysis_ref IS NOT NULL) AND NOT (COALESCE(cardinality(finding_rules), 0) > 0)))
+	[]
 calls: -finding:none
 	((COALESCE(cardinality(finding_rules), 0) > 0))
 	[]
+calls: -finding:media.loss
+	(((COALESCE(cardinality(finding_rules), 0) > 0) AND ((position($1::text IN lower(array_to_string(finding_rules, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(finding_rules) AS e(v) WHERE lower(v COLLATE "C") = $2::text))) IS NOT TRUE))
+	[media.loss media.loss]
 calls: severity:warning
-	((finding_severity = $1::bigint))
+	((finding_severity >= $1::bigint))
 	[3]
+calls: severity:none
+	(((analysis_ref IS NOT NULL) AND NOT (finding_severity IS NOT NULL)))
+	[]
+calls: -severity:notice
+	(((finding_severity IS NOT NULL) AND (finding_severity >= $1::bigint) IS NOT TRUE))
+	[2]
+calls: media:one_way
+	((media_class = $1::text))
+	[one_way]
+calls: media:none
+	(NOT (media_class IS NOT NULL))
+	[]
+calls: node.first:edge-a
+	((lower(count_node COLLATE "C") = $1::text))
+	[edge-a]
+calls: -node.first:edge*
+	(((count_node IS NOT NULL) AND (starts_with(lower(count_node COLLATE "C"), $1::text)) IS NOT TRUE))
+	[edge]
+calls: mos:none
+	(NOT ((mos_x100::float8 / 100) IS NOT NULL))
+	[]
+calls: -mos:3..4
+	((((mos_x100::float8 / 100) IS NOT NULL) AND (((mos_x100::float8 / 100) >= $1::float8 AND (mos_x100::float8 / 100) <= $2::float8)) IS NOT TRUE))
+	[3 4]
 calls: group:00000000-0000-0000-0000-000000000001
 	((lower(correlation_group::text COLLATE "C") = $1::text))
 	[00000000-0000-0000-0000-000000000001]

@@ -49,8 +49,10 @@ func (f Family) HelpKey() string { return "metric." + f.Name }
 var (
 	secondsBuckets = []float64{0.001, 0.005, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10}
 	jobBuckets     = []float64{0.01, 0.1, 1, 10, 60, 300, 900, 1800, 3600, 7200}
-	recordBuckets  = []float64{1, 10, 50, 100, 250, 500, 1000, 5000}
-	stepBuckets    = []float64{1, 2, 5, 10, 25, 50, 100, 250}
+	// A call takes microseconds to analyze.
+	analysisBuckets = []float64{0.00001, 0.000025, 0.00005, 0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.05, 0.25, 1}
+	recordBuckets   = []float64{1, 10, 50, 100, 250, 500, 1000, 5000}
+	stepBuckets     = []float64{1, 2, 5, 10, 25, 50, 100, 250}
 )
 
 // Reasons of collector_drops_total that storage adds (spec 003).
@@ -137,6 +139,22 @@ var Families = []Family{
 	{Name: "collector_ui_panels", Kind: KindGauge},
 	{Name: "collector_ui_boards", Kind: KindGauge},
 	{Name: "collector_ui_board_seconds", Kind: KindHistogram, Buckets: secondsBuckets},
+
+	// Quality and diagnostics (spec 006 contracts/configuration.md). A label
+	// never holds a trunk, a number or a name.
+	{Name: "collector_analysis_seconds", Kind: KindHistogram, Labels: []string{"when"}, Buckets: analysisBuckets},
+	{Name: "collector_analysis_outcomes_total", Kind: KindCounter, Labels: []string{"rule", "result"}},
+	{Name: "collector_analysis_not_evaluated_total", Kind: KindCounter, Labels: []string{"reason"}},
+	{Name: "collector_findings_total", Kind: KindCounter, Labels: []string{"rule", "severity", "suppressed"}},
+	{Name: "collector_analysis_live_paused", Kind: KindGauge},
+	{Name: "collector_series_bytes", Kind: KindGauge},
+	{Name: "collector_series_refused_total", Kind: KindCounter},
+	{Name: "collector_coverage_entries", Kind: KindGauge},
+	{Name: "collector_coverage_evicted_total", Kind: KindCounter},
+	{Name: "collector_node_drop_intervals_joined_total", Kind: KindCounter},
+	{Name: "collector_quality_keys", Kind: KindGauge},
+	{Name: "collector_quality_folded_total", Kind: KindCounter},
+	{Name: "collector_definitions_version", Kind: KindGauge},
 }
 
 // milliseconds names the counters that hold milliseconds and are written in

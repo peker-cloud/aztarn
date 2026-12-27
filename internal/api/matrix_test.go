@@ -75,10 +75,13 @@ func TestAuthorizationMatrix(t *testing.T) {
 		check("without identity", nil, 401, errcode.APIUnauthenticated)
 		check("without permissions", id(nil, access.Everything()), 403, errcode.APIPermissionMissing)
 		for _, p := range access.Missing(nil, e.rule.Permission) {
-			rest := slices.DeleteFunc(slices.Clone(access.Permissions), func(x access.Permission) bool { return x == p })
+			rest := slices.DeleteFunc(slices.Clone(access.Permissions), func(x access.Permission) bool { return x == p || x == e.rule.Or })
 			check("without "+string(p), id(rest, access.Everything()), 403, errcode.APIPermissionMissing)
 		}
 		check("allowed", id(access.Missing(nil, e.rule.Permission), access.Everything()), 200, errcode.Code{})
+		if e.rule.Or != "" {
+			check("allowed by the other permission", id(access.Missing(nil, e.rule.Or), access.Everything()), 200, errcode.Code{})
+		}
 		if e.rule.Whole {
 			check("limited to nodes", id(access.Permissions, limitedTo(t, "edge-a")), 403, errcode.APINotForNodeTokens)
 		} else {

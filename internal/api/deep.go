@@ -45,7 +45,7 @@ type DeepSearch struct {
 	Slow          bool               `json:"slow"`         // the text has no part that can be tested quickly: every message is read whole
 	NotMeasured   []string           `json:"not_measured"` // fields of the query that this installation does not measure
 	State         string             `json:"state"`        // `queued`, `running` or `paused`, and at the end `finished`, `stopped` (by a limit), `failed`, `cancelled` or `interrupted` (the collector stopped)
-	Reason        *string            `json:"reason"`       // of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, `token_revoked` or `token_expired`
+	Reason        *string            `json:"reason"`       // of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, `token_revoked`, `token_expired` or `token_permissions_changed`
 	Position      *int               `json:"position"`     // in the queue, from 1; null when it does not wait
 	Progress      DeepSearchProgress `json:"progress"`
 	Matches       int                `json:"matches"`      // found until now

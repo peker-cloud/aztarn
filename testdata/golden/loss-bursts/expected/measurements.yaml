@@ -1,0 +1,72 @@
+calls:
+  - call_key: c1
+    session:
+      ring_us: 100000
+      answer_us: 2000000
+      srd_us: 100000
+      sdd_us: 30000
+      duration_us: 4170000
+      released_by: caller
+      final_status: 200
+    media_class: both
+    scores:
+      - direction: from_caller
+        mos: 3.459
+        estimated: true
+        delay_us: 60000
+        delay_from: assumed
+      - direction: from_callee
+        mos: 4.409
+        estimated: true
+        delay_us: 60000
+        delay_from: assumed
+    streams:
+      - node: node-a
+        direction: from_caller
+        src: 192.0.2.10:10000
+        dst: 198.51.100.20:20000
+        codec: PCMU
+        answered:
+          packets: 181
+          lost: 19
+          loss_pct: 9.500
+          max_burst: 15
+          jitter_mean_us: 0
+          jitter_max_us: 0
+          out_of_order: 0
+          duplicates: 0
+          silences: 0
+          first_t_us: 2040000
+          last_t_us: 6020000
+        mos: 3.459
+      - node: node-a
+        direction: from_callee
+        src: 198.51.100.20:20000
+        dst: 192.0.2.10:10000
+        codec: PCMU
+        answered:
+          packets: 200
+          lost: 0
+          loss_pct: 0.000
+          max_burst: 0
+          jitter_mean_us: 0
+          jitter_max_us: 0
+          out_of_order: 0
+          duplicates: 0
+          silences: 0
+          first_t_us: 2045000
+          last_t_us: 6025000
+        mos: 4.409
+    reports:
+      - node: node-a
+        direction: from_caller
+        blocks: 0
+        loss_pct: null
+        jitter_mean_us: null
+        mos: null
+      - node: node-a
+        direction: from_callee
+        blocks: 0
+        loss_pct: null
+        jitter_mean_us: null
+        mos: null

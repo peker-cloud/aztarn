@@ -47,6 +47,7 @@ func PolicyOf(cfg *config.Config) storage.Policy {
 		Retention: map[storage.DayType]time.Duration{
 			storage.TypeCall: r.Calls.D(), storage.TypeDetail: r.Details.D(), storage.TypeMinute: r.MinuteAggregates.D(),
 			storage.TypeNonInvite: r.NonInviteAggregates.D(), storage.TypeNonInviteTx: r.NonInviteTx.D(),
+			storage.TypeQualityMinute: r.QualityMinute.D(), storage.TypeFindingAck: r.Calls.D(),
 		},
 		PrepareDays: cfg.Storage.Maintenance.PrepareDays,
 	}

@@ -52,6 +52,10 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_agent_handshake_refused_total` | counter | `reason` | Agent sessions refused at the handshake, by reason. |
 | `collector_agent_ignored_frames_total` | counter | `kind` | Agent frames counted and ignored: unknown frames, and instruction results and media chunks while no instruction handler exists, by kind. |
 | `collector_agents_connected` | gauge | - | Agents with an open session. |
+| `collector_analysis_live_paused` | gauge | - | 1 while calls in progress are not analyzed because the collector is under pressure. |
+| `collector_analysis_not_evaluated_total` | counter | `reason` | Rules that could not be evaluated, by reason. |
+| `collector_analysis_outcomes_total` | counter | `rule`, `result` | Rules evaluated, by rule and result. |
+| `collector_analysis_seconds` | histogram | `when` | Time to analyze a call: at its end, in progress, or again later. |
 | `collector_api_certificate_expiry_timestamp_seconds` | gauge | - | End of validity of the API certificate. |
 | `collector_api_connections` | gauge | - | Open connections of the API. |
 | `collector_api_refused_total` | counter | `reason` | API requests refused, by reason. |
@@ -62,15 +66,19 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_archive_bytes_total` | counter | - | Bytes uploaded to the archive. |
 | `collector_archive_pending_age_seconds` | gauge | - | Age of the oldest complete day that is not archived; 0 when none waits or the archive is off. |
 | `collector_calls_closed_total` | counter | `reason` | Calls closed, by close reason. |
+| `collector_coverage_entries` | gauge | - | Pairs of addresses that a node was seen to observe. |
+| `collector_coverage_evicted_total` | counter | - | Pairs of addresses forgotten because the table was full. |
 | `collector_deep_search_busy_seconds_total` | counter | - | Time that deep searches were busy. |
 | `collector_deep_search_calls_total` | counter | `result` | Calls that deep searches read or skipped. |
 | `collector_deep_search_ended_total` | counter | `state` | Deep searches that ended, by final state. |
 | `collector_deep_search_jobs` | gauge | `state` | Deep searches by state. |
 | `collector_deep_search_read_bytes_total` | counter | - | Bytes of call detail that deep searches read. |
+| `collector_definitions_version` | gauge | - | Version of the definitions in use; 0 while the defaults are in use. |
 | `collector_drops_total` | counter | `reason` | Items, hops or records dropped by the collector, by reason. |
 | `collector_enrollments_total` | counter | `result` | Enrollment attempts, by result. |
 | `collector_events_total` | counter | `type` | Collector events, by type. |
 | `collector_evicted_total` | counter | `stored` | Calls evicted at the active-call cap; stored tells whether the call was written. |
+| `collector_findings_total` | counter | `rule`, `severity`, `suppressed` | Findings, by rule and severity, with the suppressed ones apart. |
 | `collector_go_heap_bytes` | gauge | - | Bytes allocated on the Go heap. |
 | `collector_hep_refused_total` | counter | `reason` | HEP packets refused, by reason. |
 | `collector_ingest_items_total` | counter | `kind`, `source` | Input items routed to the assembly shards, by kind and source. |
@@ -78,13 +86,18 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_live_subscribers` | gauge | - | Live event subscribers. |
 | `collector_node_clock_confidence` | gauge | `node` | Confidence, 0 to 1, of estimated node offsets. |
 | `collector_node_clock_offset_seconds` | gauge | `node`, `source` | Clock offset of each node to the collector's clock, by correction source. |
+| `collector_node_drop_intervals_joined_total` | counter | - | Times when a node lost data that were joined with others, because the list was full. |
 | `collector_process_cpu_seconds_total` | counter | - | CPU time used by the collector process. |
 | `collector_process_resident_bytes` | gauge | - | Resident memory of the collector process. |
+| `collector_quality_folded_total` | counter | - | Combinations counted under other, because limits.quality_keys was reached. |
+| `collector_quality_keys` | gauge | - | Combinations of node, trunk and destination of the current minute. |
 | `collector_search_active` | gauge | - | Searches in progress. |
 | `collector_search_seconds` | histogram | `kind` | Time of a search; indexed when an index leads it. |
 | `collector_search_steps` | histogram | - | Time steps that a search read. |
 | `collector_search_steps_cut_total` | counter | - | Time steps that took too long and were tried again shorter. |
 | `collector_search_total` | counter | `result` | Searches by result. |
+| `collector_series_bytes` | gauge | - | Memory of the points of the streams in progress. |
+| `collector_series_refused_total` | counter | - | Streams without points, because analysis.series_max_bytes was reached. |
 | `collector_shard_inbox_items` | gauge | `shard` | Items waiting in each shard's inbox. |
 | `collector_storage_bytes` | gauge | `type` | Size of the stored data with its indexes, by data type. |
 | `collector_storage_bytes_per_call` | gauge | - | Encoded size of a call's row and detail block, average of the last 10,000 calls. |

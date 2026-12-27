@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"net/netip"
 	"os"
@@ -38,6 +39,7 @@ var (
 type mnNode struct {
 	name string
 	addr netip.Addr
+	more netip.Addr // another one that it sees, if valid
 }
 
 type mnFrame struct {
@@ -54,11 +56,15 @@ type mnCase struct {
 	nodes    []mnNode
 	skews    map[string]int64      // node → µs (clock_skews)
 	series   map[string][][2]int64 // node → [t_us, offset_us] (clock_offsets)
+	drops    map[string][2]int64   // node → from, to in µs (node_drops)
+	delay    time.Duration         // of every link, if it is not the usual one
 	build    func(s *mnScenario)
 }
 
 type mnScenario struct {
 	c      *mnCase
+	lost   bool // what is sent is lost after its first node
+	unseen bool // what is sent passes by no node
 	frames []mnFrame
 	ipID   uint16
 }
@@ -96,13 +102,19 @@ func (s *mnScenario) send(t time.Time, src, dst netip.AddrPort, payload []byte) 
 	if err != nil {
 		panic(err)
 	}
+	if s.unseen {
+		return
+	}
 	for i, n := range s.c.nodes {
-		switch n.addr {
-		case src.Addr():
+		switch {
+		case n.addr == src.Addr() || n.more == src.Addr():
 			s.frames = append(s.frames, mnFrame{i, t.Add(s.offset(n.name, t)), b})
-		case dst.Addr():
+		case n.addr == dst.Addr() || n.more == dst.Addr():
+			if s.lost {
+				continue
+			}
 			// The receiver captures it one link delay later.
-			at := t.Add(link)
+			at := t.Add(cmp.Or(s.c.delay, link))
 			s.frames = append(s.frames, mnFrame{i, at.Add(s.offset(n.name, at)), b})
 		}
 	}
@@ -238,9 +250,9 @@ func (s *mnScenario) basicCall(t time.Time, d *mnDialog, r route, talk time.Dura
 }
 
 var (
-	nodeA = mnNode{"node-a", pxA.Addr()}
-	nodeB = mnNode{"node-b", pxB.Addr()}
-	nodeC = mnNode{"node-c", pxC.Addr()}
+	nodeA = mnNode{name: "node-a", addr: pxA.Addr()}
+	nodeB = mnNode{name: "node-b", addr: pxB.Addr()}
+	nodeC = mnNode{name: "node-c", addr: pxC.Addr()}
 	reqs  = []string{"002/FR-005", "002/FR-007", "002/FR-008", "002/FR-009"}
 )
 
@@ -366,7 +378,7 @@ var mnCases = []mnCase{
 	},
 	{
 		id: "partial-call", desc: "A HEP source starts sending in the middle of a call: a re-INVITE and a BYE for a Call-ID whose INVITE was not seen make a partial call, uncorrected.",
-		tags: []string{"hep"}, reqs: []string{"002/FR-005"}, nodes: []mnNode{{"hep-a", pxA.Addr()}},
+		tags: []string{"hep"}, reqs: []string{"002/FR-005"}, nodes: []mnNode{{name: "hep-a", addr: pxA.Addr()}},
 		build: func(s *mnScenario) {
 			d := newMN("part")
 			r := route{eps: []netip.AddrPort{uaA, pxA, uaB}}
@@ -382,7 +394,7 @@ var mnCases = []mnCase{
 	{
 		id: "hep-node-estimated", desc: "Three calls through an agent node and a HEP-only node whose clock is 30 ms ahead; the HEP node's offset is estimated from messages seen on both.",
 		tags: []string{"multi-node", "clock-skew", "hep"}, reqs: []string{"002/FR-007", "002/FR-009"},
-		nodes: []mnNode{nodeA, {"hep-b", pxB.Addr()}}, skews: map[string]int64{"hep-b": 30000},
+		nodes: []mnNode{nodeA, {name: "hep-b", addr: pxB.Addr()}}, skews: map[string]int64{"hep-b": 30000},
 		build: func(s *mnScenario) {
 			t := start
 			for _, id := range []string{"hep1", "hep2", "hep3"} {
@@ -393,9 +405,9 @@ var mnCases = []mnCase{
 }
 
 // writeMultiNode writes the multi-node cases under root.
-func writeMultiNode(root string) {
-	for i := range mnCases {
-		c := &mnCases[i]
+func writeMultiNode(root string, cases []mnCase) {
+	for i := range cases {
+		c := &cases[i]
 		s := &mnScenario{c: c}
 		c.build(s)
 		sort.SliceStable(s.frames, func(a, b int) bool { return s.frames[a].t.Before(s.frames[b].t) })
@@ -427,7 +439,7 @@ func writeMultiNode(root string) {
 		}
 		f.Close()
 		var y strings.Builder
-		fmt.Fprintf(&y, "id: %s\ndescription: %q\ntags: [%s]\norigin: synthetic\nrequirements: [%s]\nprofiles: []\n",
+		fmt.Fprintf(&y, "id: %s\ndescription: %q\ntags: [%s]\norigin: synthetic\nrequirements: [%s]\nprofiles: [conservative, standard, strict]\n",
 			c.id, c.desc, strings.Join(c.tags, ", "), strings.Join(c.reqs, ", "))
 		if len(c.skews) > 0 {
 			var kv []string
@@ -450,6 +462,14 @@ func writeMultiNode(root string) {
 					ps = append(ps, fmt.Sprintf("{t_us: %d, offset_us: %d}", p[0], p[1]))
 				}
 				fmt.Fprintf(&y, "  %s: [%s]\n", n.name, strings.Join(ps, ", "))
+			}
+		}
+		if len(c.drops) > 0 {
+			y.WriteString("node_drops:\n")
+			for _, n := range c.nodes {
+				if d, ok := c.drops[n.name]; ok {
+					fmt.Fprintf(&y, "  %s: [{from_us: %d, to_us: %d}]\n", n.name, d[0], d[1])
+				}
 			}
 		}
 		y.WriteString("reviewed: false\nreviewed_by: \"\"\n")

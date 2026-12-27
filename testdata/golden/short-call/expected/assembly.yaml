@@ -1,0 +1,64 @@
+calls:
+  - call_key: c1
+    call_ids:
+      - "shrt@example.com"
+    state: terminating
+    hops:
+      - seq: 1
+        t_us: 0
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKashrt1INVITE
+      - seq: 2
+        t_us: 102000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bKashrt1INVITE
+      - seq: 3
+        t_us: 1002000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKashrt1INVITE
+      - seq: 4
+        t_us: 1030000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKashrt1ACK
+      - seq: 5
+        t_us: 4040000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "BYE sip:bob@example.com"
+        cseq: 2 BYE
+        branch: z9hG4bKashrt2BYE
+      - seq: 6
+        t_us: 4072000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKashrt2BYE
+corrections:
+  - node: node-a
+    offset_us: 0
+    source: measured

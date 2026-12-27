@@ -85,9 +85,29 @@ var images = []image{
 		p.Until(`document.querySelector("#raw pre")?.textContent.startsWith("INVITE ")`)
 	}},
 	{"call-detail-media", func(p *browser.Page, r *webrig.Rig) {
-		openCall(p, r, "one-way-media")
-		browser.Eval[bool](p, `(document.getElementById("streams").scrollIntoView({ block: "center" }), true)`)
+		openCall(p, r, "two-points-loss-between")
+		scrollTo(p, "#streams")
 	}},
+	{"call-detail-series", func(p *browser.Page, r *webrig.Rig) {
+		openCall(p, r, "two-points-loss-between")
+		p.Until(`document.querySelector("#series > svg")`)
+		scrollTo(p, "#series")
+	}},
+	{"diagnostics", func(p *browser.Page, r *webrig.Rig) {
+		openCall(p, r, "two-points-loss-between")
+		scrollTo(p, "#diagnostics")
+	}},
+	{"diagnostics-suggestions", func(p *browser.Page, r *webrig.Rig) {
+		assistance(p, r, "suggestions")
+		openCall(p, r, "two-points-loss-between")
+		browser.Eval[bool](p, `(document.querySelector("#diagnostics details.suggested, #diagnostics .suggested details").open = true)`)
+		scrollTo(p, "#diagnostics")
+	}},
+	{"rules", func(p *browser.Page, r *webrig.Rig) {
+		assistance(p, r, "")
+		p.Go(r.URL + "/rules")
+	}},
+	{"rule", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/rules/media.loss") }},
 }
 
 // connected has two agents and a HEP source.
@@ -127,6 +147,18 @@ func talk(r *webrig.Rig) {
 		r.PlayMedia(webrig.Media{Node: "edge-a", CallID: id, Src: a, Dst: b, At: at, SSRC: uint32(2*i + 1), Packets: 4650 - 1350*uint64(i)})
 		r.PlayMedia(webrig.Media{Node: "edge-a", CallID: id, Src: b, Dst: a, At: at, SSRC: uint32(2*i + 2), Packets: []uint64{4648, 61}[i], Back: true})
 	}
+}
+
+// assistance chooses how much the screens say beside the measurements; empty
+// is what the installation has.
+func assistance(p *browser.Page, r *webrig.Rig, level string) {
+	p.Go(r.URL + "/preferences")
+	browser.Eval[bool](p, `((e) => { e.value = "`+level+`"; e.dispatchEvent(new Event("change", { bubbles: true })); return true; })(document.getElementById("assistance"))`)
+	p.Follow("main button.primary")
+}
+
+func scrollTo(p *browser.Page, selector string) {
+	browser.Eval[bool](p, `(document.querySelector("`+selector+`").scrollIntoView({ block: "center" }), true)`)
 }
 
 func openCall(p *browser.Page, r *webrig.Rig, golden string) {

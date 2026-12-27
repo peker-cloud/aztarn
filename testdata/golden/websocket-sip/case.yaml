@@ -3,6 +3,6 @@ description: "SIP over WebSocket (RFC 7118) on port 8080: HTTP upgrade, masked c
 tags: []
 origin: synthetic
 requirements: [001/FR-006]
-profiles: []
-reviewed: true
-reviewed_by: "Benjamin Peker"
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

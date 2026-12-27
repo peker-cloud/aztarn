@@ -293,6 +293,12 @@ func (r *Rehydrator) Attach(ctx context.Context, types []storage.Rehydrated) err
 			var bytes int64
 			for _, table := range dayTables[x.Type] {
 				p := partition(table, r.day)
+				if !storage.InArchive(table) {
+					if err := createPartition(ctx, tx, table, r.day); err != nil {
+						return err
+					}
+					continue
+				}
 				if _, err := tx.Exec(ctx, fmt.Sprintf("ALTER TABLE calls.%s ATTACH PARTITION %s FOR VALUES IN ('%s'); ALTER TABLE %[2]s DROP CONSTRAINT rehydrated_day", table, p, r.day)); err != nil {
 					return err
 				}

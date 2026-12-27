@@ -67,6 +67,7 @@ sections:
       - administration/users-and-roles.md
       - administration/sso-and-tokens.md
       - administration/nodes.md
+      - administration/analysis-rules.md
       - administration/trunks.md
       - administration/correlation-settings.md
       - administration/retention.md

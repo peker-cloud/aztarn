@@ -4,12 +4,15 @@
 package collector_test
 
 import (
+	"bufio"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
@@ -62,6 +65,59 @@ func TestWebInterface(t *testing.T) {
 	}
 	if _, _, err := r.APITokens.Revoke(id, state.Actor{User: "root"}, nil); err != nil {
 		t.Error(err)
+	}
+}
+
+// Other permissions are in use at once: what needed the ones that are gone
+// ends, and the person stays signed in.
+//
+// Requirements: 006/FR-037, 006/FR-043
+func TestPermissionsOfSomebodyWhoIsSignedIn(t *testing.T) {
+	r := webrig.Start(t, "")
+	id, secret := r.Token("person", []access.Permission{access.ViewCalls})
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &http.Client{Jar: jar, Timeout: 30 * time.Second}
+	get := func(path string) *http.Response {
+		t.Helper()
+		resp, err := c.Get(r.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { resp.Body.Close() })
+		return resp
+	}
+	resp, err := c.PostForm(r.URL+"/sign-in", url.Values{"token": {secret}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	stream := get(api.Base + "/live/events")
+	if stream.StatusCode != http.StatusOK {
+		t.Fatalf("the stream: %d", stream.StatusCode)
+	}
+	if n := get(api.Base + "/collector/status").StatusCode; n != http.StatusForbidden {
+		t.Errorf("the state before: %d", n)
+	}
+	began := time.Now()
+	if _, _, n, err := r.APITokens.SetPermissions(id, []access.Permission{access.ManageSettings}, nil); err != nil || n[access.EndedStreams] != 1 {
+		t.Fatalf("%v, ended %v", err, n)
+	}
+	var last string
+	for s := bufio.NewScanner(stream.Body); s.Scan(); {
+		if s.Text() != "" {
+			last = s.Text()
+		}
+	}
+	if d := time.Since(began); !strings.Contains(last, `"permissions_changed"`) || d > 5*time.Second {
+		t.Errorf("the stream ended with %q after %v", last, d)
+	}
+	for path, want := range map[string]int{"/collector/status": http.StatusOK, "/live/events": http.StatusForbidden} {
+		if n := get(api.Base + path).StatusCode; n != want {
+			t.Errorf("%s after: %d", path, n)
+		}
 	}
 }
 

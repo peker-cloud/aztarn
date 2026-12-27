@@ -3,6 +3,6 @@ description: "The callee challenges the first INVITE with 401; the caller sends 
 tags: []
 origin: synthetic
 requirements: [002/FR-005]
-profiles: []
-reviewed: true
-reviewed_by: "Benjamin Peker"
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

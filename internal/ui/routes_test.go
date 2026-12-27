@@ -168,6 +168,23 @@ func TestTableIsTheContract(t *testing.T) {
 			declared[m[1]] = row{strings.Trim(cells[1], "`"), cells[2], cells[3], cells[4], strings.Join(records, " ")}
 		}
 	}
+	// Those of 006 have no column for the monitoring screens: none is for them.
+	quality, err := os.ReadFile("../../specs/006-quality-analytics/contracts/pages.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := []string{"/quality", "/quality/trend", "/concurrency", "/findings", "/calls/{uuid}/acknowledge", "/trunks", "/trunks/edit", "/trunks/preview", "/numbers", "/suppressions", "/suppressions/{id}/end"}
+	for line := range strings.Lines(string(quality)) {
+		cells := strings.Split(strings.TrimSpace(line), " | ")
+		if len(cells) != 5 || !strings.HasPrefix(line, "| `GET ") && !strings.HasPrefix(line, "| `POST ") {
+			continue
+		}
+		for _, m := range code.FindAllStringSubmatch(cells[0], -1) {
+			if _, path, _ := strings.Cut(m[1], " "); !slices.Contains(later, path) {
+				declared[m[1]] = row{strings.Trim(cells[1], "`"), cells[2], "no", "no", strings.Trim(strings.Trim(cells[3], "`"), "–audit")}
+			}
+		}
+	}
 	if len(declared) < 25 {
 		t.Fatalf("only %d rows read", len(declared))
 	}

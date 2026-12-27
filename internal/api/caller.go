@@ -85,7 +85,7 @@ func (c *Caller) current() bool {
 		return true
 	}
 	now, ok := c.s.o.Token(c.who.ID)
-	return ok && now.Generation == c.who.Generation && (c.session == "" || c.s.o.Sessions.Open(c.session))
+	return ok && now.Generation == c.who.Generation && now.Can(access.ViewCalls) && (c.session == "" || c.s.o.Sessions.Open(c.session))
 }
 
 // record writes what the request did, before its answer. Without the
@@ -227,6 +227,8 @@ type Opened struct {
 	CallHead
 	Count    int // of Messages
 	Messages iter.Seq[Message]
+
+	found *search.OpenedCall
 }
 
 // OpenCall opens a call, wherever it is. With raw, and the permission for
@@ -284,7 +286,7 @@ func (c *Caller) open(uuid string, raw bool, read reading) (*Opened, error) {
 		return nil, errcode.New(errcode.APINotFound)
 	}
 	d := found.Detail
-	out := &Opened{CallHead: CallHead{
+	out := &Opened{found: found, CallHead: CallHead{
 		State: found.Where, Call: callRow(&found.Row, found.Where == search.CallLive), DetailState: string(found.State), Archived: found.Archived, Rehydrated: found.Rehydrated,
 		OrderConflict: d.GetOrderConflict(), Overflow: counts(d.GetOverflow()), RawWithheld: withheld,
 		Corrections: corrections(d.GetCorrections()), Flows: flows(d.GetFlows()), RTCP: rtcp(d.GetRtcp()),
@@ -512,9 +514,14 @@ func (c *Caller) CreateDeepSearch(in DeepSearchRequest) (*DeepSearch, error) {
 	}
 	// A token that ended before there was a job did not cancel it.
 	if c.who.Kind == access.KindToken {
-		if _, valid := c.s.o.Token(c.who.ID); !valid {
+		now, valid := c.s.o.Token(c.who.ID)
+		if !valid {
 			m.EndToken(c.who.ID, access.TokenRevoked)
 			return nil, errcode.New(errcode.APIUnauthenticated)
+		}
+		if missing := access.Missing(now.Permissions, access.DeepSearch); len(missing) > 0 {
+			m.EndToken(c.who.ID, access.TokenChanged)
+			return nil, errcode.New(errcode.APIPermissionMissing, string(missing[0]))
 		}
 	}
 	return new(deepSearch(&j)), nil

@@ -58,6 +58,18 @@ Your token needs the permission `calls.view_raw`. Without it you see the ladder 
 | `r` | Show and hide the captured text |
 | `Esc` | Close the captured text; then, back to the list |
 
+## Diagnostics
+
+After the summary is what the [analysis rules](../concepts/analysis.md) found when the call ended. Each finding has the value measured, the threshold and whether it is a default, when and where it was, and links to what it is based on: a message, a stream, or a time of the chart.
+
+Below are the rules whose condition was not met, and those that could not be evaluated, with the reason. This is how you know what a call without findings means.
+
+![A finding of a call, and what was evaluated](../images/diagnostics.png)
+
+**Evaluate again** looks at the call with another profile and shows the result beside the stored one, which does not change.
+
+How much is shown depends on your level of assistance, in [Preferences](screens.md). With "Findings with suggestions" there are also possible causes and what to look at next.
+
 ## A call in progress
 
 New messages and media counters appear by themselves, and the message that you selected stays selected. The page says when the call ends, and when its values are not current because the connection was lost. Following a call does not keep your session open.
@@ -68,12 +80,27 @@ There is a row for each stream and each node that measured it, so you can compar
 
 ![The media of a call and its clock corrections](../images/call-detail-media.png)
 
-- **Direction** is from who offered the media in the SDP, or from who answered the offer.
+- **Direction** is from the caller or from the callee.
 - **Address in the SDP** compares the address that was announced with the one observed. They differ behind a NAT.
 - **Packets, loss, jitter** and **longest gap** are what the node measured.
-- The columns **RTCP** are what the two ends reported about the same stream: the packets that the sender says it sent, and the loss and jitter that the receiver says it had. Not every device sends reports.
+- **MOS** is estimated, with the reason when it cannot be. [How it is estimated](../concepts/quality.md#mos) says what it does not know.
+- The columns **RTCP** are what the two ends reported about the same stream: the packets that the sender says it sent, and the loss, jitter, round trip and MOS that the receiver says it had. Not every device sends reports: then it says "not reported".
 
-A stream that only the reports tell of has a row without measurements.
+Below a value is its threshold. `▲` marks a value beyond it. A stream that only the reports tell of has a row without measurements.
+
+Above the table is the MOS of what each side heard and, when a value crossed its threshold, the **first segment** where it was observed:
+
+> From the caller, Loss: the first segment observed over the threshold is between edge-a and edge-b, with 4.8% (threshold 3%). The point before it measured 0%.
+
+This compares measurements: what happened is between those two points, or before the first one, or after the last one when only the receiver reported it. When the order of the nodes along the path is not known, no segment is indicated and the reason is written.
+
+### Over time
+
+The chart has the packets per second, the loss and the jitter of each stream, in steps of five seconds or more. The first and the last step are seldom complete, so they show fewer packets per second. The marks at the top are the messages of the call. A dotted line is the threshold.
+
+Move over it, or use the arrow keys, to read the values of a moment. A click, or `Enter`, goes to the nearest message. **As a table** has the same values.
+
+![The packets, loss and jitter of a call over time](../images/call-detail-series.png)
 
 ## Clock corrections
 

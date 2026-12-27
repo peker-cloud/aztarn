@@ -3,6 +3,6 @@ description: A call whose caller stream loses one burst of 15 packets and four s
 tags: []
 origin: synthetic
 requirements: [001/FR-011]
-profiles: []
-reviewed: true
-reviewed_by: "Benjamin Peker"
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

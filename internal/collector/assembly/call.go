@@ -15,6 +15,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
+	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/query"
 )
@@ -156,6 +157,10 @@ type Flow struct {
 	Node     string
 	Key      ingest.FlowKey
 	Snapshot *agentv1.FlowSnapshot
+	AtAnswer *agentv1.RtpStats // last snapshot before the answer; nil without early media
+	Series   *Series           // nil when it was not kept
+
+	coveredAt int64 // when the coverage was last told, collector clock
 }
 
 // RTCP is one RTCP report of a call.
@@ -185,15 +190,23 @@ type Call struct {
 	Nodes         []string
 	Closes        []*agentv1.DialogClose
 	Fingerprints  []*agentv1.Fingerprint
+	FlowsCut      bool // a flow beyond the per-call cap was not kept
 	CloseReason   string
 	Outcome       State     // the state when the call closed
 	ClosedAt      time.Time // when the shard closed it, collector clock
+
+	// What its nodes could have seen (spec 006 R-04), filled when the call
+	// closes or is copied.
+	Coverage    []CoveredPair
+	CoverageCut bool // there was more than Coverage holds
+	Drops       []nodes.Drop
 
 	// Caller and callee as the first INVITE gave them.
 	FromURI, ToURI string
 	Src, Dst       netip.AddrPort
 
 	announced   map[string][]netip.AddrPort // SDP endpoints by sender
+	mediaAddrs  []netip.Addr                // announced or seen, also those replaced
 	initialCSeq uint32                      // CSeq of the latest initial INVITE
 	byKey       map[HopKey][]*Hop
 	dirty       bool // changed since the last live emission

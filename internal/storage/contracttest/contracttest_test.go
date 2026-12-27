@@ -346,8 +346,13 @@ func (r *reference) Days(context.Context) ([]storage.Day, error) {
 
 func (r *reference) Version(context.Context) (int, int, error) { return 1, 1, nil }
 func (r *reference) Migrate(context.Context) (int, error)      { return 0, nil }
-func (r *reference) Freeze(context.Context, storage.DayType, storage.Date) (storage.DaySize, error) {
-	return storage.DaySize{}, nil
+func (r *reference) Freeze(_ context.Context, typ storage.DayType, day storage.Date) (storage.DaySize, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if d := r.days[typ][day]; d != nil {
+		d.State = storage.DayFrozen
+	}
+	return storage.DaySize{Rows: new(int64(0))}, nil // only days without rows are frozen here
 }
 
 func (r *reference) MarkArchived(context.Context, storage.DayType, storage.Date, [32]byte, []byte) error {

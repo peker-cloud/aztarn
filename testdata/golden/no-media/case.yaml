@@ -1,0 +1,8 @@
+id: no-media
+description: "Two calls between the same addresses: the first has media, so the node is known to see it; the second is answered and has none."
+tags: []
+origin: synthetic
+requirements: [006/FR-008, 006/FR-025]
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

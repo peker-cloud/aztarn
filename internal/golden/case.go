@@ -75,14 +75,23 @@ func (c *Case) OffsetAt(node string, tUS int64) int64 {
 	return pts[len(pts)-1].OffsetUS
 }
 
+// DropSpan is a time in which a node dropped data.
+type DropSpan struct {
+	FromUS int64 `yaml:"from_us"`
+	ToUS   int64 `yaml:"to_us"`
+}
+
 // Case is one golden case: case.yaml plus its directory.
 type Case struct {
-	ID           string                  `yaml:"id"`
-	Description  string                  `yaml:"description"`
-	Tags         []string                `yaml:"tags"`
-	Origin       string                  `yaml:"origin"`
-	Anonymized   *Anonymized             `yaml:"anonymized"`
-	Requirements []string                `yaml:"requirements"`
+	ID           string      `yaml:"id"`
+	Description  string      `yaml:"description"`
+	Tags         []string    `yaml:"tags"`
+	Origin       string      `yaml:"origin"`
+	Anonymized   *Anonymized `yaml:"anonymized"`
+	Requirements []string    `yaml:"requirements"`
+	// NodeDrops are the times in which a node dropped data, from the first
+	// packet of the case.
+	NodeDrops    map[string][]DropSpan   `yaml:"node_drops"`
 	Profiles     []string                `yaml:"profiles"`
 	ClockSkews   map[string]int64        `yaml:"clock_skews"`
 	ClockOffsets map[string][]ClockPoint `yaml:"clock_offsets"`

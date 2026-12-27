@@ -1,0 +1,45 @@
+calls:
+  - call_key: c1
+    findings:
+      - rule: sip.auth-loop
+        rule_version: 1
+        severity: notice
+        direction: ""
+        node: node-b
+        measured: "5"
+        threshold: "3"
+        from_us: 18000
+        to_us: 418000
+        evidence:
+          - message:2
+          - message:5
+          - message:8
+          - message:11
+          - message:14
+        confidence: null
+    segments: []
+    not_evaluated:
+      - rule: media.one-way
+        reasons:
+          - not_answered
+      - rule: media.none
+        reasons:
+          - not_answered
+      - rule: media.loss
+        reasons:
+          - no_media_point
+      - rule: media.jitter
+        reasons:
+          - no_media_point
+      - rule: media.mos
+        reasons:
+          - no_media_point
+      - rule: media.early-missing
+        reasons:
+          - disabled
+      - rule: sdp.address-mismatch
+        reasons:
+          - no_media_point
+      - rule: sip.ack-timeout
+        reasons:
+          - not_answered

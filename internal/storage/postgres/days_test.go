@@ -265,7 +265,7 @@ func TestStoppedForDays(t *testing.T) {
 	}
 	m := d.maintenance(t)
 	res, err := runner.Run(t.Context(), m)
-	if err != nil || res.Failed != 0 || len(res.Jobs) != 4 { // calls and minutes of two days are frozen
+	if err != nil || res.Failed != 0 || len(res.Jobs) != 6 { // calls, minutes and statistics of two days are frozen
 		t.Errorf("daily run: %+v %v", res, err)
 	}
 	other := d.maintenance(t)

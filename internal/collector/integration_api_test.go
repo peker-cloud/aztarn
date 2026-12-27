@@ -616,8 +616,13 @@ func (r *apiRig) tokenGuide(t *testing.T) {
 				if !strings.Contains(out, id) {
 					t.Errorf("%s\n%s", line, out)
 				}
-				// Revoked: refused from the next request on.
-				if status, b := r.ask(t, limited, "/calls"); status != http.StatusUnauthorized {
+				// Renewed or revoked: refused from the next request on. With
+				// other permissions it goes on.
+				want := http.StatusUnauthorized
+				if strings.Contains(line, "set-permissions") {
+					want = http.StatusOK
+				}
+				if status, b := r.ask(t, limited, "/calls"); status != want {
 					t.Errorf("%d %s", status, b)
 				}
 			default:

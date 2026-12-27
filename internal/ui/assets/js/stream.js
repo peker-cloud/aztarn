@@ -9,9 +9,10 @@ const staleAfter = 5_000; // ms without connection, or without a beat, before it
 const answerIn = 10_000; // ms for a try to connect
 const longest = 30_000; // ms between two tries
 
-// The end of these is the end of the session. The page is asked for again,
-// and the server answers with the sign-in screen.
-const signedOut = new Set(["expired", "revoked", "renewed", "sign_out", "idle", "max", "limit"]);
+// The end of these is the end of the session, or of the permission for it. The
+// page is asked for again, and the server answers with the sign-in screen or
+// says what is missing.
+const signedOut = new Set(["expired", "revoked", "renewed", "permissions_changed", "sign_out", "idle", "max", "limit"]);
 
 export class Stream {
   #url;

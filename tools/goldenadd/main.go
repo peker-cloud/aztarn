@@ -19,14 +19,15 @@ import (
 	"strings"
 
 	_ "github.com/peker-cloud/aztarn/internal/agent/pipeline/goldenstage"     // registers the 001 stages
+	_ "github.com/peker-cloud/aztarn/internal/analysis/goldenstage"           // registers the 006 stages
 	_ "github.com/peker-cloud/aztarn/internal/collector/assembly/goldenstage" // registers the 002 assembly stage
 	"github.com/peker-cloud/aztarn/internal/golden"
 	"github.com/peker-cloud/aztarn/tools/reqcov"
 )
 
 func main() {
-	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: goldenadd <case-dir>")
+	if len(os.Args) != 2 && len(os.Args) != 3 {
+		fmt.Fprintln(os.Stderr, "usage: goldenadd <case-dir> [stage,...]")
 		os.Exit(1)
 	}
 	root, err := repoRoot()
@@ -34,7 +35,11 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	os.Exit(Run(root, os.Args[1], os.Stdout, os.Stderr))
+	var stages []string
+	if len(os.Args) == 3 && os.Args[2] != "" {
+		stages = strings.Split(os.Args[2], ",")
+	}
+	os.Exit(Run(root, os.Args[1], stages, os.Stdout, os.Stderr))
 }
 
 func repoRoot() (string, error) {
@@ -55,8 +60,8 @@ func repoRoot() (string, error) {
 }
 
 // Run adds the case in dir. root is the repository root, for the
-// requirement catalog.
-func Run(root, dir string, stdout, stderr io.Writer) int {
+// requirement catalog. With stages, the expected files of the others stay.
+func Run(root, dir string, stages []string, stdout, stderr io.Writer) int {
 	c, err := golden.LoadCase(dir)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -82,12 +87,12 @@ func Run(root, dir string, stdout, stderr io.Writer) int {
 			return 1
 		}
 	}
-	files, err := golden.Generate(c)
+	files, err := golden.Generate(c, stages...)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	if err := writeExpected(c.ExpectedDir(), files); err != nil {
+	if err := writeExpected(c.ExpectedDir(), files, len(stages) == 0); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
@@ -106,8 +111,8 @@ func Run(root, dir string, stdout, stderr io.Writer) int {
 }
 
 // writeExpected writes the stage outputs and removes expected files that
-// no stage produces any more.
-func writeExpected(dir string, files map[string][]byte) error {
+// no stage produces any more, if all of them ran.
+func writeExpected(dir string, files map[string][]byte, all bool) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
@@ -116,7 +121,7 @@ func writeExpected(dir string, files map[string][]byte) error {
 		return err
 	}
 	for _, e := range ents {
-		if _, keep := files[e.Name()]; !keep && strings.HasSuffix(e.Name(), ".yaml") {
+		if _, keep := files[e.Name()]; !keep && all && strings.HasSuffix(e.Name(), ".yaml") {
 			if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
 				return err
 			}

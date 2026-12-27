@@ -16,7 +16,6 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/api"
-	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/ui/html"
@@ -46,6 +45,10 @@ func callPage(q *request) error {
 		page = (chosen-1)/messagesPerPage + 1
 	}
 	raw := q.Who.Can(access.ViewRaw)
+	a, err := q.analyzed(c)
+	if err != nil {
+		return err
+	}
 	uuid := c.Call.CallUUID
 	data := []html.Part{
 		html.ID("call"), html.Class("card"), html.DataAttr("uuid", uuid), html.DataAttr("zone", q.location().String()),
@@ -68,9 +71,10 @@ func callPage(q *request) error {
 			})),
 		)...),
 		html.Div(html.ID("notices"), html.Each(q.remarks(c), func(r remark) html.Node { return notice(r.Class, r.Class, html.P(html.Data(r.Text))) })),
+		q.diagnostics(c, a),
 	}
 	if c.DetailState == string(storage.StateFound) {
-		body = append(body, q.messageCard(c, page, chosen, raw), q.mediaCard(c), q.clockCard(c))
+		body = append(body, q.messageCard(c, page, chosen, raw), q.mediaCard(c, a), q.seriesCard(c, a), q.clockCard(c))
 	}
 	return q.show(http.StatusOK, view{title: html.T("ui.detail.title"), body: body, script: "call.js"})
 }
@@ -95,12 +99,17 @@ func callState(q *request) error {
 	if err != nil {
 		return err
 	}
+	a, err := q.analyzed(c)
+	if err != nil {
+		return err
+	}
 	out := struct {
 		State   string             `json:"state"`
 		Values  map[string]*string `json:"values"`
 		Remarks []remark           `json:"remarks"`
-		Media   [][]*string        `json:"media"`
-	}{c.State, map[string]*string{}, q.remarks(c), q.media(c)}
+		Media   []stream           `json:"media"`
+		Path    []string           `json:"path"`
+	}{c.State, map[string]*string{}, q.remarks(c), q.media(c, a), q.path(a)}
 	for _, f := range q.summary(c) {
 		out.Values[f.name] = f.value
 	}
@@ -387,152 +396,6 @@ func (q *request) messageRow(c *api.Opened, m *api.Message, chosen int, raw bool
 			q.correction(c, o),
 		),
 	)
-}
-
-// mediaColumns are the table of the media path. The first ones are what the
-// nodes measured, the last ones what the ends reported.
-func mediaColumns() []struct {
-	title  html.Text
-	number bool
-} {
-	return []struct {
-		title  html.Text
-		number bool
-	}{
-		{html.T("ui.media.direction"), false},
-		{html.T("ui.media.ssrc"), false},
-		{html.T("ui.media.node"), false},
-		{html.T("ui.media.src"), false},
-		{html.T("ui.media.dst"), false},
-		{html.T("ui.media.announced"), false},
-		{html.T("ui.media.packets"), true},
-		{html.T("ui.media.loss"), true},
-		{html.T("ui.media.burst"), true},
-		{html.T("ui.media.jitter"), true},
-		{html.T("ui.media.silence"), true},
-		{html.T("ui.media.rtcp.sent"), true},
-		{html.T("ui.media.rtcp.lost"), true},
-		{html.T("ui.media.rtcp.jitter"), true},
-		{html.T("ui.media.rtcp.cname"), false},
-	}
-}
-
-func (q *request) mediaCard(c *api.Opened) html.Node {
-	rows, columns := q.media(c), mediaColumns()
-	class := func(i int) html.Part { return html.If(columns[i].number, html.Class("number")) }
-	head := make([]html.Part, len(columns))
-	for i, x := range columns {
-		head[i] = html.Th(html.Scope("col"), class(i), x.title)
-	}
-	encrypted := slices.ContainsFunc(c.RTCP, func(r api.RTCP) bool { return r.Encrypted })
-	return html.Div(
-		html.Class("card"), html.Header(html.H2(html.ID("media"), html.T("ui.media"))),
-		html.If(encrypted, html.P(html.Class("body secondary"), html.T("ui.media.encrypted"))),
-		html.Div(html.ID("no-media"), html.Class("empty"), html.If(len(rows) > 0, html.Hidden), html.P(html.T("ui.media.none"))),
-		html.Div(html.Class("scroll"), html.Role("region"), html.Reached(), html.Aria("labelledby", "media"), html.If(len(rows) == 0, html.Hidden), html.Table(
-			html.Aria("labelledby", "media"), html.THead(html.Tr(head...)),
-			html.TBody(html.ID("streams"), html.Each(rows, func(r []*string) html.Node {
-				cells := make([]html.Part, len(r))
-				for i, v := range r {
-					cells[i] = html.Td(class(i), or(v))
-				}
-				return html.Tr(cells...)
-			})),
-		)),
-	)
-}
-
-// reported is the newest that RTCP said about a source.
-type reported struct {
-	sent, cname *string
-	block       *api.RTCPReport
-}
-
-// media returns a row for each stream and node that measured it, with the
-// reports about the stream beside it. A stream that only its reports tell
-// of has a row too.
-func (q *request) media(c *api.Opened) [][]*string {
-	f := q.format
-	said, sources := map[uint32]*reported{}, []uint32{}
-	about := func(ssrc uint32) *reported {
-		if said[ssrc] == nil {
-			said[ssrc] = &reported{}
-			sources = append(sources, ssrc)
-		}
-		return said[ssrc]
-	}
-	reports := slices.Clone(c.RTCP)
-	slices.SortStableFunc(reports, func(a, b api.RTCP) int {
-		if a.At == nil || b.At == nil {
-			return 0
-		}
-		return a.At.Compare(*b.At)
-	})
-	for i := range reports {
-		for j := range reports[i].Packets {
-			p := &reports[i].Packets[j]
-			if p.Sender != nil {
-				about(p.SSRC).sent = new(f.Number(int64(p.Sender.Packets)))
-			}
-			if deref(p.CNAME) != "" {
-				about(p.SSRC).cname = p.CNAME
-			}
-			for k := range p.Reports {
-				about(p.Reports[k].SSRC).block = &p.Reports[k]
-			}
-		}
-	}
-	flows := slices.Clone(c.Flows)
-	slices.SortStableFunc(flows, func(a, b api.Flow) int {
-		return cmp.Or(-cmp.Compare(deref(a.Direction), deref(b.Direction)), cmp.Compare(a.MediaIndex, b.MediaIndex), cmp.Compare(a.SSRC, b.SSRC), cmp.Compare(a.Node, b.Node))
-	})
-	out := [][]*string{}
-	shown := map[uint32]bool{}
-	beside := func(ssrcs []uint32, clock *uint32) []*string {
-		r := make([]*string, 4)
-		for _, s := range ssrcs { // the newest source last
-			shown[s] = true
-			x := said[s]
-			if x == nil {
-				continue
-			}
-			r[0], r[3] = cmp.Or(x.sent, r[0]), cmp.Or(x.cname, r[3])
-			if x.block != nil {
-				r[1] = new(f.Number(int64(x.block.CumulativeLost)))
-				if clock != nil {
-					r[2] = new(f.Decimal(1000*float64(x.block.Jitter)/float64(*clock), 1) + " ms")
-				}
-			}
-		}
-		return r
-	}
-	for i := range flows {
-		x := &flows[i]
-		row := []*string{q.direction(x.Direction), new(ssrc(x.SSRC)), &x.Node, x.Src, x.Dst, q.announced(x), new(f.Number(int64(x.Packets))), nil, nil, nil, nil}
-		if l := query.Loss(x.Packets, x.Lost); l != nil {
-			row[7], row[8] = new(f.Percent(*l)), new(f.Number(int64(x.MaxBurstLoss)))
-		}
-		if x.JitterMS != nil {
-			row[9] = new(f.Decimal(*x.JitterMS, 1) + " ms")
-		}
-		if x.Packets > 0 {
-			row[10] = new(f.Millis(time.Duration(x.SilenceLongestMS * float64(time.Millisecond))))
-		}
-		of := []uint32{}
-		for _, s := range x.SSRCs {
-			of = append(of, s.SSRC)
-		}
-		if !slices.Contains(of, x.SSRC) {
-			of = append(of, x.SSRC)
-		}
-		out = append(out, append(row, beside(of, x.ClockRate)...))
-	}
-	for _, s := range sources {
-		if !shown[s] {
-			out = append(out, append([]*string{nil, new(ssrc(s)), nil, nil, nil, nil, nil, nil, nil, nil, nil}, beside([]uint32{s}, nil)...))
-		}
-	}
-	return out
 }
 
 func ssrc(n uint32) string { return fmt.Sprintf("0x%08X", n) }

@@ -11,12 +11,15 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 )
 
-// Administrator does the audited actions on nodes (admin.Server).
+// Administrator does the audited actions on nodes, and records the changes of
+// the definitions (admin.Server).
 type Administrator interface {
 	CreateToken(by state.Actor, node string, ttl time.Duration, address string) (*admin.TokenReply, error)
 	RevokeNode(by state.Actor, node string) (*admin.RevokeReply, error)
+	RecordDefinitions(by state.Actor, action string, before, after *definitions.Document) error
 }
 
 // Nodes is the answer of GET /nodes.

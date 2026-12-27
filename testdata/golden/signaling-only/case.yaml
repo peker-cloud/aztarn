@@ -1,0 +1,8 @@
+id: signaling-only
+description: "Only a HEP source sends the signaling of the call: there is no measurement of its media."
+tags: [hep]
+origin: synthetic
+requirements: [006/FR-025]
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

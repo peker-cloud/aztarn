@@ -31,5 +31,7 @@ search:
   default_range: 30d                # AZ-1141: above search.max_range
 ui:
   session_max: 1h                   # AZ-1141: below ui.session_idle
+analysis:
+  series_step: 2m                   # AZ-1141: above 60s
 log:
   level: verbose                    # AZ-1140: unknown level

@@ -14,10 +14,11 @@ import (
 
 // Commands of API tokens (spec 004 contracts/cli.md).
 const (
-	CmdAPITokenCreate = "api_token_create"
-	CmdAPITokenList   = "api_token_list"
-	CmdAPITokenRevoke = "api_token_revoke"
-	CmdAPITokenRenew  = "api_token_renew" // spec 005
+	CmdAPITokenCreate      = "api_token_create"
+	CmdAPITokenList        = "api_token_list"
+	CmdAPITokenRevoke      = "api_token_revoke"
+	CmdAPITokenRenew       = "api_token_renew"           // spec 005
+	CmdAPITokenPermissions = "api_token_set_permissions" // spec 006
 )
 
 // APIToken is one API token in a reply.
@@ -66,6 +67,15 @@ type APITokenRenewReply struct {
 	Token string `json:"token"`
 	APIToken
 	Ended map[string]int `json:"ended"`
+}
+
+// APITokenPermissionsReply answers api_token_set_permissions. Ended counts
+// what needed a permission that is gone, by kind.
+type APITokenPermissionsReply struct {
+	V int `json:"v"`
+	APIToken
+	Before []access.Permission `json:"permissions_before"`
+	Ended  map[string]int      `json:"ended"`
 }
 
 func (s *Server) apiToken(t *access.Token) APIToken {
@@ -152,6 +162,31 @@ func (s *Server) apiTokenRenew(p Peer, req Request) (any, error) {
 	}
 	s.d.Log.Info("API token renewed", "token_id", t.ID, "expires_at", t.ExpiresAt, "actor", p.User)
 	return APITokenRenewReply{V: Version, Token: text, APIToken: s.apiToken(&t), Ended: ended}, nil
+}
+
+func (s *Server) apiTokenPermissions(p Peer, req Request) (any, error) {
+	list := make([]access.Permission, len(req.Permissions))
+	for i, v := range req.Permissions {
+		list[i] = access.Permission(v)
+	}
+	before, after, ended, err := s.d.APITokens.SetPermissions(req.ID, list, func(before, after access.Token) error {
+		return s.d.Audit.Write(Record{
+			At: s.d.Clock.Now(), Actor: p.actor(), Action: ActionAPITokenPermissions, Target: after.ID, Result: ResultOK,
+			APIToken: &AuditedToken{Name: after.Name, Permissions: after.Permissions, Before: before.Permissions, Nodes: append([]string{}, after.Nodes...), ExpiresAt: after.ExpiresAt},
+		})
+	})
+	if err != nil {
+		for _, c := range []errcode.Code{errcode.APITokenUnknown, errcode.APITokenNoRenewal} {
+			if errcode.Is(err, c) {
+				if aerr := s.audit(p, CmdAPITokenPermissions, idOnly(req.ID), c); aerr != nil {
+					return nil, aerr
+				}
+			}
+		}
+		return nil, err
+	}
+	s.d.Log.Info("API token permissions changed", "token_id", after.ID, "permissions", after.Permissions, "actor", p.User)
+	return APITokenPermissionsReply{V: Version, APIToken: s.apiToken(&after), Before: before.Permissions, Ended: ended}, nil
 }
 
 func (s *Server) apiTokenList(all bool) any {

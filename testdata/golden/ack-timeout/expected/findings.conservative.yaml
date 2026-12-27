@@ -1,0 +1,70 @@
+calls:
+  - call_key: c1
+    findings:
+      - rule: sip.ack-timeout
+        rule_version: 1
+        severity: warning
+        direction: ""
+        node: node-b
+        measured: "10"
+        threshold: "3"
+        from_us: 998000
+        to_us: 32498000
+        evidence:
+          - message:3
+          - message:4
+          - message:5
+          - message:6
+          - message:7
+          - message:8
+          - message:9
+          - message:10
+          - message:11
+          - message:12
+          - message:13
+        confidence: null
+      - rule: sip.retransmissions
+        rule_version: 1
+        severity: info
+        direction: ""
+        node: node-b
+        measured: "10"
+        threshold: "4"
+        from_us: 998000
+        to_us: 32498000
+        evidence:
+          - message:3
+          - message:4
+          - message:5
+          - message:6
+          - message:7
+          - message:8
+          - message:9
+          - message:10
+          - message:11
+          - message:12
+          - message:13
+        confidence: null
+    segments: []
+    not_evaluated:
+      - rule: media.one-way
+        reasons:
+          - no_media_point
+      - rule: media.none
+        reasons:
+          - not_covered
+      - rule: media.loss
+        reasons:
+          - no_media_point
+      - rule: media.jitter
+        reasons:
+          - no_media_point
+      - rule: media.mos
+        reasons:
+          - no_media_point
+      - rule: media.early-missing
+        reasons:
+          - disabled
+      - rule: sdp.address-mismatch
+        reasons:
+          - no_media_point

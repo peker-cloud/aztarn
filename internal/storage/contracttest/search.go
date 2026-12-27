@@ -147,6 +147,24 @@ func (s *suite) population(n int) []*writeq.CallRecord {
 		if some(0.6) {
 			r.RTPRev = rtp()
 		}
+		if some(0.7) {
+			r.AnalysisRef, r.FindingRules, r.Findings = ptr("standard@1"), []string{}, []writeq.Finding{}
+			if some(0.5) {
+				r.FindingRules = [][]string{{"media.loss"}, {"media.loss", "media.mos"}, {"session.srd"}}[rng.IntN(3)]
+				if some(0.8) { // otherwise all are suppressed
+					r.FindingSeverity = ptr(writeq.Severity(1 + rng.IntN(4)))
+				}
+			}
+			if some(0.6) {
+				r.MOSx100, r.MOSEstimated = ptr([]int{100, 341, 360, 441}[rng.IntN(4)]), ptr(some(0.5))
+			}
+			if some(0.6) {
+				r.MediaClass = ptr([]string{writeq.MediaBoth, writeq.MediaOneWay, writeq.MediaNone}[rng.IntN(3)])
+			}
+			if len(r.Nodes) > 0 {
+				r.CountNode = &r.Nodes[0]
+			}
+		}
 		out = append(out, r)
 	}
 	batch := make([]writeq.Record, len(out))

@@ -1,0 +1,45 @@
+calls:
+  - call_key: c1
+    findings:
+      - rule: media.loss
+        rule_version: 1
+        severity: warning
+        direction: from_callee
+        node: node-a
+        measured: "1.836 %"
+        threshold: "1 %"
+        from_us: 1065000
+        to_us: 13025000
+        evidence:
+          - stream:node-a:2
+        confidence: null
+      - rule: media.mos
+        rule_version: 1
+        severity: warning
+        direction: from_callee
+        node: node-a
+        measured: "3.813"
+        threshold: "4"
+        from_us: 1065000
+        to_us: 13025000
+        evidence:
+          - stream:node-a:2
+        confidence: null
+    segments:
+      - direction: from_callee
+        metric: loss
+        after: node-b
+        before: node-a
+        previous: 0.000
+        measured: 1.836
+        threshold: 1.000
+    not_evaluated:
+      - rule: media.one-way
+        reasons:
+          - short
+      - rule: media.none
+        reasons:
+          - short
+      - rule: media.early-missing
+        reasons:
+          - disabled

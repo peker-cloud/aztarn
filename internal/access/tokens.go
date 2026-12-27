@@ -59,10 +59,11 @@ const (
 	TokenRevoked TokenState = "revoked"
 )
 
-// Reasons of OnEnd that are not states: the secret was replaced and the
-// token goes on, or an expired token is no longer listed.
+// Reasons of OnEnd that are not states: the secret or the permissions were
+// replaced and the token goes on, or an expired token is no longer listed.
 const (
 	TokenRenewed   TokenState = "renewed"
+	TokenChanged   TokenState = "permissions_changed" // and what is left running needs one that is gone
 	TokenForgotten TokenState = "forgotten"
 )
 
@@ -80,6 +81,9 @@ type Token struct {
 	Generation   int               `json:"generation,omitempty"` // one more for each renewal
 	RenewedAt    *time.Time        `json:"renewed_at,omitempty"`
 	RenewedBy    *state.Actor      `json:"renewed_by,omitempty"`
+	// RightsGeneration is one more for each change of the permissions, which
+	// is not one of the secret.
+	RightsGeneration int `json:"rights_generation,omitempty"`
 
 	LastUsedAt *time.Time `json:"-"`
 
@@ -103,7 +107,7 @@ func (t *Token) check() error {
 	if b, err := hex.DecodeString(t.ID); err != nil || len(b) != idBytes || len(t.SecretSHA256) != sha256.Size {
 		return errors.New("the ID or the hash of a token is not valid")
 	}
-	if t.Generation < 0 {
+	if t.Generation < 0 || t.RightsGeneration < 0 {
 		return errors.New("the generation of a token is not valid")
 	}
 	if n := utf8.RuneCountInString(t.Name); n < 1 || n > maxTokenName || strings.TrimSpace(t.Name) != t.Name || strings.ContainsFunc(t.Name, func(r rune) bool { return !unicode.IsPrint(r) || r == utf8.RuneError }) {
@@ -311,8 +315,8 @@ const (
 )
 
 // OnEnd registers what a token leaves running: fn ends it and returns how
-// many there were. It runs when a token is revoked, expires, is renewed, or
-// is no longer listed. kind names them.
+// many there were. It runs when a token is revoked, expires, is renewed, is
+// no longer listed, or loses the permission that it needs. kind names them.
 func (t *Tokens) OnEnd(kind string, fn func(id string, why TokenState) int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -413,6 +417,59 @@ func (t *Tokens) Renew(id string, ttl time.Duration, by state.Actor, audit func(
 		return Token{}, "", nil, err
 	}
 	return r, text, end(fns, id, TokenRenewed), nil
+}
+
+// usedBy is the permission without which something cannot go on.
+var usedBy = map[string]Permission{EndedStreams: ViewCalls, EndedDeepSearches: DeepSearch}
+
+// SetPermissions gives a token another list of permissions, which takes
+// effect with the next request. Its secret, expiry, nodes and sessions stay;
+// what needed a permission that is gone ends at once. audit runs before, with
+// the token before and after; when it fails nothing changes. A revoked token
+// is AZ-1404, and a list that is not valid AZ-1153.
+func (t *Tokens) SetPermissions(id string, list []Permission, audit func(before, after Token) error) (before, after Token, ended map[string]int, err error) {
+	t.mu.Lock()
+	fns, before, after, err := t.setPermissions(id, list, audit)
+	t.mu.Unlock()
+	if err != nil {
+		return Token{}, Token{}, nil, err
+	}
+	fns = slices.DeleteFunc(fns, func(f ending) bool {
+		p, ok := usedBy[f.kind]
+		return !ok || !slices.Contains(before.Permissions, p) || slices.Contains(after.Permissions, p)
+	})
+	return before, after, end(fns, id, TokenChanged), nil
+}
+
+func (t *Tokens) setPermissions(id string, list []Permission, audit func(before, after Token) error) (fns []ending, before, after Token, err error) {
+	i := slices.IndexFunc(t.all, func(r *Token) bool { return r.ID == id })
+	if i < 0 {
+		return nil, before, after, errcode.New(errcode.APITokenUnknown, id)
+	}
+	if t.all[i].Revoked != nil {
+		return nil, before, after, errcode.New(errcode.APITokenNoRenewal, id, "it was revoked")
+	}
+	before = t.all[i].copy()
+	r := t.all[i].copy()
+	r.Permissions = slices.Clone(list)
+	if err := r.check(); err != nil {
+		return nil, before, after, badRequest(err)
+	}
+	if slices.Equal(r.Permissions, before.Permissions) {
+		return nil, before, before, nil
+	}
+	r.RightsGeneration++
+	if audit != nil {
+		if err := audit(before, r.copy()); err != nil {
+			return nil, before, after, err
+		}
+	}
+	next := slices.Clone(t.all)
+	next[i] = &r
+	if err := t.save(next); err != nil {
+		return nil, before, after, err
+	}
+	return slices.Clone(t.onEnd), before, r.copy(), nil
 }
 
 func (t *Tokens) renew(id string, ttl time.Duration, by state.Actor, audit func(Token) error) ([]ending, Token, string, error) {

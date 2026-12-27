@@ -66,6 +66,8 @@ func TestMatch(t *testing.T) {
 	live := &Values{From: NewParty("1000"), CallID: new("x"), Partial: new(true), State: new("early")}
 	tx := &Values{Method: new("OPTIONS"), Nodes: []string{"sbc-1"}}
 	empty := &Values{}
+	clean := &Values{Analyzed: true, Findings: []string{}}
+	found := &Values{Analyzed: true, Findings: []string{"media.loss", "session.srd"}, Severity: new(3), MOS: new(float64(341) / 100), Media: new("one_way"), FirstNode: new("sbc-1")}
 	for _, c := range []struct {
 		text string
 		v    *Values
@@ -127,7 +129,18 @@ func TestMatch(t *testing.T) {
 		{"partial:no", full, true},
 		{"partial:none", full, false},
 		{"mos:none -trunk:none", full, false},
-		{"mos:none severity:none", full, true},
+		{"mos:none media:none", full, true},
+		{"finding:none", full, false}, // nobody looked
+		{"-finding:none", full, false},
+		{"severity:none", full, false},
+		{"finding:none severity:none", clean, true},
+		{"-finding:media.loss", clean, false},
+		{"finding:media.loss finding:session.* -finding:media.mos", found, true},
+		{"severity:info severity:warning", found, true},
+		{"severity:critical", found, false},
+		{"-severity:critical -severity:none", found, true},
+		{"mos:3.41 mos:<3.5 media:one_way node.first:SBC-1", found, true},
+		{"-node.first:sbc-2 -media:both", found, true},
 		{"state:early partial:yes", live, true},
 		{"method:options node:sbc-1", tx, true},
 	} {

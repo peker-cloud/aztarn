@@ -1,0 +1,8 @@
+id: slow-setup
+description: "The first ringing comes nine seconds after the INVITE."
+tags: []
+origin: synthetic
+requirements: [006/FR-005, 006/FR-008]
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

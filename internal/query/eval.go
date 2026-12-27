@@ -63,6 +63,14 @@ type Values struct {
 	Q850Cause  *int
 	Partial    *bool
 	State      *string
+	FirstNode  *string // under which the call is counted
+	Media      *string
+	MOS        *float64
+	// Analyzed tells whether the rules were evaluated. Without it, nothing is
+	// known of the findings, and "without findings" does not match.
+	Analyzed bool
+	Findings []string // rules
+	Severity *int     // from 1, as a position in Severities
 }
 
 // Loss is the share of RTP packets lost of those expected, in percent.
@@ -116,6 +124,9 @@ func (c *Condition) eval(v *Values) Truth {
 	c.collect(v, &f)
 	switch {
 	case c.Op == OpNone:
+		if !f.any && !v.Analyzed && (c.Field.Name == "finding" || c.Field.Name == "severity") {
+			return Unknown
+		}
 		return truth(!f.any)
 	case !f.any:
 		return Unknown
@@ -151,6 +162,8 @@ func (c *Condition) collect(v *Values, f *found) {
 		}
 	case "node":
 		c.list(f, v.Nodes)
+	case "node.first":
+		c.text(f, v.FirstNode)
 	case "code":
 		f.add(v.Code != nil, v.Code != nil && c.Int64(int64(*v.Code)))
 	case "method":
@@ -182,8 +195,16 @@ func (c *Condition) collect(v *Values, f *found) {
 		f.add(v.Partial != nil, v.Partial != nil && *v.Partial == (c.Text == "yes"))
 	case "state":
 		c.text(f, v.State)
+	case "media":
+		c.text(f, v.Media)
+	case "mos":
+		f.add(v.MOS != nil, v.MOS != nil && c.Float64(*v.MOS))
+	case "finding":
+		c.list(f, v.Findings)
+	case "severity": // at least that one
+		f.add(v.Severity != nil, v.Severity != nil && *v.Severity > slices.Index(Severities, c.Text))
 	}
-	// The fields of 006, 007 and 008 are absent until then.
+	// The trunk and the fields of 007 and 008 are absent until then.
 }
 
 func (c *Condition) party(f *found, p Party) {

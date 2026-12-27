@@ -130,7 +130,7 @@ type LiveLeft struct {
 
 // LiveEnd is the last event of a stream.
 type LiveEnd struct {
-	Reason string `json:"reason"` // `expired`, `revoked` or `renewed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`
+	Reason string `json:"reason"` // `expired`, `revoked`, `renewed` or `permissions_changed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`
 }
 
 // event is an event of a stream, for its document.

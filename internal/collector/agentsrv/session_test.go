@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"encoding/binary"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -115,6 +116,51 @@ func TestBatchesResumeAndDuplicates(t *testing.T) {
 	// A batch of another boot or node is refused.
 	c.send(envelope(sipBatch(cr.NodeID, "boot-1", 2)))
 	wantReject(t, c.recv(), errcode.AgentBadFrame)
+}
+
+// When a node lost data is known on the collector's clock: batches missing
+// between two that arrived, streams without room, and what the kernel
+// dropped. Packets that were not RTP are not missing media.
+//
+// Requirements: 006/FR-025
+func TestBatchDrops(t *testing.T) {
+	f := start(t, 10)
+	cr := f.enrolled(t, "edge")
+	a, _ := f.connect(t, cr, "boot-1")
+	base := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC).UnixNano()
+	at := func(s int64) int64 { return base + s*int64(time.Second) }
+	off, probe := int64(-2_000_000_000), at(0)
+	send := func(seq uint64, from int64, fill func(*agentv1.Batch)) {
+		b := sipBatch(cr.NodeID, "boot-1", seq)
+		b.WindowStartNs, b.WindowEndNs = at(from), at(from+1)
+		if fill != nil {
+			fill(b)
+		}
+		a.send(envelope(b))
+		ackOf(t, a.recv())
+	}
+	kernel := func(n float64, s int64) *agentv1.AgentMetrics {
+		return &agentv1.AgentMetrics{AtNs: at(s), Counters: []*agentv1.Metric{{Name: "kernel_drops_total", Value: n}, {Name: "packets_total", Value: 900}}}
+	}
+	send(1, 10, func(b *agentv1.Batch) {
+		b.Clock = &agentv1.ClockStatus{CollectorOffsetNs: &off, ProbeAtNs: &probe} // the node is 2 s ahead
+		b.Metrics = kernel(0, 11)
+	})
+	send(4, 13, func(b *agentv1.Batch) {
+		b.Drops = []*agentv1.DropRecord{{Reason: "not_rtp", Kind: "packet", Count: 9, WindowStartNs: at(13), WindowEndNs: at(14)}}
+	})
+	send(5, 20, func(b *agentv1.Batch) {
+		b.Drops = []*agentv1.DropRecord{{Reason: "table_full", Kind: "flow", Count: 1, WindowStartNs: at(20), WindowEndNs: at(21)}}
+		b.Metrics = kernel(3, 21)
+	})
+	want := []nodes.Drop{
+		{Node: cr.NodeID, FromNS: at(9), ToNS: at(11), Reason: nodes.DropBatches},
+		{Node: cr.NodeID, FromNS: at(18), ToNS: at(19), Reason: nodes.DropTable},
+		{Node: cr.NodeID, FromNS: at(9), ToNS: at(19), Reason: nodes.DropKernel},
+	}
+	if got := f.deps.Drops.Between(cr.NodeID, at(0), at(19)); !slices.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
 }
 
 // Requirements: 002/FR-026, 002/FR-009

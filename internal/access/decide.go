@@ -15,6 +15,8 @@ type Rule struct {
 	// Public allows it without an identity.
 	Public     bool
 	Permission Permission
+	// Or is another one that is enough. What each allows is decided later.
+	Or Permission
 	// Whole is about the whole installation: a limit to nodes excludes it.
 	Whole bool
 }
@@ -22,8 +24,10 @@ type Rule struct {
 // needs are the permissions without which another one is of no use, or would
 // give more than it says.
 var needs = map[Permission][]Permission{
-	ViewRaw:    {ViewCalls},
-	DeepSearch: {ViewCalls, ViewRaw},
+	ViewRaw:     {ViewCalls},
+	DeepSearch:  {ViewCalls, ViewRaw},
+	ManageRules: {ViewCalls},
+	Acknowledge: {ViewCalls},
 }
 
 // Missing returns the permissions that a set lacks to use p, p among them.
@@ -51,7 +55,7 @@ func Decide(who *Identity, r Rule) (Scope, error) {
 	if who == nil {
 		return Scope{}, errcode.New(errcode.APIUnauthenticated)
 	}
-	if m := Missing(who.Permissions, r.Permission); len(m) > 0 {
+	if m := Missing(who.Permissions, r.Permission); len(m) > 0 && (r.Or == "" || len(Missing(who.Permissions, r.Or)) > 0) {
 		return Scope{}, errcode.New(errcode.APIPermissionMissing, string(m[0]))
 	}
 	if r.Whole && !who.Scope.All() {

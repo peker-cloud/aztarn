@@ -14,13 +14,13 @@ Rows for the page table of [005](../../005-web-ui/contracts/pages.md). None is o
 | `GET /trunks/edit`, `POST /trunks` | `settings.manage` | yes | audit | One trunk, with its numbers. "Preview" before "Save" |
 | `POST /trunks/preview` | `settings.manage` | yes | – | |
 | `GET /numbers`, `POST /numbers` | `settings.manage` | yes | audit | General normalization, destination groups |
-| `GET /rules` | `calls.view` | no | – | Rules with effective values and origin, by scope; profiles; suppressions |
-| `GET /rules/{rule}`, `POST /rules/{rule}` | `rules.manage` | yes | audit | Whole installation or a scope; "Return to default" |
+| `GET /rules` | `calls.view` | no | – | Rules and thresholds of the views with their effective values and origin, by scope; suppressions. In the navigation (`g r`) |
+| `GET /rules/{rule}`, `POST /rules/{rule}` | `rules.manage` | yes | audit | `{rule}` is a rule, or `metric.` and a metric of the views. `scope`: none for the whole installation, `profile:NAME`, `node:NAME` or `trunk:NAME`; "Return to default" |
 | `POST /rules/confirm` | `rules.manage` | yes | audit | One, or all |
-| `GET /rules/profiles`, `POST /rules/profiles` | `rules.manage` | yes | audit | Clone, edit, choose the active one; assistance limits |
+| `GET /rules/profiles`, `POST /rules/profiles` | `rules.manage` | yes | audit | Clone, delete, choose the active one, and the way to the rules of one; assistance limits |
 | `POST /suppressions`, `POST /suppressions/{id}/end` | `rules.manage` | yes | audit | |
 
-Every form carries the version of the definitions that it showed. After another change, the page shows what is saved now beside what was typed.
+Every form carries the version of the definitions that it showed. After another change, the page shows what is saved now beside what was typed. After a change that was saved, `saved=1` says so.
 
 ## What each screen says
 

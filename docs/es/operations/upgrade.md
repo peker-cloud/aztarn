@@ -2,7 +2,7 @@
 title: Actualización y vuelta atrás
 section: 8
 status: complete
-source_sha256: 0aa675d0bfcdb15370645c256d6ab4cd193ebd593cdfff2d208df43db7252261
+source_sha256: c1d1db44d2c34282b0984930a431d6a3e8518494fb474663a568439dda68e430
 ---
 
 # Actualización y vuelta atrás
@@ -46,6 +46,21 @@ sudo install -m 0755 aztarn /usr/local/bin/aztarn
 sudo systemctl start aztarn-maintain.service
 sudo systemctl start aztarn-collector
 ```
+
+## Después de la actualización que agrega el análisis de llamadas
+
+Las llamadas que terminan después de la actualización se analizan, con umbrales predeterminados y sin configurar nada. Las guardadas antes no tienen hallazgos; abra una y use **Evaluar de nuevo** para mirarla.
+
+Ningún token recibe un permiso nuevo por sí solo. Dé `rules.manage` y `findings.acknowledge` a quienes los necesiten:
+
+```bash
+sudo aztarn collector api-token list
+sudo aztarn collector api-token set-permissions TOKEN_ID --permission calls.view --permission rules.manage
+```
+
+La lista reemplaza a la que tenía el token: escriba también los permisos que conserva. Vea [SSO y tokens](../administration/sso-and-tokens.md#cambiar-los-permisos-de-un-token).
+
+No hace falta actualizar los agentes para esto.
 
 ## Volver a la versión anterior
 

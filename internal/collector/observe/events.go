@@ -41,13 +41,19 @@ const (
 	EventCertificateUnusable EventType = "api_certificate_unusable" // AZ-1311
 	EventCertificateExpiring EventType = "api_certificate_expiring" // AZ-1312
 	EventAccessLogDeleted    EventType = "access_log_deleted"       // AZ-1340
+
+	// Analysis (spec 006).
+	EventDefinitionsDefaulted EventType = "definitions_defaulted" // AZ-1510
+	EventRuleFailed           EventType = "rule_failed"           // AZ-1512
+	EventRulesSkipped         EventType = "rules_skipped"         // AZ-1513
 )
 
 // EventTypes lists every type.
 var EventTypes = []EventType{
 	EventClockOffset, EventClockStep, EventWriteQueueFull, EventCapReached, EventNodeReplaced, EventSinkFailing,
 	EventDaysNotPrepared, EventStorageStepFailed, EventDropUnarchived, EventMaintenanceOverdue, EventStoragePaused, EventEarlyDrop, EventArchiveFailed,
-	EventCertificateUnusable, EventCertificateExpiring, EventAccessLogDeleted,
+	EventCertificateUnusable, EventCertificateExpiring, EventAccessLogDeleted, EventDefinitionsDefaulted,
+	EventRuleFailed, EventRulesSkipped,
 }
 
 // Code returns the error code of the type.
@@ -83,6 +89,12 @@ func (t EventType) Code() errcode.Code {
 		return errcode.StorageMaintenanceOverdue
 	case EventAccessLogDeleted:
 		return errcode.AccessLogDeleted
+	case EventDefinitionsDefaulted:
+		return errcode.DefinitionsDefaulted
+	case EventRuleFailed:
+		return errcode.RuleFailed
+	case EventRulesSkipped:
+		return errcode.RulesSkipped
 	}
 	return errcode.CollectorSinkFailing
 }

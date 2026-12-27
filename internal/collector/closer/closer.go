@@ -22,17 +22,12 @@ import (
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
-// Analyzer runs on every closed call before it is written and returns a
-// reference to its output, or nil (spec 006 plugs in here).
+// Analyzer runs once on every closed call, before its detail is encoded, and
+// fills what it found in both. A call that it leaves as it is was not
+// analyzed.
 type Analyzer interface {
-	Analyze(c *assembly.Call) *string
+	Analyze(r *writeq.CallRecord, d *callv1.CallDetail)
 }
-
-// NopAnalyzer is the default: it returns nil.
-type NopAnalyzer struct{}
-
-// Analyze implements Analyzer.
-func (NopAnalyzer) Analyze(*assembly.Call) *string { return nil }
 
 // Closer turns closed calls into records. It is safe for use by every
 // shard goroutine at once.
@@ -45,11 +40,9 @@ type Closer struct {
 	redirected map[string]*metrics.Counter
 }
 
-// New returns a closer handing its records to push.
+// New returns a closer handing its records to push. Without an analyzer no
+// call is analyzed.
 func New(push func(writeq.Record), a Analyzer, reg *metrics.Registry) (*Closer, error) {
-	if a == nil {
-		a = NopAnalyzer{}
-	}
 	enc, err := calldetail.NewEncoder()
 	if err != nil {
 		return nil, fmt.Errorf("closer: %w", err)
@@ -77,13 +70,16 @@ func (cl *Closer) Closed(c *assembly.Call) {
 	if _, reason := cl.day(c); reason != "" {
 		cl.redirected[reason].Inc()
 	}
-	r.AnalysisRef = cl.analyzer.Analyze(c)
 	cl.push(r)
 }
 
-// Record builds the summary and compressed detail block of a closed call.
+// Record builds the summary and compressed detail block of a closed call,
+// with its analysis.
 func (cl *Closer) Record(c *assembly.Call) *writeq.CallRecord {
 	r, d := cl.View(c)
+	if cl.analyzer != nil {
+		cl.analyzer.Analyze(r, d)
+	}
 	b, err := cl.enc.Detail(d)
 	if err != nil { // only invalid UTF-8 in a string field; raw bytes are bytes
 		panic(fmt.Sprintf("closer: detail of call %s: %v", c.UUID, err))
@@ -163,7 +159,7 @@ func Detail(c *assembly.Call, corr []clockcorr.Record) *callv1.CallDetail {
 		d.Hops = append(d.Hops, hopPB(h))
 	}
 	for _, f := range c.Flows {
-		d.Flows = append(d.Flows, &callv1.Flow{NodeId: f.Node, Snapshot: f.Snapshot, SsrcHistory: f.Snapshot.GetSsrcHistory()})
+		d.Flows = append(d.Flows, &callv1.Flow{NodeId: f.Node, Snapshot: f.Snapshot, SsrcHistory: f.Snapshot.GetSsrcHistory(), AtAnswer: f.AtAnswer, Series: f.Series.Proto()})
 	}
 	for _, r := range c.RTCP {
 		d.Rtcp = append(d.Rtcp, &callv1.RtcpReport{NodeId: r.Node, Form: formPB(r.Form), Report: r.Report})
@@ -174,6 +170,17 @@ func Detail(c *assembly.Call, corr []clockcorr.Record) *callv1.CallDetail {
 	if len(c.Overflow) > 0 {
 		d.Overflow = c.Overflow
 	}
+	for _, p := range c.Coverage {
+		basis := callv1.CoverageBasis_COVERAGE_BASIS_SIP
+		if p.Basis == assembly.CoverageRTP {
+			basis = callv1.CoverageBasis_COVERAGE_BASIS_RTP
+		}
+		d.Coverage = append(d.Coverage, &callv1.Coverage{NodeId: p.Node, Address: p.Address.AsSlice(), Peer: p.Peer.AsSlice(), Basis: basis})
+	}
+	for _, x := range c.Drops {
+		d.NodeDrops = append(d.NodeDrops, &callv1.NodeDrop{NodeId: x.Node, FromNs: x.FromNS, ToNs: x.ToNS, Reason: x.Reason})
+	}
+	d.CoverageCut, d.FlowsCut = c.CoverageCut, c.FlowsCut
 	return d
 }
 

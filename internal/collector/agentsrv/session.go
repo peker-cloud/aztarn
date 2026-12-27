@@ -352,6 +352,7 @@ func (ss *session) apply(b *agentv1.Batch) {
 		am := agentMetrics(m)
 		s.d.Nodes.Update(ss.node, nodes.KindAgent, nodes.AuthCertificate, func(st *nodes.Status) { st.AgentMetrics = am })
 	}
+	ss.lost(b)
 	for _, d := range b.GetDrops() {
 		s.d.Nodes.AgentDrops(ss.node, ss.boot, d.GetReason(), d.GetCount())
 		s.d.Metrics.Counter("collector_agent_drops_total", d.GetReason()).Add(d.GetCount())
@@ -460,6 +461,37 @@ func (ss *session) send(ctx context.Context, it ingest.Item, convErr error) (err
 		return nil // 003 forwards it to its owner
 	}
 	return err
+}
+
+// lost tells the log of drops what is missing in this batch or before it,
+// for the calls of that time (spec 006 R-04).
+func (ss *session) lost(b *agentv1.Batch) {
+	s := ss.s
+	if s.d.Drops == nil {
+		return
+	}
+	at := func(ns int64) int64 {
+		c, _ := s.d.Corrector.Correct(ss.node, ns)
+		return c
+	}
+	s.d.Drops.Window(ss.node, ss.boot, b.GetSeq(), at(b.GetWindowStartNs()), at(b.GetWindowEndNs()))
+	for _, d := range b.GetDrops() {
+		// The other records are not media that is missing: packets that were
+		// not RTP, parts of SIP messages, candidates that expired, or the
+		// batches that the sequence already misses.
+		if d.GetReason() == "table_full" && d.GetKind() != "dialog" {
+			s.d.Drops.Add(ss.node, at(d.GetWindowStartNs()), at(d.GetWindowEndNs()), nodes.DropTable)
+		}
+	}
+	if m := b.GetMetrics(); m != nil {
+		var n float64
+		for _, c := range m.GetCounters() {
+			if c.GetName() == "kernel_drops_total" {
+				n += c.GetValue()
+			}
+		}
+		s.d.Drops.Kernel(ss.node, ss.boot, at(m.GetAtNs()), uint64(n))
+	}
 }
 
 // agentMetrics converts an agent metrics snapshot for the node status.

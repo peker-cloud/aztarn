@@ -1,0 +1,8 @@
+id: negotiation-failure
+description: "The callee has none of the codecs of the offer and answers 488."
+tags: []
+origin: synthetic
+requirements: [006/FR-008]
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

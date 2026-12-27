@@ -3,6 +3,6 @@ description: One answered INVITE dialog over UDP between two documentation addre
 tags: []
 origin: synthetic
 requirements: [012/FR-002]
-profiles: []
-reviewed: true
-reviewed_by: "Benjamin Peker"
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

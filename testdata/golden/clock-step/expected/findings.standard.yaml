@@ -1,0 +1,38 @@
+calls:
+  - call_key: c1
+    findings:
+      - rule: clock.offset-applied
+        rule_version: 1
+        severity: info
+        direction: ""
+        node: node-b
+        measured: 200 ms
+        threshold: 50 ms
+        from_us: 1000
+        to_us: 10033000
+        evidence:
+          - message:3
+        confidence: null
+    segments: []
+    not_evaluated:
+      - rule: media.one-way
+        reasons:
+          - no_media_point
+      - rule: media.none
+        reasons:
+          - short
+      - rule: media.loss
+        reasons:
+          - no_media_point
+      - rule: media.jitter
+        reasons:
+          - no_media_point
+      - rule: media.mos
+        reasons:
+          - no_media_point
+      - rule: media.early-missing
+        reasons:
+          - disabled
+      - rule: sdp.address-mismatch
+        reasons:
+          - no_media_point

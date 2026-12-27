@@ -58,16 +58,24 @@ As `GET /calls`, with `q`; `state`: `pending` (default), `acknowledged`, `suppre
 
 ## `GET /calls/{uuid}/analysis`
 
-Without parameters: what was stored. With `profile`: evaluated now, `stored: false`, and nothing changes; it needs the detail, otherwise 409 with AZ-1505. Gives `profile`, `version`, `outcomes`, `findings`, `streams` (values by phase, `mos` with `estimated`, `delay`, `reason`), `segments`, `series`.
+Without parameters: what was stored. With `profile`: evaluated now, `stored: false`, and nothing changes; it needs the detail, otherwise 409 with AZ-1505. Gives:
 
-`GET /calls/{uuid}` and the rows of a search gain `trunk_in`, `trunk_out`, `mos`, `mos_estimated`, `media_class`, `destination`, `count_node`, `findings`, `finding_severity`, `analysis_ref`. Live rows and events: `trunk_in`, `trunk_out`, `provisional`.
+- `analyzed`, `stored`, `profile`, `version`, `media_class`, and `late_messages`: messages that arrived after the analysis, which it does not count;
+- `session`: the times of the call; `scores`: the MOS that each side heard, reported and estimated;
+- `streams`: values in total, before the answer and after it, `mos` with `estimated`, `delay`, `reason`, and `thresholds`: the ones in use for that node, with `origin`, `active` and `severity`;
+- `reports`: what the ends said in RTCP and RTCP-XR; `segments`; `series`;
+- `outcomes`: every rule with its result and reasons; `findings`, complete.
+
+`outcomes` and `findings` are those of the close of the call. `streams`, `scores`, `reports`, `segments` and `series` are measured from the stored detail when they are asked for, against the thresholds in use at that moment. A call in progress has them too, with `analyzed: false`. A list without elements is an empty list, never `null`.
+
+`GET /calls/{uuid}` and the rows of a search gain `trunk_in`, `trunk_out`, `mos`, `mos_estimated`, `media_class`, `destination`, `count_node`, `findings`, `finding_severity`, `analysis_ref`. `findings` are there the names of the rules; `/analysis` has them complete. Live rows and events: `trunk_in`, `trunk_out`, `provisional`.
 
 ## `/definitions`
 
-- `GET` gives the document and `ETag: "<version>"`. `effective=true` adds the value of every rule and scope with its origin. A token that has only one of the two permissions sees everything and can change its part.
-- `PUT` takes the whole document and needs `If-Match`; without it, 428. Another version: 412 with AZ-1502. Not valid: 400 with AZ-1501 and all the errors, each with its path. `dry_run=true` only validates.
+- `GET` gives the document and `ETag: "<version>"`. `effective=true` adds the value of every rule and scope with its origin. A token that has only one of the two permissions sees everything and can change its part. 503 with AZ-1507 while the saved definitions cannot be read.
+- `PUT` takes the whole document and needs `If-Match`; without it, 428. Another version: 412 with AZ-1502. Not valid: 400 with AZ-1501 and all the errors in `error.values`, each with its `path` and `message`. `dry_run=true` only validates.
 - `preview`: body with the document and `last` (24 h at most). Per trunk: calls, share, overlaps, samples of numbers before and after.
-- `confirm`: `rule` or `metric`, or `all: true`, with the version. Writes the values in use.
+- `confirm`: `rule` or `metric`, or `all: true`, with `version` in the body: the one that was read. Writes the values in use.
 
 ## Errors
 

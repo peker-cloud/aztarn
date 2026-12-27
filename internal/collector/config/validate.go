@@ -95,6 +95,7 @@ func Validate(c *Config, cpus int) Errors {
 	rng("limits.dialogs_per_call", l.DialogsPerCall >= 1 && l.DialogsPerCall <= 256, "must be 1–256")
 	rng("limits.late_index", l.LateIndex >= 0 && l.LateIndex <= 10_000_000, "must be 0–10000000")
 	rng("limits.aggregate_keys", l.AggregateKeys >= 100 && l.AggregateKeys <= 10_000_000, "must be 100–10000000")
+	rng("limits.quality_keys", l.QualityKeys >= 100 && l.QualityKeys <= 1_000_000, "must be 100–1000000")
 
 	between("clock.offset_threshold", c.Clock.OffsetThreshold, time.Millisecond, time.Hour, "1ms–1h")
 	between("clock.step_threshold", c.Clock.StepThreshold, time.Millisecond, time.Hour, "1ms–1h")
@@ -104,6 +105,7 @@ func Validate(c *Config, cpus int) Errors {
 	validateStorage(c, bad, rng)
 	validateAPI(c, cpus, bad, rng, between)
 	validateUI(c, rng, between)
+	validateAnalysis(c, rng, between)
 
 	rng("writeq.max_bytes", c.WriteQ.MaxBytes >= 1<<20 && c.WriteQ.MaxBytes <= 64<<30, "must be 1MiB–64GiB")
 	rng("writeq.batch", c.WriteQ.Batch >= 1 && c.WriteQ.Batch <= 10_000, "must be 1–10000")

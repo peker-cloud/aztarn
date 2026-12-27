@@ -163,7 +163,7 @@ func (v *Visit) Form(names []string) (url.Values, error) {
 		return nil, nil
 	}
 	if v.r.ContentLength > maxBody {
-		return nil, tooLarge()
+		return nil, tooLarge(maxBody)
 	}
 	if t, _, err := mime.ParseMediaType(v.r.Header.Get("Content-Type")); v.r.ContentLength != 0 && (err != nil || t != "application/x-www-form-urlencoded") {
 		return nil, invalid("the body must be a form")
@@ -171,7 +171,7 @@ func (v *Visit) Form(names []string) (url.Values, error) {
 	body, err := io.ReadAll(http.MaxBytesReader(v.w, v.r.Body, maxBody))
 	if err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			return nil, tooLarge()
+			return nil, tooLarge(maxBody)
 		}
 		return nil, invalid("the form was not received whole")
 	}

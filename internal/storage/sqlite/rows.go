@@ -59,6 +59,13 @@ func flag(b bool) int64 {
 	return 0
 }
 
+func optFlag(b *bool) any {
+	if b == nil {
+		return nil
+	}
+	return flag(*b)
+}
+
 func blob(b []byte) any {
 	if b = rows.Block(b); b == nil {
 		return nil
@@ -106,6 +113,8 @@ func callValues(r *writeq.CallRecord, _ storage.Date) []any {
 		fwd[0], fwd[1], fwd[2], fwd[3], rev[0], rev[1], rev[2], rev[3],
 		int64(rows.Integer(r.Hops)), int64(rows.Integer(r.Retransmissions)), int64(rows.Integer(r.Flows)),
 		jsonText(r.Corrections, r.Corrections == nil), jsonText(r.Overflow, r.Overflow == nil), optText(r.AnalysisRef),
+		optText(r.Trunk), optText(r.TrunkOut), number(rows.OptInteger(r.MOSx100)), optFlag(r.MOSEstimated), optText(r.MediaClass), optText(r.CountNode), optText(r.Destination),
+		list(r.FindingRules), number(rows.OptInteger((*int)(r.FindingSeverity))), jsonText(r.Findings, r.Findings == nil),
 	}
 }
 
@@ -148,6 +157,8 @@ func scanCall(row scanner, day storage.Date) (*storage.CallRow, error) {
 		fwdP, fwdB, fwdL, fwdJ   *int64
 		revP, revB, revL, revJ   *int64
 		corrections, overflowing *string
+		rules, findings          *string
+		severity                 *int
 	)
 	err := row.Scan(
 		&id, &r.CallID, &start, &end, &answer, &r.SetupMS, &r.DurationMS,
@@ -156,11 +167,14 @@ func scanCall(row scanner, day storage.Date) (*storage.CallRow, error) {
 		&srcIP, &srcPort, &dstIP, &dstPort, &nodes, &agents, &codecs,
 		&fwdP, &fwdB, &fwdL, &fwdJ, &revP, &revB, &revL, &revJ,
 		&r.Hops, &r.Retransmissions, &r.Flows, &corrections, &overflowing, &r.AnalysisRef,
+		&r.Trunk, &r.TrunkOut, &r.MOSx100, &r.MOSEstimated, &r.MediaClass, &r.CountNode, &r.Destination,
+		&rules, &severity, &findings,
 	)
 	if err != nil {
 		return nil, err
 	}
 	copy(r.UUID[:], id)
+	r.FindingSeverity = (*writeq.Severity)(severity)
 	r.FirstAt, r.LastAt, r.AnswerAt = fromMicros(start), fromMicros(end), optTime(answer)
 	if r.Src, err = addrPort(srcIP, srcPort); err != nil {
 		return nil, err
@@ -172,7 +186,7 @@ func scanCall(row scanner, day storage.Date) (*storage.CallRow, error) {
 	for _, j := range []struct {
 		text *string
 		into any
-	}{{&nodes, &r.Nodes}, {agents, &r.UserAgents}, {codecs, &r.Codecs}, {corrections, &r.Corrections}, {overflowing, &r.Overflow}} {
+	}{{&nodes, &r.Nodes}, {agents, &r.UserAgents}, {codecs, &r.Codecs}, {corrections, &r.Corrections}, {overflowing, &r.Overflow}, {rules, &r.FindingRules}, {findings, &r.Findings}} {
 		if j.text == nil {
 			continue
 		}

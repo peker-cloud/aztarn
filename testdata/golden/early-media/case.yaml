@@ -3,6 +3,6 @@ description: The callee sends 183 with SDP and early media before the 200 OK.
 tags: []
 origin: synthetic
 requirements: [001/FR-008]
-profiles: []
-reviewed: true
-reviewed_by: "Benjamin Peker"
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

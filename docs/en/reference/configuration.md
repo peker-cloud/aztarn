@@ -97,6 +97,7 @@ Every configuration key, generated from the configuration structs. Every key can
 | `limits.dialogs_per_call` | `AZTARN_COLLECTOR_LIMITS_DIALOGS_PER_CALL` | integer | `16` | `SIGHUP` | Maximum dialogs (forks) per call. |
 | `limits.late_index` | `AZTARN_COLLECTOR_LIMITS_LATE_INDEX` | integer | `200000` | `SIGHUP` | Entries of the index used to add late messages to stored calls. |
 | `limits.aggregate_keys` | `AZTARN_COLLECTOR_LIMITS_AGGREGATE_KEYS` | integer | `100000` | `SIGHUP` | Maximum per-minute aggregate keys in memory. |
+| `limits.quality_keys` | `AZTARN_COLLECTOR_LIMITS_QUALITY_KEYS` | integer | `5000` | `SIGHUP` | Combinations of node, trunk and destination that are counted per minute; the others are joined. |
 | `clock.offset_threshold` | `AZTARN_COLLECTOR_CLOCK_OFFSET_THRESHOLD` | duration | `50ms` | `SIGHUP` | Node clock offset above which a clock_offset event is raised. |
 | `clock.step_threshold` | `AZTARN_COLLECTOR_CLOCK_STEP_THRESHOLD` | duration | `50ms` | `SIGHUP` | Change of a node's offset above which a clock_step event is raised. |
 | `clock.min_confidence` | `AZTARN_COLLECTOR_CLOCK_MIN_CONFIDENCE` | number | `0.3` | `SIGHUP` | Minimum confidence, 0 to 1, for an estimated HEP node offset to be used. |
@@ -129,6 +130,7 @@ Every configuration key, generated from the configuration structs. Every key can
 | `storage.retention.calls` | `AZTARN_COLLECTOR_STORAGE_RETENTION_CALLS` | duration | `30d` | `SIGHUP` | How long call summaries are kept, in whole days. In standalone mode the default is 7d. |
 | `storage.retention.details` | `AZTARN_COLLECTOR_STORAGE_RETENTION_DETAILS` | duration | `15d` | `SIGHUP` | How long call details (messages and measurements) are kept; not longer than the summaries. In standalone mode the default is 7d. |
 | `storage.retention.minute_aggregates` | `AZTARN_COLLECTOR_STORAGE_RETENTION_MINUTE_AGGREGATES` | duration | `396d` | `SIGHUP` | How long the counts per minute are kept. In standalone mode the default is 90d. |
+| `storage.retention.quality_minute` | `AZTARN_COLLECTOR_STORAGE_RETENTION_QUALITY_MINUTE` | duration | `30d` | `SIGHUP` | How long quality and concurrency per minute are kept. Quarters of an hour follow minute_aggregates. |
 | `storage.retention.non_invite_aggregates` | `AZTARN_COLLECTOR_STORAGE_RETENTION_NON_INVITE_AGGREGATES` | duration | `7d` | `SIGHUP` | How long the counts of messages outside calls are kept. |
 | `storage.retention.non_invite_tx` | `AZTARN_COLLECTOR_STORAGE_RETENTION_NON_INVITE_TX` | duration | `3d` | `SIGHUP` | How long transactions outside calls, stored in full, are kept. |
 | `storage.retention.audit` | `AZTARN_COLLECTOR_STORAGE_RETENTION_AUDIT` | duration | `365d` | `SIGHUP` | How long the audit log is kept; at least 30 days. |
@@ -196,6 +198,8 @@ Every configuration key, generated from the configuration structs. Every key can
 | `ui.enabled` | `AZTARN_COLLECTOR_UI_ENABLED` | bool | `true` | restart | Whether the web interface is served. It needs the API. |
 | `ui.session_idle` | `AZTARN_COLLECTOR_UI_SESSION_IDLE` | duration | `12h` | `SIGHUP` | Time without use after which a person is signed out. |
 | `ui.session_max` | `AZTARN_COLLECTOR_UI_SESSION_MAX` | duration | `7d` | `SIGHUP` | Longest time that a person stays signed in. |
+| `analysis.series_step` | `AZTARN_COLLECTOR_ANALYSIS_SERIES_STEP` | duration | `5s` | `SIGHUP` | Time between two points of the packets, loss and jitter of a stream. It applies to streams that begin afterwards. |
+| `analysis.series_max_bytes` | `AZTARN_COLLECTOR_ANALYSIS_SERIES_MAX_BYTES` | size | `96MiB` | `SIGHUP` | Memory for the points of all the streams in progress; 0 keeps none. |
 | `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Address of the source code of this version. The default leads to the release or commit that runs. Who serves a modified version must point it to the modified source. |
 | `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Address of /healthz, /readyz and /metrics. |
 | `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Write queue fill, in percent, above which /readyz reports not ready. |

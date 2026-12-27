@@ -56,6 +56,7 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 	for _, sh := range rt.Shards {
 		sh.SetConfig(AssemblyConfig(next))
 	}
+	rt.Series.SetMax(int64(next.Analysis.SeriesMaxBytes))
 	rt.Closer.SetDayRule(DayRule(next))
 	rt.lateLimits.Set(next.Assembly.LateWindow.D(), next.Limits.LateIndex, old.Assembly.Shards)
 	rt.Router.Flows().SetCap(FlowCap(next))

@@ -1,0 +1,39 @@
+calls:
+  - call_key: c1
+    findings: []
+    segments: []
+    not_evaluated:
+      - rule: media.one-way
+        reasons:
+          - short
+      - rule: media.none
+        reasons:
+          - short
+      - rule: media.early-missing
+        reasons:
+          - disabled
+  - call_key: c2
+    findings: []
+    segments: []
+    not_evaluated:
+      - rule: media.one-way
+        reasons:
+          - no_media_point
+      - rule: media.none
+        reasons:
+          - not_covered
+      - rule: media.loss
+        reasons:
+          - no_media_point
+      - rule: media.jitter
+        reasons:
+          - no_media_point
+      - rule: media.mos
+        reasons:
+          - no_media_point
+      - rule: media.early-missing
+        reasons:
+          - disabled
+      - rule: sdp.address-mismatch
+        reasons:
+          - no_media_point

@@ -31,6 +31,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/search"
@@ -43,13 +44,14 @@ var t0 = time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 
 // rig is a server with identities and a record in memory.
 type rig struct {
-	t   *testing.T
-	s   *Server
-	clk *clock.Fake
-	reg *metrics.Registry
-	log *bytes.Buffer
-	ix  *live.Index
-	hub *live.Hub
+	defs *definitions.Store
+	t    *testing.T
+	s    *Server
+	clk  *clock.Fake
+	reg  *metrics.Registry
+	log  *bytes.Buffer
+	ix   *live.Index
+	hub  *live.Hub
 
 	deep    *deep.Manager // runs only when a test runs it, with the real clock
 	jobs    *jobCalls     // its storage
@@ -165,6 +167,8 @@ func newRig(t *testing.T, extra ...endpoint) *rig {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	o.Definitions = definitions.Open(files, r.clk)
+	r.defs = o.Definitions
 	s, err := newServer(o, append(table(&o), extra...))
 	if err != nil {
 		t.Fatal(err)

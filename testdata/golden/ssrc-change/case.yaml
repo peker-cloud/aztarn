@@ -3,6 +3,6 @@ description: The callee's stream changes SSRC (and sequence base) half way throu
 tags: []
 origin: synthetic
 requirements: [001/FR-011]
-profiles: []
-reviewed: true
-reviewed_by: "Benjamin Peker"
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

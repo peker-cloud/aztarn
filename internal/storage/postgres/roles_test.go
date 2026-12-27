@@ -38,7 +38,7 @@ func TestRolesByClass(t *testing.T) {
 	}
 	admin := d.as(t, d.Admin)
 	tables, err := parentTables(t.Context(), admin)
-	if err != nil || len(tables) != 10 {
+	if err != nil || len(tables) != 13 {
 		t.Fatalf("%d tables, %v", len(tables), err)
 	}
 	for _, day := range []string{partition("call", day), partition("call_detail", day)} {

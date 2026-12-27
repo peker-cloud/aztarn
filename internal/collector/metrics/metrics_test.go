@@ -11,8 +11,8 @@ import (
 	"testing"
 )
 
-// contractNames is the metric table of contracts/metrics.md of 002 to 005,
-// in order.
+// contractNames is the metric table of contracts/metrics.md of 002 to 005
+// and contracts/configuration.md of 006, in order.
 var contractNames = []string{
 	"collector_ingest_items_total", "collector_drops_total", "collector_agent_drops_total", "collector_hep_refused_total",
 	"collector_active_calls", "collector_calls_closed_total", "collector_evicted_total", "collector_shard_inbox_items",
@@ -32,6 +32,19 @@ var contractNames = []string{
 	"collector_access_log_bytes", "collector_access_log_records_total", "collector_access_log_deleted_total",
 	"collector_ui_requests_total", "collector_ui_request_seconds", "collector_ui_sessions", "collector_ui_sign_ins_total",
 	"collector_ui_sessions_ended_total", "collector_ui_panels", "collector_ui_boards", "collector_ui_board_seconds",
+	"collector_analysis_seconds",
+	"collector_analysis_outcomes_total",
+	"collector_analysis_not_evaluated_total",
+	"collector_findings_total",
+	"collector_analysis_live_paused",
+	"collector_series_bytes",
+	"collector_series_refused_total",
+	"collector_coverage_entries",
+	"collector_coverage_evicted_total",
+	"collector_node_drop_intervals_joined_total",
+	"collector_quality_keys",
+	"collector_quality_folded_total",
+	"collector_definitions_version",
 }
 
 // The labels of search, API and web UI have fixed sets of values: none of them can
@@ -61,7 +74,33 @@ func TestSearchLabels(t *testing.T) {
 	}
 }
 
-// Requirements: 002/FR-022, 003/FR-024, 004/FR-031, 005/FR-031
+// The labels of the analysis hold rules, results, reasons and severities, all
+// fixed by the program. A trunk, a number or a name is never one: metrics by
+// trunk are of spec 009.
+//
+// Requirements: 006/FR-040
+func TestAnalysisLabels(t *testing.T) {
+	fixed := map[string]bool{"when": true, "rule": true, "result": true, "reason": true, "severity": true, "suppressed": true}
+	n := 0
+	for _, f := range Families {
+		for _, p := range []string{"collector_analysis_", "collector_findings_", "collector_series_", "collector_coverage_", "collector_node_drop_", "collector_quality_", "collector_definitions_"} {
+			if !strings.HasPrefix(f.Name, p) {
+				continue
+			}
+			n++
+			for _, l := range f.Labels {
+				if !fixed[l] {
+					t.Errorf("%s has the label %s", f.Name, l)
+				}
+			}
+		}
+	}
+	if n != 13 {
+		t.Errorf("%d metrics, want 13", n)
+	}
+}
+
+// Requirements: 002/FR-022, 003/FR-024, 004/FR-031, 005/FR-031, 006/FR-040
 func TestFamiliesMatchContract(t *testing.T) {
 	if len(Families) != len(contractNames) {
 		t.Fatalf("%d families, contract lists %d", len(Families), len(contractNames))

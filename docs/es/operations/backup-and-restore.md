@@ -2,7 +2,7 @@
 title: Respaldo y restauración
 section: 8
 status: complete
-source_sha256: e7e822bdf311dcf2a1079d620d10513b85ce1e2474dfdddf6e1c4fcc1a30b6cd
+source_sha256: f7d708aa17537a7e394b82b5966cd28d40000a2b0c8c592da499fd949c75fa59
 ---
 
 # Respaldo y restauración
@@ -14,7 +14,7 @@ source_sha256: e7e822bdf311dcf2a1079d620d10513b85ce1e2474dfdddf6e1c4fcc1a30b6cd
 | Contenido | Incluido |
 |---|---|
 | El archivo de configuración | Siempre |
-| El directorio de estado: autoridad interna, nodos enrolados, tokens, archivos de auditoría, registro de acceso, búsquedas guardadas, preferencias | Siempre. Sin él, todos los agentes tienen que enrolarse de nuevo |
+| El directorio de estado: autoridad interna, nodos enrolados, tokens, archivos de auditoría, registro de acceso, búsquedas guardadas, preferencias, y las definiciones de las reglas de análisis | Siempre. Sin él, todos los agentes tienen que enrolarse de nuevo |
 | Datos operativos de la base | Siempre |
 | Llamadas guardadas | Con `--with-calls` |
 | Archivos de credenciales que nombra la configuración | Con `--with-secrets`; sin esa opción, el comando los lista |

@@ -1,0 +1,146 @@
+calls:
+  - call_key: c1
+    call_ids:
+      - "ackt@example.com"
+    state: terminating
+    hops:
+      - seq: 1
+        t_us: 0
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+      - seq: 2
+        t_us: 98000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+      - seq: 3
+        t_us: 998000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+      - seq: 4
+        t_us: 1498000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+        retransmission: true
+      - seq: 5
+        t_us: 2498000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+        retransmission: true
+      - seq: 6
+        t_us: 4498000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+        retransmission: true
+      - seq: 7
+        t_us: 8498000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+        retransmission: true
+      - seq: 8
+        t_us: 12498000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+        retransmission: true
+      - seq: 9
+        t_us: 16498000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+        retransmission: true
+      - seq: 10
+        t_us: 20498000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+        retransmission: true
+      - seq: 11
+        t_us: 24498000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+        retransmission: true
+      - seq: 12
+        t_us: 28498000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+        retransmission: true
+      - seq: 13
+        t_us: 32498000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaackt1INVITE
+        retransmission: true
+      - seq: 14
+        t_us: 32998000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: "BYE sip:alice@example.org"
+        cseq: 1 BYE
+        branch: z9hG4bKaackt1BYE
+corrections:
+  - node: node-b
+    offset_us: 0
+    source: measured

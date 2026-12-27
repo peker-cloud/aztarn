@@ -264,8 +264,8 @@ func TestExactAndIndexed(t *testing.T) {
 			t.Errorf("%s: exact %t, indexed %t", c.text, q.Exact(), q.Indexed())
 		}
 	}
-	q, _ := parse("mos:<3 -trunk:x mos:none code:200", Calls)
-	if got := fmt.Sprint(q.NotMeasured()); got != "[mos trunk]" {
+	q, _ := parse("tenant:a -group:x tenant:none code:200", Calls)
+	if got := fmt.Sprint(q.NotMeasured()); got != "[tenant group]" {
 		t.Errorf("not measured: %s", got)
 	}
 }
@@ -274,7 +274,7 @@ func TestExactAndIndexed(t *testing.T) {
 //
 // Requirements: 004/FR-001, 004/FR-016
 func TestCatalog(t *testing.T) {
-	want := strings.Fields("from to number from.raw to.raw callid src dst ip port node code method ua codec duration srd release loss jitter partial state trunk mos finding severity group tenant header")
+	want := strings.Fields("from to number from.raw to.raw callid src dst ip port node node.first code method ua codec duration srd release loss jitter partial state trunk media mos finding severity group tenant header")
 	var got []string
 	for i := range Fields() {
 		f := &Fields()[i]

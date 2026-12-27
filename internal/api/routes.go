@@ -30,6 +30,7 @@ type endpoint struct {
 	rule   access.Rule
 	params []param // of the query; every other one is refused
 	body   any     // zero value of its type; nil when it takes none
+	most   int64   // bytes of a body; maxBody when 0
 	answer any     // zero value of its type
 	events []event // instead of an answer, those of a stream
 	status int     // of an answer that is not an error; 200 when 0
@@ -80,6 +81,8 @@ func newRoutes(table []endpoint) (*routes, error) {
 			return nil, fmt.Errorf("api: %s: declares no permission, or is public with one", name)
 		case !e.rule.Public && !slices.Contains(access.Permissions, e.rule.Permission):
 			return nil, fmt.Errorf("api: %s: unknown permission %q", name, e.rule.Permission)
+		case e.rule.Or != "" && !slices.Contains(access.Permissions, e.rule.Or):
+			return nil, fmt.Errorf("api: %s: unknown permission %q", name, e.rule.Or)
 		case e.body != nil && (e.method == http.MethodGet || reflect.TypeOf(e.body).Kind() != reflect.Struct):
 			return nil, fmt.Errorf("api: %s: its body cannot be read", name)
 		case e.serve == nil || e.doc == "" || (e.answer == nil) == (len(e.events) == 0) || slices.ContainsFunc(e.params, func(p param) bool { return p.name == "" || p.doc == "" }):

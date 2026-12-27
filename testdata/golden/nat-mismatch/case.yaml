@@ -3,6 +3,6 @@ description: "The callee announces 203.0.113.5:20000 but its media comes from 19
 tags: []
 origin: synthetic
 requirements: [001/FR-008]
-profiles: []
-reviewed: true
-reviewed_by: "Benjamin Peker"
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

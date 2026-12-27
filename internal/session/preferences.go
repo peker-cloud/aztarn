@@ -17,6 +17,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
 )
@@ -38,6 +39,9 @@ type Choice struct {
 	Theme     string
 	PageSize  int
 	Shortcuts bool
+	// Assistance is one of definitions.Levels; empty for the default of the
+	// installation. A level over its maximum stays chosen, and shows less.
+	Assistance string
 }
 
 // DefaultChoice is that of who chose nothing.
@@ -68,18 +72,21 @@ func (c *Choice) Check() error {
 		return refuse(i18n.Key("preferences.error.theme"))
 	case !slices.Contains(PageSizes, c.PageSize):
 		return refuse(i18n.Key("preferences.error.page_size"))
+	case c.Assistance != "" && !slices.Contains(definitions.Levels, c.Assistance):
+		return refuse(i18n.Key("preferences.error.assistance"))
 	}
 	return nil
 }
 
 // Names of the values in the file.
 const (
-	inLanguage  = "language"
-	inZone      = "zone"
-	inTheme     = "theme"
-	inPageSize  = "page_size"
-	inShortcuts = "shortcuts"
-	inIdentity  = "identity"
+	inLanguage   = "language"
+	inZone       = "zone"
+	inTheme      = "theme"
+	inPageSize   = "page_size"
+	inShortcuts  = "shortcuts"
+	inIdentity   = "identity"
+	inAssistance = "assistance"
 )
 
 // chosen are the preferences of one identity, as in the file. What this
@@ -101,11 +108,12 @@ func value[T any](x *chosen, name string, or T, known func(T) bool) T {
 func (x *chosen) choice() Choice {
 	d := DefaultChoice
 	return Choice{
-		Language:  value(x, inLanguage, d.Language, func(s string) bool { return slices.Contains(i18n.Languages, s) }),
-		Zone:      value(x, inZone, d.Zone, ValidZone),
-		Theme:     value(x, inTheme, d.Theme, func(s string) bool { return slices.Contains(Themes, s) }),
-		PageSize:  value(x, inPageSize, d.PageSize, func(n int) bool { return slices.Contains(PageSizes, n) }),
-		Shortcuts: value(x, inShortcuts, d.Shortcuts, func(bool) bool { return true }),
+		Language:   value(x, inLanguage, d.Language, func(s string) bool { return slices.Contains(i18n.Languages, s) }),
+		Zone:       value(x, inZone, d.Zone, ValidZone),
+		Theme:      value(x, inTheme, d.Theme, func(s string) bool { return slices.Contains(Themes, s) }),
+		PageSize:   value(x, inPageSize, d.PageSize, func(n int) bool { return slices.Contains(PageSizes, n) }),
+		Shortcuts:  value(x, inShortcuts, d.Shortcuts, func(bool) bool { return true }),
+		Assistance: value(x, inAssistance, d.Assistance, func(s string) bool { return slices.Contains(definitions.Levels, s) }),
 	}
 }
 
@@ -236,7 +244,7 @@ func (p *Preferences) Set(who *access.Identity, c Choice) error {
 	x.values[inIdentity] = id
 	if err := errors.Join(
 		err, change(x.values, inLanguage, was.Language, c.Language, d.Language), change(x.values, inZone, was.Zone, c.Zone, d.Zone), change(x.values, inTheme, was.Theme, c.Theme, d.Theme),
-		change(x.values, inPageSize, was.PageSize, c.PageSize, d.PageSize), change(x.values, inShortcuts, was.Shortcuts, c.Shortcuts, d.Shortcuts),
+		change(x.values, inPageSize, was.PageSize, c.PageSize, d.PageSize), change(x.values, inShortcuts, was.Shortcuts, c.Shortcuts, d.Shortcuts), change(x.values, inAssistance, was.Assistance, c.Assistance, d.Assistance),
 	); err != nil {
 		return err
 	}

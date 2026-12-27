@@ -28,11 +28,13 @@ const opsFamily = "ops"
 
 // families name the files of each data type.
 var families = map[storage.DayType]string{
-	storage.TypeCall:        "calls",
-	storage.TypeDetail:      "details",
-	storage.TypeMinute:      "aggregates",
-	storage.TypeNonInvite:   "noninvite",
-	storage.TypeNonInviteTx: "noninvitetx",
+	storage.TypeCall:          "calls",
+	storage.TypeDetail:        "details",
+	storage.TypeMinute:        "aggregates",
+	storage.TypeNonInvite:     "noninvite",
+	storage.TypeNonInviteTx:   "noninvitetx",
+	storage.TypeQualityMinute: "quality",
+	storage.TypeFindingAck:    "acknowledgements",
 }
 
 // migration is one numbered SQL file.
@@ -41,12 +43,18 @@ var families = map[storage.DayType]string{
 // file therefore comes with one of ops.db, which may be empty: a command of
 // another version then stops at ops.db and leaves the day files alone. A
 // migration of a day file only adds tables or columns, so it takes no time
-// when the file is opened (R-08).
+// when the file is opened (R-08). An index over rows that exist goes after
+// freshMark.
 type migration struct {
 	version int
 	name    string
 	sql     string
+	// fresh is the part for files that this program creates.
+	fresh string
 }
+
+// freshMark begins the part of a migration for new files only.
+const freshMark = "\n-- Only in new files."
 
 // loadMigrations reads migrations/FAMILY/NNNN_name.sql, numbered from 1
 // without gaps.
@@ -72,7 +80,11 @@ func loadMigrations(f fs.FS) (map[string][]migration, error) {
 			if err != nil {
 				return nil, err
 			}
-			out[family] = append(out[family], migration{version: v, name: name, sql: string(b)})
+			text, fresh, _ := strings.Cut(string(b), freshMark)
+			if fresh != "" {
+				fresh = freshMark + fresh // begins as a comment
+			}
+			out[family] = append(out[family], migration{version: v, name: name, sql: text, fresh: fresh})
 		}
 	}
 	for family, l := range out {
@@ -95,6 +107,7 @@ func userVersion(ctx context.Context, q interface {
 // with its version, and returns their number. A file that is newer than this
 // program is left as it is (AZ-1202).
 func migrate(ctx context.Context, db *sql.DB, family string, list []migration, now time.Time) (applied int, err error) {
+	fresh := false
 	for {
 		v, err := userVersion(ctx, db)
 		switch {
@@ -105,7 +118,8 @@ func migrate(ctx context.Context, db *sql.DB, family string, list []migration, n
 		case v == len(list):
 			return applied, nil
 		}
-		done, err := migrateOne(ctx, db, family, list, now)
+		fresh = fresh || v == 0
+		done, err := migrateOne(ctx, db, family, list, fresh, now)
 		if err != nil {
 			return applied, errcode.Wrap(errcode.StorageMigrationFailed, err, v+1)
 		}
@@ -116,7 +130,7 @@ func migrate(ctx context.Context, db *sql.DB, family string, list []migration, n
 }
 
 // migrateOne applies the next migration; false when another process did.
-func migrateOne(ctx context.Context, db *sql.DB, family string, list []migration, now time.Time) (bool, error) {
+func migrateOne(ctx context.Context, db *sql.DB, family string, list []migration, fresh bool, now time.Time) (bool, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
@@ -127,6 +141,9 @@ func migrateOne(ctx context.Context, db *sql.DB, family string, list []migration
 		return false, err
 	}
 	m := list[v]
+	if fresh {
+		m.sql += m.fresh
+	}
 	if _, err := tx.ExecContext(ctx, m.sql); err != nil {
 		return false, err
 	}

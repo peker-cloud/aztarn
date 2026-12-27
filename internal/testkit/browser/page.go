@@ -289,6 +289,12 @@ func (p *Page) Follow(css string) {
 	Run(p, chromedp.WaitEvent(page.LoadEventFired, nil, chromedp.Click(chromedp.CSS(css), chromedp.NodeVisible)))
 }
 
+// Leave runs JavaScript that opens another page, and waits for it.
+func (p *Page) Leave(js string) {
+	p.t.Helper()
+	Run(p, chromedp.WaitEvent(page.LoadEventFired, nil, chromedp.Evaluate[chromedp.Void](js)))
+}
+
 // Type writes text in a field with the keyboard.
 func (p *Page) Type(css, text string) { p.t.Helper(); p.Do(chromedp.SendKeys(chromedp.CSS(css), text)) }
 

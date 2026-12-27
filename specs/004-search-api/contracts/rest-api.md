@@ -131,7 +131,7 @@ As the search and the detail of calls. A row has `transaction_uuid`, `method`, `
 | `ready` | The current calls have been sent; `calls` says how many |
 | `call_closed` | Final row and the reason |
 | `call_left` | The call goes on but no longer matches; `call_uuid` |
-| `end` | `expired`, `revoked`, `max_duration` or `shutdown` |
+| `end` | `expired`, `revoked`, `permissions_changed` (006), `max_duration` or `shutdown` |
 
 At most one `call` event per call and second. A comment line every 15 s keeps the connection open. Events have an `id`; a client that connects again names the last one in `Last-Event-ID`, as browsers do, and gets a `gap` first.
 

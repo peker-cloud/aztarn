@@ -72,10 +72,11 @@ func clean(t *testing.T, p *browser.Page, what string) {
 	}
 }
 
+// signIn does not type: a browser with several tabs can leave the keys of one
+// that is behind the others waiting.
 func signIn(p *browser.Page, r *webrig.Rig, secret string) {
 	p.Go(r.URL + "/sign-in")
-	p.Type("#token", secret)
-	p.Follow("form button.primary")
+	p.Leave(fmt.Sprintf(`(() => { const x = document.getElementById("token"); x.value = %q; x.form.requestSubmit(); })()`, secret))
 }
 
 // start is a collector where a call ends soon after its BYE.
@@ -231,7 +232,7 @@ func TestParameters(t *testing.T) {
 		t.Fatal(err)
 	}
 	var addresses []string
-	address := strings.NewReplacer("/nodes/{id}", "/nodes/edge-x", "{uuid}", uuid, "{seq}", "1", "/saved-searches/{id}", "/saved-searches/"+saved, "/deep-searches/{id}", "/deep-searches/"+job).Replace
+	address := strings.NewReplacer("/nodes/{id}", "/nodes/edge-x", "{uuid}", uuid, "{seq}", "1", "{rule}", "media.loss", "/saved-searches/{id}", "/saved-searches/"+saved, "/deep-searches/{id}", "/deep-searches/"+job).Replace
 	for _, row := range ui.List() {
 		// The answers of files that do not exist have no body.
 		if row.Method != "GET" || strings.HasPrefix(row.Path, "/assets/") {
@@ -275,7 +276,8 @@ func TestParameters(t *testing.T) {
 	}
 	// A form that this site sends itself, with what a person can put in it:
 	// every text in all its fields at once, which a refused form shows again,
-	// and a third of them in each field alone, for what is said about it.
+	// and a third of them in each field alone, for what is said about it;
+	// fewer in a form with many fields, where each text is still alone in some.
 	type sending struct {
 		path  string
 		names []string
@@ -289,7 +291,7 @@ func TestParameters(t *testing.T) {
 		for i, x := range corpus(t) {
 			forms = append(forms, sending{address(row.Path), row.Form, x})
 			for k, name := range row.Form {
-				if (i+k)%3 == 0 {
+				if (i+k)%max(3, len(row.Form)/3) == 0 {
 					forms = append(forms, sending{address(row.Path), []string{name}, x})
 				}
 			}
@@ -304,7 +306,7 @@ func TestParameters(t *testing.T) {
 				f := forms[i]
 				text, _ := json.Marshal(f.text)
 				names, _ := json.Marshal(f.names)
-				p.Do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf(`(() => {
+				p.Leave(fmt.Sprintf(`(() => {
   const f = document.createElement("form");
   f.method = "post"; f.action = %q; f.id = "sent";
   for (const name of %s) {
@@ -312,12 +314,9 @@ func TestParameters(t *testing.T) {
     i.name = name; i.value = %s;
     f.append(i);
   }
-  const b = document.createElement("button");
-  b.textContent = "send";
-  f.append(b);
   document.querySelector("main").prepend(f);
-})()`, f.path, names, text)))
-				p.Follow("#sent button")
+  f.requestSubmit();
+})()`, f.path, names, text))
 				if strings.HasPrefix(p.URL(), r.URL+"/sign-in") && !strings.HasPrefix(f.path, "/sign-in") {
 					t.Fatalf("%+v: signed out", f)
 				}

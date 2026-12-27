@@ -23,7 +23,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/storage/contracttest"
 )
 
-// Requirements: 003/FR-004, 003/FR-006, 003/FR-025, 003/FR-027, 003/FR-028, 003/FR-029, 004/FR-003, 004/FR-018, 004/FR-033, 004/FR-035
+// Requirements: 003/FR-004, 003/FR-006, 003/FR-025, 003/FR-027, 003/FR-028, 003/FR-029, 004/FR-003, 004/FR-018, 004/FR-033, 004/FR-035, 006/FR-036, 006/FR-041
 func TestContract(t *testing.T) {
 	t.Parallel()
 	contracttest.Run(t, func(t *testing.T) *contracttest.Backend {

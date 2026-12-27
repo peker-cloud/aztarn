@@ -90,8 +90,8 @@ var (
 	stored     = []Place{Calls, DeepSearch}
 )
 
-// fields is the catalog of contracts/query-language.md. The fields of 006,
-// 007 and 008 are defined and not measured yet.
+// fields is the catalog of contracts/query-language.md. Those of 007 and
+// 008, and the trunk, are defined and not measured yet.
 var fields = []Field{
 	{Name: "from", Type: TypeNumber, Operators: textOps, Where: everywhere, Indexed: true, Measured: true, Description: i18n.Key("query.field.from")},
 	{Name: "to", Type: TypeNumber, Operators: textOps, Where: everywhere, Indexed: true, Measured: true, Description: i18n.Key("query.field.to")},
@@ -104,6 +104,7 @@ var fields = []Field{
 	{Name: "ip", Type: TypeAddress, Operators: blockOps, Where: everywhere, Indexed: true, Measured: true, Description: i18n.Key("query.field.ip")},
 	{Name: "port", Type: TypeInteger, Operators: numberOps, Where: everywhere, Measured: true, Description: i18n.Key("query.field.port")},
 	{Name: "node", Type: TypeText, Operators: textOps, Where: everywhere, Measured: true, Description: i18n.Key("query.field.node")},
+	{Name: "node.first", Type: TypeText, Operators: textOps, Where: stored, Measured: true, Description: i18n.Key("query.field.node_first")},
 	{Name: "code", Type: TypeInteger, Operators: numberOps, Where: []Place{Calls, Transactions, DeepSearch}, Indexed: true, Measured: true, Description: i18n.Key("query.field.code")},
 	{
 		Name: "method", Type: TypeEnum, Operators: equalOps, Where: []Place{Transactions}, Measured: true, Description: i18n.Key("query.field.method"),
@@ -119,9 +120,10 @@ var fields = []Field{
 	{Name: "partial", Type: TypeEnum, Operators: equalOps, Where: ofCalls, Measured: true, Description: i18n.Key("query.field.partial"), Values: []string{"yes", "no"}},
 	{Name: "state", Type: TypeEnum, Operators: equalOps, Where: []Place{Live}, Measured: true, Description: i18n.Key("query.field.state"), Values: []string{"trying", "early", "confirmed", "terminating", "failed"}},
 	{Name: "trunk", Type: TypeText, Operators: textOps, Where: stored, Description: i18n.Key("query.field.trunk")},
-	{Name: "mos", Type: TypeDecimal, Operators: numberOps, Where: stored, Description: i18n.Key("query.field.mos")},
-	{Name: "finding", Type: TypeText, Operators: textOps, Where: stored, Description: i18n.Key("query.field.finding")},
-	{Name: "severity", Type: TypeEnum, Operators: equalOps, Where: stored, Description: i18n.Key("query.field.severity"), Values: Severities},
+	{Name: "media", Type: TypeEnum, Operators: equalOps, Where: stored, Measured: true, Description: i18n.Key("query.field.media"), Values: []string{"both", "one_way", "no_media"}},
+	{Name: "mos", Type: TypeDecimal, Operators: numberOps, Where: stored, Measured: true, Description: i18n.Key("query.field.mos")},
+	{Name: "finding", Type: TypeText, Operators: textOps, Where: stored, Measured: true, Description: i18n.Key("query.field.finding")},
+	{Name: "severity", Type: TypeEnum, Operators: equalOps, Where: stored, Measured: true, Description: i18n.Key("query.field.severity"), Values: Severities},
 	{Name: "group", Type: TypeText, Operators: textOps, Where: stored, Description: i18n.Key("query.field.group")},
 	{Name: "tenant", Type: TypeText, Operators: textOps, Where: stored, Description: i18n.Key("query.field.tenant")},
 	{Name: "header", Type: TypeText, Operators: []Operator{OpExists, OpContains}, Where: []Place{DeepSearch}, Measured: true, Description: i18n.Key("query.field.header")},

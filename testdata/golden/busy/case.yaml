@@ -3,6 +3,6 @@ description: An INVITE rejected with 486 Busy Here.
 tags: []
 origin: synthetic
 requirements: [001/FR-010]
-profiles: []
-reviewed: true
-reviewed_by: "Benjamin Peker"
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

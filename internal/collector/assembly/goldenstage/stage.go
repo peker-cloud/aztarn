@@ -32,6 +32,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/golden"
 	"github.com/peker-cloud/aztarn/internal/pcapio"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
@@ -64,6 +65,7 @@ type Replay struct {
 	Start  int64    // first packet, true time
 	Nodes  []string // sorted
 	Inputs []Timed  // in arrival order
+	Drops  []nodes.Drop
 }
 
 type nodePackets struct {
@@ -122,6 +124,11 @@ func Load(c *golden.Case) (*Replay, error) {
 		}
 	}
 	r := &Replay{Start: capStart}
+	for node, list := range c.NodeDrops {
+		for _, x := range list {
+			r.Drops = append(r.Drops, nodes.Drop{Node: node, FromNS: capStart + 1000*x.FromUS, ToNS: capStart + 1000*x.ToUS, Reason: "queue_full"})
+		}
+	}
 	trueNS := func(node string, ts int64) int64 {
 		return ts - c.OffsetAt(node, (ts-capStart)/1000)*1000
 	}
@@ -263,6 +270,14 @@ func Assemble(r *Replay) ([]*assembly.Call, *clockcorr.Corrector) {
 	sh := assembly.NewShard(0, ShardConfig, assembly.Deps{
 		Clock: clk, Corrector: corr, Flows: ingest.NewFlowIndex(100000), Index: live.NewIndex(1), Metrics: reg,
 		Closed: func(c *assembly.Call) { closed = append(closed, c) },
+		Drops: func(node string, from, to int64) (out []nodes.Drop) {
+			for _, x := range r.Drops {
+				if x.Node == node && x.FromNS <= to && x.ToNS >= from {
+					out = append(out, x)
+				}
+			}
+			return out
+		},
 	})
 	for i, in := range r.Inputs {
 		if t := time.Unix(0, in.At); t.After(clk.Now()) {

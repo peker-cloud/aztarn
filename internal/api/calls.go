@@ -58,6 +58,17 @@ type Call struct {
 	Retransmissions int               `json:"retransmissions"`
 	Flows           int               `json:"flows"`    // how many media flows
 	Overflow        map[string]uint64 `json:"overflow"` // messages beyond the limits of a call, by method
+
+	TrunkIn         *string   `json:"trunk_in"`
+	TrunkOut        *string   `json:"trunk_out"`
+	MOS             *float64  `json:"mos"`              // the lowest of both directions
+	MOSEstimated    *bool     `json:"mos_estimated"`    // false when the receiver reported it
+	MediaClass      *string   `json:"media_class"`      // `both`, `one_way` or `no_media`; null when it could not be observed, or nobody answered
+	Destination     *string   `json:"destination"`      // group of the called number when the call was stored
+	CountNode       *string   `json:"count_node"`       // the node that observed it first, under which statistics count it
+	Findings        *[]string `json:"findings"`         // rules with a finding, suppressed ones included; null when it was not analyzed
+	FindingSeverity *string   `json:"finding_severity"` // the highest that is not suppressed: `info`, `notice`, `warning` or `critical`
+	AnalysisRef     *string   `json:"analysis_ref"`     // profile and version of the definitions of the analysis; null when it was not analyzed
 }
 
 // RTPTotals are the counters of one direction, from the node that saw most
@@ -314,6 +325,7 @@ func callEndpoints() []endpoint {
 				return stream(c, &found.CallHead, "messages", found.Messages)
 			},
 		},
+		analysisEndpoint(),
 	}
 }
 
@@ -405,6 +417,16 @@ func callRow(r *storage.CallRow, live bool) Call {
 		ReleaseStatus: r.ReleaseStatus, ReleaseReason: r.ReleaseReason, Q850Cause: r.Q850Cause, SRDMS: r.SetupMS, DurationMS: r.DurationMS,
 		UserAgents: array(r.UserAgents), Codecs: array(r.Codecs), RTPFromCaller: rtpTotals(r.RTPFwd), RTPFromCallee: rtpTotals(r.RTPRev),
 		Messages: r.Hops, Retransmissions: r.Retransmissions, Flows: r.Flows, Overflow: counts(r.Overflow),
+	}
+	c.TrunkIn, c.TrunkOut, c.MOSEstimated, c.MediaClass, c.Destination, c.CountNode, c.AnalysisRef = r.Trunk, r.TrunkOut, r.MOSEstimated, r.MediaClass, r.Destination, r.CountNode, r.AnalysisRef
+	if r.MOSx100 != nil {
+		c.MOS = new(float64(*r.MOSx100) / 100)
+	}
+	if r.AnalysisRef != nil {
+		c.Findings = new(array(r.FindingRules))
+	}
+	if r.FindingSeverity != nil {
+		c.FindingSeverity = new(r.FindingSeverity.String())
 	}
 	if r.Src != nil {
 		c.Src = address(*r.Src)

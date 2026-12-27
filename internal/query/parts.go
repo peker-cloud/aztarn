@@ -116,8 +116,13 @@ func Meant(s string, p Place) (out []string) {
 			return nil
 		}
 		for _, name := range e.Accepted {
+			other := s[:e.Position] + name + s[e.Position+e.Length:]
+			_, err := Parse(other, p)
+			if x, ok := errors.AsType[*Error](err); ok && x.Position < e.Position+len(name)+len(word)-e.Length {
+				continue // the field does not take that value
+			}
 			if Lookup(name).Measured {
-				out = append(out, s[:e.Position]+name+s[e.Position+e.Length:])
+				out = append(out, other)
 			}
 		}
 		return out

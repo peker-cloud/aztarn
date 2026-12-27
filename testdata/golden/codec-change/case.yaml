@@ -3,6 +3,6 @@ description: A re-INVITE moves the call from PCMU to PCMA; the payload type of b
 tags: []
 origin: synthetic
 requirements: [001/FR-008, 001/FR-011]
-profiles: []
-reviewed: true
-reviewed_by: "Benjamin Peker"
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

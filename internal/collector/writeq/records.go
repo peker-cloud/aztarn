@@ -100,7 +100,21 @@ type CallRecord struct {
 	Flows           int               `json:"flows"`
 	Overflow        map[string]uint64 `json:"overflow,omitempty"`
 	Corrections     []Correction      `json:"corrections"`
-	AnalysisRef     *string           `json:"analysis_ref"` // 006
+
+	// Fields of spec 006. AnalysisRef is PROFILE@VERSION of the definitions
+	// that evaluated the call; without it the call was not analyzed, which
+	// is not the same as a call without findings.
+	Trunk           *string   `json:"trunk"` // incoming
+	TrunkOut        *string   `json:"trunk_out"`
+	MOSx100         *int      `json:"mos_x100"` // the lowest of both directions
+	MOSEstimated    *bool     `json:"mos_estimated"`
+	MediaClass      *string   `json:"media_class"`
+	CountNode       *string   `json:"count_node"` // under which statistics count the call
+	Destination     *string   `json:"destination"`
+	FindingRules    []string  `json:"finding_rules"` // suppressed ones included
+	FindingSeverity *Severity `json:"finding_severity"`
+	Findings        []Finding `json:"findings"`
+	AnalysisRef     *string   `json:"analysis_ref"`
 
 	// Summary fields of spec 003 R-12.
 	AnswerAt     *time.Time      `json:"answer_at"`
@@ -126,21 +140,25 @@ type CallRecord struct {
 // recordOverhead approximates the summary fields of a record in bytes.
 const recordOverhead = 512
 
+// findingSize approximates a finding.
+const findingSize = 400
+
 // Keys implements Record.
 func (r *CallRecord) Keys() []string { return []string{"call:" + r.UUID.String()} }
 
 // Size implements Record.
 func (r *CallRecord) Size() int {
-	n := recordOverhead + len(r.CallID) + len(r.Detail) + 64*len(r.Corrections)
+	n := recordOverhead + len(r.CallID) + len(r.Detail) + 64*len(r.Corrections) + findingSize*len(r.Findings)
 	for _, s := range [...]*string{
 		r.Caller, r.Callee, r.FromURI, r.ToURI, r.ReleaseReason,
 		r.CallerDigits, r.CalleeDigits, r.CallerRev, r.CalleeRev,
+		r.Trunk, r.TrunkOut, r.CountNode, r.Destination,
 	} {
 		if s != nil {
 			n += len(*s)
 		}
 	}
-	for _, l := range [...][]string{r.Nodes, r.UserAgents, r.Codecs} {
+	for _, l := range [...][]string{r.Nodes, r.UserAgents, r.Codecs, r.FindingRules} {
 		for _, s := range l {
 			n += 16 + len(s)
 		}

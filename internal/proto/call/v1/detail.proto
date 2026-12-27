@@ -34,6 +34,14 @@ message CallDetail {
   repeated aztarn.agent.v1.Fingerprint fingerprints = 8;
   bool partial = 9; // created from an in-dialog message
   bool order_conflict = 10; // contradictory causal edges were dropped
+
+  // What the analysis of spec 006 needs to tell something that did not
+  // happen from something that could not be seen (R-04).
+  repeated Coverage coverage = 11; // at most 64
+  repeated NodeDrop node_drops = 12; // at most 64, on the collector's clock
+  repeated RuleOutcome outcomes = 13; // absent: the call was not analyzed
+  bool coverage_cut = 14; // there were more than 64 entries of coverage
+  bool flows_cut = 15; // a flow beyond the per-call cap was not kept
 }
 
 // HopKey identifies one SIP message across nodes (research R-11).
@@ -86,6 +94,57 @@ message Flow {
   string node_id = 1;
   aztarn.agent.v1.FlowSnapshot snapshot = 2; // last snapshot
   repeated aztarn.agent.v1.SsrcEntry ssrc_history = 3;
+  optional aztarn.agent.v1.RtpStats at_answer = 4; // last snapshot before the answer; absent without early media
+  optional StreamSeries series = 5; // absent when it was not kept
+}
+
+// StreamSeries is a stream over time (spec 006 R-02): columns of the same
+// length, at most 240, with what each step added.
+message StreamSeries {
+  int64 start_ns = 1; // node clock
+  uint32 step_ms = 2;
+  repeated uint32 packets = 3;
+  repeated uint32 bytes = 4;
+  repeated sint32 lost = 5; // negative when packets that were missing arrived later
+  repeated sint32 jitter_us = 6; // largest value of the step; -1: unknown
+  repeated uint32 gap = 7; // positions whose difference covers a jump of the counters
+}
+
+enum CoverageBasis {
+  COVERAGE_BASIS_UNSPECIFIED = 0;
+  COVERAGE_BASIS_RTP = 1; // RTP counted in both directions, in this call or in the last 24 h
+  COVERAGE_BASIS_SIP = 2; // SIP to and from one of the addresses, in this call
+}
+
+// Coverage says that a node sees both directions between two addresses.
+message Coverage {
+  string node_id = 1;
+  bytes address = 2; // 4 or 16 bytes
+  bytes peer = 3;
+  CoverageBasis basis = 4;
+}
+
+// NodeDrop is a time when a node lost data during the call.
+message NodeDrop {
+  string node_id = 1;
+  int64 from_ns = 2;
+  int64 to_ns = 3;
+  string reason = 4;
+}
+
+enum RuleResult {
+  RULE_RESULT_UNSPECIFIED = 0;
+  RULE_RESULT_FINDING = 1;
+  RULE_RESULT_NOT_MET = 2;
+  RULE_RESULT_NOT_EVALUATED = 3;
+}
+
+// RuleOutcome is what one rule gave (spec 006 FR-025).
+message RuleOutcome {
+  string rule = 1;
+  uint32 version = 2;
+  RuleResult result = 3;
+  repeated string reasons = 4; // only when it was not evaluated
 }
 
 enum RtcpForm {

@@ -5,9 +5,11 @@
 // text on request, and a call in progress while it goes on.
 
 import { copy, tell } from "./app.js";
+import { evidence } from "./diagnostics.js";
 import { Format, absent } from "./format.js";
 import { Ladder, identify } from "./ladder.js";
 import { Reader } from "./raw.js";
+import { Series } from "./series.js";
 import { Stream } from "./stream.js";
 import { readable, t } from "./text.js";
 
@@ -60,6 +62,38 @@ async function read(row) {
 }
 
 let ladder = null;
+const chart = byID("series") ? new Series(byID("series"), format, reach) : null;
+
+/** reach brings a message into sight, without reading its text. */
+function reach(seq) {
+  if (!ladder) return false;
+  ladder.find(seq);
+  mark(seq);
+  byID("flow").scrollIntoView({ block: "nearest" });
+  return true;
+}
+
+evidence(reach, (from, to) => {
+  if (!chart || chart.empty) return false;
+  chart.mark(from, to);
+  return true;
+});
+
+/** draw shows the streams over time. Without an answer the page has its
+ *  table. */
+async function draw(call, passive) {
+  if (!chart) return;
+  let analysis;
+  try {
+    analysis = await ask(`/api/v1/calls/${page.uuid}/analysis`, passive);
+  } catch {
+    return;
+  }
+  chart.show(call, analysis);
+  const none = byID("no-series");
+  if (none) none.hidden = !chart.empty;
+}
+
 const rawButton = byID("raw-button");
 const reader = page.raw && byID("raw") ? new Reader(byID("raw"), format, read, close) : null;
 
@@ -110,12 +144,16 @@ async function begin() {
       rawButton.addEventListener("click", () => (reader.open ? close() : ladder.select(ladder.current)));
     }
   }
+  draw(call, true);
   return call;
 }
 
 // A call in progress.
 
-function follow({ call: { call_id: id }, messages: { length: known } }) {
+function follow(first) {
+  const { call_id: id } = first.call;
+  let shown = first;
+  let known = first.messages.length;
   let wantMessages = false;
   let timer = 0;
   let due = 0;
@@ -132,8 +170,10 @@ function follow({ call: { call_id: id }, messages: { length: known } }) {
       if (call) {
         known = Math.max(known, call.messages.length);
         ladder?.show(call);
+        shown = call;
       }
       show(values);
+      draw(shown, true);
     } catch {
       if (both) later(true, messagesEvery); // the stream says when nothing is current
     }
@@ -192,7 +232,28 @@ function put(el, value) {
   el.replaceChildren(none);
 }
 
-function show({ values, remarks, media }) {
+function cell({ value, notes, crossed }, className) {
+  const el = document.createElement("td");
+  el.className = className;
+  if (crossed && value) {
+    const span = document.createElement("span");
+    span.className = `crossed ${crossed}`;
+    span.title = t("ui.js.crossed");
+    span.textContent = `▲ ${readable(value)}`;
+    el.append(span);
+  } else {
+    put(el, value);
+  }
+  for (const text of notes ?? []) {
+    const note = document.createElement("span");
+    note.className = "note";
+    note.textContent = readable(text);
+    el.append(note);
+  }
+  return el;
+}
+
+function show({ values, remarks, media, path }) {
   for (const el of document.querySelectorAll("[data-value]")) put(el, values[el.dataset.value]);
   for (const el of document.querySelectorAll("[data-value=outcome], [data-value=release_status]")) el.classList.toggle("error-code", /^[4-6]\d\d$/.test(el.textContent));
   const notices = byID("notices");
@@ -207,15 +268,16 @@ function show({ values, remarks, media }) {
   const streams = byID("streams");
   if (!streams) return;
   const numbers = [...streams.closest("table").querySelectorAll("th")].map((x) => x.className);
-  streams.replaceChildren(...media.map((cells) => {
+  streams.replaceChildren(...media.map(({ flow, cells }) => {
     const row = document.createElement("tr");
-    row.append(...cells.map((value, i) => {
-      const el = document.createElement("td");
-      el.className = numbers[i];
-      put(el, value);
-      return el;
-    }));
+    if (flow >= 0) row.id = `stream-${flow}`;
+    row.append(...cells.map((x, i) => cell(x, numbers[i])));
     return row;
+  }));
+  byID("path").replaceChildren(...path.map((text) => {
+    const el = document.createElement("li");
+    el.textContent = text;
+    return el;
   }));
   byID("no-media").hidden = media.length > 0;
   streams.closest(".scroll").hidden = media.length === 0;

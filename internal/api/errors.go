@@ -14,6 +14,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
 	"github.com/peker-cloud/aztarn/internal/query"
@@ -31,6 +32,21 @@ type ErrorBody struct {
 	Message   string        `json:"message"`    // in English
 	RequestID string        `json:"request_id"` // also in X-Request-Id and in the log
 	Details   *ErrorDetails `json:"details,omitempty"`
+	Values    []ValueError  `json:"values,omitempty"` // of definitions that are not valid: all that are not accepted
+}
+
+// ValueError is a value that is not accepted.
+type ValueError struct {
+	Path    string `json:"path"`    // such as `rules.media.loss.severity`; empty for the whole document
+	Message string `json:"message"` // in English
+}
+
+func valueErrors(err error, l i18n.Localizer) (out []ValueError) {
+	list, _ := errors.AsType[definitions.Errors](err)
+	for i := range list {
+		out = append(out, ValueError{list[i].Path, list[i].Localized(l)})
+	}
+	return out
 }
 
 // ErrorDetails point at the part of a query that is not valid.
@@ -51,6 +67,9 @@ var statuses = map[errcode.Code]int{
 	errcode.SearchCursorInvalid: http.StatusBadRequest,
 	errcode.APIRequestInvalid:   http.StatusBadRequest,
 	errcode.APINotEncrypted:     http.StatusBadRequest,
+	errcode.DefinitionsInvalid:  http.StatusBadRequest,
+
+	errcode.DefinitionsChanged: http.StatusPreconditionFailed,
 
 	errcode.DeepSearchExpression: http.StatusBadRequest,
 
@@ -58,6 +77,7 @@ var statuses = map[errcode.Code]int{
 	errcode.APIPermissionMissing: http.StatusForbidden,
 	errcode.APINotForNodeTokens:  http.StatusForbidden,
 	errcode.APINotFound:          http.StatusNotFound,
+	errcode.DefinitionNotFound:   http.StatusNotFound,
 
 	errcode.SignInRefused:     http.StatusUnauthorized,
 	errcode.OtherSite:         http.StatusForbidden,
@@ -69,6 +89,9 @@ var statuses = map[errcode.Code]int{
 	errcode.SavedSearchChanged:  http.StatusConflict,
 	errcode.CollectorTokenLimit: http.StatusConflict,
 	errcode.SavedSearchLimit:    http.StatusConflict,
+	errcode.DefinitionsLimit:    http.StatusConflict,
+	errcode.NoDetailToEvaluate:  http.StatusConflict,
+	errcode.NoSuchFinding:       http.StatusConflict,
 
 	errcode.APIRateLimit:        http.StatusTooManyRequests,
 	errcode.APITooManyStreams:   http.StatusTooManyRequests,
@@ -79,6 +102,7 @@ var statuses = map[errcode.Code]int{
 	errcode.APIStorageNotAvailable:   http.StatusServiceUnavailable,
 	errcode.CollectorAuditUnwritable: http.StatusServiceUnavailable,
 	errcode.AccessLogUnwritable:      http.StatusServiceUnavailable,
+	errcode.DefinitionsUnreadable:    http.StatusServiceUnavailable,
 }
 
 // statusError changes the status that the code of an error has.
@@ -102,7 +126,7 @@ func (e waitError) Unwrap() error { return e.error }
 func describe(err error, requestID string) (status int, body Error, internal bool) {
 	l := i18n.For(i18n.Fallback)
 	e, status, details, internal := classify(err, l)
-	body.Error = ErrorBody{Code: e.Code.ID(), Message: strings.TrimPrefix(e.Localized(l), e.Code.ID()+": "), RequestID: requestID, Details: details}
+	body.Error = ErrorBody{Code: e.Code.ID(), Message: strings.TrimPrefix(e.Localized(l), e.Code.ID()+": "), RequestID: requestID, Details: details, Values: valueErrors(err, l)}
 	return status, body, internal
 }
 

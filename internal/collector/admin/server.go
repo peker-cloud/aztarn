@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"strconv"
@@ -25,14 +26,16 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/conf"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 )
 
 // Protocol limits (research R-16).
 const (
-	Version    = 1
-	MaxRequest = 64 << 10
-	Timeout    = 5 * time.Second
+	Version        = 1
+	MaxRequest     = 64 << 10
+	MaxDefinitions = 2 << 20 // of a request of root, which can have the definitions
+	Timeout        = 5 * time.Second
 )
 
 // Commands.
@@ -57,6 +60,10 @@ type Request struct {
 	Permissions []string `json:"permissions,omitempty"`
 	Nodes       []string `json:"nodes,omitempty"`
 	All         bool     `json:"all,omitempty"`
+	// Of the definitions.
+	Version   *int64          `json:"version,omitempty"`
+	Document  json.RawMessage `json:"definitions,omitempty"`
+	Effective bool            `json:"effective,omitempty"`
 }
 
 // ErrorReply carries an AZ code and its message arguments.
@@ -120,8 +127,10 @@ type Deps struct {
 	Tokens *state.Tokens
 	// APITokens are those of the API (spec 004).
 	APITokens *access.Tokens
-	Store     *state.NodeStore
-	Nodes     *nodes.Registry
+	// Definitions are the trunks and the rules (spec 006).
+	Definitions *definitions.Store
+	Store       *state.NodeStore
+	Nodes       *nodes.Registry
 	// Disconnect ends the session of a revoked node at once.
 	Disconnect func(node string)
 	// Pin is the CA pin embedded in tokens.
@@ -167,17 +176,21 @@ func (s *Server) serve(c net.Conn) {
 		defer cw.CloseWrite()
 	}
 	_ = c.SetDeadline(time.Now().Add(Timeout))
-	// The request is read before the peer check, so a refused client gets
+	// The request is read before the peer is refused, so a refused client gets
 	// its answer instead of a reset; it is bounded and not acted on.
-	line, err := bufio.NewReaderSize(c, MaxRequest+1).ReadSlice('\n')
+	p, perr := s.Peer(c)
+	most := MaxRequest
+	if perr == nil && p.Root {
+		most = MaxDefinitions
+	}
+	line, err := bufio.NewReader(io.LimitReader(c, int64(most)+1)).ReadBytes('\n')
 	if err != nil && len(line) == 0 {
 		return
 	}
-	if errors.Is(err, bufio.ErrBufferFull) {
-		writeLine(c, errReply(errcode.New(errcode.CollectorAdminBadRequest, "request above 64 KiB")))
+	if len(line) > most {
+		writeLine(c, errReply(errcode.New(errcode.CollectorAdminBadRequest, "request above "+strconv.Itoa(most>>10)+" KiB")))
 		return
 	}
-	p, perr := s.Peer(c)
 	if perr != nil {
 		writeLine(c, errReply(errcode.Wrap(errcode.CollectorAdminDenied, perr)))
 		return
@@ -232,9 +245,10 @@ func (s *Server) Handle(p Peer, line []byte) any {
 			return s.d.Status()
 		}
 		return s.d.Diag()
-	case CmdTokenCreate, CmdAgentRevoke, CmdAgentList, CmdAPITokenCreate, CmdAPITokenList, CmdAPITokenRevoke, CmdAPITokenRenew:
+	case CmdTokenCreate, CmdAgentRevoke, CmdAgentList, CmdAPITokenCreate, CmdAPITokenList, CmdAPITokenRevoke, CmdAPITokenRenew, CmdAPITokenPermissions,
+		CmdDefinitionsShow, CmdDefinitionsApply, CmdDefinitionsReset:
 		if !p.Root {
-			if req.Cmd != CmdAgentList && req.Cmd != CmdAPITokenList {
+			if req.Cmd != CmdAgentList && req.Cmd != CmdAPITokenList && req.Cmd != CmdDefinitionsShow {
 				s.audit(p, req.Cmd, cmp.Or(req.Node, idOnly(req.ID)), errcode.CollectorAdminDenied)
 			}
 			return errReply(errcode.New(errcode.CollectorAdminDenied))
@@ -258,6 +272,14 @@ func (s *Server) Handle(p Peer, line []byte) any {
 		reply, err = s.apiTokenRevoke(p, req.ID)
 	case CmdAPITokenRenew:
 		reply, err = s.apiTokenRenew(p, req)
+	case CmdAPITokenPermissions:
+		reply, err = s.apiTokenPermissions(p, req)
+	case CmdDefinitionsShow:
+		reply = s.definitionsShow(req.Effective)
+	case CmdDefinitionsApply:
+		reply, err = s.definitionsApply(p, req.Version, req.Document)
+	case CmdDefinitionsReset:
+		reply, err = s.definitionsReset(p)
 	}
 	if err != nil {
 		return errReply(err)
@@ -362,7 +384,8 @@ func (s *Server) agentList() any {
 // the answer into AZ-1152.
 func (s *Server) audit(p Peer, cmd, target string, code errcode.Code) error {
 	action := map[string]string{
-		CmdTokenCreate: ActionTokenCreate, CmdAgentRevoke: ActionAgentRevoke, CmdAPITokenCreate: ActionAPITokenCreate, CmdAPITokenRevoke: ActionAPITokenRevoke, CmdAPITokenRenew: ActionAPITokenRenew,
+		CmdTokenCreate: ActionTokenCreate, CmdAgentRevoke: ActionAgentRevoke, CmdAPITokenCreate: ActionAPITokenCreate, CmdAPITokenRevoke: ActionAPITokenRevoke, CmdAPITokenRenew: ActionAPITokenRenew, CmdAPITokenPermissions: ActionAPITokenPermissions,
+		CmdDefinitionsApply: ActionDefinitionsChange, CmdDefinitionsReset: ActionDefinitionsReset,
 	}[cmd]
 	err := s.d.Audit.Write(Record{At: s.d.Clock.Now(), Actor: p.actor(), Action: action, Target: target, Result: ResultRefused, Code: code.ID()})
 	if err != nil {

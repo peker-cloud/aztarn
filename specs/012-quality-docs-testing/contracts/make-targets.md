@@ -13,7 +13,7 @@ Feature 012 creates the `Makefile`, and feature 011 later adds `version`, `chang
 | `make fuzz` | `tools/fuzzall` runs every `Fuzz` target for `FUZZTIME` | No | 0 no findings; 1 new crasher written to `testdata/fuzz/` |
 | `make bench` | Micro and system benchmarks, budget comparison, regression comparison, reports | No | 0 pass; 1 budget failed; 3 regression only |
 | `make bench-micro` / `make bench-system` | One half of the above | No | Same as above |
-| `make golden-add CASE=<dir>` | Validates the case directory, runs every registered stage, writes `expected/`, sets `reviewed: false` | No | 0 written; 1 invalid case (missing `case.yaml`, capture over 2 MB, not anonymized) |
+| `make golden-add CASE=<dir> [STAGES=<a,b>]` | Validates the case directory, runs every registered stage, writes `expected/`, sets `reviewed: false`. With `STAGES`, only those, and the other expected files stay as they are | No | 0 written; 1 invalid case (missing `case.yaml`, capture over 2 MB, not anonymized) |
 | `make docs` | Runs docgen, renders Mermaid to SVG, then builds the site into `build/docs/` (both languages) | No | 0 / 1 |
 | `make docs-gen` | Regenerates `docs/{en,es}/reference/*` only | No | 0 / 1 |
 | `make docs-translated PAGE=<path>` | Updates `source_sha256` in the `es` page after a translator has updated it | No | 0 / 1 |

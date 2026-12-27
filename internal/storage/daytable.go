@@ -5,6 +5,7 @@ package storage
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -32,6 +33,9 @@ type Column struct {
 	Name     string
 	Kind     ColumnKind
 	Nullable bool
+	// Added marks a nullable column that archives of an earlier version do
+	// not have. Their checksum does not cover it.
+	Added bool
 }
 
 // DayTable is a table with one part per day.
@@ -49,98 +53,122 @@ type DayTable struct {
 
 func aggregateTable(name, table string, t DayType) DayTable {
 	return DayTable{Name: name, Table: table, Type: t, Sort: "minute", Columns: []Column{
-		{"row_id", ColUUID, false},
-		{"minute", ColTime, false},
-		{"node_id", ColText, false},
-		{"source_addr", ColText, false},
-		{"name", ColText, false},
-		{"count", ColInt, false},
-		{"correction", ColBool, false},
+		{"row_id", ColUUID, false, false},
+		{"minute", ColTime, false, false},
+		{"node_id", ColText, false, false},
+		{"source_addr", ColText, false, false},
+		{"name", ColText, false, false},
+		{"count", ColInt, false, false},
+		{"correction", ColBool, false, false},
 	}}
 }
 
-// DayTables are the tables with call data. The archive writes them in this
-// format, so a change here needs a new version of it.
+// DayTables are the tables that the archive has. It writes them in this
+// format, so a change here needs a new version of it, except for a new
+// column that is Added.
 var DayTables = []DayTable{
 	{Name: "calls", Table: "call", Type: TypeCall, Sort: "start_at", Columns: []Column{
-		{"call_uuid", ColUUID, false},
-		{"call_id", ColText, false},
-		{"start_at", ColTime, false},
-		{"end_at", ColTime, false},
-		{"answer_at", ColTime, true},
-		{"setup_ms", ColInt, true},
-		{"duration_ms", ColInt, true},
-		{"partial", ColBool, false},
-		{"close_reason", ColText, false},
-		{"outcome", ColText, true},
-		{"final_status", ColInt, true},
-		{"released_by", ColText, true},
-		{"release_status", ColInt, true},
-		{"q850_cause", ColInt, true},
-		{"release_reason", ColText, true},
-		{"caller", ColText, true},
-		{"callee", ColText, true},
-		{"caller_digits", ColText, true},
-		{"callee_digits", ColText, true},
-		{"caller_rev", ColText, true},
-		{"callee_rev", ColText, true},
-		{"from_uri", ColText, true},
-		{"to_uri", ColText, true},
-		{"src_ip", ColAddress, true},
-		{"src_port", ColInt, true},
-		{"dst_ip", ColAddress, true},
-		{"dst_port", ColInt, true},
-		{"nodes", ColList, false},
-		{"user_agents", ColList, true},
-		{"codecs", ColList, true},
-		{"rtp_fwd_packets", ColInt, true},
-		{"rtp_fwd_bytes", ColInt, true},
-		{"rtp_fwd_lost", ColInt, true},
-		{"rtp_fwd_jitter_us", ColInt, true},
-		{"rtp_rev_packets", ColInt, true},
-		{"rtp_rev_bytes", ColInt, true},
-		{"rtp_rev_lost", ColInt, true},
-		{"rtp_rev_jitter_us", ColInt, true},
-		{"hops", ColInt, false},
-		{"retransmissions", ColInt, false},
-		{"flows", ColInt, false},
-		{"corrections", ColJSON, true},
-		{"overflow", ColJSON, true},
-		{"trunk", ColText, true},
-		{"mos_x100", ColInt, true},
-		{"finding_rules", ColList, true},
-		{"finding_severity", ColInt, true},
-		{"analysis_ref", ColText, true},
-		{"correlation_group", ColUUID, true},
-		{"tenant", ColText, true},
+		{"call_uuid", ColUUID, false, false},
+		{"call_id", ColText, false, false},
+		{"start_at", ColTime, false, false},
+		{"end_at", ColTime, false, false},
+		{"answer_at", ColTime, true, false},
+		{"setup_ms", ColInt, true, false},
+		{"duration_ms", ColInt, true, false},
+		{"partial", ColBool, false, false},
+		{"close_reason", ColText, false, false},
+		{"outcome", ColText, true, false},
+		{"final_status", ColInt, true, false},
+		{"released_by", ColText, true, false},
+		{"release_status", ColInt, true, false},
+		{"q850_cause", ColInt, true, false},
+		{"release_reason", ColText, true, false},
+		{"caller", ColText, true, false},
+		{"callee", ColText, true, false},
+		{"caller_digits", ColText, true, false},
+		{"callee_digits", ColText, true, false},
+		{"caller_rev", ColText, true, false},
+		{"callee_rev", ColText, true, false},
+		{"from_uri", ColText, true, false},
+		{"to_uri", ColText, true, false},
+		{"src_ip", ColAddress, true, false},
+		{"src_port", ColInt, true, false},
+		{"dst_ip", ColAddress, true, false},
+		{"dst_port", ColInt, true, false},
+		{"nodes", ColList, false, false},
+		{"user_agents", ColList, true, false},
+		{"codecs", ColList, true, false},
+		{"rtp_fwd_packets", ColInt, true, false},
+		{"rtp_fwd_bytes", ColInt, true, false},
+		{"rtp_fwd_lost", ColInt, true, false},
+		{"rtp_fwd_jitter_us", ColInt, true, false},
+		{"rtp_rev_packets", ColInt, true, false},
+		{"rtp_rev_bytes", ColInt, true, false},
+		{"rtp_rev_lost", ColInt, true, false},
+		{"rtp_rev_jitter_us", ColInt, true, false},
+		{"hops", ColInt, false, false},
+		{"retransmissions", ColInt, false, false},
+		{"flows", ColInt, false, false},
+		{"corrections", ColJSON, true, false},
+		{"overflow", ColJSON, true, false},
+		{"trunk", ColText, true, false},
+		{"mos_x100", ColInt, true, false},
+		{"finding_rules", ColList, true, false},
+		{"finding_severity", ColInt, true, false},
+		{"analysis_ref", ColText, true, false},
+		{"correlation_group", ColUUID, true, false},
+		{"tenant", ColText, true, false},
+		{"trunk_out", ColText, true, true},
+		{"mos_estimated", ColBool, true, true},
+		{"media_class", ColText, true, true},
+		{"count_node", ColText, true, true},
+		{"destination", ColText, true, true},
+		{"findings", ColJSON, true, true},
 	}},
 	{Name: "details", Table: "call_detail", Type: TypeDetail, Columns: []Column{
-		{"call_uuid", ColUUID, false}, {"schema", ColInt, false}, {"detail", ColBlock, true},
+		{"call_uuid", ColUUID, false, false}, {"schema", ColInt, false, false}, {"detail", ColBlock, true, false},
 	}},
 	{Name: "additions", Table: "call_addition", Type: TypeDetail, Columns: []Column{
-		{"addition_uuid", ColUUID, false}, {"call_uuid", ColUUID, false}, {"schema", ColInt, false}, {"detail", ColBlock, true},
+		{"addition_uuid", ColUUID, false, false}, {"call_uuid", ColUUID, false, false}, {"schema", ColInt, false, false}, {"detail", ColBlock, true, false},
 	}},
 	aggregateTable("minute_aggregates", "minute_aggregate", TypeMinute),
 	aggregateTable("non_invite_aggregates", "non_invite_aggregate", TypeNonInvite),
 	{Name: "non_invite_tx", Table: "non_invite_tx", Type: TypeNonInviteTx, Sort: "start_at", Columns: []Column{
-		{"tx_uuid", ColUUID, false},
-		{"start_at", ColTime, false},
-		{"end_at", ColTime, true},
-		{"node_id", ColText, false},
-		{"method", ColText, false},
-		{"final_status", ColInt, true},
-		{"src_ip", ColAddress, false},
-		{"src_port", ColInt, false},
-		{"dst_ip", ColAddress, false},
-		{"dst_port", ColInt, false},
-		{"from_uri", ColText, true},
-		{"to_uri", ColText, true},
-		{"messages", ColInt, false},
-		{"detail", ColBlock, true},
+		{"tx_uuid", ColUUID, false, false},
+		{"start_at", ColTime, false, false},
+		{"end_at", ColTime, true, false},
+		{"node_id", ColText, false, false},
+		{"method", ColText, false, false},
+		{"final_status", ColInt, true, false},
+		{"src_ip", ColAddress, false, false},
+		{"src_port", ColInt, false, false},
+		{"dst_ip", ColAddress, false, false},
+		{"dst_port", ColInt, false, false},
+		{"from_uri", ColText, true, false},
+		{"to_uri", ColText, true, false},
+		{"messages", ColInt, false, false},
+		{"detail", ColBlock, true, false},
 	}},
 }
 
-// TablesOf returns the tables of a data type.
+// Older returns the table as archives of an earlier version have it, nil when
+// it never got a column.
+func (t *DayTable) Older() *DayTable {
+	i := slices.IndexFunc(t.Columns, func(c Column) bool { return c.Added })
+	if i < 0 {
+		return nil
+	}
+	o := *t
+	o.Columns = t.Columns[:i] // new columns go last
+	return &o
+}
+
+// InArchive tells whether a table is one of those that the archive has.
+func InArchive(table string) bool {
+	return slices.ContainsFunc(DayTables, func(t DayTable) bool { return t.Table == table })
+}
+
+// TablesOf returns the tables of a data type that the archive has.
 func TablesOf(t DayType) (out []*DayTable) {
 	for i := range DayTables {
 		if DayTables[i].Type == t {

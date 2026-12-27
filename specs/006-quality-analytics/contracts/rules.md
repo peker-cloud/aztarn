@@ -10,7 +10,7 @@ IDs are stable. A change of what a rule measures raises its version. Sources of 
 | `media.jitter` | 250 packets, or a report | Info, 30 ms | Notice, 30 ms | Warning, 20 ms |
 | `media.mos` | Reported, or a codec with reference | Info, 3.6 | Warning, 3.6 | Warning, 4.0 |
 | `media.early-missing` | 180 or 183 with SDP; address covered; trunk that expects it | Info | Notice | Notice |
-| `sdp.address-mismatch` | SDP and one packet | Info | Notice | Notice |
+| `sdp.address-mismatch` | SDP and one packet; the source was announced in no description of the call | Info | Notice | Notice |
 | `sdp.negotiation-failure` | Offer | Notice | Notice | Warning |
 | `sip.ack-timeout` | Start of the call and both directions of SIP | Warning, 3 repeats | Warning, 3 | Warning, 2 |
 | `sip.retransmissions` | – | Info, 4 of one message | Notice, 3 | Notice, 2 |
@@ -39,6 +39,8 @@ Under Conservative, only rules with strong evidence are above Info; the others s
 | `session.srd` | `max_srd` | 0.1 – 120 s |
 | `clock.offset-applied` | `max_offset_ms` | 1 – 60,000 |
 
+Durations are written in seconds.
+
 Every rule has `enabled` and `severity`: `info`, `notice`, `warning`, `critical`.
 
 ## Thresholds of the views
@@ -52,6 +54,8 @@ Every rule has `enabled` and `severity`: `info`, `notice`, `warning`, `critical`
 | `jitter_p95` | over 30 ms | over 50 ms |
 | `mos_p50` | under 3.6 | under 3.1 |
 | `asr`, `ser`, `seer`, `acd`, `ineffective`, `attempts` | none | none |
+
+For `asr`, `ser`, `seer` and `acd` a threshold means under it; for `ineffective` and `attempts`, over it. The second is never nearer than the first.
 
 "First" and "second" are shown as Warning and Critical once they were set or confirmed.
 
