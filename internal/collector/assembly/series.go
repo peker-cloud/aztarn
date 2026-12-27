@@ -211,6 +211,18 @@ func (s *Series) clone() *Series {
 	return &n
 }
 
+// Steps returns only when there were packets, or nil when no point was kept.
+func (s *Series) Steps() *callv1.StreamSeries {
+	if s == nil || len(s.pts) == 0 {
+		return nil
+	}
+	p := &callv1.StreamSeries{StartNs: s.start, StepMs: uint32(s.step / int64(time.Millisecond)), Packets: make([]uint32, len(s.pts))}
+	for i := range s.pts {
+		p.Packets[i] = s.pts[i].packets
+	}
+	return p
+}
+
 // Proto returns the columns of the detail block, or nil when no point was
 // kept.
 func (s *Series) Proto() *callv1.StreamSeries {

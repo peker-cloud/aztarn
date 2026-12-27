@@ -40,6 +40,8 @@ import (
 	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
+	"github.com/peker-cloud/aztarn/internal/quality"
+	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/search/deep"
 	"github.com/peker-cloud/aztarn/internal/search/saved"
@@ -90,6 +92,8 @@ type Options struct {
 	Deep         *deep.Manager // nil without a database
 	Saved        *saved.Store
 	Definitions  *definitions.Store // trunks and rules
+	Quality      *quality.Views     // nil without a database
+	Forms        query.Forms        // of the numbers; nil without other ones
 	Sessions     *session.Store     // nil without the web interface
 	// Token returns who a token is now: false once it is not valid.
 	Token func(id string) (*access.Identity, bool)

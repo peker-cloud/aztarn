@@ -43,6 +43,8 @@ type Analysis struct {
 	Series   []Series         `json:"series"`
 	Outcomes []RuleOutcome    `json:"outcomes"` // of every rule; empty when the detail has expired
 	Findings []Finding        `json:"findings"` // the most severe first
+
+	Provisional []LiveFinding `json:"provisional"` // findings so far of a call in progress; empty once it ended
 }
 
 // SessionTimes are the times of the signaling. Those that need a message that
@@ -252,6 +254,7 @@ func (c *Caller) Analysis(o *Opened, profile string) (*Analysis, error) {
 	out := &Analysis{
 		CallUUID: o.Call.CallUUID, State: o.State, DetailState: o.DetailState, MediaClass: row.MediaClass,
 		Scores: []Score{}, Streams: []MeasuredStream{}, Reports: []EndReport{}, Segments: []Segment{}, Series: []Series{}, Outcomes: []RuleOutcome{}, Findings: []Finding{},
+		Provisional: liveFindings(o.found.Provisional),
 	}
 	opt := analysis.Options{}
 	switch {

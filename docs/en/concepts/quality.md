@@ -76,6 +76,37 @@ All series together have a limit of memory (`analysis.series_max_bytes`). Over i
 
 They are absent when a message of theirs was not observed.
 
+## Metrics of many calls
+
+[Quality over time](../user-guide/quality.md) computes these for each trunk, destination and node. An **attempt** is a call whose start was observed. It counts once, although the server asked for authentication and the INVITE was repeated, or several nodes saw it. A call that the collector had to leave before its result was known is not one.
+
+| Metric | It is | Comes from |
+|---|---|---|
+| ASR | Answered / attempts | ITU-T E.411 |
+| NER | (Answered + ended by the called side + unanswered after it rang) / attempts | ITU-T E.425. The SIP codes are the choice of Aztarn: E.425 names none |
+| SER | Answered / (attempts − redirected) | RFC 6076, section 4.6 |
+| SEER | (Answered + ended by the called side) / (attempts − redirected) | RFC 6076, section 4.7 |
+| Ineffective attempts | Those that something on the way did not carry / attempts | RFC 6076, section 4.8 |
+| ACD | Mean duration of the answered calls | ITU-T E.411 |
+| Setup time, 95th percentile | 95 of each 100 answered calls had a shorter SRD | RFC 6076, section 4.3.1 |
+| One-way media, no media | Share of the answered calls whose media could be observed | [Findings](analysis.md) say how it is known |
+| Packet loss | Packets lost / packets expected, of all the calls | RFC 3550 |
+| Jitter, 95th percentile; MOS, median | Over the calls that have one | The direction with more jitter, or with the lower MOS |
+
+How each final answer counts:
+
+| Final answer | In words | NER | SER | SEER | Ineffective |
+|---|---|---|---|---|---|
+| 2xx | Answered | yes | yes | yes | no |
+| 480, 486, 600, 603 | Ended by the called side: unavailable, busy or declined | yes | no | yes | no |
+| 487, 408 or none, after 180 or 183 | It rang and nobody answered, or the caller gave up | yes | no | no | only 408 |
+| 487 or none, before 180 or 183 | The caller gave up before it rang | no | no | no | no |
+| 408 before 180 or 183, and 500, 503, 504 | The network or a server did not carry it | no | no | no | yes |
+| 3xx | Redirected | no | not counted | not counted | no |
+| Any other from 400 to 699 | | no | no | no | no |
+
+Percentiles come from distributions with steps of up to a fifth of the value, so they are close and not exact.
+
 ## Related pages
 
 - [Analysis rules, profiles and findings](analysis.md): what is said about these measurements.

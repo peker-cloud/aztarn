@@ -57,5 +57,7 @@
   {"f": "heading", "lang": "en", "zone": "Europe/Madrid", "in": ["2026-07-01T00:00:00Z", "2026-07-01T02:00:00Z"], "out": "UTC+02:00"},
   {"f": "exact", "lang": "en", "zone": "UTC", "in": ["2026-03-05T03:04:05.678912Z"], "out": "03:04:05.678"},
   {"f": "exact", "lang": "es", "zone": "Asia/Kolkata", "in": ["2026-03-05T03:04:05Z"], "out": "08:34:05.000"},
-  {"f": "exact", "lang": "en", "zone": "UTC", "in": [null], "out": "–"}
+  {"f": "exact", "lang": "en", "zone": "UTC", "in": [null], "out": "–"},
+  {"f": "clock", "lang": "en", "zone": "Asia/Kolkata", "in": ["2026-03-05T03:04:05Z"], "out": "08:34"},
+  {"f": "clock", "lang": "es", "zone": "UTC", "in": ["2026-03-05T00:00:59Z"], "out": "00:00"}
 ]

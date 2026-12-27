@@ -182,6 +182,14 @@ func field(c *query.Condition, r *writeq.CallRecord) (values []string, test func
 		values = r.Codecs
 	case "node.first":
 		text(r.CountNode)
+	case "trunk":
+		text(r.Trunk, r.TrunkOut)
+	case "trunk.in":
+		text(r.Trunk)
+	case "trunk.out":
+		text(r.TrunkOut)
+	case "destination":
+		text(r.Destination)
 	case "media":
 		text(r.MediaClass)
 	case "mos":

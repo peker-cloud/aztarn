@@ -64,10 +64,11 @@ func TestMatch(t *testing.T) {
 		Loss: [2]*float64{Loss(999, 1), Loss(0, 0)}, ReleasedBy: new("callee"), Q850Cause: new(16), Partial: new(false),
 	}
 	live := &Values{From: NewParty("1000"), CallID: new("x"), Partial: new(true), State: new("early")}
+	soFar := &Values{State: new("confirmed"), Findings: []string{"media.one-way"}, Severity: new(3)}
 	tx := &Values{Method: new("OPTIONS"), Nodes: []string{"sbc-1"}}
 	empty := &Values{}
 	clean := &Values{Analyzed: true, Findings: []string{}}
-	found := &Values{Analyzed: true, Findings: []string{"media.loss", "session.srd"}, Severity: new(3), MOS: new(float64(341) / 100), Media: new("one_way"), FirstNode: new("sbc-1")}
+	found := &Values{TrunkIn: new("carrier-a"), TrunkOut: new("carrier-b"), Destination: new("mobile"), Analyzed: true, Findings: []string{"media.loss", "session.srd"}, Severity: new(3), MOS: new(float64(341) / 100), Media: new("one_way"), FirstNode: new("sbc-1")}
 	for _, c := range []struct {
 		text string
 		v    *Values
@@ -143,6 +144,17 @@ func TestMatch(t *testing.T) {
 		{"-node.first:sbc-2 -media:both", found, true},
 		{"state:early partial:yes", live, true},
 		{"method:options node:sbc-1", tx, true},
+		{"trunk:carrier-a trunk:Carrier-B trunk.in:carrier-a trunk.out:carrier-b", found, true},
+		{"trunk.in:carrier-b", found, false},
+		{"trunk:carrier", found, false},
+		{"trunk:carrier* destination:mobile", found, true},
+		{"trunk:none destination:none", clean, true},
+		{"trunk.in:none", found, false},
+		{"state:confirmed finding:media.one-way severity:warning", soFar, true},
+		{"state:confirmed finding:media.none", soFar, false},
+		{"state:confirmed severity:critical", soFar, false},
+		{"state:early finding:media.*", live, false},
+		{"state:early -finding:media.one-way", live, false}, // not all the rules were evaluated
 	} {
 		q, err := Parse(c.text, place(c.text))
 		if err != nil {
@@ -161,5 +173,43 @@ func BenchmarkMatch(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		q.Match(v)
+	}
+}
+
+// Requirements: 006/FR-023
+func TestNumbersInBothForms(t *testing.T) {
+	form := func(side, digits string) (string, bool) {
+		if side == "callee" && len(digits) == 7 {
+			return "99" + digits, true
+		}
+		return digits, false
+	}
+	before, after := &Values{To: NewParty("5550002")}, &Values{To: NewParty("5550002")}
+	after.To.Digits = new("995550002")
+	for _, c := range []struct {
+		text          string
+		before, after bool
+		want          string
+	}{
+		{"to:5550002", true, true, "to:5550002 OR to:995550002"},
+		{"number:5550002", true, true, "number:5550002 OR to:995550002"},
+		{"number:5550002 OR node:a", true, true, "number:5550002 OR to:995550002 OR node:a"},
+		{"-to:5550002", false, false, "-(to:5550002 OR to:995550002)"},
+		{"from:5550002", false, false, "from:5550002"},
+		{"to:5550*", true, false, "to:5550*"},
+		{"to:995550002", false, true, "to:995550002"},
+		{"", true, true, ""},
+	} {
+		q, err := Parse(c.text, Calls)
+		if err != nil {
+			t.Fatal(err)
+		}
+		x := q.WithForms(form)
+		if x.String() != c.want || x.Match(before) != c.before || x.Match(after) != c.after {
+			t.Errorf("%s: %s, %v and %v", c.text, x, x.Match(before), x.Match(after))
+		}
+		if q.WithForms(nil) != q || q.Exact() != x.Exact() || q.Indexed() != x.Indexed() {
+			t.Errorf("%s: another kind of search", c.text)
+		}
 	}
 }

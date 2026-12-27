@@ -1,0 +1,7 @@
+calls:
+  - call_key: c1
+    trunk_in: customer
+    trunk_out: carrier-b
+    caller_digits: "995550001"
+    callee_digits: "995550002"
+    destination: national

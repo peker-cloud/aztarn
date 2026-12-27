@@ -102,6 +102,8 @@ func (c *Call) evaluate(o *Options) ([]Outcome, []writeq.Finding) {
 		x := Outcome{Rule: definitions.Rules[i].ID, Version: definitions.Rules[i].Version, Result: ResultNotEvaluated}
 		e := &Evaluation{call: c, rule: i}
 		switch {
+		case o.Only != nil && !slices.Contains(o.Only, i):
+			continue
 		case o.Skip != "":
 			e.Skip(o.Skip)
 		case !c.enabled(i):

@@ -43,6 +43,10 @@ type AdminRequest struct {
 	Version   *int64          `json:"version,omitempty"`
 	Document  json.RawMessage `json:"definitions,omitempty"`
 	Effective bool            `json:"effective,omitempty"`
+	// Of the statistics.
+	Day    string `json:"day,omitempty"`
+	Part   int    `json:"part,omitempty"`
+	DryRun bool   `json:"dry_run,omitempty"`
 }
 
 // Collector entry points provided by internal/collector, which sets them
@@ -91,6 +95,8 @@ func runCollector(ctx context.Context, env *Env, args []string) int {
 		return ExitUsage
 	case "api-token":
 		return runCollectorAPIToken(ctx, env, args[1:])
+	case "statistics":
+		return runCollectorStatistics(ctx, env, args[1:])
 	case "definitions":
 		return runCollectorDefinitions(ctx, env, args[1:])
 	case "access-record":

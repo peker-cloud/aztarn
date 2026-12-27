@@ -26,6 +26,8 @@ import (
 	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
+	"github.com/peker-cloud/aztarn/internal/quality"
+	"github.com/peker-cloud/aztarn/internal/storage"
 
 	_ "github.com/peker-cloud/aztarn/internal/collector" // prints the replies
 )
@@ -53,6 +55,8 @@ type tokenEnv struct {
 	st     state.State
 	defs   *definitions.Store
 	group  string // of the commands: api-token when empty
+	// recompute answers for the statistics.
+	recompute func(ctx context.Context, day storage.Date, part int, dry bool) (quality.Recomputed, error)
 }
 
 // open reads the definitions, as the collector does when it starts.
@@ -92,7 +96,9 @@ func newTokenEnv(t *testing.T) *tokenEnv {
 		if err != nil {
 			return nil, err
 		}
-		srv := admin.New(admin.Deps{APITokens: e.tokens, Definitions: e.defs, Nodes: reg, Audit: e.audit, Clock: clk, Log: slog.New(slog.NewTextHandler(&e.log, nil))})
+		srv := admin.New(admin.Deps{APITokens: e.tokens, Definitions: e.defs, Recompute: func(ctx context.Context, day storage.Date, part int, dry bool) (quality.Recomputed, error) {
+			return e.recompute(ctx, day, part, dry)
+		}, Nodes: reg, Audit: e.audit, Clock: clk, Log: slog.New(slog.NewTextHandler(&e.log, nil))})
 		reply, err := json.Marshal(srv.Handle(e.peer, line))
 		if err != nil {
 			return nil, err

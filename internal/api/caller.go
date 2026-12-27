@@ -355,10 +355,19 @@ func (c *Caller) LiveCalls(text string) (*LiveCalls, error) {
 	return &out, nil
 }
 
+// liveQuery reads a query over the calls in progress.
+func (c *Caller) liveQuery(text string) (*query.Query, error) {
+	q, err := query.Parse(text, query.Live)
+	if err != nil {
+		return nil, err
+	}
+	return q.WithForms(c.s.o.Forms), nil
+}
+
 // LookLive lets look read the calls in progress that match a query within
 // what the caller may see, and records how many it says that it read.
 func (c *Caller) LookLive(text string, look func(*query.Query, access.Scope) int) error {
-	q, err := query.Parse(text, query.Live)
+	q, err := c.liveQuery(text)
 	rec := accesslog.Record{Action: accesslog.LiveSearch, Object: &accesslog.Object{Query: &text}}
 	if err == nil {
 		rec.Calls = new(look(q, c.scope))

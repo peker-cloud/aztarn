@@ -1,0 +1,8 @@
+id: early-media-missing
+description: "The carrier announces media before the answer with a 183, and its trunk says that it sends it, but five seconds pass without any. After the answer there is media in both directions."
+tags: []
+origin: synthetic
+requirements: [006/FR-008, 006/FR-022]
+profiles: [conservative, standard, strict]
+reviewed: false
+reviewed_by: ""

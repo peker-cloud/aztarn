@@ -17,7 +17,7 @@ import (
 // values are the rows of the day files. They have every column of the
 // shared lists except the day, which is the file. Each value is nil, an
 // int64, a string or bytes: the journal keeps them as they are.
-var values = rows.Values{Call: callValues, Detail: detailValues, Addition: additionValues, Aggregate: aggregateValues, Tx: txValues, PerDay: true}
+var values = rows.Values{Call: callValues, Detail: detailValues, Addition: additionValues, Aggregate: aggregateValues, Quality: qualityValues, Tx: txValues, PerDay: true}
 
 // Times are stored in microseconds.
 func micros(t time.Time) int64 { return t.UnixMicro() }
@@ -129,6 +129,10 @@ func additionValues(r *writeq.LateAddition, _ storage.Date) []any {
 func aggregateValues(r *writeq.AggregateRow, _ storage.Date) []any {
 	id := rows.ID(r.RowID)
 	return []any{id[:], micros(r.Minute), rows.Text(r.Node), rows.Text(r.SourceAddr), rows.Text(r.Name), rows.Count(r.Count), flag(r.Correction)}
+}
+
+func qualityValues(r *writeq.QualityRow, _ storage.Date) []any {
+	return []any{r.ID[:], micros(r.At), r.Scope, rows.Text(r.Node), rows.Text(r.Trunk), rows.Text(r.Destination), flag(r.Correction), blob(r.Values)}
 }
 
 func txValues(r *writeq.NonInviteTx, _ storage.Date) []any {

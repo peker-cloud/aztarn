@@ -78,7 +78,7 @@ func (s *mnScenario) reply(t time.Time, d *dialog, status, method string, cseq i
 }
 
 func (s *mnScenario) ask(t time.Time, d *dialog, method string, cseq int, body string, extra ...string) {
-	s.say(t, d, true, d.msg(method+" sip:bob@example.com SIP/2.0", method, cseq, true, method != "INVITE" || cseq > 1 && d.hop != "again", extra, body))
+	s.say(t, d, true, d.msg(method+" sip:"+d.bob+"@example.com SIP/2.0", method, cseq, true, method != "INVITE" || cseq > 1 && d.hop != "again", extra, body))
 }
 
 // begin runs INVITE, 180, 200 and ACK along the links of a call, answered
@@ -396,4 +396,115 @@ var qualityCases = []mnCase{
 			s.end(t.Add(12*time.Second), links, 2)
 		},
 	},
+	{
+		id: "one-way-returns", desc: "In the middle of the call, twelve seconds of what the callee sends are lost before the node: it is one-way media with an end, and half of the packets.",
+		reqs: []string{"006/FR-008", "006/FR-025"}, nodes: []mnNode{atA},
+		build: func(s *mnScenario) {
+			links, t := s.direct(start, "owrt", 0)
+			gap := pcmu
+			gap.skip = func(i int) bool { return i >= 200 && i < 800 }
+			s.both(t, mediaA, mediaB, pcmu, gap, 24*time.Second)
+			s.end(t.Add(24*time.Second), links, 2)
+		},
+	},
+	{
+		id: "two-trunks-one-call-id", desc: "A call that comes from one trunk and goes to another through a server that keeps its Call-ID: it belongs to both. The rules of the outgoing trunk write the called number, and the general ones the calling number.",
+		reqs: []string{"006/FR-022", "006/FR-023", "006/FR-030"}, nodes: []mnNode{nodeA}, defs: twoCarriers,
+		build: func(s *mnScenario) {
+			links := numbered(through("twot"))
+			t := s.begin(start, links, []string{audio(mediaA, 0), audio(mediaPB, 0)}, []string{audio(mediaPA, 0), audio(mediaB, 0)})
+			s.both(t, mediaA, mediaPA, pcmu, pcmu, 3*time.Second)
+			s.both(t.Add(2*ms), mediaPB, mediaB, pcmu, pcmu, 3*time.Second)
+			s.end(t.Add(3*time.Second), links, 2)
+		},
+	},
+	{
+		id: "retry-second-carrier", desc: "The first carrier answers 503 and the server tries a second one, which answers: the outgoing trunk is that of the second. A second call is refused by both and goes to the last one tried.",
+		reqs: []string{"006/FR-022"}, nodes: []mnNode{nodeA}, defs: twoCarriers,
+		build: func(s *mnScenario) {
+			try := func(id string) (in, one, two *dialog) {
+				links := numbered(through(id))
+				again := *links[1]
+				again.b, again.hop, again.toTag = netip.MustParseAddrPort("198.51.100.40:5060"), "q", "c"+id
+				return links[0], links[1], &again
+			}
+			refuse := func(t time.Time, d *dialog) {
+				s.reply(t, d, "503 Service Unavailable", "INVITE", 1, "")
+				s.ask(t.Add(5*ms), d, "ACK", 1, "")
+			}
+			in, one, two := try("rtr1")
+			s.ask(start, in, "INVITE", 1, audio(mediaA, 0))
+			s.reply(start.Add(2*ms), in, "100 Trying", "INVITE", 1, "")
+			s.ask(start.Add(4*ms), one, "INVITE", 1, audio(mediaPB, 0))
+			refuse(start.Add(60*ms), one)
+			s.ask(start.Add(80*ms), two, "INVITE", 1, audio(mediaPB, 0))
+			for i, d := range []*dialog{two, in} {
+				s.reply(start.Add(200*ms+time.Duration(i)*4*ms), d, "180 Ringing", "INVITE", 1, "")
+				s.reply(start.Add(1200*ms+time.Duration(i)*4*ms), d, "200 OK", "INVITE", 1, []string{audio(mediaB, 0), audio(mediaPA, 0)}[i])
+			}
+			in.toTag = two.toTag
+			s.ask(start.Add(1230*ms), in, "ACK", 1, "")
+			s.ask(start.Add(1234*ms), two, "ACK", 1, "")
+			t := start.Add(1240 * ms)
+			s.both(t, mediaA, mediaPA, pcmu, pcmu, 2*time.Second)
+			s.both(t.Add(2*ms), mediaPB, mediaB, pcmu, pcmu, 2*time.Second)
+			t = s.end(t.Add(2*time.Second), []*dialog{in, two}, 2).Add(time.Second)
+
+			in, one, two = try("rtr2")
+			s.ask(t, in, "INVITE", 1, audio(mediaA, 0))
+			s.ask(t.Add(4*ms), one, "INVITE", 1, audio(mediaPB, 0))
+			refuse(t.Add(60*ms), one)
+			s.ask(t.Add(80*ms), two, "INVITE", 1, audio(mediaPB, 0))
+			refuse(t.Add(140*ms), two)
+			refuse(t.Add(150*ms), in)
+		},
+	},
+	{
+		id: "early-media-missing", desc: "The carrier announces media before the answer with a 183, and its trunk says that it sends it, but five seconds pass without any. After the answer there is media in both directions.",
+		reqs: []string{"006/FR-008", "006/FR-022"}, nodes: []mnNode{nodeA}, defs: `{
+  "format": 1,
+  "trunks": [
+    {"name": "carrier-b", "matches": [{"network": "198.51.100.0/24"}], "early_media_expected": true}
+  ]
 }
+`,
+		build: func(s *mnScenario) {
+			links := through("emms")
+			offers, answers := []string{audio(mediaA, 0), audio(mediaPB, 0)}, []string{audio(mediaPA, 0), audio(mediaB, 0)}
+			for i, d := range links {
+				s.ask(start.Add(time.Duration(i)*4*ms), d, "INVITE", 1, offers[i])
+				s.reply(start.Add(108*ms-time.Duration(i)*4*ms), d, "183 Session Progress", "INVITE", 1, answers[i])
+				s.reply(start.Add(5108*ms-time.Duration(i)*4*ms), d, "200 OK", "INVITE", 1, answers[i])
+				s.ask(start.Add(5130*ms+time.Duration(i)*4*ms), d, "ACK", 1, "")
+			}
+			t := start.Add(5140 * ms)
+			s.both(t, mediaA, mediaPA, pcmu, pcmu, 3*time.Second)
+			s.both(t.Add(2*ms), mediaPB, mediaB, pcmu, pcmu, 3*time.Second)
+			s.end(t.Add(3*time.Second), links, 2)
+		},
+	},
+}
+
+// numbered gives both sides of a call a number.
+func numbered(links []*dialog) []*dialog {
+	for _, d := range links {
+		d.alice, d.bob = "05550001", "0005550002"
+	}
+	return links
+}
+
+// twoCarriers are a customer and two carriers. One of them writes the called
+// numbers its own way.
+const twoCarriers = `{
+  "format": 1,
+  "trunks": [
+    {"name": "customer", "label": "Customer", "matches": [{"network": "192.0.2.0/24"}]},
+    {"name": "carrier-b", "label": "Carrier B", "matches": [{"network": "198.51.100.20", "ports": ["5060"]}],
+     "numbers": [{"side": "callee", "prefix": "000", "remove": 3, "add": "99"}]},
+    {"name": "carrier-c", "label": "Carrier C", "matches": [{"network": "198.51.100.40"}]},
+    {"name": "everything-else", "priority": 1, "matches": [{"network": "198.51.0.0/16"}]}
+  ],
+  "destinations": [{"name": "abroad", "prefixes": ["00"]}, {"name": "national", "prefixes": ["99", "995"]}],
+  "numbers": [{"side": "both", "prefix": "0", "min_length": 8, "max_length": 8, "remove": 1, "add": "99"}]
+}
+`

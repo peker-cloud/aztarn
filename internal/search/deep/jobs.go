@@ -191,6 +191,7 @@ type Options struct {
 	Clock        clock.Clock
 	Metrics      *metrics.Registry
 	Log          *slog.Logger
+	Forms        query.Forms // of the numbers; nil without other ones
 }
 
 // Manager keeps the jobs and runs them.
@@ -340,6 +341,7 @@ func (m *Manager) prepare(who *access.Identity, r *Request, now time.Time) (*job
 	if err != nil {
 		return nil, err
 	}
+	q = q.WithForms(m.o.Forms)
 	rng, err := r.Range.Parse(now, m.o.DefaultRange())
 	if err != nil {
 		return nil, err

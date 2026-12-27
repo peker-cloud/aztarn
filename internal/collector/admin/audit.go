@@ -42,6 +42,9 @@ const (
 	ActionDefinitionsConfirm = "definitions.confirm"
 	ActionDefinitionsReset   = "definitions.reset"
 
+	// Statistics of calls (006 contracts/configuration.md).
+	ActionStatisticsRecompute = "statistics.recompute"
+
 	ResultOK      = "ok"
 	ResultRefused = "refused"
 )

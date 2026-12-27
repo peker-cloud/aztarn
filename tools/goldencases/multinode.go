@@ -58,6 +58,7 @@ type mnCase struct {
 	series   map[string][][2]int64 // node → [t_us, offset_us] (clock_offsets)
 	drops    map[string][2]int64   // node → from, to in µs (node_drops)
 	delay    time.Duration         // of every link, if it is not the usual one
+	defs     string                // definitions.json
 	build    func(s *mnScenario)
 }
 
@@ -473,6 +474,11 @@ func writeMultiNode(root string, cases []mnCase) {
 			}
 		}
 		y.WriteString("reviewed: false\nreviewed_by: \"\"\n")
+		if c.defs != "" {
+			if err := os.WriteFile(filepath.Join(dir, "definitions.json"), []byte(c.defs), 0o644); err != nil {
+				fail(err)
+			}
+		}
 		if _, err := os.Stat(filepath.Join(dir, "case.yaml")); os.IsNotExist(err) {
 			if err := os.WriteFile(filepath.Join(dir, "case.yaml"), []byte(y.String()), 0o644); err != nil {
 				fail(err)

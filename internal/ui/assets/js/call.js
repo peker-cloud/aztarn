@@ -253,7 +253,40 @@ function cell({ value, notes, crossed }, className) {
   return el;
 }
 
-function show({ values, remarks, media, path }) {
+/** findings writes those so far, and those of the close when the call ended. */
+function findings(list, analyzed) {
+  const place = byID("findings");
+  if (!place || !byID("live-rules")) return;
+  place.hidden = list.length === 0;
+  byID("none-so-far").hidden = list.length > 0;
+  if (analyzed) {
+    const again = document.createElement("a");
+    again.href = location.href;
+    again.textContent = t("ui.js.diagnostics.all");
+    byID("live-rules").replaceChildren(`${t("ui.js.diagnostics.closed")} `, again);
+    byID("none-so-far").textContent = t("ui.js.diagnostics.none");
+  }
+  const text = JSON.stringify(list);
+  if (place.dataset.shown === text) return;
+  place.dataset.shown = text;
+  const make = (name, className, ...inside) => {
+    const el = document.createElement(name);
+    el.className = className;
+    el.append(...inside);
+    return el;
+  };
+  place.replaceChildren(...list.map((f) => {
+    const li = make("li", `finding ${f.class}`);
+    li.dataset.rule = f.rule;
+    const sign = f.class === "default" ? "▲ " : make("span", `dot ${f.class}`);
+    const facts = f.facts.map(({ term, value }) => make("div", "", make("dt", "", term), make("dd", "", readable(value))));
+    li.append(make("h3", "", make("span", "severity", sign, f.severity), ` ${f.name}`), make("p", "secondary", f.what), make("dl", "pairs facts", ...facts));
+    return li;
+  }));
+}
+
+function show({ values, remarks, media, path, analyzed, findings: found }) {
+  findings(found, analyzed);
   for (const el of document.querySelectorAll("[data-value]")) put(el, values[el.dataset.value]);
   for (const el of document.querySelectorAll("[data-value=outcome], [data-value=release_status]")) el.classList.toggle("error-code", /^[4-6]\d\d$/.test(el.textContent));
   const notices = byID("notices");

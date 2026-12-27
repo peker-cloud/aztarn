@@ -163,16 +163,16 @@ func (l level) below(set *definitions.Set, rule int) definitions.Settings {
 
 func rulesPage(q *request) error { return q.rulesView(http.StatusOK, nil) }
 
-func (q *request) saved() html.Part {
+func (q *request) saved(kept html.Text) html.Part {
 	if !q.params.Has("saved") {
 		return nil
 	}
-	return html.Div(html.ID("kept"), html.Role("status"), notice("", "ok", html.P(html.T("ui.rules.kept"))))
+	return html.Div(html.ID("kept"), html.Role("status"), notice("", "ok", html.P(kept)))
 }
 
 func (q *request) rulesView(status int, x *api.Refusal) error {
 	set, manage := q.InUse(), q.may(manageRules)
-	var said html.Part = q.saved()
+	var said html.Part = q.saved(html.T("ui.rules.kept"))
 	if x != nil {
 		said = html.Div(html.ID("why"), html.Role("alert"), q.why(x))
 	}
@@ -377,16 +377,11 @@ func (q *request) ruleView(status int, scope string, sent *typed) error {
 		title, fields = html.T(t.Name), q.ruleInputs(set, rule, l, sent)
 		about = html.Dl(html.Class("pairs"), html.Dt(html.T("ui.rules.what")), html.Dd(html.T(t.What)), html.Dt(html.T("ui.rules.needs")), html.Dd(html.T(t.Needs)))
 	}
-	var said html.Part = q.saved()
+	var said html.Part = q.saved(html.T("ui.rules.kept"))
 	if sent != nil {
 		parts := []html.Part{html.ID("why"), html.Role("alert"), q.why(&sent.x)}
 		if errcode.Is(sent.err, errcode.DefinitionsChanged) {
-			d := set.Document()
-			when := "–"
-			if d.ChangedAt != nil {
-				when = q.format.Time(*d.ChangedAt)
-			}
-			parts = append(parts, html.P(html.ID("changed-by"), html.T("ui.rules.changed", d.ChangedBy, when)))
+			parts = append(parts, q.changedBy())
 		}
 		said = html.Div(append(parts, q.notAccepted(sent.err))...)
 	}
@@ -417,6 +412,15 @@ func (q *request) ruleView(status int, scope string, sent *typed) error {
 		confirm = html.Div(html.Class("card body form"), html.P(html.T("ui.rules.confirm.about")), q.confirmForm("confirm", name, value, html.T("ui.rules.confirm.one")))
 	}
 	return q.show(status, view{title: html.T("ui.rules.one", title.In(q.loc)), body: []html.Part{said, html.Form(form...), confirm, q.scopes(l, metric >= 0)}})
+}
+
+// changedBy says who saved the definitions that are in use now, and when.
+func (q *request) changedBy() html.Node {
+	d, when := q.InUse().Document(), "–"
+	if d.ChangedAt != nil {
+		when = q.format.Time(*d.ChangedAt)
+	}
+	return html.P(html.ID("changed-by"), html.T("ui.rules.changed", d.ChangedBy, when))
 }
 
 // notAccepted lists every value that was refused.
@@ -490,7 +494,7 @@ func (q *request) inputField(id string, label html.Text, control html.Node, with
 
 // text returns the value of a field: what was typed, or what is saved.
 func (t *typed) text(name, saved string) string {
-	if t == nil {
+	if t == nil || t.values.Has("remove") { // there were no fields
 		return saved
 	}
 	return t.values.Get(name)
@@ -788,7 +792,7 @@ func profilesPage(q *request) error { return q.profilesView(http.StatusOK, nil) 
 func (q *request) profilesView(status int, sent *typed) error {
 	set := q.InUse()
 	d := set.Document()
-	var said html.Part = q.saved()
+	var said html.Part = q.saved(html.T("ui.rules.kept"))
 	if sent != nil {
 		said = html.Div(html.ID("why"), html.Role("alert"), q.why(&sent.x), q.notAccepted(sent.err))
 	}

@@ -532,6 +532,55 @@ func (c *Call) nodes() []string {
 	return out
 }
 
+// Look is a call in progress whose messages were read.
+type Look struct{ c *Call }
+
+// NewLook reads the messages of a call. rec needs what the signaling tells:
+// the answer, the caller, the nodes and the trunks.
+func NewLook(rec *writeq.CallRecord, d *callv1.CallDetail, set *definitions.Set) *Look {
+	c := read(rec, d, set)
+	c.Messages, d.Hops = nil, nil // what was read of them is enough
+	return &Look{c}
+}
+
+// SoFar is a finding of a call in progress.
+type SoFar struct {
+	writeq.Finding
+	Open bool // it goes on
+}
+
+// At evaluates some rules on the state at a moment, as they are evaluated at
+// the close. now has the flows, the coverage and the drops of nodes; end is
+// up to when they are known.
+func (l *Look) At(now *callv1.CallDetail, end int64, set *definitions.Set, o *Options) []SoFar {
+	c := *l.c
+	c.Detail, c.set = now, set
+	c.offset = make(map[string]*callv1.ClockCorrection, len(now.GetCorrections()))
+	for _, k := range now.GetCorrections() {
+		c.offset[k.GetNodeId()] = k
+	}
+	c.Streams = c.streams()
+	last := int64(0)
+	for i := range c.Streams {
+		last = max(last, c.Streams[i].Total.To.UnixNano())
+	}
+	if !c.Ended {
+		c.End = max(end, last)
+	}
+	_, list := c.evaluate(o)
+	out := make([]SoFar, 0, len(list))
+	for _, f := range list {
+		x := SoFar{Finding: f}
+		if to := f.To.UnixNano(); !c.Ended && f.Direction != "" {
+			x.Open = to >= last // nothing came after it
+		} else if !c.Ended {
+			x.Open = to >= c.End
+		}
+		out = append(out, x)
+	}
+	return out
+}
+
 // Early looks for media of the callee between a 18x that announced it and the
 // answer. Without it, the interval is found.
 func (c *Call) Early(minimum Minimum) Interval {

@@ -175,6 +175,9 @@ func Changed(a, b *Document) (out []Section) {
 	return out
 }
 
+// Empty tells that an administrator defined nothing.
+func (d *Document) Empty() bool { return len(Changed(d, &Document{})) == 0 }
+
 // Clone returns a copy that shares nothing.
 func (d *Document) Clone() *Document {
 	b, err := json.Marshal(d)

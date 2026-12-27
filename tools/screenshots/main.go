@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -48,11 +49,6 @@ const (
 // first one is before signing in.
 var images = []image{
 	{"sign-in", nil},
-	{"live", func(p *browser.Page, r *webrig.Rig) {
-		talk(r)
-		p.Go(r.URL + "/live")
-		p.Until(`document.getElementById("current").hidden`)
-	}},
 	{"search", func(p *browser.Page, r *webrig.Rig) {
 		p.Go(r.URL + "/search?" + url.Values{"q": {"node:node-a"}, "from": {"2026-01-15T09:30:00Z"}, "to": {"2026-01-15T10:10:00Z"}}.Encode())
 		p.Until(drawnSearch)
@@ -108,6 +104,18 @@ var images = []image{
 		p.Go(r.URL + "/rules")
 	}},
 	{"rule", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/rules/media.loss") }},
+}
+
+// busy are the images of a collector with trunks and a day of traffic.
+var busy = []image{
+	{"live", func(p *browser.Page, r *webrig.Rig) {
+		talk(r)
+		p.Go(r.URL + "/live")
+		p.Until(`document.getElementById("current").hidden`)
+	}},
+	{"quality", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/quality?step=1h&last=12h") }},
+	{"quality-trend", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/quality/trend?trunk=carrier-b") }},
+	{"trunks", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/trunks") }},
 }
 
 // connected has two agents and a HEP source.
@@ -213,34 +221,47 @@ func Run(root string, args []string, stdout, stderr io.Writer) int {
 	defer browser.Stop()
 	n := 0
 	err = stage.Run(context.Background(), stderr, func(t testing.TB) {
-		r := webrig.Start(t, filepath.Join(root, "testdata", "golden"))
-		_, secret := r.Token("operator", nil)
-		for _, lang := range []string{"en", "es"} {
-			dir := filepath.Join(*docs, lang, "images")
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			for _, dark := range []bool{false, true} {
-				p := browser.Open(t, browser.Options{Lang: lang, Dark: dark, Width: width, Height: height, Calm: true})
-				p.Go(r.URL + "/search")
-				for _, im := range images {
-					if im.show != nil {
-						im.show(p, r)
-					}
-					if *only == "" || contains(*only, im.name) {
-						path := filepath.Join(dir, fileName(im.name, dark))
-						if err := os.WriteFile(path, picture(p), 0o644); err != nil {
-							t.Fatal(err)
-						}
-						n++
-					}
-					if im.show == nil {
-						p.Type("#token", secret)
-						p.Follow("button.primary")
-					}
+		draw := func(r *webrig.Rig, images []image) {
+			_, secret := r.Token("operator", nil)
+			for _, lang := range []string{"en", "es"} {
+				dir := filepath.Join(*docs, lang, "images")
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
 				}
-				r.Clock.Forward(time.Minute) // below the limits of requests
+				for _, dark := range []bool{false, true} {
+					p := browser.Open(t, browser.Options{Lang: lang, Dark: dark, Width: width, Height: height, Calm: true})
+					p.Go(r.URL + "/search")
+					if images[0].show != nil {
+						signIn(p, secret)
+					}
+					for _, im := range images {
+						if im.show != nil {
+							im.show(p, r)
+						}
+						if *only == "" || contains(*only, im.name) {
+							path := filepath.Join(dir, fileName(im.name, dark))
+							if err := os.WriteFile(path, picture(p), 0o644); err != nil {
+								t.Fatal(err)
+							}
+							n++
+						}
+						if im.show == nil {
+							signIn(p, secret)
+						}
+					}
+					r.Clock.Forward(time.Minute) // below the limits of requests
+				}
 			}
+		}
+		corpus := filepath.Join(root, "testdata", "golden")
+		if some(images, *only) {
+			draw(webrig.Start(t, corpus), images)
+		}
+		if some(busy, *only) {
+			r := webrig.Start(t, corpus)
+			r.Clock.Forward(5 * time.Hour) // away from the golden calls
+			r.Traffic()
+			draw(r, busy)
 		}
 	})
 	if err != nil {
@@ -279,7 +300,7 @@ func known(only string) error {
 		return nil
 	}
 	var names []string
-	for _, im := range images {
+	for _, im := range slices.Concat(images, busy) {
 		names = append(names, im.name)
 	}
 	all := strings.Join(names, ",")
@@ -289,6 +310,16 @@ func known(only string) error {
 		}
 	}
 	return nil
+}
+
+// some tells whether one of the images was asked for.
+func some(images []image, only string) bool {
+	return only == "" || slices.ContainsFunc(images, func(im image) bool { return contains(only, im.name) })
+}
+
+func signIn(p *browser.Page, secret string) {
+	p.Type("#token", secret)
+	p.Follow("button.primary")
 }
 
 func contains(list, name string) bool {

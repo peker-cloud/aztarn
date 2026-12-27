@@ -88,6 +88,19 @@ type Message struct {
 // Headers returns the header lines in order.
 func (m *Message) Headers() []Header { return m.headers[:m.n] }
 
+// All returns the values of every header with the given name, by the rule of
+// Get.
+func (m *Message) All(name string) (values [][]byte) {
+	k := lookupKnown([]byte(name))
+	for i := range m.n {
+		h := &m.headers[i]
+		if (k != KnownNone && h.Known == k) || (k == KnownNone && equalFold(h.Name, name)) {
+			values = append(values, trimSpace(h.Value))
+		}
+	}
+	return values
+}
+
 // Get returns the value of the first header with the given name
 // (case-insensitive; compact forms match their long names), or nil.
 func (m *Message) Get(name string) []byte {

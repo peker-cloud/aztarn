@@ -213,6 +213,12 @@ func (w *writer) text(field string, op query.Operator) string {
 		l = r.Codecs
 	case "finding":
 		l = r.FindingRules
+	case "trunk", "trunk.in", "trunk.out", "destination":
+		for _, s := range []*string{r.Trunk, r.TrunkOut, r.Destination} {
+			if s != nil {
+				l = append(l, *s)
+			}
+		}
 	case "node.first":
 		if r.CountNode != nil {
 			l = []string{*r.CountNode}

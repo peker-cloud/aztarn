@@ -80,6 +80,8 @@ func Run(t *testing.T, f Factory) {
 		{"InvalidRequests", invalid},
 		{"Analysis_EveryValue", analysis},
 		{"Analysis_Days", analysisDays},
+		{"Quality_Rows", qualityRows},
+		{"Quality_Week", qualityWeek},
 		{"Search_1_7_EveryField", searchFields},
 		{"Search_1_7_Expected", searchExpected},
 		{"Search_1_7_Random", searchRandom},
@@ -561,6 +563,9 @@ func timeout(t *testing.T, s *suite) {
 		"call":       func() error { _, err := s.Reader.ReadCall(t.Context(), ref, access.Everything()); return err },
 		"list":       func() error { _, err := s.Reader.ListCalls(t.Context(), calls); return err },
 		"aggregates": func() error { _, err := s.Reader.ReadAggregates(t.Context(), minutes); return err },
+		"quality": func() error {
+			return s.Reader.ReadQuality(t.Context(), storage.QualityRange{From: calls.From, To: calls.To, Access: access.Everything()}, func(*writeq.QualityRow) error { return nil })
+		},
 	} {
 		start := time.Now()
 		if err := read(); !errors.Is(err, storage.ErrTimeout) {

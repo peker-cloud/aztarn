@@ -373,7 +373,7 @@ func (s *Store) apply(ctx context.Context, n int, tables []*rows.Table) (stored 
 // conflict is an error: a row must not disappear in silence.
 func insert(ctx context.Context, tx *sql.Tx, t *rows.Table) (stored int64, err error) {
 	stmt, err := tx.PrepareContext(ctx, fmt.Sprintf("INSERT INTO %s (%s) VALUES (?%s) ON CONFLICT (%s) DO NOTHING",
-		t.Name, strings.Join(t.Columns, ", "), strings.Repeat(", ?", len(t.Columns)-1), t.Columns[0]))
+		t.Name, `"`+strings.Join(t.Columns, `", "`)+`"`, strings.Repeat(", ?", len(t.Columns)-1), t.Columns[0]))
 	if err != nil {
 		return 0, err
 	}

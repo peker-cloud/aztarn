@@ -97,10 +97,7 @@ func (q *request) searchView(status int, text string, rng query.RangeText, x *ap
 }
 
 // ranges are the common choices.
-var ranges = []struct {
-	last time.Duration
-	key  string
-}{
+var ranges = []recentRange{
 	{15 * time.Minute, i18n.Key("ui.search.last.15m")},
 	{time.Hour, i18n.Key("ui.search.last.1h")},
 	{6 * time.Hour, i18n.Key("ui.search.last.6h")},
@@ -162,6 +159,16 @@ func (q *request) searchForm(text string, rng query.RangeText, x *api.Refusal) h
 }
 
 func (q *request) lastChoice(rng query.RangeText, without, most time.Duration) html.Node {
+	return lastOf(ranges, rng, without, most)
+}
+
+// recentRange is a common choice.
+type recentRange struct {
+	last time.Duration
+	key  string
+}
+
+func lastOf(ranges []recentRange, rng query.RangeText, without, most time.Duration) html.Node {
 	absolute := rng.From != "" || rng.To != ""
 	chosen := without
 	if d, ok := query.Last(rng.Last); ok {
@@ -429,6 +436,9 @@ func (q *request) callTable(c *api.Calls) html.Node {
 		{html.T("ui.call.dst"), false, func(c *api.FoundCall) html.Node { return or(c.Dst) }},
 		{html.T("ui.call.nodes"), false, func(c *api.FoundCall) html.Node { return list(c.NodeIDs) }},
 		{html.T("ui.call.codecs"), false, func(c *api.FoundCall) html.Node { return list(c.Codecs) }},
+	}
+	if q.hasTrunks() || slices.ContainsFunc(c.Calls, func(c api.FoundCall) bool { return c.TrunkIn != nil || c.TrunkOut != nil }) {
+		columns = append(columns, column{html.T("ui.call.trunks"), false, func(c *api.FoundCall) html.Node { return or(new(q.trunksOf(deref(c.TrunkIn), deref(c.TrunkOut)))) }})
 	}
 	if slices.ContainsFunc(c.Calls, func(c api.FoundCall) bool { return len(marks(&c)) > 0 }) {
 		columns = append(columns, column{html.T("ui.call.marks"), false, func(c *api.FoundCall) html.Node {

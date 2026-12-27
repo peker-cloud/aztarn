@@ -112,6 +112,7 @@ Table `ops.schema_version`: `version` (unique), `name`, `applied_at`, `binary_ve
 | `LateAddition` | New `Day` and `DetailDictID` |
 | `AggregateRows` | None |
 | `NonInviteTx` | New record |
+| `QualityRows` | New record of 006: statistics by trunk, destination and node |
 
 ## Archive manifest
 

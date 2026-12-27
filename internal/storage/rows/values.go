@@ -37,6 +37,7 @@ var (
 	DetailColumns    = []string{"day", "call_uuid", "schema", "dict_id", "block"}
 	AdditionColumns  = []string{"day", "addition_uuid", "call_uuid", "schema", "dict_id", "block"}
 	AggregateColumns = []string{"day", "row_id", "minute", "node_id", "source_addr", "name", "count", "correction"}
+	QualityColumns   = []string{"day", "row_id", "at", "scope", "node_id", "trunk", "destination", "correction", "values"}
 	TxColumns        = []string{
 		"day", "tx_uuid", "start_at", "end_at", "node_id", "method", "final_status",
 		"src_ip", "src_port", "dst_ip", "dst_port", "from_uri", "to_uri", "messages", "dict_id", "block",

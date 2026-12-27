@@ -125,6 +125,17 @@ func (l *DropLog) add(n *nodeDrops, d Drop) {
 	}
 }
 
+// Heard returns up to when what a node saw has arrived. It is false for one
+// that sends no batches.
+func (l *DropLog) Heard(id string) (int64, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if n := l.nodes[id]; n != nil && n.boot != "" {
+		return n.end, true
+	}
+	return 0, false
+}
+
 // Between returns the times when a node lost data that touch a call, cut to
 // the call.
 func (l *DropLog) Between(id string, from, to int64) []Drop {

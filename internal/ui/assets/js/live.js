@@ -40,10 +40,18 @@ let column = null;
 
 const cellOf = (tr, i) => tr.cells[i];
 
+// The findings so far, for those who chose to see findings.
+const withFindings = page.findings !== undefined;
+const trunks = page.trunks && new Map(Object.entries(JSON.parse(page.trunks)));
+const columns = 9 + (trunks ? 1 : 0) + (withFindings ? 1 : 0);
+const severities = ["info", "notice", "warning", "critical"];
+const severity = { info: t("ui.js.severity.info"), notice: t("ui.js.severity.notice"), warning: t("ui.js.severity.warning"), critical: t("ui.js.severity.critical") };
+const rules = { "media.one-way": t("ui.js.rule.one_way"), "media.none": t("ui.js.rule.none") };
+
 function make(id) {
   const tr = document.createElement("tr");
   tr.dataset.row = id;
-  for (let i = 0; i < 9; i++) tr.append(document.createElement("td"));
+  for (let i = 0; i < columns; i++) tr.append(document.createElement("td"));
   const link = document.createElement("a");
   link.href = page.call.replace(/-$/, id);
   link.append(document.createElement("time"));
@@ -67,6 +75,12 @@ function party(td, text) {
   else td.removeAttribute("title");
 }
 
+/** way writes both trunks of a call; empty without any. */
+function way({ trunk_in: from, trunk_out: to }) {
+  const side = (name) => (name ? (trunks.get(name) ?? name) : absent);
+  return from || to ? `${side(from)} → ${side(to)}` : "";
+}
+
 /** packets draws a direction against the larger one of the call. */
 function packets(td, totals, most) {
   const [svg, text] = td.firstChild.children;
@@ -88,8 +102,30 @@ function fill(x, row) {
   packets(cellOf(tr, 6), back, most);
   write(cellOf(tr, 7), format.number(row.messages));
   write(cellOf(tr, 8), row.nodes.map(readable).join(", "));
+  if (trunks) party(cellOf(tr, 9), way(row));
+  if (withFindings) finding(cellOf(tr, columns - 1), row.findings ?? []);
   mark(x, x.over ?? states[row.state]);
   elapsed(x);
+}
+
+/** finding writes the one with the highest severity, by its name; of two
+ *  alike, the one that still lasts. */
+function finding(td, all) {
+  const rank = (f) => 2 * severities.indexOf(f.severity) + (f.until ? 0 : 1);
+  const [f] = all.toSorted((a, b) => rank(b) - rank(a));
+  if (!f) {
+    if (td.firstChild) td.replaceChildren();
+    return;
+  }
+  const short = (when) => format.over(Date.parse(when), now()).cell(Date.parse(when));
+  const badge = document.createElement("span");
+  badge.className = `crossed ${f.threshold.set ? f.severity : "default"}`;
+  badge.textContent = `▲ ${severity[f.severity]}`;
+  const when = document.createElement("span");
+  when.className = "caption";
+  when.textContent = f.until ? t("ui.js.live.finding.until", short(f.until)) : t("ui.js.live.finding.since", short(f.since));
+  const text = `${badge.textContent} ${rules[f.rule] ?? f.rule} ${when.textContent}`;
+  if (td.textContent !== text) td.replaceChildren(badge, ` ${rules[f.rule] ?? f.rule} `, when);
 }
 
 /** mark writes the state, and what is to know about the row. */
@@ -236,9 +272,9 @@ const series = [
   ["in_progress", "going", "", t("ui.js.live.going")],
 ]; // the name of the values, the class, the search and the title
 
-function searched(text, at) {
+function searched(text, at, to = at + 60_000) {
   const time = (ms) => new Date(ms).toISOString().replace(".000Z", "Z");
-  return `${page.search}?${new URLSearchParams({ q: text, from: time(at), to: time(at + 60_000) })}`;
+  return `${page.search}?${new URLSearchParams({ q: text, from: time(at), to: time(to) })}`;
 }
 
 function numbers({ today, today_from: from, minutes, last_week: week, reason }) {
@@ -316,6 +352,103 @@ byID("chart").addEventListener("click", (e) => {
   if (href) location.assign(href);
 });
 
+// The quality of the last hours, by trunk or by node.
+
+const figures = ["ner", "asr", "one_way"];
+const names = { none: byID("quality").dataset.by === "trunk" ? t("ui.js.live.without") : t("ui.js.live.without.node"), other: t("ui.js.live.others") };
+let going = {}; // the calls in progress by trunk
+
+const span = (text) => {
+  const el = document.createElement("span");
+  el.className = "caption";
+  el.textContent = text;
+  return el;
+};
+
+/** figure is a value with its sign when it crosses a threshold. */
+function figure({ value, of, crossed }) {
+  const text = of > 0 ? format.percent(value) : absent;
+  if (!crossed || of === 0) return document.createTextNode(text);
+  const el = document.createElement("span");
+  el.className = `crossed ${crossed}`;
+  el.textContent = `▲ ${text}`;
+  return el;
+}
+
+function linked(href, child) {
+  const a = document.createElement("a");
+  a.href = href;
+  a.append(child);
+  return a;
+}
+
+// The newest hour is seen first where not all of them fit.
+byID("strip").closest(".strip").scrollLeft = 1e6;
+
+function strip({ by, bounds, all, rows, reason }) {
+  byID("no-quality").hidden = reason === null;
+  write(byID("quality-reason"), reason ?? "");
+  figures.forEach((name, i) => {
+    const x = all?.[i];
+    byID(`hour-${name}`).replaceChildren(x ? figure(x) : absent);
+    write(byID(`hour-${name}-of`), x ? t(x.few ? "ui.js.live.of.few" : "ui.js.live.of", format.number(x.of)) : "");
+  });
+  if (reason !== null) return; // what is there stays
+  byID("no-strip").hidden = rows.length > 0;
+  byID("strip").closest(".strip").hidden = rows.length === 0;
+  if (by !== byID("quality").dataset.by) location.reload(); // the first trunk was defined
+  const times = bounds.map((x) => Date.parse(x));
+  const head = byID("strip-head");
+  while (head.children.length > 1 + figures.length) head.lastChild.remove();
+  for (const at of times.slice(0, -1)) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.className = "number";
+    th.title = format.time(at);
+    th.textContent = format.clock(at);
+    head.append(th);
+  }
+  const place = byID("strip");
+  const focus = place.contains(document.activeElement) ? document.activeElement.href : "";
+  place.replaceChildren(...rows.map((row) => {
+    const tr = document.createElement("tr");
+    tr.dataset.strip = row.name;
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.className = "fixed";
+    const special = row.name === "none" || (row.name === "other" && by === "trunk");
+    th.append(linked(`${page.trend}?${new URLSearchParams({ [by]: row.name })}`, special ? names[row.name] : readable(row.label || row.name)));
+    const now = span(`${t("ui.js.live.now")} `);
+    now.append(document.createElement("span"));
+    now.lastChild.dataset.active = row.name;
+    th.append(now);
+    tr.append(th);
+    const cell = (...parts) => {
+      const td = document.createElement("td");
+      td.className = "number";
+      td.append(...parts);
+      tr.append(td);
+    };
+    for (const x of row.hour) cell(figure(x), span(format.number(x.of)));
+    row.cells.forEach((c, i) => {
+      if (c.observed === "none") return cell(span(t("ui.js.live.no_data")));
+      if (c.calls === 0) return cell(span(t("ui.js.live.no_calls")));
+      const value = figure(c);
+      const of = c.few ? `${format.number(c.of)} · ${t("ui.js.live.few")}` : format.number(c.of);
+      cell(row.calls === null || c.expired ? value : linked(searched(row.calls, times[i], times[i + 1]), value), span(of));
+    });
+    return tr;
+  }));
+  progress(going);
+  if (focus) [...place.querySelectorAll("a")].find((a) => a.href === focus)?.focus({ preventScroll: true });
+}
+
+/** progress writes the calls in progress of each row. */
+function progress(counts) {
+  going = counts;
+  for (const td of byID("strip").querySelectorAll("[data-active]")) write(td, format.number(going[td.dataset.active] ?? 0));
+}
+
 // The nodes, in the sidebar.
 
 const connections = {
@@ -332,6 +465,7 @@ function offset(ns) {
 }
 
 function nodes(all) {
+  if (byID("quality").dataset.by === "node") progress(Object.fromEntries(all.map((n) => [n.id, n.active])));
   byID("no-nodes").hidden = all.length > 0;
   byID("nodes").replaceChildren(...all.map((n) => {
     const li = document.createElement("li");
@@ -378,6 +512,10 @@ new Stream(page.panel, {
   },
   update: change,
   counts: numbers,
+  quality: strip,
+  trunks: (counts) => {
+    if (byID("quality").dataset.by === "trunk") progress(counts);
+  },
   nodes,
   pace: ({ every_ms: ms }) => (byID("slow").hidden = ms < 1000),
 }, follow);

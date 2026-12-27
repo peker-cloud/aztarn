@@ -15,6 +15,8 @@ Aztarn keeps each type of data for its own time and then removes whole days. Rem
 | Call summaries: one row per call, what a search uses | `calls` | 30 d | 7 d |
 | Call details: SIP messages, RTP and RTCP measurements | `details` | 15 d | 7 d |
 | Counts of calls per minute | `minute_aggregates` | 396 d | 90 d |
+| Quality and calls in progress, per minute | `quality_minute` | 30 d | 30 d |
+| The same per quarter of an hour | `minute_aggregates` | 396 d | 90 d |
 | Counts of messages outside calls | `non_invite_aggregates` | 7 d | 7 d |
 | Transactions outside calls, stored in full | `non_invite_tx` | 3 d | 3 d |
 | Days brought back from the archive | `rehydrated` | 7 d | 7 d |

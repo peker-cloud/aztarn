@@ -13,12 +13,14 @@ The `internal/golden` package writes these files with stable formatting, so rege
 testdata/golden/<case-id>/
 ├── case.yaml
 ├── capture.pcapng            # ≤ 2 MB, uncompressed, anonymized or synthetic
+├── definitions.json          # optional: the definitions that an administrator made (006 configuration.md); the defaults without it
 ├── README.md                 # optional: longer description, how the case was produced
 └── expected/
     ├── assembly.yaml
     ├── counters.yaml
     ├── measurements.yaml
     ├── findings.<profile>.yaml
+    ├── trunks.yaml           # only with definitions.json
     ├── correlation.yaml
     └── <feature-stage>.yaml  # e.g. registration.yaml (014), export.yaml (010)
 ```
@@ -146,6 +148,20 @@ Every rule that is in neither list was evaluated and its condition was not met. 
 
 A profile with no findings is written as `findings: []`, because explicitly empty is what false-positive tests check against (006 SC-001).
 
+## `expected/trunks.yaml`
+
+What the definitions of the case say of each call. `null`: without it.
+
+```yaml
+calls:
+  - call_key: c1
+    trunk_in: customer
+    trunk_out: carrier-b
+    caller_digits: "15550001"
+    callee_digits: "15550002"
+    destination: national
+```
+
 ## `expected/correlation.yaml`
 
 ```yaml
@@ -162,4 +178,5 @@ links:
 2. The capture is 2 MB or less and readable by `internal/pcapio`. When `origin` is `field-anonymized`, the section header comment shows it was anonymized by aztarn.
 3. At least one expected file is present, and every expected file is canonical (rewriting it gives no change).
 4. `reviewed: true` for every case (the suite fails otherwise, and the check lists the case). An unreviewed case is compared too: a difference is shown as such.
-5. No email address outside the allowlist in any file of the case (this is also part of the global email scan).
+5. `definitions.json`, when present, is valid and has nothing unknown.
+6. No email address outside the allowlist in any file of the case (this is also part of the global email scan).

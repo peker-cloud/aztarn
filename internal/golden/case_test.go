@@ -85,6 +85,21 @@ func TestCaseFilesAreRequired(t *testing.T) {
 	}
 }
 
+// Requirements: 012/FR-002
+func TestDefinitionsOfACase(t *testing.T) {
+	c := writeCase(t, "def-case", validCaseYAML("def-case"), twoFrames(t), map[string]string{"packets.yaml": okExpected})
+	for text, want := range map[string]string{
+		`{"format":1,"profile":"strict"}`: "", `{"format":1,"profile":"gone"}`: "definitions.json", `{"format":1,"more":1}`: "definitions.json",
+	} {
+		if err := writeFile(c.Dir+"/definitions.json", text); err != nil {
+			t.Fatal(err)
+		}
+		if got := errText(c.Validate(ValidateOptions{})); want == "" && strings.Contains(got, "definitions") || !strings.Contains(got, want) {
+			t.Errorf("%s: want %q in:\n%s", text, want, got)
+		}
+	}
+}
+
 func TestUnknownCaseFieldsAreRejected(t *testing.T) {
 	dir := writeCase(t, "unk-case", validCaseYAML("unk-case"), nil, nil).Dir
 	if err := writeFile(dir+"/case.yaml", validCaseYAML("unk-case")+"colour: red\n"); err != nil {

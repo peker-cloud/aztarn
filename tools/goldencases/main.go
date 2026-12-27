@@ -77,10 +77,11 @@ type dialog struct {
 	a, b                   netip.AddrPort // signalling
 	transport              string
 	hop                    string // sets the branch of a hop between servers apart
+	alice, bob             string // user parts
 }
 
 func newDialog(id string) *dialog {
-	return &dialog{callID: id + "@example.com", fromTag: "a" + id[:4], toTag: "b" + id[:4], a: sigA, b: sigB, transport: "UDP"}
+	return &dialog{callID: id + "@example.com", fromTag: "a" + id[:4], toTag: "b" + id[:4], a: sigA, b: sigB, transport: "UDP", alice: "alice", bob: "bob"}
 }
 
 // msg builds a SIP message. fromCaller is the direction of the request
@@ -93,13 +94,13 @@ func (d *dialog) msg(start, method string, cseq int, fromCaller, withTo bool, ex
 		via = d.b
 	}
 	fmt.Fprintf(&sb, "Via: SIP/2.0/%s %s;branch=z9hG4bK%s%s%d%s\r\n", d.transport, via, d.fromTag, d.hop, cseq, method)
-	from, to := "<sip:alice@example.org>;tag="+d.fromTag, "<sip:bob@example.com>"
+	from, to := "<sip:"+d.alice+"@example.org>;tag="+d.fromTag, "<sip:"+d.bob+"@example.com>"
 	if withTo {
 		to += ";tag=" + d.toTag
 	}
 	if !fromCaller && !strings.HasPrefix(start, "SIP/") {
 		// A request from the callee: the tags are swapped.
-		from, to = "<sip:bob@example.com>;tag="+d.toTag, "<sip:alice@example.org>;tag="+d.fromTag
+		from, to = "<sip:"+d.bob+"@example.com>;tag="+d.toTag, "<sip:"+d.alice+"@example.org>;tag="+d.fromTag
 	}
 	fmt.Fprintf(&sb, "From: %s\r\nTo: %s\r\nCall-ID: %s\r\nCSeq: %d %s\r\n", from, to, d.callID, cseq, method)
 	fmt.Fprintf(&sb, "Contact: <sip:%s>\r\nMax-Forwards: 70\r\n", via)

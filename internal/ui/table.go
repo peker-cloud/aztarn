@@ -9,6 +9,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/api"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/ui/assets"
 )
 
@@ -53,7 +54,7 @@ func table() []page {
 		},
 		{
 			method: http.MethodGet, path: "/deep-searches", rule: access.Rule{Permission: access.DeepSearch}, params: deepFields,
-			title: "ui.deep.title", wide: true, navigation: &entry{order: 3, icon: "deep", keys: "g d"}, serve: deepPage,
+			title: "ui.deep.title", wide: true, navigation: &entry{order: 4, icon: "deep", keys: "g d"}, serve: deepPage,
 		},
 		{
 			method: http.MethodPost, path: "/deep-searches", rule: access.Rule{Permission: access.DeepSearch}, records: []accesslog.Action{accesslog.DeepSearchCreate}, form: deepFields,
@@ -74,21 +75,38 @@ func table() []page {
 		{method: http.MethodPost, path: "/saved-searches", rule: access.Rule{Permission: access.ViewCalls}, form: savedFields, title: "ui.saved.title", wide: true, serve: createSaved},
 		{method: http.MethodPost, path: "/saved-searches/{id}", rule: access.Rule{Permission: access.ViewCalls}, form: savedFields, title: "ui.saved.title", wide: true, serve: changeSaved},
 		{method: http.MethodPost, path: "/saved-searches/{id}/delete", rule: access.Rule{Permission: access.ViewCalls}, title: "ui.saved.title", serve: deleteSaved},
-		{method: http.MethodGet, path: "/nodes", rule: access.Rule{Permission: access.ViewCalls}, title: "ui.nodes.title", wide: true, navigation: &entry{order: 4, icon: "nodes", keys: "g n"}, serve: nodesPage},
+		{method: http.MethodGet, path: "/nodes", rule: access.Rule{Permission: access.ViewCalls}, title: "ui.nodes.title", wide: true, navigation: &entry{order: 5, icon: "nodes", keys: "g n"}, serve: nodesPage},
 		{method: http.MethodPost, path: "/nodes/enroll", rule: manageNodes, form: enrollFields, title: "ui.nodes.token.title", wide: true, serve: enroll},
 		{method: http.MethodGet, path: "/nodes/hep-source", rule: manageNodes, params: hepFields, title: "ui.hep.title", wide: true, serve: hepPage},
 		{method: http.MethodGet, path: "/nodes/{id}/revoke", rule: manageNodes, title: "ui.nodes.revoke.title", serve: revokePage},
 		{method: http.MethodPost, path: "/nodes/{id}/revoke", rule: manageNodes, title: "ui.nodes.revoke.title", serve: revoke},
 		{
 			method: http.MethodGet, path: "/rules", rule: access.Rule{Permission: access.ViewCalls}, params: []string{"saved"},
-			title: "ui.rules.title", wide: true, navigation: &entry{order: 5, icon: "rules", keys: "g r"}, serve: rulesPage,
+			title: "ui.rules.title", wide: true, navigation: &entry{order: 7, icon: "rules", keys: "g r"}, serve: rulesPage,
 		},
 		{method: http.MethodPost, path: "/rules/confirm", rule: manageRules, form: confirmFields, title: "ui.rules.title", wide: true, serve: confirmRules},
 		{method: http.MethodGet, path: "/rules/profiles", rule: manageRules, params: []string{"saved"}, title: "ui.profiles.title", serve: profilesPage},
 		{method: http.MethodPost, path: "/rules/profiles", rule: manageRules, form: profileFields, title: "ui.profiles.title", serve: saveProfiles},
 		{method: http.MethodGet, path: "/rules/{rule}", rule: manageRules, params: []string{"scope", "saved"}, title: "ui.rules.title", serve: rulePage},
 		{method: http.MethodPost, path: "/rules/{rule}", rule: manageRules, form: ruleFields, title: "ui.rules.title", serve: saveRule},
-		{method: http.MethodGet, path: "/system", rule: manageSettings, title: "ui.system.title", wide: true, navigation: &entry{order: 6, icon: "system"}, serve: systemPage},
+		{
+			method: http.MethodGet, path: "/quality", rule: access.Rule{Permission: access.ViewCalls}, params: mapParams,
+			title: "ui.quality.title", wide: true, navigation: &entry{order: 3, icon: "quality", keys: "g q"}, serve: qualityPage,
+		},
+		{method: http.MethodGet, path: "/quality/trend", rule: access.Rule{Permission: access.ViewCalls}, params: trendParams, title: "ui.quality.trend", wide: true, serve: trendPage},
+		{
+			method: http.MethodGet, path: "/trunks", rule: access.Rule{Permission: access.ViewCalls}, params: []string{"saved"},
+			title: "ui.trunks.title", wide: true, navigation: &entry{order: 6, icon: "trunks", keys: "g t"}, serve: trunksPage,
+		},
+		{method: http.MethodGet, path: "/trunks/edit", rule: manageSettings, params: []string{"trunk", "network"}, title: "ui.trunks.new", serve: trunkPage},
+		{method: http.MethodPost, path: "/trunks", rule: manageSettings, form: trunkFields, most: 2 * definitions.MaxBytes, title: "ui.trunks.new", serve: saveTrunks},
+		{
+			method: http.MethodPost, path: "/trunks/preview", rule: manageSettings, records: []accesslog.Action{accesslog.Search}, form: trunkFields, most: 2 * definitions.MaxBytes,
+			title: "ui.trunks.new", serve: previewTrunks,
+		},
+		{method: http.MethodGet, path: "/numbers", rule: manageSettings, params: []string{"saved"}, title: "ui.numbers.title", serve: numbersPage},
+		{method: http.MethodPost, path: "/numbers", rule: manageSettings, form: trunkFields, most: 2 * definitions.MaxBytes, title: "ui.numbers.title", serve: saveTrunks},
+		{method: http.MethodGet, path: "/system", rule: manageSettings, title: "ui.system.title", wide: true, navigation: &entry{order: 8, icon: "system"}, serve: systemPage},
 		{
 			method: http.MethodPost, path: "/sign-in", rule: public, monitoring: true, records: session, title: "ui.sign_in.title",
 			form: []string{"token", "monitoring", "next", "zone"}, serve: signIn,

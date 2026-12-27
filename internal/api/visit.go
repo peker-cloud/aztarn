@@ -4,6 +4,7 @@
 package api
 
 import (
+	"cmp"
 	"compress/gzip"
 	"context"
 	"errors"
@@ -155,23 +156,24 @@ func (v *Visit) Caller(rule access.Rule, anyone bool, place string, records []ac
 
 // Form reads the fields of a form. One that is not in names is refused, or
 // given twice, and so is a body where there is no form.
-func (v *Visit) Form(names []string) (url.Values, error) {
+func (v *Visit) Form(names []string, most int64) (url.Values, error) {
+	most = cmp.Or(most, maxBody)
 	if v.r.Method != http.MethodPost {
 		if v.r.ContentLength != 0 {
 			return nil, invalid("no body is accepted here")
 		}
 		return nil, nil
 	}
-	if v.r.ContentLength > maxBody {
-		return nil, tooLarge(maxBody)
+	if v.r.ContentLength > most {
+		return nil, tooLarge(most)
 	}
 	if t, _, err := mime.ParseMediaType(v.r.Header.Get("Content-Type")); v.r.ContentLength != 0 && (err != nil || t != "application/x-www-form-urlencoded") {
 		return nil, invalid("the body must be a form")
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(v.w, v.r.Body, maxBody))
+	body, err := io.ReadAll(http.MaxBytesReader(v.w, v.r.Body, most))
 	if err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			return nil, tooLarge(maxBody)
+			return nil, tooLarge(most)
 		}
 		return nil, invalid("the form was not received whole")
 	}

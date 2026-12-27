@@ -2,7 +2,7 @@
 title: SSO y tokens
 section: 7
 status: complete
-source_sha256: c942720aae22fcfe3df5c18cad245f4aa9c5a92a361f2b72fe7c00c775db57b0
+source_sha256: ae76a19e06c8c1a656f3482930b75bba64b092cd505e3e682449911895357898
 ---
 
 # SSO y tokens
@@ -24,7 +24,7 @@ El token se muestra una sola vez y no se puede recuperar: el colector guarda sol
 | `calls.view_raw` | Ver el texto de los mensajes SIP. Necesita `calls.view` |
 | `deep_search` | Buscar dentro de los mensajes. Necesita los dos anteriores |
 | `nodes.manage` | Crear tokens de enrolamiento y revocar nodos |
-| `settings.manage` | Leer el estado, los eventos y el almacenamiento del colector |
+| `settings.manage` | Leer el estado, los eventos y el almacenamiento del colector. Definir [troncales, números y destinos](trunks.md) |
 | `rules.manage` | Cambiar las [reglas de análisis](analysis-rules.md), sus umbrales y perfiles. Necesita `calls.view` |
 | `findings.acknowledge` | Marcar hallazgos como vistos. Necesita `calls.view` |
 

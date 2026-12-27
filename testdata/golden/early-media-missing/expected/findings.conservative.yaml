@@ -1,0 +1,34 @@
+calls:
+  - call_key: c1
+    findings:
+      - rule: media.early-missing
+        rule_version: 1
+        severity: info
+        direction: from_callee
+        node: node-a
+        measured: 5 s
+        threshold: 2 s
+        from_us: 104000
+        to_us: 5104000
+        evidence:
+          - message:5
+        confidence: 0.900
+    segments: []
+    not_evaluated:
+      - rule: media.one-way
+        reasons:
+          - short
+      - rule: media.none
+        reasons:
+          - short
+      - rule: media.loss
+        reasons:
+          - short
+          - no_rtcp
+      - rule: media.jitter
+        reasons:
+          - short
+          - no_rtcp
+      - rule: media.mos
+        reasons:
+          - short

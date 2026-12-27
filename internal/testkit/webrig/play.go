@@ -113,6 +113,7 @@ type Media struct {
 	Node, CallID string
 	Src, Dst     string
 	At           time.Time
+	For          time.Duration // one second when zero
 	SSRC         uint32
 	Packets      uint64
 	Back         bool   // from the callee
@@ -130,11 +131,14 @@ func (r *Rig) PlayMedia(m Media) {
 	if m.Back {
 		way = agentv1.Direction_DIRECTION_ANSWERER_TO_OFFERER
 	}
+	if m.For == 0 {
+		m.For = time.Second
+	}
 	key := &agentv1.FlowKey{Src: end(m.Src), Dst: end(m.Dst)}
 	it, err := ingest.FromFlowSnapshot(m.Node, &agentv1.FlowSnapshot{
 		Key: key, CallId: []byte(m.CallID), Direction: way,
 		Stats: &agentv1.RtpStats{
-			Packets: m.Packets, Received: m.Packets, Expected: m.Packets, Ssrc: m.SSRC, FirstAtNs: m.At.UnixNano(), LastAtNs: m.At.Add(time.Second).UnixNano(), ClockRate: 8000, JitterMs: &jitter,
+			Packets: m.Packets, Received: m.Packets, Expected: m.Packets, Ssrc: m.SSRC, FirstAtNs: m.At.UnixNano(), LastAtNs: m.At.Add(m.For).UnixNano(), ClockRate: 8000, JitterMs: &jitter,
 		},
 	})
 	if err != nil {
@@ -145,7 +149,7 @@ func (r *Rig) PlayMedia(m Media) {
 		return
 	}
 	it, err = ingest.FromRTCP(ingest.SourceAgent, m.Node, "", &agentv1.RtcpReport{
-		TsNs: m.At.Add(time.Second).UnixNano(), Src: key.Src, Dst: key.Dst, Flow: key, CallId: []byte(m.CallID),
+		TsNs: m.At.Add(m.For).UnixNano(), Src: key.Src, Dst: key.Dst, Flow: key, CallId: []byte(m.CallID),
 		Packets: []*agentv1.RtcpPacket{{Type: 200, Ssrc: m.SSRC, Sender: &agentv1.RtcpSenderInfo{PacketCount: uint32(m.Packets)}}, {Type: 202, Ssrc: m.SSRC, Cname: &m.CNAME}},
 	})
 	if err != nil {

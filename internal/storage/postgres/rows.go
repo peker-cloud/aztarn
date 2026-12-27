@@ -18,7 +18,7 @@ import (
 )
 
 // values are the rows of COPY.
-var values = rows.Values{Call: callValues, Detail: detailValues, Addition: additionValues, Aggregate: aggregateValues, Tx: txValues}
+var values = rows.Values{Call: callValues, Detail: detailValues, Addition: additionValues, Aggregate: aggregateValues, Quality: qualityValues, Tx: txValues}
 
 func pgUUID(u writeq.UUID) pgtype.UUID { return pgtype.UUID{Bytes: u, Valid: true} }
 
@@ -127,6 +127,10 @@ func additionValues(r *writeq.LateAddition, day storage.Date) []any {
 
 func aggregateValues(r *writeq.AggregateRow, day storage.Date) []any {
 	return []any{pgDate(day), pgUUID(rows.ID(r.RowID)), r.Minute, rows.Text(r.Node), rows.Text(r.SourceAddr), rows.Text(r.Name), rows.Count(r.Count), r.Correction}
+}
+
+func qualityValues(r *writeq.QualityRow, day storage.Date) []any {
+	return []any{pgDate(day), pgUUID(r.ID), r.At, r.Scope, rows.Text(r.Node), rows.Text(r.Trunk), rows.Text(r.Destination), r.Correction, r.Values}
 }
 
 func txValues(r *writeq.NonInviteTx, day storage.Date) []any {

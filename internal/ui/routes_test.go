@@ -173,7 +173,7 @@ func TestTableIsTheContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	later := []string{"/quality", "/quality/trend", "/concurrency", "/findings", "/calls/{uuid}/acknowledge", "/trunks", "/trunks/edit", "/trunks/preview", "/numbers", "/suppressions", "/suppressions/{id}/end"}
+	later := []string{"/concurrency", "/findings", "/calls/{uuid}/acknowledge", "/suppressions", "/suppressions/{id}/end"}
 	for line := range strings.Lines(string(quality)) {
 		cells := strings.Split(strings.TrimSpace(line), " | ")
 		if len(cells) != 5 || !strings.HasPrefix(line, "| `GET ") && !strings.HasPrefix(line, "| `POST ") {

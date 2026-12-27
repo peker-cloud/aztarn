@@ -113,7 +113,7 @@ docs/{en,es}/
 └── operations/capacity.md, monitoring.md, upgrade.md, backup-and-restore.md
 ```
 
-**Structure Decision**: `analysis`, `definitions` and `quality` know neither the database nor HTML, so a golden case tests them alone, and the agent does not reach them.
+**Structure Decision**: `analysis` and `definitions` know neither the storage nor HTML, so a golden case tests them alone. `quality` counts without them as well; its views and its recomputation read through the interface of `internal/storage`, never an engine. The agent reaches none of the three.
 
 ## Delivery order
 

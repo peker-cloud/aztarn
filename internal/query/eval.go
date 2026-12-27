@@ -47,25 +47,28 @@ func NewParty(user string) Party {
 // Values are the values of one call or transaction. What is nil or empty is
 // absent.
 type Values struct {
-	From, To   Party
-	CallID     *string
-	Src, Dst   *netip.AddrPort
-	Nodes      []string
-	UserAgents []string
-	Codecs     []string
-	Code       *int
-	Method     *string
-	Duration   *int64      // milliseconds
-	SRD        *int64      // milliseconds
-	Jitter     [2]*int64   // microseconds, per direction
-	Loss       [2]*float64 // percent, per direction
-	ReleasedBy *string
-	Q850Cause  *int
-	Partial    *bool
-	State      *string
-	FirstNode  *string // under which the call is counted
-	Media      *string
-	MOS        *float64
+	From, To    Party
+	CallID      *string
+	Src, Dst    *netip.AddrPort
+	Nodes       []string
+	UserAgents  []string
+	Codecs      []string
+	Code        *int
+	Method      *string
+	Duration    *int64      // milliseconds
+	SRD         *int64      // milliseconds
+	Jitter      [2]*int64   // microseconds, per direction
+	Loss        [2]*float64 // percent, per direction
+	ReleasedBy  *string
+	Q850Cause   *int
+	Partial     *bool
+	State       *string
+	FirstNode   *string // under which the call is counted
+	Media       *string
+	MOS         *float64
+	TrunkIn     *string // where the call comes from
+	TrunkOut    *string // where it goes
+	Destination *string // group
 	// Analyzed tells whether the rules were evaluated. Without it, nothing is
 	// known of the findings, and "without findings" does not match.
 	Analyzed bool
@@ -197,6 +200,15 @@ func (c *Condition) collect(v *Values, f *found) {
 		c.text(f, v.State)
 	case "media":
 		c.text(f, v.Media)
+	case "trunk":
+		c.text(f, v.TrunkIn)
+		c.text(f, v.TrunkOut)
+	case "trunk.in":
+		c.text(f, v.TrunkIn)
+	case "trunk.out":
+		c.text(f, v.TrunkOut)
+	case "destination":
+		c.text(f, v.Destination)
 	case "mos":
 		f.add(v.MOS != nil, v.MOS != nil && c.Float64(*v.MOS))
 	case "finding":
@@ -204,7 +216,7 @@ func (c *Condition) collect(v *Values, f *found) {
 	case "severity": // at least that one
 		f.add(v.Severity != nil, v.Severity != nil && *v.Severity > slices.Index(Severities, c.Text))
 	}
-	// The trunk and the fields of 007 and 008 are absent until then.
+	// The fields of 007 and 008 are absent until then.
 }
 
 func (c *Condition) party(f *found, p Party) {

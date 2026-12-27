@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/pcapio"
 	"go.yaml.in/yaml/v3"
 )
@@ -239,6 +241,9 @@ func (c *Case) Validate(opts ValidateOptions) []error {
 	if c.Reviewed && strings.TrimSpace(c.ReviewedBy) == "" {
 		bad("reviewed: true needs reviewed_by")
 	}
+	if _, err := c.Definitions(); err != nil {
+		errs = append(errs, fmt.Errorf("golden: case %s: %w", filepath.Base(c.Dir), err))
+	}
 	errs = append(errs, c.validateCapture()...)
 	files, err := c.ExpectedFiles()
 	if err != nil {
@@ -258,6 +263,25 @@ func (c *Case) Validate(opts ValidateOptions) []error {
 		}
 	}
 	return errs
+}
+
+// Definitions returns those of definitions.json, or nil without the file.
+func (c *Case) Definitions() (*definitions.Document, error) {
+	b, err := os.ReadFile(filepath.Join(c.Dir, "definitions.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	d, err := definitions.Parse(b)
+	if err == nil {
+		err = definitions.Validate(d)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("definitions.json: %w", err)
+	}
+	return d, nil
 }
 
 func (c *Case) validateCapture() []error {

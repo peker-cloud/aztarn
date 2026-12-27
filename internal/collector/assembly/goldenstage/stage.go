@@ -33,6 +33,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/golden"
 	"github.com/peker-cloud/aztarn/internal/pcapio"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
@@ -66,6 +67,8 @@ type Replay struct {
 	Nodes  []string // sorted
 	Inputs []Timed  // in arrival order
 	Drops  []nodes.Drop
+
+	Definitions *definitions.Set // of the case, or the defaults
 }
 
 type nodePackets struct {
@@ -73,11 +76,28 @@ type nodePackets struct {
 	pkts []capture.Packet
 }
 
+// Definitions returns those that a case has in definitions.json, or the
+// defaults.
+func Definitions(c *golden.Case) (*definitions.Set, error) {
+	d, err := c.Definitions()
+	if err != nil {
+		return nil, err
+	}
+	if d == nil {
+		d = &definitions.Document{Format: definitions.Format}
+	}
+	return definitions.Compile(d), nil
+}
+
 // Load replays a case's capture. Each pcapng interface is one node named
 // after it; a single interface without a name (or synth0) is node-a. Packet times are each
 // node's clock; the true time of a packet is its time minus the node's
 // injected offset (case.yaml clock_offsets or clock_skews).
 func Load(c *golden.Case) (*Replay, error) {
+	set, err := Definitions(c)
+	if err != nil {
+		return nil, err
+	}
 	f, err := os.Open(c.CapturePath())
 	if err != nil {
 		return nil, err
@@ -123,7 +143,7 @@ func Load(c *golden.Case) (*Replay, error) {
 			capStart = np.pkts[0].TS
 		}
 	}
-	r := &Replay{Start: capStart}
+	r := &Replay{Start: capStart, Definitions: set}
 	for node, list := range c.NodeDrops {
 		for _, x := range list {
 			r.Drops = append(r.Drops, nodes.Drop{Node: node, FromNS: capStart + 1000*x.FromUS, ToNS: capStart + 1000*x.ToUS, Reason: "queue_full"})
@@ -268,6 +288,7 @@ func Assemble(r *Replay) ([]*assembly.Call, *clockcorr.Corrector) {
 	corr := clockcorr.New(ClockConfig, nil, reg)
 	var closed []*assembly.Call
 	sh := assembly.NewShard(0, ShardConfig, assembly.Deps{
+		Names: assembly.NewNames(func() *definitions.Set { return r.Definitions }),
 		Clock: clk, Corrector: corr, Flows: ingest.NewFlowIndex(100000), Index: live.NewIndex(1), Metrics: reg,
 		Closed: func(c *assembly.Call) { closed = append(closed, c) },
 		Drops: func(node string, from, to int64) (out []nodes.Drop) {

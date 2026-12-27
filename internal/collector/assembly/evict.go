@@ -169,11 +169,19 @@ func (s *Shard) release(c *Call, reason string, now time.Time) {
 	}
 	delete(s.dirty, c)
 	s.timers.remove(c)
+	s.looks.remove(c)
+	c.look = looked{}
+	if c.presence != nil {
+		s.d.Moved(c.presence, nil)
+		c.presence = nil
+	}
 	s.evict.remove(c)
 	for _, ep := range c.Media {
 		s.unannounce(c, ep)
 	}
 	s.order(c)
+	c.named.set = nil // the order may be another one
+	s.name(c)
 	c.Outcome, c.State, c.CloseReason = c.State, Closed, reason
 	c.ClosedAt = now
 	for _, f := range c.Flows {

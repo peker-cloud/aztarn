@@ -89,7 +89,7 @@ func TestIndexRowFieldNames(t *testing.T) {
 	b, _ := json.Marshal(&IndexRow{})
 	var m map[string]any
 	_ = json.Unmarshal(b, &m)
-	want := strings.Fields("call_uuid call_id state partial caller callee from_uri to_uri node_ids src dst first_at hops flows media")
+	want := strings.Fields("call_uuid call_id state partial caller callee from_uri to_uri node_ids src dst first_at hops flows media trunk_in trunk_out provisional")
 	if len(m) != len(want) {
 		t.Errorf("%d fields: %s", len(m), b)
 	}

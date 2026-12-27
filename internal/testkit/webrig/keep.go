@@ -5,6 +5,7 @@ package webrig
 
 import (
 	"crypto/sha256"
+	"fmt"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/analysis"
@@ -40,6 +41,7 @@ func (r *Rig) Keep(rec *writeq.CallRecord, d *callv1.CallDetail, expired bool, l
 	if rec.Detail, rec.DetailDictID = b.Data, b.DictID; expired {
 		rec.Detail = b.Data[:10]
 	}
+	r.Quality.Call(rec)
 	r.Queue.Push(rec)
 	if len(late) > 0 {
 		id := writeq.UUID(id[16:])
@@ -52,4 +54,22 @@ func (r *Rig) Keep(rec *writeq.CallRecord, d *callv1.CallDetail, expired bool, l
 	r.Until("the call to be stored", func() bool { return r.Queue.Len() == 0 })
 	r.Clock.Forward(time.Second)
 	return rec.UUID.String()
+}
+
+// Count stores calls without a detail, and counts them in the statistics.
+func (r *Rig) Count(calls ...*writeq.CallRecord) {
+	r.t.Helper()
+	for i, c := range calls {
+		id := sha256.Sum256(fmt.Appendf(nil, "%s %s %d", c.CallID, c.FirstAt, i))
+		c.UUID, c.Day = writeq.UUID(id[:16]), storage.DateOf(c.FirstAt)
+		if c.CloseReason == "" {
+			c.CloseReason = "bye"
+		}
+		if c.LastAt.IsZero() {
+			c.LastAt = c.FirstAt
+		}
+		r.Quality.Call(c)
+		r.Queue.Push(c)
+	}
+	r.Until("the calls to be stored", func() bool { return r.Queue.Len() == 0 })
 }

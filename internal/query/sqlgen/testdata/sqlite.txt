@@ -281,10 +281,19 @@ calls: partial:none
 	(NOT (partial IS NOT NULL))
 	[]
 calls: trunk:a
-	((lower(trunk) = ?1))
+	((trunk = ?1 OR trunk_out = ?2))
+	[a a]
+calls: trunk.in:a
+	((trunk = ?1))
+	[a]
+calls: trunk.out:a*
+	((instr(trunk_out, ?1) = 1))
+	[a]
+calls: destination:*a
+	((substr(destination, -length(?1)) = ?1))
 	[a]
 calls: trunk:none
-	(NOT (trunk IS NOT NULL))
+	(NOT (trunk IS NOT NULL OR trunk_out IS NOT NULL))
 	[]
 calls: mos:>3.5
 	(((CAST(mos_x100 AS REAL) / 100) > ?1))

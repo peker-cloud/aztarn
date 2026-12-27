@@ -64,13 +64,15 @@ func (cl *Closer) day(c *assembly.Call) (storage.Date, string) {
 	return cl.rule.Load().DayOf(nsTime(c.FirstNS), c.ClosedAt)
 }
 
-// Closed builds the record of a call the shard closed and queues it.
-func (cl *Closer) Closed(c *assembly.Call) {
+// Closed builds the record of a call the shard closed and queues it. The
+// record must not be changed.
+func (cl *Closer) Closed(c *assembly.Call) *writeq.CallRecord {
 	r := cl.Record(c)
 	if _, reason := cl.day(c); reason != "" {
 		cl.redirected[reason].Inc()
 	}
 	cl.push(r)
+	return r
 }
 
 // Record builds the summary and compressed detail block of a closed call,
@@ -155,20 +157,31 @@ func Detail(c *assembly.Call, corr []clockcorr.Record) *callv1.CallDetail {
 		Schema: callv1.Schema_SCHEMA_V1, CallUuid: c.UUID[:], Partial: c.Partial, OrderConflict: c.OrderConflict,
 		Fingerprints: c.Fingerprints,
 	}
-	for _, h := range c.Hops {
-		d.Hops = append(d.Hops, hopPB(h))
-	}
+	d.Hops = hops(c)
 	for _, f := range c.Flows {
 		d.Flows = append(d.Flows, &callv1.Flow{NodeId: f.Node, Snapshot: f.Snapshot, SsrcHistory: f.Snapshot.GetSsrcHistory(), AtAnswer: f.AtAnswer, Series: f.Series.Proto()})
 	}
 	for _, r := range c.RTCP {
 		d.Rtcp = append(d.Rtcp, &callv1.RtcpReport{NodeId: r.Node, Form: formPB(r.Form), Report: r.Report})
 	}
-	for _, r := range corr {
-		d.Corrections = append(d.Corrections, correctionPB(r))
-	}
 	if len(c.Overflow) > 0 {
 		d.Overflow = c.Overflow
+	}
+	seen(d, c, corr)
+	return d
+}
+
+func hops(c *assembly.Call) (out []*callv1.Hop) {
+	for _, h := range c.Hops {
+		out = append(out, hopPB(h))
+	}
+	return out
+}
+
+// seen adds what the nodes of the call could have seen, and their clocks.
+func seen(d *callv1.CallDetail, c *assembly.Call, corr []clockcorr.Record) {
+	for _, r := range corr {
+		d.Corrections = append(d.Corrections, correctionPB(r))
 	}
 	for _, p := range c.Coverage {
 		basis := callv1.CoverageBasis_COVERAGE_BASIS_SIP
@@ -181,7 +194,6 @@ func Detail(c *assembly.Call, corr []clockcorr.Record) *callv1.CallDetail {
 		d.NodeDrops = append(d.NodeDrops, &callv1.NodeDrop{NodeId: x.Node, FromNs: x.FromNS, ToNs: x.ToNS, Reason: x.Reason})
 	}
 	d.CoverageCut, d.FlowsCut = c.CoverageCut, c.FlowsCut
-	return d
 }
 
 func hopPB(h *assembly.Hop) *callv1.Hop {

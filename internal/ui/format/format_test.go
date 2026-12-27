@@ -77,6 +77,8 @@ func TestExamples(t *testing.T) {
 			got = f.Over(*at(0), *at(1)).Cell(*at(2))
 		case "heading":
 			got = f.Over(*at(0), *at(1)).Heading()
+		case "clock":
+			got = f.Clock(*at(0))
 		case "exact":
 			got = Or(at(0), f.Exact)
 		default:
@@ -87,7 +89,7 @@ func TestExamples(t *testing.T) {
 			t.Errorf("%s %s %v: %q, want %q", x.Lang, x.F, x.In, got, x.Out)
 		}
 	}
-	if len(seen) != 12 {
+	if len(seen) != 13 {
 		t.Errorf("functions seen: %v", seen)
 	}
 	f := New("en", nil)

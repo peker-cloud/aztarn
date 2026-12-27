@@ -66,6 +66,7 @@ type sums struct {
 	read    time.Time     // when the last one began
 	kept    kept          // only the read in progress uses it
 	last    *Counts
+	hours   *Strip
 	seq     uint64
 	event   []byte
 }
@@ -134,6 +135,10 @@ func (b *Boards) start(x *sums, now time.Time) {
 	x.reading, x.read = make(chan struct{}), now
 	b.reads.Go(func() {
 		c := x.count(b.ctx, b.o.Counts, b.o.Pending, now)
+		var hours *Strip
+		if b.o.Quality != nil {
+			hours = x.strip(b.ctx, b.o.Quality, b.o.Trunks())
+		}
 		// The calls that end meanwhile are in both or in none for a moment.
 		calls := b.o.Hub.Current(nil, x.scope)
 		b.mu.Lock()
@@ -141,6 +146,9 @@ func (b *Boards) start(x *sums, now time.Time) {
 		c.add(calls)
 		x.last = c
 		x.event = event("counts", c)
+		if x.hours = hours; hours != nil {
+			x.event = append(x.event, event("quality", hours)...)
+		}
 		x.seq++
 		close(x.reading)
 		x.reading = nil
@@ -185,7 +193,7 @@ type (
 // count reads what the storage has.
 func (x *sums) count(ctx context.Context, read counter, pending waiting, now time.Time) *Counts {
 	from := now.Truncate(time.Minute).Add(-(Minutes - 1) * time.Minute).UTC()
-	c := &Counts{AsOf: now.UTC(), TodayFrom: search.StartOfDay(now, x.zone).UTC(), Minutes: ByMinute{From: from}}
+	c := &Counts{AsOf: now.UTC(), TodayFrom: query.StartOfDay(now, x.zone).UTC(), Minutes: ByMinute{From: from}}
 	var err error = errcode.New(errcode.APIStorageNotAvailable)
 	if read != nil {
 		err = x.stored(ctx, read, pending, now, c)
@@ -313,7 +321,9 @@ type Shot struct {
 	Total  int
 	Active int // of the scope, whatever the filter
 	Nodes  []Node
-	Counts *Counts // nil when they are not there yet
+	Along  map[string]int // calls in progress by trunk
+	Counts *Counts        // nil when they are not there yet
+	Strip  *Strip         // the same
 	Slow   bool
 }
 
@@ -325,13 +335,12 @@ func (b *Boards) Look(ctx context.Context, q *query.Query, s access.Scope, size 
 	if q != nil && q.Root != nil {
 		all = b.o.Hub.Current(nil, s)
 	}
-	active := map[string]int{}
+	active, along := map[string]int{}, map[string]int{}
 	for _, r := range all {
-		for _, id := range r.NodeIDs {
-			active[id]++
-		}
+		add(active, r.NodeIDs, 1)
+		add(along, trunksOf(r), 1)
 	}
-	out := Shot{Rows: rows[:min(size, len(rows))], Total: len(rows), Active: len(all), Nodes: nodesOf(b.o.Nodes(), s, active)}
+	out := Shot{Rows: rows[:min(size, len(rows))], Total: len(rows), Active: len(all), Nodes: nodesOf(b.o.Nodes(), s, active), Along: along}
 	now := b.o.Clock.Now()
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -347,6 +356,6 @@ func (b *Boards) Look(ctx context.Context, q *query.Query, s access.Scope, size 
 		}
 		b.mu.Lock()
 	}
-	out.Counts, out.Slow = x.last, b.slow
+	out.Counts, out.Strip, out.Slow = x.last, x.hours, b.slow
 	return out
 }

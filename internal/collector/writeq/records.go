@@ -13,7 +13,7 @@ import (
 )
 
 // Record is one unit handed to storage: *CallRecord, *LateAddition,
-// *AggregateRows or *NonInviteTx (contracts/call-sink.md).
+// *AggregateRows, *QualityRows or *NonInviteTx (contracts/call-sink.md).
 type Record interface {
 	// Keys are the idempotency keys of the record: a sink skips a key it
 	// already stored.
@@ -216,6 +216,55 @@ func (r *AggregateRows) Keys() []string {
 }
 func (r *AggregateRows) Size() int { return 128 * len(r.Rows) }
 func (*AggregateRows) isRecord()   {}
+
+// Scopes of a quality row: which of its names it has.
+const (
+	ScopeTotal           = "total"
+	ScopeNode            = "node"
+	ScopeTrunk           = "trunk"
+	ScopeNodeTrunk       = "node_trunk"
+	ScopeDestination     = "destination"
+	ScopeNodeDestination = "node_destination"
+)
+
+// QualityKey is one combination that statistics are kept for.
+type QualityKey struct {
+	Scope, Node, Trunk, Destination string
+}
+
+// QualityRow is one row of the statistics of calls (006 data-model.md
+// Quality rows).
+type QualityRow struct {
+	QualityKey
+	ID         UUID
+	At         time.Time // start of the minute or quarter
+	Quarter    bool      // of an hour; otherwise a minute
+	Correction bool
+	Values     []byte // quality.Values
+}
+
+// QualityRows are written together or not at all.
+type QualityRows struct {
+	Rows []QualityRow
+}
+
+// Keys implements Record.
+func (r *QualityRows) Keys() []string {
+	k := make([]string, len(r.Rows))
+	for i := range r.Rows {
+		k[i] = "quality:" + r.Rows[i].ID.String()
+	}
+	return k
+}
+
+// Size implements Record.
+func (r *QualityRows) Size() (n int) {
+	for i := range r.Rows {
+		n += 160 + len(r.Rows[i].Values)
+	}
+	return n
+}
+func (*QualityRows) isRecord() {}
 
 // NonInviteTx is a non-INVITE request with its responses, stored in full
 // when non_invite.store_full is on (003 FR-026).

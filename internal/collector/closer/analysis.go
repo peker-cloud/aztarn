@@ -21,6 +21,9 @@ type AnalysisDeps struct {
 	// Busy tells whether calls arrive faster than they are stored. Rules are
 	// skipped then, never the measurements. It can be nil.
 	Busy func() bool
+	// Paused tells the same of the look at the calls in progress, which gives
+	// way first. It can be nil.
+	Paused func() bool
 	// Failed is told of a rule that failed, or of the analysis with an empty
 	// rule. It can be nil.
 	Failed func(rule, why string)
@@ -30,13 +33,14 @@ type AnalysisDeps struct {
 type Analysis struct {
 	AnalysisDeps
 	took     *metrics.Histogram
+	looked   *metrics.Histogram
 	outcomes map[string]*metrics.Counter // by rule and result
 	reasons  map[string]*metrics.Counter
 }
 
 // NewAnalysis returns the Analyzer of the collector.
 func NewAnalysis(d AnalysisDeps) *Analysis {
-	a := &Analysis{AnalysisDeps: d, took: d.Metrics.Histogram("collector_analysis_seconds", "close"), outcomes: map[string]*metrics.Counter{}, reasons: map[string]*metrics.Counter{}}
+	a := &Analysis{AnalysisDeps: d, took: d.Metrics.Histogram("collector_analysis_seconds", "close"), looked: d.Metrics.Histogram("collector_analysis_seconds", "live"), outcomes: map[string]*metrics.Counter{}, reasons: map[string]*metrics.Counter{}}
 	for i := range d.Rules {
 		id := definitions.Rules[i].ID
 		for _, result := range []string{analysis.ResultFinding, analysis.ResultNotMet, analysis.ResultNotEvaluated} {

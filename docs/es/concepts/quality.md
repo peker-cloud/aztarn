@@ -2,7 +2,7 @@
 title: Fuentes de calidad y métricas estándar
 section: 2
 status: complete
-source_sha256: a7348e429dd0c18dc6333068403ac84820a9043686cc091fd580c25c1f9cca15
+source_sha256: 51c6ac263e2a2cc13d12f1a86c82ff244761914886d3b0c469efb3058641ed8c
 ---
 
 # Fuentes de calidad y métricas estándar
@@ -76,6 +76,37 @@ Todas las series juntas tienen un límite de memoria (`analysis.series_max_bytes
 | Duración | Desde la respuesta hasta el fin |
 
 Están ausentes cuando no se observó alguno de sus mensajes.
+
+## Métricas de muchas llamadas
+
+[Calidad en el tiempo](../user-guide/quality.md) calcula estas para cada troncal, destino y nodo. Un **intento** es una llamada cuyo inicio se observó. Cuenta una vez, aunque el servidor pidiera autenticación y el INVITE se repitiera, o la vieran varios nodos. Una llamada que el colector tuvo que dejar antes de conocer su resultado no lo es.
+
+| Métrica | Es | Viene de |
+|---|---|---|
+| ASR | Atendidas / intentos | ITU-T E.411 |
+| NER | (Atendidas + terminadas por el lado llamado + no atendidas después de sonar) / intentos | ITU-T E.425. Los códigos SIP son elección de Aztarn: E.425 no nombra ninguno |
+| SER | Atendidas / (intentos − redirigidos) | RFC 6076, sección 4.6 |
+| SEER | (Atendidas + terminadas por el lado llamado) / (intentos − redirigidos) | RFC 6076, sección 4.7 |
+| Intentos inefectivos | Los que algo en el camino no llevó / intentos | RFC 6076, sección 4.8 |
+| ACD | Duración media de las llamadas atendidas | ITU-T E.411 |
+| Tiempo de establecimiento, percentil 95 | 95 de cada 100 llamadas atendidas tuvieron un SRD menor | RFC 6076, sección 4.3.1 |
+| Media unidireccional, sin media | Parte de las llamadas atendidas cuya media se pudo observar | Los [hallazgos](analysis.md) dicen cómo se sabe |
+| Pérdida de paquetes | Paquetes perdidos / paquetes esperados, de todas las llamadas | RFC 3550 |
+| Jitter, percentil 95; MOS, mediana | Sobre las llamadas que tienen uno | El sentido con más jitter, o con el MOS menor |
+
+Cómo cuenta cada respuesta final:
+
+| Respuesta final | En palabras | NER | SER | SEER | Inefectivo |
+|---|---|---|---|---|---|
+| 2xx | Atendida | sí | sí | sí | no |
+| 480, 486, 600, 603 | Terminada por el lado llamado: no disponible, ocupado o rechazada | sí | no | sí | no |
+| 487, 408 o ninguna, después de 180 o 183 | Sonó y nadie atendió, o quien llamaba desistió | sí | no | no | solo 408 |
+| 487 o ninguna, antes de 180 o 183 | Quien llamaba desistió antes de que sonara | no | no | no | no |
+| 408 antes de 180 o 183, y 500, 503, 504 | La red o un servidor no la llevó | no | no | no | sí |
+| 3xx | Redirigida | no | no cuenta | no cuenta | no |
+| Cualquier otra de 400 a 699 | | no | no | no | no |
+
+Los percentiles salen de distribuciones con intervalos de hasta un quinto del valor, así que son cercanos y no exactos.
 
 ## Páginas relacionadas
 

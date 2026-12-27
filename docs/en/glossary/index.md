@@ -59,9 +59,9 @@ Generated from the project terminology. These terms are used in the interface, t
 | Post-dial delay (PDD) / Session Request Delay (SRD) | Retardo post-marcación (PDD) / SRD | Time from INVITE to first ringing or answer indication (RFC 6076 SRD) |
 | Session Disconnect Delay (SDD) | Retardo de desconexión (SDD) | Time from BYE to its final response (RFC 6076) |
 | Answer-Seizure Ratio (ASR) | ASR | Answered attempts over total attempts (ITU-T E.411) |
-| Network Effectiveness Ratio (NER) | NER | Attempts answered or rejected by the user (busy, no answer, decline) over total attempts (ITU-T E.411/E.425) |
-| Session Establishment Ratio (SER) | SER | RFC 6076 |
-| Session Establishment Effectiveness Ratio (SEER) | SEER | RFC 6076 |
+| Network Effectiveness Ratio (NER) | NER | Attempts answered or rejected by the user (busy, no answer, decline) over total attempts (ITU-T E.411/E.425). In SIP: answered, 480, 486, 600 and 603, and 408, 487 or no final answer after 180 or 183 |
+| Session Establishment Ratio (SER) | SER | Answered attempts over those that were not redirected (RFC 6076) |
+| Session Establishment Effectiveness Ratio (SEER) | SEER | Answered, 480, 486, 600 and 603 over those that were not redirected (RFC 6076) |
 | Average Call Duration (ACD) | ACD | Mean duration of answered calls |
 | Release initiator | Origen de la liberación | The side that sent BYE or CANCEL, or the element that rejected the call |
 | Release cause | Causa de liberación | SIP status, Reason header (RFC 3326) and Q.850 cause |

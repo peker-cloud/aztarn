@@ -62,6 +62,7 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 	rt.Router.Flows().SetCap(FlowCap(next))
 	rt.Queue.SetLimits(int64(next.WriteQ.MaxBytes), next.WriteQ.Batch)
 	rt.Aggregates.SetKeyCap(next.Limits.AggregateKeys)
+	rt.Quality.SetLimit(next.Limits.QualityKeys)
 	rt.cfg.Store(next)
 	if rt.maintenance != nil {
 		rt.maintenance.Kick()

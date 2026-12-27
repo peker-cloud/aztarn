@@ -58,11 +58,15 @@ func (q *request) diagnostics(c *api.Opened, a *api.Analysis) html.Node {
 	}
 	parts := []html.Part{html.Class("card"), html.ID("diagnostics"), html.Header(head...)}
 	if !a.Analyzed {
-		why := html.T("ui.diagnostics.not_analyzed")
 		if c.State == search.CallLive {
-			why = html.T("ui.diagnostics.live")
+			list := q.listed(a)
+			return html.Div(append(parts,
+				html.P(html.Class("body secondary"), html.ID("live-rules"), html.T("ui.diagnostics.live")),
+				html.P(html.Class("body"), html.ID("none-so-far"), html.If(len(list) > 0, html.Hidden), html.T("ui.diagnostics.none.so_far")),
+				html.Ol(html.Class("findings"), html.ID("findings"), html.If(len(list) == 0, html.Hidden), html.Each(list, func(f shownFinding) html.Node { return findingItem(&f) })),
+			)...)
 		}
-		return html.Div(append(parts, html.P(html.Class("body secondary"), why))...)
+		return html.Div(append(parts, html.P(html.Class("body secondary"), html.T("ui.diagnostics.not_analyzed")))...)
 	}
 	if a.LateMessages > 0 {
 		parts = append(parts, html.P(html.Class("body secondary"), html.ID("late-messages"), html.T("ui.diagnostics.late", q.format.Number(int64(a.LateMessages)))))
@@ -145,58 +149,123 @@ func colorOf(f *api.Finding) string {
 	return severityOf(deref(f.Threshold.Origin), f.Severity)
 }
 
-func (q *request) finding(c *api.Opened, f *api.Finding, readable bool) html.Node {
-	facts := []html.Node{}
-	add := func(term html.Text, value html.Part) { facts = append(facts, html.Div(html.Dt(term), html.Dd(value))) }
+// shownFinding is a finding as a person reads it. The script writes the same
+// one for a call in progress.
+type shownFinding struct {
+	Class    string      `json:"class"` // that of its color, or "default"
+	Rule     string      `json:"rule"`
+	Severity string      `json:"severity"`
+	Name     string      `json:"name"`
+	What     string      `json:"what"`
+	Facts    []shownFact `json:"facts"`
+}
+
+type shownFact struct {
+	Term  string `json:"term"`
+	Value string `json:"value"`
+}
+
+func (f *shownFinding) add(q *request, term html.Text, value string) {
+	f.Facts = append(f.Facts, shownFact{q.in(term), value})
+}
+
+func (q *request) shownAs(rule, severity, color string) shownFinding {
+	out := shownFinding{Class: color, Rule: rule, Severity: q.in(severityName(severity)), Name: q.in(ruleName(rule)), Facts: []shownFact{}}
+	if i := definitions.RuleIndex(rule); i >= 0 {
+		out.What = q.in(html.T(rules.Texts[i].What))
+	}
+	return out
+}
+
+func (q *request) thresholdOf(t *api.Quantity, color string) string {
+	if color != "default" {
+		return q.in(html.T("ui.finding.threshold.set", q.quantity(t.Value, t.Unit)))
+	}
+	return q.in(html.T("ui.finding.threshold.default", q.quantity(t.Value, t.Unit)))
+}
+
+func (q *request) shown(f *api.Finding) shownFinding {
 	color := colorOf(f)
+	out := q.shownAs(f.Rule, f.Severity, color)
 	if m := f.Measured; m != nil {
-		add(html.T("ui.finding.measured"), html.Data(q.quantity(m.Value, m.Unit)))
+		out.add(q, html.T("ui.finding.measured"), q.quantity(m.Value, m.Unit))
 	}
 	if t := f.Threshold; t != nil {
-		text := html.T("ui.finding.threshold.default", q.quantity(t.Value, t.Unit))
-		if color != "default" {
-			text = html.T("ui.finding.threshold.set", q.quantity(t.Value, t.Unit))
-		}
-		add(html.T("ui.finding.threshold"), text)
+		out.add(q, html.T("ui.finding.threshold"), q.thresholdOf(t, color))
 	}
 	if f.Direction != nil {
-		add(html.T("ui.media.direction"), html.Data(q.sideOf(*f.Direction)))
+		out.add(q, html.T("ui.media.direction"), q.sideOf(*f.Direction))
 	}
 	if f.Node != nil {
-		add(html.T("ui.media.node"), html.Data(*f.Node))
+		out.add(q, html.T("ui.media.node"), *f.Node)
 	}
 	if f.From != nil {
 		when := q.format.Exact(*f.From)
 		if f.To != nil && !f.To.Equal(*f.From) {
 			when += " – " + q.format.Exact(*f.To)
 		}
-		add(html.T("ui.finding.when"), html.Data(when))
+		out.add(q, html.T("ui.finding.when"), when)
 	}
 	if f.Confidence != nil {
-		add(html.T("ui.finding.confidence"), html.Data(q.format.Percent(100**f.Confidence)))
+		out.add(q, html.T("ui.finding.confidence"), q.format.Percent(100**f.Confidence))
 	}
 	if p := q.otherParameters(f); p != "" {
-		add(html.T("ui.finding.parameters"), html.Data(p))
+		out.add(q, html.T("ui.finding.parameters"), p)
 	}
-	add(html.T("ui.finding.rule"), html.T("ui.finding.rule.version", f.Rule, strconv.Itoa(f.Version)))
+	out.add(q, html.T("ui.finding.rule"), q.in(html.T("ui.finding.rule.version", f.Rule, strconv.Itoa(f.Version))))
 	if f.SuppressedBy != nil {
-		add(html.T("ui.finding.suppressed"), html.Data(*f.SuppressedBy))
+		out.add(q, html.T("ui.finding.suppressed"), *f.SuppressedBy)
 	}
-	var what html.Node = html.Group()
-	if i := definitions.RuleIndex(f.Rule); i >= 0 {
-		what = html.P(html.Class("secondary"), html.T(rules.Texts[i].What))
+	return out
+}
+
+// soFar is a finding of a call in progress.
+func (q *request) soFar(f *api.LiveFinding) shownFinding {
+	color := severityOf(deref(f.Threshold.Origin), f.Severity)
+	out := q.shownAs(f.Rule, f.Severity, color)
+	when := html.T("ui.finding.so_far", q.format.Exact(f.Since))
+	if f.Until != nil {
+		when = html.Data(q.format.Exact(f.Since) + " – " + q.format.Exact(*f.Until))
 	}
-	return html.Li(
-		html.Class("finding "+color), html.DataAttr("rule", f.Rule),
-		html.H3(html.Span(html.Class("severity"), html.If(color == "default", html.Data("▲ ")), html.If(color != "default", html.Span(html.Class("dot "+f.Severity))), severityName(f.Severity)), html.Data(" "), ruleName(f.Rule)),
-		what,
-		html.Dl(html.Class("pairs facts"), html.Group(facts...)),
-		html.If(len(f.Evidence) > 0, html.P(
-			html.Class("evidence"), html.T("ui.finding.evidence"), html.Data(" "),
-			html.Each(f.Evidence, func(e string) html.Node { return q.evidence(c, e, readable) }),
-			html.If(f.EvidenceCut, html.Span(html.Class("caption"), html.T("ui.finding.evidence.cut"))),
-		)),
-	)
+	out.add(q, html.T("ui.finding.when"), q.in(when))
+	out.add(q, html.T("ui.finding.threshold"), q.thresholdOf(&f.Threshold, color))
+	if f.Direction != nil {
+		out.add(q, html.T("ui.media.direction"), q.sideOf(*f.Direction))
+	}
+	out.add(q, html.T("ui.finding.rule"), f.Rule)
+	return out
+}
+
+// listed are the findings of a call: those so far, or those of its close.
+func (q *request) listed(a *api.Analysis) []shownFinding {
+	out := []shownFinding{}
+	if !q.shows(definitions.LevelFindings) {
+		return out
+	}
+	for i := range a.Provisional {
+		out = append(out, q.soFar(&a.Provisional[i]))
+	}
+	for i := range a.Findings {
+		out = append(out, q.shown(&a.Findings[i]))
+	}
+	return out
+}
+
+func findingItem(f *shownFinding, more ...html.Part) html.Node {
+	return html.Li(append([]html.Part{
+		html.Class("finding " + f.Class), html.DataAttr("rule", f.Rule),
+		html.H3(html.Span(html.Class("severity"), html.If(f.Class == "default", html.Data("▲ ")), html.If(f.Class != "default", html.Span(html.Class("dot "+f.Class))), html.Data(f.Severity)), html.Data(" "), html.Data(f.Name)),
+		html.If(f.What != "", html.P(html.Class("secondary"), html.Data(f.What))),
+		html.Dl(html.Class("pairs facts"), html.Each(f.Facts, func(x shownFact) html.Node { return html.Div(html.Dt(html.Data(x.Term)), html.Dd(html.Data(x.Value))) })),
+	}, more...)...)
+}
+
+func (q *request) finding(c *api.Opened, f *api.Finding, readable bool) html.Node {
+	return findingItem(new(q.shown(f)), html.If(len(f.Evidence) > 0, html.P(
+		html.Class("evidence"), html.T("ui.finding.evidence"), html.Data(" "),
+		html.Each(f.Evidence, func(e string) html.Node { return q.evidence(c, e, readable) }),
+		html.If(f.EvidenceCut, html.Span(html.Class("caption"), html.T("ui.finding.evidence.cut"))),
+	)))
 }
 
 // otherParameters are those besides the threshold.

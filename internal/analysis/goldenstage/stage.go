@@ -4,7 +4,8 @@
 // Package goldenstage registers the golden stages of spec 006: a case is
 // assembled as the collector does it, each call is closed, measured and
 // evaluated, and the result is written as expected/measurements.yaml and
-// expected/findings.<profile>.yaml.
+// expected/findings.<profile>.yaml, and what its definitions say of the call as
+// expected/trunks.yaml.
 package goldenstage
 
 import (
@@ -32,6 +33,7 @@ import (
 func init() {
 	golden.Register(golden.Stage{Name: "measurements", Run: measurements})
 	golden.Register(golden.Stage{Name: "findings", PerProfile: true, Run: findings})
+	golden.Register(golden.Stage{Name: "trunks", Run: trunks})
 }
 
 // Closed is a call as it would be stored, without its analysis.
@@ -82,7 +84,11 @@ func each(in golden.Input, profile string, render func(m *golden.Map, d *callv1.
 	if err != nil {
 		return nil, err
 	}
-	set, ok := definitions.Compile(&definitions.Document{Format: 1}).WithProfile(profile)
+	all, err := assemblystage.Definitions(in.Case)
+	if err != nil {
+		return nil, err
+	}
+	set, ok := all.WithProfile(profile)
 	if !ok {
 		return nil, fmt.Errorf("goldenstage: no profile %q", profile)
 	}
@@ -220,6 +226,26 @@ func findings(in golden.Input) (golden.Node, error) {
 		}
 		m.Set("not_evaluated", not)
 	})
+}
+
+// trunks has only something to say of a case with definitions.
+func trunks(in golden.Input) (golden.Node, error) {
+	set, err := assemblystage.Definitions(in.Case)
+	if err != nil || set.Document().Empty() {
+		return nil, err
+	}
+	calls, _, err := Calls(in.Case)
+	if err != nil {
+		return nil, err
+	}
+	out := golden.List{}
+	for i, c := range calls {
+		r := c.Record
+		out = append(out, golden.NewMap().Set("call_key", golden.Str("c"+strconv.Itoa(i+1))).
+			Set("trunk_in", text(r.Trunk)).Set("trunk_out", text(r.TrunkOut)).
+			Set("caller_digits", text(r.CallerDigits)).Set("callee_digits", text(r.CalleeDigits)).Set("destination", text(r.Destination)))
+	}
+	return golden.NewMap().Set("calls", out), nil
 }
 
 func quantity(q *writeq.Quantity) golden.Node {

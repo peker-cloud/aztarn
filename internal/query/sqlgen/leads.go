@@ -58,6 +58,7 @@ func leads(n *query.Node) []Lead {
 var indexes = map[sql]sql{
 	"caller_digits": "call_caller_digits", "callee_digits": "call_callee_digits", "caller_rev": "call_caller_rev", "callee_rev": "call_callee_rev",
 	"call_id": "call_call_id", "src_ip": "call_src_ip", "dst_ip": "call_dst_ip", "final_status": "call_final_status",
+	"trunk": "call_trunk", "trunk_out": "call_trunk_out",
 }
 
 func lead(c *query.Condition) (l Lead, ok bool) {

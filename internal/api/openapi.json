@@ -586,6 +586,250 @@
         }
       }
     },
+    "/quality": {
+      "get": {
+        "operationId": "getQuality",
+        "summary": "Measurements of the calls by time step.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start of the range: a time with its offset, or a local time with tz.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End of the range, which is not included. Now by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "description": "A duration before now, such as 15m, 24h or 7d, instead of from and to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA name of the time zone of times without an offset. UTC by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "metric",
+            "in": "query",
+            "description": "One of ner, asr, ser, seer, ineffective, attempts, acd, srd_p95, one_way, no_media, loss, jitter_p95, mos_p50. All by default.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "description": "trunk, node or destination. Everything together by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "description": "Length of a time step: 1m, 15m, 30m, 1h or 1d, with at most 1,500 steps. By the length of the range by default. 1m is kept for 30 days.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "trunk",
+            "in": "query",
+            "description": "Only these trunks; none for the calls without one. Not together with destination.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "node",
+            "in": "query",
+            "description": "Only the calls that these nodes observed first.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "destination",
+            "in": "query",
+            "description": "Only these destinations; none for the calls without one.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "weeks",
+            "in": "query",
+            "description": "Compare with the same local time of up to 8 weeks before. 0 by default.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The groups after those of the page that gave it. The other parameters must be the same.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quality"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/quality/breakdown": {
+      "get": {
+        "operationId": "getQualityBreakdown",
+        "summary": "Failures by code, findings by rule and times until the answer of a whole range.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start of the range: a time with its offset, or a local time with tz.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End of the range, which is not included. Now by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "description": "A duration before now, such as 15m, 24h or 7d, instead of from and to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA name of the time zone of times without an offset. UTC by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "trunk",
+            "in": "query",
+            "description": "Only this trunk; none for the calls without one. Not together with destination.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "node",
+            "in": "query",
+            "description": "Only the calls that this node observed first.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "destination",
+            "in": "query",
+            "description": "Only this destination; none for the calls without one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityBreakdown"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
     "/transactions": {
       "get": {
         "operationId": "getTransactions",
@@ -1709,6 +1953,127 @@
         }
       }
     },
+    "/trunks": {
+      "get": {
+        "operationId": "getTrunks",
+        "summary": "The trunks with their calls in progress.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trunks"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/trunks/candidates": {
+      "get": {
+        "operationId": "getTrunksCandidates",
+        "summary": "Addresses with many calls that are in no trunk. Nothing becomes a trunk by itself.",
+        "x-aztarn-permission": "settings.manage",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrunkCandidates"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/definitions/preview": {
+      "post": {
+        "operationId": "postDefinitionsPreview",
+        "summary": "What trunks and rules for numbers would do with recent calls, without changing anything. The samples of numbers need calls.view too, and leave an access record.",
+        "x-aztarn-permission": "settings.manage",
+        "x-aztarn-node-tokens": false,
+        "x-aztarn-access-record": [
+          "search"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
     "/collector/status": {
       "get": {
         "operationId": "getCollectorStatus",
@@ -2113,7 +2478,8 @@
           "segments",
           "series",
           "outcomes",
-          "findings"
+          "findings",
+          "provisional"
         ],
         "properties": {
           "call_uuid": {
@@ -2204,6 +2570,13 @@
               "$ref": "#/components/schemas/Finding"
             },
             "description": "The most severe first."
+          },
+          "provisional": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveFinding"
+            },
+            "description": "Findings so far of a call in progress; empty once it ended."
           }
         }
       },
@@ -3588,7 +3961,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `rule_failed`, `rules_skipped`."
+            "description": "Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`."
           },
           "subject": {
             "type": "string",
@@ -4309,7 +4682,10 @@
           "messages",
           "flows",
           "rtp_from_caller",
-          "rtp_from_callee"
+          "rtp_from_callee",
+          "trunk_in",
+          "trunk_out",
+          "provisional"
         ],
         "properties": {
           "call_uuid": {
@@ -4395,6 +4771,23 @@
             ],
             "nullable": true,
             "description": "Null while the direction is not known."
+          },
+          "trunk_in": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where the call comes from; null without a trunk."
+          },
+          "trunk_out": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where it goes."
+          },
+          "provisional": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveFinding"
+            },
+            "description": "Findings so far; those of the end of the call replace them."
           }
         }
       },
@@ -4502,6 +4895,50 @@
           "reason": {
             "type": "string",
             "description": "`expired`, `revoked`, `renewed` or `permissions_changed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`."
+          }
+        }
+      },
+      "LiveFinding": {
+        "type": "object",
+        "description": "A finding of a call in progress. Only the rules about absent media are evaluated before the end.",
+        "required": [
+          "rule",
+          "severity",
+          "direction",
+          "since",
+          "until",
+          "threshold"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "description": "`info`, `notice`, `warning` or `critical`."
+          },
+          "direction": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the media that is missing, `from_caller` or `from_callee`; null for both."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null while it lasts."
+          },
+          "threshold": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Quantity"
+              }
+            ],
+            "description": "The minimum duration that applied."
           }
         }
       },
@@ -5242,6 +5679,221 @@
           }
         }
       },
+      "Preview": {
+        "type": "object",
+        "description": "What definitions would do with recent calls. Nothing changed.",
+        "required": [
+          "range",
+          "calls",
+          "stored",
+          "live",
+          "more",
+          "details",
+          "not_read",
+          "withheld",
+          "trunks",
+          "without",
+          "overlaps",
+          "destinations"
+        ],
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "That were looked at."
+          },
+          "stored": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of them, stored: the newest 1,000 of the range at most."
+          },
+          "live": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of them, in progress."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "The range has more stored calls."
+          },
+          "details": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Whose messages were read to compare a header, at most 200."
+          },
+          "not_read": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Whose header could not be compared: beyond that limit, or without messages."
+          },
+          "withheld": {
+            "type": "boolean",
+            "description": "The samples are absent, because they need the permission calls.view."
+          },
+          "trunks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewTrunk"
+            },
+            "description": "Every one that is enabled, in the order of the definitions."
+          },
+          "without": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PreviewTrunk"
+              }
+            ],
+            "description": "Calls without a trunk."
+          },
+          "overlaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewOverlap"
+            },
+            "description": "With most calls first."
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewDestination"
+            },
+            "description": "Every group."
+          }
+        }
+      },
+      "PreviewDestination": {
+        "type": "object",
+        "description": "A group of called numbers.",
+        "required": [
+          "name",
+          "calls"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PreviewNumber": {
+        "type": "object",
+        "description": "A number that would be written in another form.",
+        "required": [
+          "side",
+          "captured",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "side": {
+            "type": "string",
+            "description": "`caller` or `callee`."
+          },
+          "captured": {
+            "type": "string",
+            "description": "As the message had it."
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          }
+        }
+      },
+      "PreviewOverlap": {
+        "type": "object",
+        "description": "Calls that more than one trunk matches on the same side.",
+        "required": [
+          "side",
+          "trunks",
+          "calls"
+        ],
+        "properties": {
+          "side": {
+            "type": "string",
+            "description": "`in` or `out`."
+          },
+          "trunks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The one that gets the calls first."
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PreviewRequest": {
+        "type": "object",
+        "description": "The body of POST /definitions/preview.",
+        "properties": {
+          "definitions": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Document"
+              }
+            ],
+            "description": "That would be saved."
+          },
+          "last": {
+            "type": "string",
+            "description": "Length of the range that ends now, at most 24h, which is the default."
+          }
+        }
+      },
+      "PreviewTrunk": {
+        "type": "object",
+        "description": "What a trunk would have. A call with two trunks counts in both.",
+        "required": [
+          "name",
+          "calls",
+          "share",
+          "before",
+          "changed",
+          "samples"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Empty for the calls without a trunk."
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "share": {
+            "type": "number",
+            "description": "Percentage of the calls."
+          },
+          "before": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many of the calls have it now."
+          },
+          "changed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Numbers that would be written in another form."
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewNumber"
+            },
+            "description": "Some of them, all different."
+          }
+        }
+      },
       "Profile": {
         "type": "object",
         "description": "One that an administrator cloned.",
@@ -5261,6 +5913,370 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/RuleChange"
             }
+          }
+        }
+      },
+      "Quality": {
+        "type": "object",
+        "description": "The answer of GET /quality.",
+        "required": [
+          "range",
+          "step",
+          "by",
+          "counted_by",
+          "sum_exceeds_total",
+          "groups",
+          "weeks",
+          "partial",
+          "next",
+          "cells"
+        ],
+        "properties": {
+          "range": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              }
+            ],
+            "description": "In whole steps."
+          },
+          "step": {
+            "type": "string",
+            "description": "`1m`, `15m`, `30m`, `1h` or `1d`."
+          },
+          "by": {
+            "type": "string",
+            "nullable": true,
+            "description": "As in the request."
+          },
+          "counted_by": {
+            "type": "string",
+            "description": "`first_node` counts a call once, under the node that observed it first; `every_trunk` counts it under the trunk that it came from and the one that it went to."
+          },
+          "sum_exceeds_total": {
+            "type": "boolean",
+            "description": "A call can count in more than one group."
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualityGroup"
+            }
+          },
+          "weeks": {
+            "type": "integer",
+            "format": "int64",
+            "description": "That it is compared with."
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "The comparison did not end in time."
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the groups that follow."
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualityCell"
+            },
+            "description": "One for each step and group, by time."
+          }
+        }
+      },
+      "QualityBase": {
+        "type": "object",
+        "description": "The same local time in the weeks before.",
+        "required": [
+          "value",
+          "of",
+          "weeks"
+        ],
+        "properties": {
+          "value": {
+            "type": "number",
+            "nullable": true
+          },
+          "of": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "weeks": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many had data."
+          }
+        }
+      },
+      "QualityBreakdown": {
+        "type": "object",
+        "description": "The answer of GET /quality/breakdown.",
+        "required": [
+          "range",
+          "calls",
+          "codes",
+          "findings",
+          "setup_time"
+        ],
+        "properties": {
+          "range": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              }
+            ],
+            "description": "In whole minutes, or quarters of an hour for an older one."
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "codes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualityCode"
+            },
+            "description": "Of the attempts that were not answered."
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualityFinding"
+            },
+            "description": "By rule."
+          },
+          "setup_time": {
+            "$ref": "#/components/schemas/QualitySetup"
+          }
+        }
+      },
+      "QualityCell": {
+        "type": "object",
+        "description": "Has the values of a group in one step.",
+        "required": [
+          "at",
+          "group",
+          "calls",
+          "observed",
+          "values"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the step."
+          },
+          "group": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Position in groups, from 0."
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "observed": {
+            "type": "string",
+            "description": "`full`, `part` or `none`: how much of the step the collector was running."
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/QualityValue"
+            },
+            "description": "By metric; empty when nothing was observed."
+          }
+        }
+      },
+      "QualityCode": {
+        "type": "object",
+        "description": "Counts the calls that ended with a status.",
+        "required": [
+          "code",
+          "class",
+          "calls"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Null when they ended without an answer."
+          },
+          "class": {
+            "type": "string",
+            "description": "`3xx` to `6xx`, or `none`."
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "QualityFinding": {
+        "type": "object",
+        "description": "Counts the calls with a finding.",
+        "required": [
+          "rule",
+          "severity",
+          "suppressed",
+          "calls"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "suppressed": {
+            "type": "boolean"
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "QualityGroup": {
+        "type": "object",
+        "description": "A trunk, a node or a destination: the one in by. Without by there is one group without any.",
+        "required": [
+          "trunk",
+          "node",
+          "destination",
+          "label"
+        ],
+        "properties": {
+          "trunk": {
+            "type": "string",
+            "nullable": true,
+            "description": "`none`: calls without a trunk; `other`: those over the limit."
+          },
+          "node": {
+            "type": "string",
+            "nullable": true
+          },
+          "destination": {
+            "type": "string",
+            "nullable": true
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of a trunk that has one."
+          }
+        }
+      },
+      "QualityRange": {
+        "type": "object",
+        "description": "Counts the calls with a time between two others.",
+        "required": [
+          "from_ms",
+          "to_ms",
+          "calls"
+        ],
+        "properties": {
+          "from_ms": {
+            "type": "number"
+          },
+          "to_ms": {
+            "type": "number"
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "QualitySetup": {
+        "type": "object",
+        "description": "How long the calls took to be answered, or to fail.",
+        "required": [
+          "successful",
+          "failed"
+        ],
+        "properties": {
+          "successful": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualityRange"
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualityRange"
+            }
+          }
+        }
+      },
+      "QualityThreshold": {
+        "type": "object",
+        "description": "A threshold of the views.",
+        "required": [
+          "level",
+          "value",
+          "origin"
+        ],
+        "properties": {
+          "level": {
+            "type": "string",
+            "description": "`warning` or `critical`."
+          },
+          "value": {
+            "type": "number"
+          },
+          "origin": {
+            "type": "string",
+            "description": "`default`, or `set` once an administrator set or confirmed it."
+          }
+        }
+      },
+      "QualityValue": {
+        "type": "object",
+        "description": "A metric of a cell.",
+        "required": [
+          "value",
+          "of",
+          "few",
+          "threshold",
+          "base"
+        ],
+        "properties": {
+          "value": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when no call has it."
+          },
+          "of": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Calls that it is a share of, or that it was measured in."
+          },
+          "few": {
+            "type": "boolean",
+            "description": "Too few calls to compare it with a threshold."
+          },
+          "threshold": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QualityThreshold"
+              }
+            ],
+            "nullable": true,
+            "description": "The highest one that the value crosses."
+          },
+          "base": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QualityBase"
+              }
+            ],
+            "nullable": true,
+            "description": "Null without weeks."
           }
         }
       },
@@ -6750,6 +7766,119 @@
           },
           "early_media_expected": {
             "type": "boolean"
+          }
+        }
+      },
+      "TrunkCandidate": {
+        "type": "object",
+        "description": "An address with calls that is in no network of a trunk.",
+        "required": [
+          "address",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "from": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Calls that came from it in the last 24 hours."
+          },
+          "to": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of the newest 1,000 calls of the last hour, those that went to it."
+          }
+        }
+      },
+      "TrunkCandidates": {
+        "type": "object",
+        "description": "The answer of GET /trunks/candidates.",
+        "required": [
+          "candidates"
+        ],
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrunkCandidate"
+            },
+            "description": "With most calls first."
+          }
+        }
+      },
+      "TrunkInUse": {
+        "type": "object",
+        "description": "A trunk with its calls in progress.",
+        "required": [
+          "name",
+          "label",
+          "enabled",
+          "priority",
+          "incoming",
+          "outgoing",
+          "calls"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "The name when it has none."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "incoming": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Calls in progress that come from it."
+          },
+          "outgoing": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Calls in progress that go to it."
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In progress; one with it on both sides counts once."
+          }
+        }
+      },
+      "Trunks": {
+        "type": "object",
+        "description": "The answer of GET /trunks.",
+        "required": [
+          "version",
+          "trunks",
+          "without"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of the definitions."
+          },
+          "trunks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrunkInUse"
+            },
+            "description": "In the order of the definitions."
+          },
+          "without": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Calls in progress without a trunk."
           }
         }
       },

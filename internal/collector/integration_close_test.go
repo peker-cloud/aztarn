@@ -299,6 +299,11 @@ func TestCollectorBurst(t *testing.T) {
 	if !within(30*time.Second, func() bool { return sink.calls.Load() == warm }) {
 		t.Fatalf("%d of %d warm-up calls written", sink.calls.Load(), warm)
 	}
+	// What the findings so far keep of an open call is not of the burst.
+	looks := e.rt.Metrics.Histogram("collector_analysis_seconds", "live")
+	if !within(60*time.Second, func() bool { return looks.Count() >= open }) {
+		t.Fatalf("%d looks at %d open calls", looks.Count(), open)
+	}
 	time.Sleep(3 * time.Second) //aztarn:allow-sleep lets the shards compact their maps after the warm-up
 	base, baseRSS := settle()
 	memLog := func(when string) {

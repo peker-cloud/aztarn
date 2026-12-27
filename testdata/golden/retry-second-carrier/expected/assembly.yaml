@@ -1,0 +1,241 @@
+calls:
+  - call_key: c1
+    call_ids:
+      - "rtr1@example.com"
+    state: terminating
+    order_conflict: true
+    hops:
+      - seq: 1
+        t_us: 0
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "INVITE sip:0005550002@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKartr11INVITE
+      - seq: 2
+        t_us: 0
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 100 Trying
+        cseq: 1 INVITE
+        branch: z9hG4bKartr11INVITE
+      - seq: 3
+        t_us: 2000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:0005550002@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKartr1p1INVITE
+      - seq: 4
+        t_us: 60000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 503 Service Unavailable
+        cseq: 1 INVITE
+        branch: z9hG4bKartr1p1INVITE
+      - seq: 5
+        t_us: 63000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:0005550002@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKartr1p1ACK
+      - seq: 6
+        t_us: 78000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.40:5060
+        transport: udp
+        message: "INVITE sip:0005550002@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKartr1q1INVITE
+      - seq: 7
+        t_us: 200000
+        node: node-a
+        src: 198.51.100.40:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bKartr1q1INVITE
+      - seq: 8
+        t_us: 202000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bKartr11INVITE
+      - seq: 9
+        t_us: 1200000
+        node: node-a
+        src: 198.51.100.40:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKartr1q1INVITE
+      - seq: 10
+        t_us: 1202000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKartr11INVITE
+      - seq: 11
+        t_us: 1230000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "ACK sip:0005550002@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKartr11ACK
+      - seq: 12
+        t_us: 1232000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.40:5060
+        transport: udp
+        message: "ACK sip:0005550002@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKartr1q1ACK
+      - seq: 13
+        t_us: 3240000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "BYE sip:0005550002@example.com"
+        cseq: 2 BYE
+        branch: z9hG4bKartr12BYE
+      - seq: 14
+        t_us: 3242000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.40:5060
+        transport: udp
+        message: "BYE sip:0005550002@example.com"
+        cseq: 2 BYE
+        branch: z9hG4bKartr1q2BYE
+      - seq: 15
+        t_us: 3270000
+        node: node-a
+        src: 198.51.100.40:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKartr1q2BYE
+      - seq: 16
+        t_us: 3272000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKartr12BYE
+  - call_key: c2
+    call_ids:
+      - "rtr2@example.com"
+    state: failed
+    hops:
+      - seq: 1
+        t_us: 4440000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "INVITE sip:0005550002@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKartr21INVITE
+      - seq: 2
+        t_us: 4442000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:0005550002@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKartr2p1INVITE
+      - seq: 3
+        t_us: 4500000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 503 Service Unavailable
+        cseq: 1 INVITE
+        branch: z9hG4bKartr2p1INVITE
+      - seq: 4
+        t_us: 4503000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:0005550002@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKartr2p1ACK
+      - seq: 5
+        t_us: 4518000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.40:5060
+        transport: udp
+        message: "INVITE sip:0005550002@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKartr2q1INVITE
+      - seq: 6
+        t_us: 4580000
+        node: node-a
+        src: 198.51.100.40:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 503 Service Unavailable
+        cseq: 1 INVITE
+        branch: z9hG4bKartr2q1INVITE
+      - seq: 7
+        t_us: 4583000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.40:5060
+        transport: udp
+        message: "ACK sip:0005550002@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKartr2q1ACK
+      - seq: 8
+        t_us: 4588000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 503 Service Unavailable
+        cseq: 1 INVITE
+        branch: z9hG4bKartr21INVITE
+      - seq: 9
+        t_us: 4595000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "ACK sip:0005550002@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKartr21ACK
+corrections:
+  - node: node-a
+    offset_us: 0
+    source: measured

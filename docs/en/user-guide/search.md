@@ -17,6 +17,9 @@ One line of text finds calls: conditions of the form `field:value`, side by side
 | Calls that ended with an error of a server | `code:>=500` |
 | Calls through a node | `node:edge-a` |
 | Calls from an address or a network | `src:192.0.2.0/24` |
+| Calls through a [trunk](../administration/trunks.md), on either side | `trunk:carrier-a` |
+| Calls that no trunk had | `trunk:none` |
+| Calls to a group of destinations | `destination:mobile` |
 | One call by its Call-ID | `callid:first@example.com` |
 | Answered calls shorter than 5 seconds | `duration:<5s` |
 | Calls that took long to ring | `srd:>3s` |
@@ -50,6 +53,8 @@ to:*0142
 number:*5550*
 to:"+54 11 5555-0142"
 ```
+
+When there are [rules for the form of the numbers](../administration/trunks.md#write-numbers-in-one-form), a whole number finds the calls in both forms: as you write it and as the general rules write it. A number with `*` is only looked for as you write it, so use the form that the rules give.
 
 For the user part exactly as it was captured, with letters and their case, use `from.raw` and `to.raw`.
 
@@ -103,7 +108,7 @@ Results are the newest calls first. A search has a time limit (`search.timeout`,
 
 ## What is fast
 
-An index answers these alone, over any number of calls: `from`, `to` and `number`, whole or with one `*`; a whole `callid`; `src`, `dst` and `ip`; and `code`. Other conditions read the calls of the range one after the other. Beside a fast one they cost little:
+An index answers these alone, over any number of calls: `from`, `to` and `number`, whole or with one `*`; a whole `callid`; `src`, `dst` and `ip`; `code`; and `trunk`, `trunk.in` and `trunk.out`. Other conditions read the calls of the range one after the other. Beside a fast one they cost little:
 
 ```text
 to:*0142 ua:"Example PBX"

@@ -76,7 +76,7 @@ func newEnv(t *testing.T, lateTotal int) *env {
 		ActiveCalls: 10, HopsPerCall: 100, RawBytesPerCall: 1 << 20, FlowsPerCall: 4, RTCPPerCall: 4, DialogsPerCall: 4,
 	}}, assembly.Deps{
 		Clock: e.clk, Corrector: clockcorr.New(clockcorr.Config{}, nil, e.reg), Flows: ingest.NewFlowIndex(10),
-		Index: live.NewIndex(1), Metrics: e.reg, Correlator: e.corr, Late: e.late, Closed: cl.Closed,
+		Index: live.NewIndex(1), Metrics: e.reg, Correlator: e.corr, Late: e.late, Closed: func(c *assembly.Call) { cl.Closed(c) },
 	})
 	return e
 }

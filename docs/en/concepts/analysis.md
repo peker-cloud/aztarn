@@ -33,6 +33,12 @@ Time on hold and the moments in which a node dropped data do not count. With sil
 
 These percentages and the default minimum of ten seconds are choices of Aztarn, not of a standard.
 
+## While the call is in progress
+
+The two rules about absent media are also evaluated during the call, every two seconds, with the same calculation as at the end. What they find is shown "so far" in the [live panel](../user-guide/screens.md#live) and in the open call, with the time when it began. When the media comes back or the call goes on hold, it says when it ended, and stays.
+
+When the call ends, all the rules are evaluated over the whole call, and their findings take the place of those so far. Only these are stored. Under load, receiving calls goes first: the evaluation during the call waits, and nothing is lost for the end.
+
 ## Severity and color
 
 Each rule has a severity: Info, Notice, Warning or Critical. It is always written.

@@ -2,7 +2,7 @@
 title: Lenguaje de búsqueda
 section: 6
 status: complete
-source_sha256: e7bfe9168c6a0739271257bb3d49b5ec41fc8b1b4e02557df70f43df0d5cf3fd
+source_sha256: f0374bad5e11a0c123caa1791fb3e5bb42a650265c31fe00bc08cce140bf8808
 ---
 
 # Lenguaje de búsqueda
@@ -18,6 +18,9 @@ Una línea de texto encuentra llamadas: condiciones de la forma `campo:valor`, u
 | Llamadas que terminaron con un error de un servidor | `code:>=500` |
 | Llamadas que pasaron por un nodo | `node:edge-a` |
 | Llamadas desde una dirección o una red | `src:192.0.2.0/24` |
+| Llamadas por una [troncal](../administration/trunks.md), de cualquiera de los dos lados | `trunk:carrier-a` |
+| Llamadas que no tuvieron troncal | `trunk:none` |
+| Llamadas a un grupo de destinos | `destination:mobile` |
 | Una llamada por su Call-ID | `callid:first@example.com` |
 | Llamadas contestadas de menos de 5 segundos | `duration:<5s` |
 | Llamadas que tardaron en sonar | `srd:>3s` |
@@ -51,6 +54,8 @@ to:*0142
 number:*5550*
 to:"+54 11 5555-0142"
 ```
+
+Cuando hay [reglas para la forma de los números](../administration/trunks.md#escribir-los-números-en-una-sola-forma), un número completo encuentra las llamadas en las dos formas: como usted lo escribe y como lo escriben las reglas generales. Un número con `*` se busca solo como usted lo escribe, así que use la forma que dan las reglas.
 
 Para la parte de usuario exactamente como se capturó, con letras y sus mayúsculas, use `from.raw` y `to.raw`.
 
@@ -104,7 +109,7 @@ Los resultados son las llamadas más nuevas primero. Una búsqueda tiene un lím
 
 ## Qué es rápido
 
-Un índice responde por sí solo a estas, sobre cualquier cantidad de llamadas: `from`, `to` y `number`, completos o con un `*`; un `callid` completo; `src`, `dst` e `ip`; y `code`. Las demás condiciones leen las llamadas del rango una tras otra. Al lado de una rápida cuestan poco:
+Un índice responde por sí solo a estas, sobre cualquier cantidad de llamadas: `from`, `to` y `number`, completos o con un `*`; un `callid` completo; `src`, `dst` e `ip`; `code`; y `trunk`, `trunk.in` y `trunk.out`. Las demás condiciones leen las llamadas del rango una tras otra. Al lado de una rápida cuestan poco:
 
 ```text
 to:*0142 ua:"Example PBX"

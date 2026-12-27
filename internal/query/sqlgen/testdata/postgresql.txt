@@ -281,10 +281,19 @@ calls: partial:none
 	(NOT (partial IS NOT NULL))
 	[]
 calls: trunk:a
-	((lower(trunk COLLATE "C") = $1::text))
+	((trunk = $1::text OR trunk_out = $2::text))
+	[a a]
+calls: trunk.in:a
+	((trunk = $1::text))
+	[a]
+calls: trunk.out:a*
+	((starts_with(trunk_out, $1::text)))
+	[a]
+calls: destination:*a
+	((right(destination, length($1::text)) = $1::text))
 	[a]
 calls: trunk:none
-	(NOT (trunk IS NOT NULL))
+	(NOT (trunk IS NOT NULL OR trunk_out IS NOT NULL))
 	[]
 calls: mos:>3.5
 	(((mos_x100::float8 / 100) > $1::float8))

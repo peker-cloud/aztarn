@@ -73,6 +73,7 @@ var systemEvents = map[string]string{
 	string(observe.EventAccessLogDeleted):     i18n.Key("ui.system.event.access_log_deleted"),
 	string(observe.EventDefinitionsDefaulted): i18n.Key("ui.system.event.definitions_defaulted"),
 	string(observe.EventRuleFailed):           i18n.Key("ui.system.event.rule_failed"),
+	string(observe.EventQualityFolded):        i18n.Key("ui.system.event.quality_folded"),
 	string(observe.EventRulesSkipped):         i18n.Key("ui.system.event.rules_skipped"),
 }
 

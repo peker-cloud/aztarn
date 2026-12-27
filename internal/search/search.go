@@ -112,6 +112,7 @@ type Options struct {
 	Config  func() config.Search
 	Clock   clock.Clock
 	Metrics *metrics.Registry
+	Forms   query.Forms // of the numbers; nil without other ones
 }
 
 // New returns a searcher.
@@ -164,6 +165,28 @@ func (s *Searcher) search(ctx context.Context, r Request, place query.Place) (*P
 	}
 	page.Took = took
 	return page, nil
+}
+
+// Limited runs a read that is not a search as one: it waits for its turn, and
+// ends within search.timeout. partial tells that the answer has only a part.
+func (s *Searcher) Limited(ctx context.Context, who *access.Identity, fn func(ctx context.Context) (partial bool, err error)) error {
+	partial, err := func() (bool, error) {
+		timeout := s.o.Config().Timeout.D()
+		release, err := s.lim.acquire(ctx, identityOf(who), min(MaxWait, timeout))
+		if err != nil {
+			return false, err
+		}
+		defer release()
+		ctx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		partial, err := fn(ctx)
+		if err != nil && ended(ctx, err) {
+			err = errcode.Wrap(errcode.SearchNoProgress, err)
+		}
+		return partial, err
+	}()
+	_, err = s.count(ctx, err, err == nil && partial)
+	return err
 }
 
 // count counts a search that ended, and returns its result. The error of a
@@ -238,9 +261,13 @@ func (s *Searcher) prepare(r *Request, place query.Place, now time.Time) (*walk,
 	if r.Limit < 1 || r.Limit > MaxLimit {
 		return nil, errcode.New(errcode.APIRequestInvalid, fmt.Sprintf("limit is not 1–%d", MaxLimit))
 	}
+	written := q.String()
+	if place == query.Calls {
+		q = q.WithForms(s.o.Forms)
+	}
 	w := &walk{
 		s: s, byDay: !r.Identity.Scope.All() || place == query.Transactions, query: q, scope: r.Identity.Scope, limit: r.Limit, indexed: q.Indexed(), noRange: r.Range == query.RangeText{Zone: r.Range.Zone},
-		req: &request{endpoint: r.Endpoint, identity: identityOf(r.Identity), query: q.String(), rng: r.Range},
+		req: &request{endpoint: r.Endpoint, identity: identityOf(r.Identity), query: written, rng: r.Range},
 	}
 	if r.Cursor != "" {
 		p, err := s.o.Key.open(r.Cursor, w.req)

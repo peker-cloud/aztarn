@@ -17,6 +17,9 @@ import (
 	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
+	"github.com/peker-cloud/aztarn/internal/definitions"
+	"github.com/peker-cloud/aztarn/internal/i18n"
+	"github.com/peker-cloud/aztarn/internal/quality"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/ui/assets"
 	"github.com/peker-cloud/aztarn/internal/ui/html"
@@ -54,12 +57,15 @@ func livePage(q *request) error {
 	v.body = []html.Part{
 		html.Div(
 			html.ID("live"), html.DataAttr("panel", list.String()), html.DataAttr("zone", cmp.Or(q.zone(), "UTC")), html.DataAttr("version", assets.Hash()),
-			html.DataAttr("call", q.to("/calls/{uuid}", "-").String()), html.DataAttr("search", q.to("/search").String()),
+			html.DataAttr("trend", q.to("/quality/trend").String()), html.DataAttr("call", q.to("/calls/{uuid}", "-").String()), html.DataAttr("search", q.to("/search").String()),
+			html.If(q.shows(definitions.LevelFindings), html.DataAttr("findings", "yes")),
+			html.If(q.hasTrunks(), html.DataAttr("trunks", q.trunkNames())),
 			html.Class("form"),
 			html.Div(html.ID("current"), html.Hidden, html.Class("notice"), html.Icon("clock"), html.P()),
 			html.Div(html.ID("slow"), html.If(!shot.Slow, html.Hidden), html.Class("notice"), html.Icon("clock"), html.P(html.T("ui.live.slow"))),
 			html.NoScript(notice("", "about", html.P(html.T("ui.live.noscript")))),
 			q.liveNumbers(&shot),
+			q.liveQuality(&shot),
 			q.liveChart(shot.Counts),
 			q.liveFilter(text, nil),
 			q.liveCalls(&shot),
@@ -154,7 +160,118 @@ func (q *request) liveNumbers(s *panel.Shot) html.Node {
 			html.P(html.Class("kpi"), html.ID("today"), today),
 			html.P(html.Class("caption"), from),
 		),
+		q.liveFigures(s.Strip),
 	)
+}
+
+var figureTitles = [len(panel.FigureNames)]string{i18n.Key("ui.live.ner"), i18n.Key("ui.live.asr"), i18n.Key("ui.live.one_way")}
+
+// liveFigures are those of every call of the last hour.
+func (q *request) liveFigures(s *panel.Strip) html.Node {
+	cards := make([]html.Node, len(figureTitles))
+	for i, title := range figureTitles {
+		value, of := html.Node(absent()), html.Node(html.Group())
+		if s != nil && s.All != nil {
+			value, of = q.figure(&s.All[i]), q.figureOf(&s.All[i])
+		}
+		cards[i] = html.Div(
+			html.Class("card body"), html.P(html.Class("secondary"), html.T(title)),
+			html.P(html.Class("kpi"), html.ID("hour-"+panel.FigureNames[i]), value),
+			html.P(html.Class("caption"), html.ID("hour-"+panel.FigureNames[i]+"-of"), of),
+		)
+	}
+	return html.Group(cards...)
+}
+
+func (q *request) figure(x *panel.Figure) html.Node {
+	if x.Of == 0 {
+		return absent()
+	}
+	text := html.Data(q.format.Percent(x.Value))
+	if x.Crossed == "" {
+		return text
+	}
+	return crossed(x.Crossed, text)
+}
+
+func (q *request) figureOf(x *panel.Figure) html.Node {
+	if x.Few {
+		return html.T("ui.live.of.few", q.format.Number(x.Of))
+	}
+	return html.T("ui.live.of", q.format.Number(x.Of))
+}
+
+// liveQuality is the strip: a row for each trunk with its calls in progress,
+// its last hour and the NER of the last hours. Without trunks it is by node.
+func (q *request) liveQuality(shot *panel.Shot) html.Node {
+	s := shot.Strip
+	if s == nil {
+		s = &panel.Strip{By: quality.ByNode}
+		if q.hasTrunks() {
+			s.By = quality.ByTrunk
+		}
+	}
+	title, first := html.T("ui.live.quality.trunks"), html.T("ui.trunks.trunk")
+	if s.By == quality.ByNode {
+		title, first = html.T("ui.live.quality.nodes"), html.T("ui.live.node")
+	}
+	active := shot.Along
+	if s.By == quality.ByNode {
+		active = map[string]int{}
+		for _, n := range shot.Nodes {
+			active[n.ID] = n.Active
+		}
+	}
+	head := []html.Part{html.Th(html.Scope("col"), html.Class("fixed"), first)}
+	for _, title := range []string{i18n.Key("ui.live.ner.short"), i18n.Key("ui.live.asr.short"), i18n.Key("ui.live.one_way.short")} {
+		head = append(head, colNumber(html.T(title)))
+	}
+	for i := range max(len(s.Bounds)-1, 0) {
+		head = append(head, html.Th(html.Scope("col"), html.Class("number"), html.Title(html.Data(q.format.Time(s.Bounds[i]))), html.Data(q.format.Clock(s.Bounds[i]))))
+	}
+	rows := html.Each(s.Rows, func(r panel.StripRow) html.Node {
+		row := []html.Part{
+			html.DataAttr("strip", r.Name),
+			html.Th(html.Scope("row"), html.Class("fixed"), html.A(html.Href(q.to("/quality/trend").With(s.By, r.Name)), groupName(s.By, quality.Group{Name: r.Name, Label: r.Label})),
+				html.Span(html.Class("caption"), html.T("ui.live.now"), html.Data(" "), html.Span(html.DataAttr("active", r.Name), html.Data(q.format.Number(int64(active[r.Name])))))),
+		}
+		for i := range r.Hour {
+			row = append(row, html.Td(html.Class("number"), q.figure(&r.Hour[i]), html.Span(html.Class("caption"), html.Data(q.format.Number(r.Hour[i].Of)))))
+		}
+		for i := range r.Cells {
+			row = append(row, q.stripCell(s, &r, i))
+		}
+		return html.Tr(row...)
+	})
+	return html.Div(
+		html.Class("card"), html.ID("quality"), html.DataAttr("by", s.By),
+		html.Header(html.H2(html.ID("quality-title"), title), html.A(html.Class("button"), html.Href(q.to("/quality").With("by", s.By).With("last", "12h")), html.T("ui.quality.map"))),
+		html.P(html.Class("body secondary"), html.T("ui.live.quality.about")),
+		html.Div(html.ID("no-quality"), html.Class("body"), html.If(s.Reason == nil, html.Hidden), html.P(html.Class("secondary"), html.T("ui.live.quality.reason"), html.Data(" "), html.Code(html.ID("quality-reason"), html.Data(deref(s.Reason))))),
+		html.P(html.ID("no-strip"), html.Class("body"), html.If(len(s.Rows) > 0 || s.Reason != nil, html.Hidden), html.T("ui.live.quality.none")),
+		html.Div(html.Class("scroll map strip"), html.If(len(s.Rows) == 0, html.Hidden), html.Role("region"), html.Reached(), html.Aria("labelledby", "quality-title"), html.Table(
+			html.Aria("labelledby", "quality-title"), html.THead(html.Tr(append(head, html.ID("strip-head"))...)), html.TBody(html.ID("strip"), rows),
+		)),
+	)
+}
+
+func (q *request) stripCell(s *panel.Strip, r *panel.StripRow, i int) html.Node {
+	c := &r.Cells[i]
+	switch {
+	case c.Observed == quality.ObservedNone:
+		return html.Td(html.Class("number"), html.Span(html.Class("caption"), html.T("ui.quality.no_data")))
+	case c.Calls == 0:
+		return html.Td(html.Class("number"), html.Span(html.Class("caption"), html.T("ui.quality.no_calls")))
+	}
+	value := q.figure(&c.Figure)
+	if r.Calls != nil && !c.Expired {
+		value = html.A(html.Href(q.searched(*r.Calls, s.Bounds[i], s.Bounds[i+1])), value)
+	}
+	of := q.format.Number(c.Of)
+	if c.Few {
+		return html.Td(html.Class("number"), value, html.Span(html.Class("caption"), html.Data(of+" · "), html.T("ui.quality.few")))
+	}
+	return html.Td(html.Class("number"), value, html.Span(html.Class("caption"), html.Data(of)))
 }
 
 // series are those of the chart, from the bottom up. An outcome is searched
@@ -331,7 +448,8 @@ func (q *request) liveCalls(s *panel.Shot) html.Node {
 			html.THead(html.Tr(
 				html.Th(html.Scope("col"), html.ID("start"), html.T("ui.call.start", column.Heading())), heading(html.T("ui.call.caller"), ""), heading(html.T("ui.call.callee"), ""),
 				heading(html.T("ui.detail.state"), ""), heading(html.T("ui.live.elapsed"), "number"), heading(html.T("ui.live.media.caller"), ""), heading(html.T("ui.live.media.callee"), ""),
-				heading(html.T("ui.live.messages"), "number"), heading(html.T("ui.call.nodes"), ""),
+				heading(html.T("ui.live.messages"), "number"), heading(html.T("ui.call.nodes"), ""), html.If(q.hasTrunks(), heading(html.T("ui.call.trunks"), "")),
+				html.If(q.shows(definitions.LevelFindings), heading(html.T("ui.live.findings"), "")),
 			)),
 			html.TBody(html.ID("rows"), html.Each(s.Rows, func(r *live.IndexRow) html.Node {
 				most := uint64(1)
@@ -347,11 +465,30 @@ func (q *request) liveCalls(s *panel.Shot) html.Node {
 					html.Td(liveState(r.State), html.If(r.Partial, html.Group(html.Data(" "), html.Span(html.Class("badge"), html.T("ui.call.partial"))))),
 					html.Td(html.Class("number"), html.Data(f.Duration(now.Sub(r.FirstAt)))),
 					html.Td(q.packets(r.Media.FromCaller, most)), html.Td(q.packets(r.Media.FromCallee, most)),
-					html.Td(html.Class("number"), html.Data(f.Number(int64(r.Hops)))), html.Td(html.Data(strings.Join(r.NodeIDs, ", "))),
+					html.Td(html.Class("number"), html.Data(f.Number(int64(r.Hops)))), html.Td(html.Data(strings.Join(r.NodeIDs, ", "))), html.If(q.hasTrunks(), html.Td(or(new(q.trunksOf(r.TrunkIn, r.TrunkOut))))),
+					html.If(q.shows(definitions.LevelFindings), q.liveFinding(r, now)),
 				)
 			})),
 		)),
 	)
+}
+
+// liveFinding is the highest severity of the findings so far of a call.
+func (q *request) liveFinding(r *live.IndexRow, now time.Time) html.Node {
+	short := func(t time.Time) string { return q.format.Over(t, now).Cell(t) }
+	p := r.Highest()
+	if p == nil {
+		return html.Td()
+	}
+	color := "default"
+	if p.Threshold.Set {
+		color = p.Severity
+	}
+	when := html.T("ui.live.finding.since", short(p.Since))
+	if p.Until != nil {
+		when = html.T("ui.live.finding.until", short(*p.Until))
+	}
+	return html.Td(html.Span(html.Class("crossed "+color), html.Data("▲ "), severityName(p.Severity)), html.Data(" "), ruleName(p.Rule), html.Data(" "), html.Span(html.Class("caption"), when))
 }
 
 // packets are those of a direction, with a bar against the larger one of the

@@ -26,6 +26,7 @@ type reference struct {
 	mu       sync.Mutex
 	recs     map[string]writeq.Record // by key
 	rows     map[string]writeq.AggregateRow
+	quality  map[writeq.UUID]writeq.QualityRow
 	days     map[storage.DayType]map[storage.Date]*storage.Day
 	failAt   int // -1: never
 	slow     time.Duration
@@ -34,7 +35,7 @@ type reference struct {
 }
 
 func newReference(*testing.T) *Backend {
-	r := &reference{recs: map[string]writeq.Record{}, rows: map[string]writeq.AggregateRow{}, days: map[storage.DayType]map[storage.Date]*storage.Day{}, failAt: -1}
+	r := &reference{recs: map[string]writeq.Record{}, rows: map[string]writeq.AggregateRow{}, quality: map[writeq.UUID]writeq.QualityRow{}, days: map[storage.DayType]map[storage.Date]*storage.Day{}, failAt: -1}
 	return &Backend{
 		Writer: r, Reader: r, Background: r, Maintainer: r,
 		FailAfter:       func(n int) { r.failAt = n },
@@ -61,7 +62,7 @@ func (r *reference) Write(_ context.Context, batch []writeq.Record) error {
 	if r.isPaused {
 		return storage.ErrPaused
 	}
-	recs, rows := maps.Clone(r.recs), maps.Clone(r.rows)
+	recs, rows, quality := maps.Clone(r.recs), maps.Clone(r.rows), maps.Clone(r.quality)
 	for i := range len(batch) + 1 {
 		if i == r.failAt {
 			r.failAt = -1
@@ -78,11 +79,19 @@ func (r *reference) Write(_ context.Context, batch []writeq.Record) error {
 			}
 			continue
 		}
+		if q, ok := batch[i].(*writeq.QualityRows); ok {
+			for _, row := range q.Rows {
+				if _, dup := quality[row.ID]; !dup {
+					quality[row.ID] = row
+				}
+			}
+			continue
+		}
 		if k := batch[i].Keys()[0]; recs[k] == nil {
 			recs[k] = batch[i]
 		}
 	}
-	r.recs, r.rows = recs, rows
+	r.recs, r.rows, r.quality = recs, rows, quality
 	for _, rec := range recs {
 		if c, ok := rec.(*writeq.CallRecord); ok {
 			if d := r.days[storage.TypeCall][c.Day]; d.MinStart == nil || c.FirstAt.Before(*d.MinStart) {
@@ -101,6 +110,40 @@ func (r *reference) wait(ctx context.Context) error {
 	defer cancel()
 	<-ctx.Done()
 	return storage.ErrTimeout
+}
+
+func (r *reference) ReadQuality(ctx context.Context, q storage.QualityRange, fn func(*writeq.QualityRow) error) error {
+	if err := q.Validate(); err != nil {
+		return err
+	}
+	if err := r.wait(ctx); err != nil {
+		return err
+	}
+	filters, ok := q.Filters()
+	if !ok {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, x := range r.quality {
+		hidden := slices.ContainsFunc(filters, func(f storage.QualityFilter) bool { return !slices.Contains(f.Values, column(&x, f.Column)) })
+		if hidden || x.Quarter != q.Quarters || x.At.Before(q.From) || !x.At.Before(q.To) || !r.stored(q.Type(), storage.DateOf(x.At)) {
+			continue
+		}
+		if err := fn(&x); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *reference) QualityNames(ctx context.Context, q storage.QualityRange) ([]string, error) {
+	if q.Column() == "" {
+		return nil, storage.ErrInvalid
+	}
+	names := map[string]bool{}
+	err := r.ReadQuality(ctx, q, func(x *writeq.QualityRow) error { names[column(x, q.Column())] = true; return nil })
+	return slices.Sorted(maps.Keys(names)), err
 }
 
 func row(c *writeq.CallRecord) storage.CallRow {

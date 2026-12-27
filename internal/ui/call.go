@@ -109,7 +109,10 @@ func callState(q *request) error {
 		Remarks []remark           `json:"remarks"`
 		Media   []stream           `json:"media"`
 		Path    []string           `json:"path"`
-	}{c.State, map[string]*string{}, q.remarks(c), q.media(c, a), q.path(a)}
+
+		Analyzed bool           `json:"analyzed"` // the findings are those of the close
+		Findings []shownFinding `json:"findings"`
+	}{c.State, map[string]*string{}, q.remarks(c), q.media(c, a), q.path(a), a.Analyzed, q.listed(a)}
 	for _, f := range q.summary(c) {
 		out.Values[f.name] = f.value
 	}
@@ -179,7 +182,7 @@ func (q *request) summary(o *api.Opened) []fact {
 		by = say(html.T("ui.ended_by.network"))
 	}
 	sent := html.T("ui.detail.messages.count", f.Number(int64(c.Messages)), f.Number(int64(c.Retransmissions)))
-	return []fact{
+	facts := []fact{
 		{"state", html.T("ui.detail.state"), say(state)},
 		{"outcome", html.T("ui.call.outcome"), result},
 		{"released_by", html.T("ui.call.ended_by"), by},
@@ -202,6 +205,10 @@ func (q *request) summary(o *api.Opened) []fact {
 		{"messages", html.T("ui.detail.messages"), say(sent)},
 		{"call_id", html.T("ui.detail.call_id"), &c.CallID},
 	}
+	if way := q.trunksOf(deref(c.TrunkIn), deref(c.TrunkOut)); way != "" || q.hasTrunks() {
+		facts = append(facts, fact{"trunks", html.T("ui.call.trunks"), &way})
+	}
+	return facts
 }
 
 // closed says why the collector took the call for ended.

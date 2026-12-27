@@ -155,12 +155,12 @@ description: "Task list for quality metrics, call diagnostics and analytics (006
 
 **Independent Test**: A replayed call that loses one direction shows its provisional finding within 5 s after the minimum duration, and its times when the media returns.
 
-- [ ] T064 [P] [US2] Tests in `internal/collector/assembly/provisional_test.go`: found after the minimum duration, ended by the return of media and by hold, equal to the evaluation at close on every golden case, first to stop under pressure, no state left after the close (FR-026, FR-038, R-07)
-- [ ] T065 [US2] Implement the look at calls in progress in `internal/collector/assembly/provisional.go` and `timers.go`, sharing `internal/analysis/interval.go`, with `data-model.md` `ProvisionalFinding.rule`, `ProvisionalFinding.severity`, `ProvisionalFinding.direction`, `ProvisionalFinding.since`, `ProvisionalFinding.until` and `ProvisionalFinding.threshold` (FR-026) (depends on T042, T064)
-- [ ] T066 [US2] Put `provisional` in the live row, events and live API in `internal/collector/live/` and `internal/api/live.go`, and evaluate `finding:` and `severity:` over it in `internal/query/eval.go` (FR-026, FR-036) (depends on T056, T065)
-- [ ] T067 [US2] Show them "so far" in the live panel (`internal/ui/panel/`, `internal/ui/live.go`, `internal/ui/assets/js/live.js`) and in an open call, replaced by the stored ones at the end; each live row shows its highest severity by name (005 FR-010) (FR-026, FR-034) (depends on T058, T066)
-- [ ] T068 [US2] Browser test of scenario 9 in `internal/ui/e2e/provisional_test.go`, with the time from the answer to the screen (FR-026) (depends on T067)
-- [ ] T069 [P] [US2] Add findings so far to `docs/{en,es}/user-guide/screens.md` and `concepts/analysis.md` (FR-026) (depends on T067)
+- [X] T064 [P] [US2] Tests in `internal/collector/assembly/provisional_test.go`: found after the minimum duration, ended by the return of media and by hold, equal to the evaluation at close on every golden case, first to stop under pressure, no state left after the close (FR-026, FR-038, R-07)
+- [X] T065 [US2] Implement the look at calls in progress in `internal/collector/assembly/provisional.go` and `timers.go`, sharing `internal/analysis/interval.go`, with `data-model.md` `ProvisionalFinding.rule`, `ProvisionalFinding.severity`, `ProvisionalFinding.direction`, `ProvisionalFinding.since`, `ProvisionalFinding.until` and `ProvisionalFinding.threshold` (FR-026) (depends on T042, T064)
+- [X] T066 [US2] Put `provisional` in the live row, events and live API in `internal/collector/live/` and `internal/api/live.go`, and evaluate `finding:` and `severity:` over it in `internal/query/eval.go` (FR-026, FR-036) (depends on T056, T065)
+- [X] T067 [US2] Show them "so far" in the live panel (`internal/ui/panel/`, `internal/ui/live.go`, `internal/ui/assets/js/live.js`) and in an open call, replaced by the stored ones at the end; each live row shows its highest severity by name (005 FR-010) (FR-026, FR-034) (depends on T058, T066)
+- [X] T068 [US2] Browser test of scenario 9 in `internal/ui/e2e/provisional_test.go`, with the time from the answer to the screen (FR-026) (depends on T067)
+- [X] T069 [P] [US2] Add findings so far to `docs/{en,es}/user-guide/screens.md` and `concepts/analysis.md` (FR-026) (depends on T067)
 
 **Checkpoint**: US2 is complete.
 
@@ -174,23 +174,23 @@ description: "Task list for quality metrics, call diagnostics and analytics (006
 
 ### Tests (write first)
 
-- [ ] T070 [P] [US4] Trunk tests in `internal/definitions/trunk/trunk_test.go`: networks, ports, nodes, headers, priority, longest prefix, then name; incoming from the first hop, outgoing by the branch that answered or was tried last; own servers in between; 500 trunks in under 20 µs per call (FR-022, R-09)
-- [ ] T071 [P] [US4] Number tests in `internal/definitions/numbers/numbers_test.go`: rules of a trunk before the general ones, first match, both sides, limits of length, no match keeps the form of 003, destination groups with the longest prefix (FR-023, FR-030, R-10)
-- [ ] T072 [P] [US4] Preview tests in `internal/api/preview_test.go`: calls by trunk, overlaps, numbers before and after, headers read from at most 200 details, nothing written (FR-031, FR-032)
+- [X] T070 [P] [US4] Trunk tests in `internal/definitions/trunk/trunk_test.go`: networks, ports, nodes, headers, priority, longest prefix, then name; incoming from the first hop, outgoing by the branch that answered or was tried last; own servers in between; 500 trunks in under 20 µs per call (FR-022, R-09)
+- [X] T071 [P] [US4] Number tests in `internal/definitions/numbers/numbers_test.go`: rules of a trunk before the general ones, first match, both sides, limits of length, no match keeps the form of 003, destination groups with the longest prefix (FR-023, FR-030, R-10)
+- [X] T072 [P] [US4] Preview tests in `internal/api/preview_test.go`: calls by trunk, overlaps, numbers before and after, headers read from at most 200 details, nothing written (FR-031, FR-032)
 
 ### Implementation
 
-- [ ] T073 [P] [US4] Implement the matching in `internal/definitions/trunk/trunk.go`, and its section with `data-model.md` `Definitions.trunks`, `Trunk.name`, `Trunk.label`, `Trunk.priority`, `Trunk.enabled`, `Trunk.matches`, `Trunk.numbers` and `Trunk.early_media_expected` in `internal/definitions/validate.go` (FR-022) (depends on T070)
-- [ ] T074 [P] [US4] Implement the numbers in `internal/definitions/numbers/numbers.go` with `data-model.md` `NormalizationRule.side`, `NormalizationRule.prefix`, `NormalizationRule.min_length`, `NormalizationRule.max_length`, `NormalizationRule.remove`, `NormalizationRule.add`, `Definitions.numbers` and `Definitions.destinations` (FR-023, FR-030) (depends on T071)
-- [ ] T075 [US4] Give a call its trunks while it lives in `internal/collector/assembly/trunk.go`, and to the row at close with the destination group and the normalized numbers in `internal/collector/closer/summary.go`; raw numbers stay (FR-022, FR-023) (depends on T073, T074)
-- [ ] T076 [US4] Put `trunk` and `trunk_out` in the live row, events and API in `internal/collector/live/` and `internal/api/`, and apply overrides by trunk in `internal/analysis/` and `assembly/provisional.go` (FR-009, FR-022, FR-036) (depends on T065, T075)
-- [ ] T077 [US4] Measure `trunk`, `trunk.in`, `trunk.out` and `destination` in `internal/query/`, compared exactly with their indexes, and look for an exact number also as the general rules write it (FR-022, FR-036, R-10, R-15) (depends on T075)
-- [ ] T078 [US4] Serve `/definitions/preview`, `/trunks` and `/trunks/candidates` in `internal/api/trunks.go`, routes and OpenAPI (FR-031, FR-032, FR-037) (depends on T053, T072, T075)
-- [ ] T079 [US4] Add the golden cases `two-trunks-one-call-id`, `retry-second-carrier` and `early-media-missing` (a trunk that expects it) in `tools/goldencases/` and `testdata/golden/`, with definitions in the case and the expected trunks and findings; extend `specs/012-quality-docs-testing/contracts/golden-case.md` first (FR-022) (depends on T076)
+- [X] T073 [P] [US4] Implement the matching in `internal/definitions/trunk/trunk.go`, and its section with `data-model.md` `Definitions.trunks`, `Trunk.name`, `Trunk.label`, `Trunk.priority`, `Trunk.enabled`, `Trunk.matches`, `Trunk.numbers` and `Trunk.early_media_expected` in `internal/definitions/validate.go` (FR-022) (depends on T070)
+- [X] T074 [P] [US4] Implement the numbers in `internal/definitions/numbers/numbers.go` with `data-model.md` `NormalizationRule.side`, `NormalizationRule.prefix`, `NormalizationRule.min_length`, `NormalizationRule.max_length`, `NormalizationRule.remove`, `NormalizationRule.add`, `Definitions.numbers` and `Definitions.destinations` (FR-023, FR-030) (depends on T071)
+- [X] T075 [US4] Give a call its trunks while it lives in `internal/collector/assembly/trunk.go`, and to the row at close with the destination group and the normalized numbers in `internal/collector/closer/summary.go`; raw numbers stay (FR-022, FR-023) (depends on T073, T074)
+- [X] T076 [US4] Put `trunk` and `trunk_out` in the live row, events and API in `internal/collector/live/` and `internal/api/`, and apply overrides by trunk in `internal/analysis/` and `assembly/provisional.go` (FR-009, FR-022, FR-036) (depends on T065, T075)
+- [X] T077 [US4] Measure `trunk`, `trunk.in`, `trunk.out` and `destination` in `internal/query/`, compared exactly with their indexes, and look for an exact number also as the general rules write it (FR-022, FR-036, R-10, R-15) (depends on T075)
+- [X] T078 [US4] Serve `/definitions/preview`, `/trunks` and `/trunks/candidates` in `internal/api/trunks.go`, routes and OpenAPI (FR-031, FR-032, FR-037) (depends on T053, T072, T075)
+- [X] T079 [US4] Add the golden cases `two-trunks-one-call-id`, `retry-second-carrier` and `early-media-missing` (a trunk that expects it) in `tools/goldencases/` and `testdata/golden/`, with definitions in the case and the expected trunks and findings; extend `specs/012-quality-docs-testing/contracts/golden-case.md` first (FR-022) (depends on T076)
 - [ ] T080 [US4] Review by the maintainer of the cases of T079 in `testdata/golden/*/case.yaml` (depends on T079)
-- [ ] T081 [US4] Build the pages of trunks, one trunk with preview, numbers and destination groups in `internal/ui/trunks.go`, the trunk in the search, call and live panel, and the trunks with their calls in progress (FR-022, FR-031, FR-032, FR-033) (depends on T077, T078)
-- [ ] T082 [US4] Browser and access tests in `internal/ui/e2e/trunks_test.go` and `internal/ui/security/`: the scenarios of the story except the quality view, two editors, a rule disabled for a trunk (scenario 3 of US2) (FR-009, FR-022, FR-031) (depends on T081)
-- [ ] T083 [P] [US4] Write `docs/{en,es}/administration/trunks.md`, and trunks and numbers in `user-guide/search.md` (FR-022, FR-023) (depends on T081)
+- [X] T081 [US4] Build the pages of trunks, one trunk with preview, numbers and destination groups in `internal/ui/trunks.go`, the trunk in the search, call and live panel, and the trunks with their calls in progress (FR-022, FR-031, FR-032, FR-033) (depends on T077, T078)
+- [X] T082 [US4] Browser and access tests in `internal/ui/e2e/trunks_test.go` and `internal/ui/security/`: the scenarios of the story except the quality view, two editors, a rule disabled for a trunk (scenario 3 of US2) (FR-009, FR-022, FR-031) (depends on T081)
+- [X] T083 [P] [US4] Write `docs/{en,es}/administration/trunks.md`, and trunks and numbers in `user-guide/search.md` (FR-022, FR-023) (depends on T081)
 
 **Checkpoint**: a call through two carriers is found by either one.
 
@@ -204,25 +204,25 @@ description: "Task list for quality metrics, call diagnostics and analytics (006
 
 ### Tests (write first)
 
-- [ ] T084 [P] [US3] Distribution tests in `internal/quality/distribution_test.go`: random sets against exact percentiles, at most 10 % away and 0.05 for MOS; adding in any order gives the same; corrections; encoding with its version and `FuzzDistribution` (FR-029, R-12; SC-003)
-- [ ] T085 [P] [US3] Metric tests in `internal/quality/metrics_test.go`: one table of final states for ASR, NER, SER, SEER, ineffective, ACD and SRD, equal to the table of R-13; challenges and several nodes count once; shares over what could be observed, equal with the rule disabled, suppressed or skipped under pressure (FR-006, FR-028)
-- [ ] T086 [P] [US3] Statistics tests in `internal/quality/collect_test.go`: every scope of R-11, both trunks once each and once in the total, the same trunk on both sides, `none`, `other` over the limit, codes and findings by rule, late calls as differences, the row of the total with 0, quarters completed after `kill -9` (FR-019, FR-020, FR-022, R-11)
-- [ ] T087 [P] [US3] Concurrency tests in `internal/quality/concurrency_test.go`: exact maximum, mean by time, seconds observed, restart, calls with findings so far (FR-019, FR-020, R-16)
-- [ ] T088 [P] [US3] Week tests in `internal/quality/weeks_test.go`: same local time across both changes of the clock in two zones, an hour that does not exist or happens twice, weeks without data (FR-021, R-17)
-- [ ] T089 [US3] Verification test in `internal/storage/contracttest/quality.go` for both engines: a week of random calls with restarts and corrections, all metrics and scopes equal to a direct sum; recomputing twice writes nothing; expired days are named (FR-019, FR-020; SC-003) (depends on T015)
+- [X] T084 [P] [US3] Distribution tests in `internal/quality/distribution_test.go`: random sets against exact percentiles, at most 10 % away and 0.05 for MOS; adding in any order gives the same; corrections; encoding with its version and `FuzzDistribution` (FR-029, R-12; SC-003)
+- [X] T085 [P] [US3] Metric tests in `internal/quality/metrics_test.go`: one table of final states for ASR, NER, SER, SEER, ineffective, ACD and SRD, equal to the table of R-13; challenges and several nodes count once; shares over what could be observed, equal with the rule disabled, suppressed or skipped under pressure (FR-006, FR-028)
+- [X] T086 [P] [US3] Statistics tests in `internal/quality/collect_test.go`: every scope of R-11, both trunks once each and once in the total, the same trunk on both sides, `none`, `other` over the limit, codes and findings by rule, late calls as differences, the row of the total with 0, quarters completed after `kill -9` (FR-019, FR-020, FR-022, R-11)
+- [X] T087 [P] [US3] Concurrency tests in `internal/quality/concurrency_test.go`: exact maximum, mean by time, seconds observed, restart, calls with findings so far (FR-019, FR-020, R-16)
+- [X] T088 [P] [US3] Week tests in `internal/quality/weeks_test.go`: same local time across both changes of the clock in two zones, an hour that does not exist or happens twice, weeks without data (FR-021, R-17)
+- [X] T089 [US3] Verification test in `internal/storage/contracttest/quality.go` for both engines: a week of random calls with restarts and corrections, all metrics and scopes equal to a direct sum; recomputing twice writes nothing; expired days are named (FR-019, FR-020; SC-003) (depends on T015)
 
 ### Implementation
 
-- [ ] T090 [P] [US3] Implement distributions in `internal/quality/distribution.go` and definitions of metrics in `internal/quality/metrics.go` (FR-006, FR-028, FR-029) (depends on T084, T085)
-- [ ] T091 [US3] Implement collecting, both resolutions, concurrency and completion at start in `internal/quality/{collect,concurrency}.go`, connected to the closer and assembly, with `data-model.md` `QualityRow.day`, `QualityRow.row_id`, `QualityRow.at`, `QualityRow.scope`, `QualityRow.node_id`, `QualityRow.trunk`, `QualityRow.destination`, `QualityRow.values`, `QualityRow.correction` (FR-019, FR-020) (depends on T076, T086, T087, T090)
-- [ ] T092 [US3] Write and read the rows in `internal/storage/{postgres,sqlite}/quality.go` through `internal/collector/writeq/`, with the interface in `internal/storage/storage.go` (FR-019, FR-020) (depends on T089, T091)
-- [ ] T093 [US3] Implement views and comparison with weeks in `internal/quality/{view,weeks}.go`: step, few calls, observed in full, in part or not, threshold with its origin (FR-021, FR-028, FR-029, FR-034) (depends on T088, T092)
-- [ ] T094 [US3] Serve `GET /quality` and `GET /quality/breakdown` in `internal/api/quality.go`, routes and OpenAPI, with the scopes by node for a limited token and the steps of the contract (FR-006, FR-019, FR-037) (depends on T093)
-- [ ] T095 [US3] Add `aztarn collector statistics recompute` in `internal/cli/collector_statistics.go` and `internal/collector/admin/statistics.go`, in portions that wait for the write queue, with audit (FR-020) (depends on T092)
-- [ ] T096 [US3] Build the map, and the trend with failures by code, findings by rule and distribution of the setup time, in `internal/ui/quality.go`, `internal/ui/assets/js/quality.js` and `app.css`, as a table that works without script; each value leads to an editable search; expired calls, no data, few calls and "counts in both trunks" are said (FR-006, FR-019, FR-021, FR-033, FR-034, FR-035) (depends on T094)
-- [ ] T097 [US3] Add calls in progress, ASR, NER, share of one-way media and the strip of 12 hours by trunk to the live panel in `internal/ui/panel/`, read once per minute for all panels, by node without trunks (FR-033) (depends on T081, T093)
-- [ ] T098 [US3] Browser tests in `internal/ui/e2e/quality_test.go`: the five scenarios, scenario 4 of US4, one action to the calls (by trunk, destination, node and `none`, with the same number of calls as the cell) and two more to the evidence, limited tokens, both themes and accessibility (FR-033, FR-034, FR-035; SC-010) (depends on T096, T097)
-- [ ] T099 [P] [US3] Write the new `docs/{en,es}/user-guide/quality.md`, `concepts/aggregates.md` and the table of definitions in `concepts/quality.md` and `glossary/index.md` (FR-006, FR-028, FR-029) (depends on T096)
+- [X] T090 [P] [US3] Implement distributions in `internal/quality/distribution.go` and definitions of metrics in `internal/quality/metrics.go` (FR-006, FR-028, FR-029) (depends on T084, T085)
+- [X] T091 [US3] Implement collecting, both resolutions, concurrency and completion at start in `internal/quality/{collect,concurrency}.go`, connected to the closer and assembly, with `data-model.md` `QualityRow.day`, `QualityRow.row_id`, `QualityRow.at`, `QualityRow.scope`, `QualityRow.node_id`, `QualityRow.trunk`, `QualityRow.destination`, `QualityRow.values`, `QualityRow.correction` (FR-019, FR-020) (depends on T076, T086, T087, T090)
+- [X] T092 [US3] Write and read the rows in `internal/storage/{postgres,sqlite}/quality.go` through `internal/collector/writeq/`, with the interface in `internal/storage/storage.go` (FR-019, FR-020) (depends on T089, T091)
+- [X] T093 [US3] Implement views and comparison with weeks in `internal/quality/{view,weeks}.go`: step, few calls, observed in full, in part or not, threshold with its origin (FR-021, FR-028, FR-029, FR-034) (depends on T088, T092)
+- [X] T094 [US3] Serve `GET /quality` and `GET /quality/breakdown` in `internal/api/quality.go`, routes and OpenAPI, with the scopes by node for a limited token and the steps of the contract (FR-006, FR-019, FR-037) (depends on T093)
+- [X] T095 [US3] Add `aztarn collector statistics recompute` in `internal/cli/collector_statistics.go` and `internal/collector/admin/statistics.go`, in portions that wait for the write queue, with audit (FR-020) (depends on T092)
+- [X] T096 [US3] Build the map, and the trend with failures by code, findings by rule and distribution of the setup time, in `internal/ui/quality.go`, `internal/ui/assets/js/quality.js` and `app.css`, as a table that works without script; each value leads to an editable search; expired calls, no data, few calls and "counts in both trunks" are said (FR-006, FR-019, FR-021, FR-033, FR-034, FR-035) (depends on T094)
+- [X] T097 [US3] Add calls in progress, ASR, NER, share of one-way media and the strip of 12 hours by trunk to the live panel in `internal/ui/panel/`, read once per minute for all panels, by node without trunks (FR-033) (depends on T081, T093)
+- [X] T098 [US3] Browser tests in `internal/ui/e2e/quality_test.go`: the five scenarios, scenario 4 of US4, one action to the calls (by trunk, destination, node and `none`, with the same number of calls as the cell) and two more to the evidence, limited tokens, both themes and accessibility (FR-033, FR-034, FR-035; SC-010) (depends on T096, T097)
+- [X] T099 [P] [US3] Write the new `docs/{en,es}/user-guide/quality.md`, `concepts/aggregates.md` and the table of definitions in `concepts/quality.md` and `glossary/index.md` (FR-006, FR-028, FR-029) (depends on T096)
 
 **Checkpoint**: the P1 scope is complete.
 
@@ -230,7 +230,7 @@ description: "Task list for quality metrics, call diagnostics and analytics (006
 
 ## Phase 9: Review of the look (quality)
 
-- [ ] T100 Add the map, the trend, the trunks and the live panel by trunk to `tools/screenshots`, in both themes, from synthetic data (FR-033) (depends on T098)
+- [X] T100 Add the map, the trend, the trunks and the live panel by trunk to `tools/screenshots`, in both themes, from synthetic data (FR-033) (depends on T098)
 - [ ] T101 Review by the maintainer of those screenshots; corrections go to `docs/design/ui-reference.md` first and then to `internal/ui/` (FR-034) (depends on T100)
 
 ---

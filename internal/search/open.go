@@ -34,6 +34,8 @@ const (
 type OpenedCall struct {
 	Where string
 	storage.StoredCall
+
+	Provisional []live.Provisional // findings so far of a call in progress
 }
 
 // CallReader reads one stored call.
@@ -89,7 +91,7 @@ func (o *Opener) live(c *assembly.Call) *OpenedCall {
 	c.ClosedAt = o.Clock.Now()
 	row, detail := o.Closer.View(c)
 	row.DurationMS = nil // it goes on
-	return &OpenedCall{Where: CallLive, StoredCall: storage.StoredCall{State: storage.StateFound, Row: inMicroseconds(row), Detail: detail}}
+	return &OpenedCall{Where: CallLive, Provisional: c.Provisional(), StoredCall: storage.StoredCall{State: storage.StateFound, Row: inMicroseconds(row), Detail: detail}}
 }
 
 // waiting reads a record of the queue as the storage will answer it.

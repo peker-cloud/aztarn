@@ -205,6 +205,7 @@ type Call struct {
 	FromURI, ToURI string
 	Src, Dst       netip.AddrPort
 
+	presence    *Presence                   // where it counts while it is in progress
 	announced   map[string][]netip.AddrPort // SDP endpoints by sender
 	mediaAddrs  []netip.Addr                // announced or seen, also those replaced
 	initialCSeq uint32                      // CSeq of the latest initial INVITE
@@ -224,11 +225,12 @@ type Call struct {
 	sessionAt      int64 // last 2xx that negotiated a session timer
 	sessionExpires uint32
 	cancelled      bool
-	timerSec       int64  // deadline in Unix seconds
 	seq            uint64 // creation order in the shard
 	evictIdx       int    // position in its eviction heap plus one; 0 when in none
 	evictClass     evictClass
-	timerIdx       int // position in the shard's timers plus one; 0 when not scheduled
+	timers         [timerKinds]timer
+	look           looked
+	named          named
 
 	// FinalStatus is the final response to the initial INVITE (0 when
 	// none); Reason the Reason header of the BYE, CANCEL or final
@@ -342,7 +344,8 @@ func (c *Call) Row() *live.IndexRow {
 		CallUUID: c.UUID.String(), CallID: c.CallID, State: c.State, Partial: c.Partial,
 		Caller: UserPart(c.FromURI), Callee: UserPart(c.ToURI), FromURI: c.FromURI, ToURI: c.ToURI,
 		NodeIDs: slices.Clone(c.Nodes), Src: src, Dst: dst, FirstAt: time.Unix(0, c.FirstNS).UTC(),
-		Hops: len(c.Hops), Flows: len(c.Flows), Media: c.liveMedia(),
+		Hops: len(c.Hops), Flows: len(c.Flows), Media: c.liveMedia(), Provisional: c.look.found,
+		TrunkIn: c.named.TrunkIn, TrunkOut: c.named.TrunkOut, CallerDigits: c.named.Caller, CalleeDigits: c.named.Callee,
 	}
 }
 

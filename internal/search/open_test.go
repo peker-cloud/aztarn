@@ -63,7 +63,7 @@ func newCollector(t *testing.T) *collectorEnv {
 	ix := live.NewIndex(1)
 	sh := assembly.NewShard(0, goldenstage.ShardConfig, assembly.Deps{
 		Clock: clk, Corrector: clockcorr.New(goldenstage.ClockConfig, nil, e.reg), Flows: ingest.NewFlowIndex(1000), Index: ix, Metrics: e.reg,
-		Late: cl.NewLate(closer.NewLateLimits(time.Hour, 100, 1), e.reg), Closed: cl.Closed,
+		Late: cl.NewLate(closer.NewLateLimits(time.Hour, 100, 1), e.reg), Closed: func(c *assembly.Call) { cl.Closed(c) },
 	})
 	e.Opener = &Opener{Index: ix, Shards: []*assembly.Shard{sh}, Closer: cl, Queue: q, Storage: s, Clock: clk}
 	ctx, cancel := context.WithCancel(context.Background())

@@ -44,6 +44,7 @@ const (
 
 	// Analysis (spec 006).
 	EventDefinitionsDefaulted EventType = "definitions_defaulted" // AZ-1510
+	EventQualityFolded        EventType = "quality_folded"        // AZ-1511
 	EventRuleFailed           EventType = "rule_failed"           // AZ-1512
 	EventRulesSkipped         EventType = "rules_skipped"         // AZ-1513
 )
@@ -53,7 +54,7 @@ var EventTypes = []EventType{
 	EventClockOffset, EventClockStep, EventWriteQueueFull, EventCapReached, EventNodeReplaced, EventSinkFailing,
 	EventDaysNotPrepared, EventStorageStepFailed, EventDropUnarchived, EventMaintenanceOverdue, EventStoragePaused, EventEarlyDrop, EventArchiveFailed,
 	EventCertificateUnusable, EventCertificateExpiring, EventAccessLogDeleted, EventDefinitionsDefaulted,
-	EventRuleFailed, EventRulesSkipped,
+	EventQualityFolded, EventRuleFailed, EventRulesSkipped,
 }
 
 // Code returns the error code of the type.
@@ -91,6 +92,8 @@ func (t EventType) Code() errcode.Code {
 		return errcode.AccessLogDeleted
 	case EventDefinitionsDefaulted:
 		return errcode.DefinitionsDefaulted
+	case EventQualityFolded:
+		return errcode.QualityFolded
 	case EventRuleFailed:
 		return errcode.RuleFailed
 	case EventRulesSkipped:

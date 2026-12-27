@@ -50,6 +50,7 @@ func (s *Shard) copyCall(r copyRequest) {
 		return
 	}
 	s.order(c)
+	s.name(c)
 	n := c.clone()
 	s.observed(n, s.d.Clock.Now())
 	r.reply <- n
@@ -77,6 +78,6 @@ func (c *Call) clone() *Call {
 	n.Closes, n.Fingerprints = slices.Clone(c.Closes), slices.Clone(c.Fingerprints)
 	n.Overflow = maps.Clone(c.Overflow)
 	n.announced, n.byKey = nil, nil
-	n.timerIdx, n.evictIdx = 0, 0
+	n.timers, n.evictIdx, n.look = [timerKinds]timer{}, 0, looked{found: c.look.found}
 	return &n
 }

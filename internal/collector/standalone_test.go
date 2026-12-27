@@ -6,6 +6,7 @@ package collector
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -18,12 +19,15 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
+	"github.com/peker-cloud/aztarn/internal/quality"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/sqlite"
 )
@@ -241,6 +245,30 @@ func TestStandalone(t *testing.T) {
 	stop()
 	if n, a := sumFiles(t, dir, "1", "call", "true"), sumFiles(t, dir, "count", "minute_aggregate", "true"); n != calls+1 || a != n {
 		t.Errorf("%d calls after a restart, %d in the counts per minute", n, a)
+	}
+	// Both runs count in the statistics, at both resolutions.
+	stats, err := sqlite.OpenReader(t.Context(), sqlite.FromConfig(rt.Config, clock.Real(), metrics.New()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stats.Close()
+	for _, quarters := range []bool{false, true} {
+		var sum quality.Values
+		if err := stats.ReadQuality(t.Context(), storage.QualityRange{Quarters: quarters, From: today.Add(-1).Time(), To: today.Add(2).Time(), Scope: writeq.ScopeTotal, Access: access.Everything()}, func(r *writeq.QualityRow) error {
+			v, err := quality.Decode(r.Values)
+			if err == nil {
+				sum.Add(v)
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if sum.Counts[quality.Attempts] != calls+1 || sum.Counts[quality.UserDecided] != calls+1 || sum.Observed == 0 || sum.Concurrency.Max == 0 {
+			t.Errorf("statistics (quarters: %t): %+v", quarters, sum)
+		}
+	}
+	if _, err := rt.recompute(t.Context(), today, 0, true); !errors.Is(err, quality.ErrNotComplete) {
+		t.Errorf("a day in progress is computed again: %v", err)
 	}
 }
 

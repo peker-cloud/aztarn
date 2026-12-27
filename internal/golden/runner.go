@@ -102,6 +102,9 @@ func Actual(c *Case, st Stage, profile string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if n == nil {
+		return nil, fmt.Errorf("stage %s: nothing to compare in this case", st.Name)
+	}
 	return Marshal(n), nil
 }
 
@@ -124,15 +127,18 @@ func Generate(c *Case, only ...string) (map[string][]byte, error) {
 			profiles = c.Profiles
 		}
 		for _, p := range profiles {
-			b, err := Actual(c, st, p)
+			n, err := st.Run(Input{Case: c, Profile: p})
 			if err != nil {
 				return nil, fmt.Errorf("stage %s: %w", name, err)
+			}
+			if n == nil {
+				continue // it has nothing to say of the case
 			}
 			file := name + ".yaml"
 			if p != "" {
 				file = name + "." + p + ".yaml"
 			}
-			out[file] = b
+			out[file] = Marshal(n)
 		}
 	}
 	return out, nil

@@ -23,7 +23,7 @@ The token is shown once and cannot be recovered: the collector keeps only a hash
 | `calls.view_raw` | See the text of the SIP messages. It needs `calls.view` |
 | `deep_search` | Search inside the messages. It needs both of the above |
 | `nodes.manage` | Create enrollment tokens and revoke nodes |
-| `settings.manage` | Read the state, events and storage of the collector |
+| `settings.manage` | Read the state, events and storage of the collector. Define [trunks, numbers and destinations](trunks.md) |
 | `rules.manage` | Change the [analysis rules](analysis-rules.md), their thresholds and profiles. It needs `calls.view` |
 | `findings.acknowledge` | Mark findings as seen. It needs `calls.view` |
 

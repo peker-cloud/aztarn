@@ -25,9 +25,11 @@ import (
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
+	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/conf"
 	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/quality"
 )
 
 // Protocol limits (research R-16).
@@ -36,6 +38,8 @@ const (
 	MaxRequest     = 64 << 10
 	MaxDefinitions = 2 << 20 // of a request of root, which can have the definitions
 	Timeout        = 5 * time.Second
+	// LongTimeout is that of CmdStatisticsRecompute.
+	LongTimeout = time.Minute
 )
 
 // Commands.
@@ -64,6 +68,10 @@ type Request struct {
 	Version   *int64          `json:"version,omitempty"`
 	Document  json.RawMessage `json:"definitions,omitempty"`
 	Effective bool            `json:"effective,omitempty"`
+	// Of the statistics.
+	Day    string `json:"day,omitempty"`
+	Part   int    `json:"part,omitempty"`
+	DryRun bool   `json:"dry_run,omitempty"`
 }
 
 // ErrorReply carries an AZ code and its message arguments.
@@ -129,8 +137,10 @@ type Deps struct {
 	APITokens *access.Tokens
 	// Definitions are the trunks and the rules (spec 006).
 	Definitions *definitions.Store
-	Store       *state.NodeStore
-	Nodes       *nodes.Registry
+	// Recompute computes a part of the statistics of a day again.
+	Recompute func(ctx context.Context, day writeq.Date, part int, dry bool) (quality.Recomputed, error)
+	Store     *state.NodeStore
+	Nodes     *nodes.Registry
 	// Disconnect ends the session of a revoked node at once.
 	Disconnect func(node string)
 	// Pin is the CA pin embedded in tokens.
@@ -195,6 +205,9 @@ func (s *Server) serve(c net.Conn) {
 		writeLine(c, errReply(errcode.Wrap(errcode.CollectorAdminDenied, perr)))
 		return
 	}
+	if bytes.Contains(line, []byte(CmdStatisticsRecompute)) {
+		_ = c.SetDeadline(time.Now().Add(LongTimeout))
+	}
 	writeLine(c, s.Handle(p, line))
 }
 
@@ -246,10 +259,10 @@ func (s *Server) Handle(p Peer, line []byte) any {
 		}
 		return s.d.Diag()
 	case CmdTokenCreate, CmdAgentRevoke, CmdAgentList, CmdAPITokenCreate, CmdAPITokenList, CmdAPITokenRevoke, CmdAPITokenRenew, CmdAPITokenPermissions,
-		CmdDefinitionsShow, CmdDefinitionsApply, CmdDefinitionsReset:
+		CmdDefinitionsShow, CmdDefinitionsApply, CmdDefinitionsReset, CmdStatisticsRecompute:
 		if !p.Root {
 			if req.Cmd != CmdAgentList && req.Cmd != CmdAPITokenList && req.Cmd != CmdDefinitionsShow {
-				s.audit(p, req.Cmd, cmp.Or(req.Node, idOnly(req.ID)), errcode.CollectorAdminDenied)
+				s.audit(p, req.Cmd, cmp.Or(req.Node, idOnly(req.ID), dayOnly(req.Day)), errcode.CollectorAdminDenied)
 			}
 			return errReply(errcode.New(errcode.CollectorAdminDenied))
 		}
@@ -278,6 +291,8 @@ func (s *Server) Handle(p Peer, line []byte) any {
 		reply = s.definitionsShow(req.Effective)
 	case CmdDefinitionsApply:
 		reply, err = s.definitionsApply(p, req.Version, req.Document)
+	case CmdStatisticsRecompute:
+		reply, err = s.statisticsRecompute(p, req)
 	case CmdDefinitionsReset:
 		reply, err = s.definitionsReset(p)
 	}
@@ -385,7 +400,7 @@ func (s *Server) agentList() any {
 func (s *Server) audit(p Peer, cmd, target string, code errcode.Code) error {
 	action := map[string]string{
 		CmdTokenCreate: ActionTokenCreate, CmdAgentRevoke: ActionAgentRevoke, CmdAPITokenCreate: ActionAPITokenCreate, CmdAPITokenRevoke: ActionAPITokenRevoke, CmdAPITokenRenew: ActionAPITokenRenew, CmdAPITokenPermissions: ActionAPITokenPermissions,
-		CmdDefinitionsApply: ActionDefinitionsChange, CmdDefinitionsReset: ActionDefinitionsReset,
+		CmdDefinitionsApply: ActionDefinitionsChange, CmdDefinitionsReset: ActionDefinitionsReset, CmdStatisticsRecompute: ActionStatisticsRecompute,
 	}[cmd]
 	err := s.d.Audit.Write(Record{At: s.d.Clock.Now(), Actor: p.actor(), Action: action, Target: target, Result: ResultRefused, Code: code.ID()})
 	if err != nil {

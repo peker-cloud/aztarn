@@ -2,7 +2,7 @@
 title: Reglas de análisis, perfiles y hallazgos
 section: 2
 status: complete
-source_sha256: 1a30602c0536416c4b671d72edda91969c0eade20d78e550a7ab59d75ace1b35
+source_sha256: 3457ef5adf363c613f0afefa9b7b9b01afe18591630847e1db1d3d3c03da3051
 ---
 
 # Reglas de análisis, perfiles y hallazgos
@@ -33,6 +33,12 @@ Una llamada sin hallazgos no afirma que todo salió bien: dice qué se miró y q
 No cuentan el tiempo en espera ni los momentos en que un nodo descartó datos. Con supresión de silencios la duración mínima es mayor.
 
 Estos porcentajes y el mínimo predeterminado de diez segundos son elecciones de Aztarn, no de un estándar.
+
+## Mientras la llamada está en curso
+
+Las dos reglas sobre medios ausentes también se evalúan durante la llamada, cada dos segundos, con el mismo cálculo que al final. Lo que encuentran se muestra "hasta ahora" en el [panel en vivo](../user-guide/screens.md#en-vivo) y en la llamada abierta, con la hora en que comenzó. Cuando los medios vuelven o la llamada pasa a espera, dice cuándo terminó, y permanece.
+
+Cuando la llamada termina, todas las reglas se evalúan sobre la llamada completa, y sus hallazgos toman el lugar de los provisorios. Solo estos se guardan. Con carga alta, recibir llamadas va primero: la evaluación durante la llamada espera, y nada se pierde para el final.
 
 ## Severidad y color
 

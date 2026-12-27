@@ -15,6 +15,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
+	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/session"
@@ -60,6 +61,22 @@ type LiveCall struct {
 
 	RTPFromCaller *LiveTotals `json:"rtp_from_caller"` // null while the direction is not known
 	RTPFromCallee *LiveTotals `json:"rtp_from_callee"` // null while the direction is not known
+
+	TrunkIn  *string `json:"trunk_in"`  // where the call comes from; null without a trunk
+	TrunkOut *string `json:"trunk_out"` // where it goes
+
+	Provisional []LiveFinding `json:"provisional"` // findings so far; those of the end of the call replace them
+}
+
+// LiveFinding is a finding of a call in progress. Only the rules about absent
+// media are evaluated before the end.
+type LiveFinding struct {
+	Rule      string     `json:"rule"`
+	Severity  string     `json:"severity"`  // `info`, `notice`, `warning` or `critical`
+	Direction *string    `json:"direction"` // of the media that is missing, `from_caller` or `from_callee`; null for both
+	Since     time.Time  `json:"since"`
+	Until     *time.Time `json:"until"`     // null while it lasts
+	Threshold Quantity   `json:"threshold"` // the minimum duration that applied
 }
 
 // LiveTotals are the counters of one direction of a call in progress, from
@@ -171,7 +188,23 @@ func liveCall(r *live.IndexRow) LiveCall {
 		CallUUID: r.CallUUID, CallID: r.CallID, State: string(r.State), Partial: r.Partial, FirstAt: r.FirstAt.UTC(),
 		Caller: text(r.Caller), Callee: text(r.Callee), FromURI: text(r.FromURI), ToURI: text(r.ToURI), Src: address(r.Src), Dst: address(r.Dst),
 		NodeIDs: array(r.NodeIDs), Messages: r.Hops, Flows: r.Flows, RTPFromCaller: liveTotals(r.Media.FromCaller), RTPFromCallee: liveTotals(r.Media.FromCallee),
+		TrunkIn: text(r.TrunkIn), TrunkOut: text(r.TrunkOut), Provisional: liveFindings(r.Provisional),
 	}
+}
+
+func liveFindings(list []live.Provisional) []LiveFinding {
+	out := make([]LiveFinding, len(list))
+	for i, p := range list {
+		origin := writeq.OriginDefault
+		if p.Threshold.Set {
+			origin = writeq.OriginSet
+		}
+		out[i] = LiveFinding{Rule: p.Rule, Severity: p.Severity, Direction: text(p.Direction), Since: p.Since.UTC(), Threshold: Quantity{p.Threshold.Value, p.Threshold.Unit, &origin}}
+		if p.Until != nil {
+			out[i].Until = new(p.Until.UTC())
+		}
+	}
+	return out
 }
 
 func liveTotals(t *live.Totals) *LiveTotals {
@@ -366,7 +399,7 @@ func (st *liveStream) send(b []byte, flush bool) error {
 // the limits of streams and with its records. join subscribes to what send
 // then sends; began is called when nothing can refuse it any more.
 func (c *Caller) stream(w http.ResponseWriter, text string, join func(*query.Query, access.Scope) (leave func(), err error), began func(), send func(*liveStream) error) error {
-	q, err := query.Parse(text, query.Live)
+	q, err := c.liveQuery(text)
 	object := &accesslog.Object{Query: &text}
 	var st *liveStream
 	if err == nil {

@@ -147,6 +147,11 @@ func (s *suite) population(n int) []*writeq.CallRecord {
 		if some(0.6) {
 			r.RTPRev = rtp()
 		}
+		for _, x := range []**string{&r.Trunk, &r.TrunkOut, &r.Destination} {
+			if some(0.4) {
+				*x = ptr([]string{"carrier-a", "carrier-b", "mobile"}[rng.IntN(3)])
+			}
+		}
 		if some(0.7) {
 			r.AnalysisRef, r.FindingRules, r.Findings = ptr("standard@1"), []string{}, []writeq.Finding{}
 			if some(0.5) {

@@ -16,7 +16,7 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules. 
 | `GET /trunks/candidates` | `settings.manage` | no | – |
 | `GET /definitions` | `rules.manage` or `settings.manage` | no | – |
 | `PUT /definitions` | that of each section that changes | no | audit |
-| `POST /definitions/preview` | `settings.manage` | no | – |
+| `POST /definitions/preview` | `settings.manage` | no | access, with samples |
 | `POST /definitions/confirm` | `rules.manage` | no | audit |
 | `GET /suppressions` | `calls.view` | yes | – |
 | `POST /suppressions`, `POST /suppressions/{id}/end` | `rules.manage` | no | audit |
@@ -26,7 +26,7 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules. 
 Range and `tz` as in 004. `metric` (one or more of [rules.md](./rules.md#thresholds-of-the-views)), `by`: `trunk`, `node`, `destination`, or none; `step`: `1m`, `15m`, `30m`, `1h`, `1d`; filters `trunk`, `node`, `destination`; `weeks` 0–8 (0; the screens ask for 4).
 
 ```json
-{"range": {}, "step": "30m", "by": "trunk", "counted_by": "first_node", "sum_exceeds_total": true,
+{"range": {}, "step": "30m", "by": "trunk", "counted_by": "every_trunk", "sum_exceeds_total": true,
  "groups": [{"trunk": "carrier-a", "label": "Carrier A"}], "partial": false, "next": null,
  "cells": [{"at": "2026-12-26T15:30:00Z", "group": 0, "calls": 212, "observed": "full",
    "values": {"ner": {"value": 87.3, "of": 212, "few": false, "threshold": {"level": "warning", "value": 90, "origin": "default"},
@@ -37,8 +37,10 @@ Range and `tz` as in 004. `metric` (one or more of [rules.md](./rules.md#thresho
 - `observed`: `full`, `part`, `none`. A cell with `none` has no values; one with `calls: 0` was observed and had no calls.
 - `of` is the denominator. `few`: under the fewest calls; then there is no `threshold`.
 - `trunk=none` gives the calls without a trunk. `trunk` with `destination` is refused (AZ-1308).
+- `threshold`: the highest one that the value crosses, `warning` or `critical`; `null` when it crosses none.
 - `1m` exists for the last 30 days; an older range is refused with the finest step available.
-- At most 1,500 steps and 100 groups per page, `cursor` for more.
+- At most 1,500 steps, and 100 groups per page or as many as make 20,000 cells, `cursor` for more. The cursor keeps the range of the first page; the other parameters are repeated.
+- `range` is in whole steps. `counted_by` is `every_trunk` by trunk, where a call can count in two (`sum_exceeds_total`), and `first_node` otherwise.
 
 ## `GET /quality/breakdown`
 
@@ -64,7 +66,7 @@ Without parameters: what was stored. With `profile`: evaluated now, `stored: fal
 - `session`: the times of the call; `scores`: the MOS that each side heard, reported and estimated;
 - `streams`: values in total, before the answer and after it, `mos` with `estimated`, `delay`, `reason`, and `thresholds`: the ones in use for that node, with `origin`, `active` and `severity`;
 - `reports`: what the ends said in RTCP and RTCP-XR; `segments`; `series`;
-- `outcomes`: every rule with its result and reasons; `findings`, complete.
+- `outcomes`: every rule with its result and reasons; `findings`, complete; `provisional`: the findings so far of a call in progress ([data-model](../data-model.md)), empty once it ended.
 
 `outcomes` and `findings` are those of the close of the call. `streams`, `scores`, `reports`, `segments` and `series` are measured from the stored detail when they are asked for, against the thresholds in use at that moment. A call in progress has them too, with `analyzed: false`. A list without elements is an empty list, never `null`.
 
@@ -74,8 +76,13 @@ Without parameters: what was stored. With `profile`: evaluated now, `stored: fal
 
 - `GET` gives the document and `ETag: "<version>"`. `effective=true` adds the value of every rule and scope with its origin. A token that has only one of the two permissions sees everything and can change its part. 503 with AZ-1507 while the saved definitions cannot be read.
 - `PUT` takes the whole document and needs `If-Match`; without it, 428. Another version: 412 with AZ-1502. Not valid: 400 with AZ-1501 and all the errors in `error.values`, each with its `path` and `message`. `dry_run=true` only validates.
-- `preview`: body with the document and `last` (24 h at most). Per trunk: calls, share, overlaps, samples of numbers before and after.
+- `preview`: body with `definitions`, the document, and `last` (24 h at most). Per trunk: calls, share, those that have it now, and samples of numbers before and after; and `without`, `overlaps` and `destinations`. The samples need `calls.view` too: without it, `withheld: true`. `details` and `not_read` say how many calls had their header compared or not.
 - `confirm`: `rule` or `metric`, or `all: true`, with `version` in the body: the one that was read. Writes the values in use.
+
+## `/trunks`
+
+- `GET /trunks`: every trunk with `name`, `label`, `enabled`, `priority` and its calls in progress that the caller may see: `incoming`, `outgoing` and `calls`, where one that has it on both sides counts once; `without` counts those without a trunk. Its addresses are in `/definitions`.
+- `GET /trunks/candidates`: up to 20 addresses in no network of a trunk, with the calls that came `from` them in the last 24 h and those of the last hour that went `to` them.
 
 ## Errors
 

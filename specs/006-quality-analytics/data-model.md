@@ -49,7 +49,7 @@ Indexes: `trunk` (existing), `trunk_out` where not null, `(start_at, call_uuid)`
 
 ### Provisional finding (live row, memory only)
 
-`rule` (`media.one-way`, `media.none`), `severity`, `direction`, `since`, `until` (absent while it lasts), `threshold`.
+`rule` (`media.one-way`, `media.none`), `severity`, `direction`, `since`, `until` (absent while it lasts), `threshold` (value, unit, `origin`). At most three for a call: one for each direction and one without media. The row has an empty list when there are none.
 
 ## Quality rows
 
@@ -68,13 +68,13 @@ The block has, each absent when it is 0 or unknown:
 
 | Part | Content |
 |---|---|
-| Counts (signed: a correction can be negative) | `attempts`, `answered`, `effective`, `redirected`, `seer_ok`, `ineffective`, `duration_ms` |
-| Media | `media_known`, `media_one_way`, `media_none`, `packets_expected`, `packets_lost`, `loss_calls`, `mos_calls` |
-| Codes, findings | Final status and count; rule, severity and count, suppressed ones apart; `finding_calls` |
-| Distributions | Setup time of successful and of failed calls, jitter, loss, MOS |
-| Concurrency (not for destinations) | `max`, `sum` (calls × seconds), `seconds` (0–60 or 0–900), `finding_max`, `finding_sum` |
+| Counts (signed: a correction can be negative) | `calls` (all, as a search finds them), `attempts` (those whose initial INVITE was observed and whose result is known: not the ones without an answer that the stop of the collector or the limit of active calls ended), `answered`, `effective`, `redirected`, `seer_ok`, `ineffective`, `duration_ms` |
+| Media | `media_known`, `media_one_way`, `media_none`, `packets_expected`, `packets_lost`. The calls with known loss or MOS are the total of that distribution |
+| Codes, findings | Final status of the attempts without an answer (0: none) and count; rule, severity and count, suppressed ones apart; `finding_calls` |
+| Distributions | Setup time of successful and of failed calls, jitter, loss, MOS. Of the two directions of a call, the higher loss and jitter |
+| Concurrency (not for destinations) | `max`, `sum` (calls × milliseconds), `observed` (milliseconds, 0–60,000 or 0–900,000), `finding_max`, `finding_sum` |
 
-The value of a cell is the sum of its rows, and the largest of the maxima. The row of `total` always exists while the collector runs. `none` and `other` cannot be names of a trunk or group.
+The value of a cell is the sum of its rows, and the largest of the maxima. The row of `total` always exists while the collector runs. Over the limit, trunks and destinations go to `other`; the rows of `total` and `node` never do, so that nobody who is limited to nodes sees the calls of another one. `none` and `other` cannot be names of a trunk or group.
 
 ## Acknowledgement
 
@@ -101,7 +101,7 @@ pending ──acknowledge──> acknowledged ──undo──> pending
 | `assistance` | `default` (`findings`), `maximum` (`suggestions`), `suggestions` (true) | `rules.manage` |
 
 - **Rule change**: `enabled`, `severity`, `parameters`; each optional. Only what differs from the default or was confirmed is present.
-- **Trunk**: `name` (`[a-z0-9][a-z0-9._-]{0,63}`, never changes; `none` and `other` are reserved), `label` ≤ 100, `priority` (0–1000, 100), `enabled`, `matches` (1–64: `network`, `ports`, `nodes`, `header` {`name`, `equals` or `prefix`}), `numbers`, `early_media_expected` (bool).
+- **Trunk**: `name` (`[a-z0-9][a-z0-9._-]{0,63}`, never changes; `none` and `other` are reserved), `label` ≤ 100, `priority` (0–1000, 100; the highest wins), `enabled`, `matches` (1–64: `network`, `ports`, `nodes`, `header` {`name`, `equals` or `prefix`}), `numbers`, `early_media_expected` (bool).
 - **Normalization rule**: `side` (`caller`, `callee`, `both`), `prefix` (digits), `min_length`, `max_length` (1–32), `remove` (0–16), `add` (≤ 16 digits).
 - **Values**: durations are numbers of seconds; every other number has the unit of its name. `parameters` is an object by name. `rules` is an object by rule. `metrics` has `all`, an object by metric, and `trunks`, an object by trunk with one by metric.
 - **Header, ports, nodes**: `ports` are texts, `5060` or `10000-20000` (at most 16); `nodes` at most 64; the value of a header at most 256 characters. A match without them accepts any.

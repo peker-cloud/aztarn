@@ -49,15 +49,13 @@ type Reader interface {
 	Searcher
 	Summer
 	TransactionReader
+	QualityReader
 	// ReadCall reads one row, its detail block and its late additions. A
 	// call that is not stored, or that s does not allow, is a result with
 	// StateNotFound, not an error.
 	ReadCall(ctx context.Context, ref CallRef, s access.Scope) (*StoredCall, error)
-	// ListCalls returns rows ordered by start time and UUID.
-	ListCalls(ctx context.Context, q CallRange) (*CallPage, error)
 	// ReadAggregates returns the values per minute, corrections included.
 	ReadAggregates(ctx context.Context, q AggregateRange) (*AggregatePage, error)
-	Days(ctx context.Context) ([]Day, error)
 }
 
 // Maintainer changes what days are stored. Only internal/storage and the

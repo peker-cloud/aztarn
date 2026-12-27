@@ -90,6 +90,44 @@ type Deps struct {
 	Coverage *Coverage
 	// Drops returns when a node lost data between two times. May be nil.
 	Drops func(node string, from, to int64) []nodes.Drop
+	// Heard returns up to when what a node saw has arrived, and false for one
+	// of which that is not known. May be nil.
+	Heard func(node string) (int64, bool)
+	// Looks evaluates the calls in progress. May be nil.
+	Looks Looker
+	// Names gives the calls their trunks and numbers. May be nil.
+	Names *Names
+	// Moved is told when a call in progress begins (before is nil), ends
+	// (after is nil) or counts elsewhere. May be nil.
+	Moved func(before, after *Presence)
+}
+
+// Presence says where a call in progress counts (006 R-16).
+type Presence struct {
+	Node              string // that observed it first
+	TrunkIn, TrunkOut string
+	Finding           bool // it has a finding so far that lasts
+}
+
+// present tells where a call in progress counts now, when that is new.
+func (s *Shard) present(c *Call) {
+	if s.d.Moved == nil {
+		return
+	}
+	n := c.Named()
+	now := Presence{TrunkIn: n.TrunkIn, TrunkOut: n.TrunkOut, Finding: slices.ContainsFunc(c.look.found, live.Provisional.Open)}
+	if len(c.Hops) > 0 {
+		now.Node = c.Hops[0].First().Node
+	}
+	switch {
+	case c.presence == nil:
+		s.d.Moved(nil, &now)
+	case *c.presence != now:
+		s.d.Moved(c.presence, &now)
+	default:
+		return
+	}
+	c.presence = &now
 }
 
 // Shard owns the calls of one shard. Only its goroutine touches them.
@@ -111,6 +149,7 @@ type Shard struct {
 	drops   map[string]*metrics.Counter
 	active  *metrics.Gauge
 	timers  *timers
+	looks   *timers
 	evict   evictor
 
 	capEvent time.Time // last cap_reached event
@@ -134,7 +173,7 @@ func NewShard(id int, cfg Config, d Deps) *Shard {
 		id: id, cfg: cfg, d: d, part: d.Index.Part(id),
 		calls: map[string]*Call{}, media: map[netip.AddrPort]*Call{}, dirty: map[*Call]struct{}{},
 		cfgCh: make(chan Config, 1), copies: make(chan copyRequest, maxCopies), stopped: make(chan struct{}), drops: map[string]*metrics.Counter{},
-		active: d.Metrics.Gauge("collector_active_calls"), timers: newTimers(),
+		active: d.Metrics.Gauge("collector_active_calls"), timers: newTimers(timerClose), looks: newTimers(timerLook),
 	}
 	s.cfg = s.cfg.withDefaults()
 	return s
@@ -293,6 +332,8 @@ func (s *Shard) sip(it *ingest.Item) {
 		s.evict.update(c)
 		s.schedule(c)
 		s.order(c)
+		s.name(c)
+		s.present(c)
 		row := c.Row()
 		s.part.Put(row)
 		s.publish(&live.Event{Type: live.CallStarted, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: row, CaptureNS: corrected})
@@ -651,6 +692,7 @@ func (s *Shard) markDirty(c *Call) {
 func (s *Shard) schedule(c *Call) {
 	at, _ := c.deadline(s.cfg.Timeouts)
 	s.timers.schedule(c, at)
+	s.beginLooks(c)
 }
 
 // expire closes the calls whose deadline passed (R-08).
@@ -717,6 +759,7 @@ func (s *Shard) order(c *Call) {
 // Tick emits coalesced events: at most one per dirty call per EmitEvery.
 func (s *Shard) Tick(now time.Time) {
 	s.expire(now)
+	s.look(now)
 	nowNS := now.UnixNano()
 	for c := range s.dirty {
 		if nowNS-c.lastEmitNS < int64(EmitEvery) {
@@ -765,6 +808,8 @@ func (s *Shard) emit(c *Call, now time.Time) {
 	c.dirty = false
 	c.lastEmitNS = now.UnixNano()
 	s.order(c)
+	s.name(c)
+	s.present(c)
 	row := c.Row()
 	prev := s.part.Put(row)
 	e := &live.Event{Type: live.HopAdded, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: row, Prev: prev, At: now, CaptureNS: c.newestNS}
@@ -807,6 +852,7 @@ func counters(c *Call) *live.Counters {
 
 func (s *Shard) publish(e *live.Event) {
 	if s.d.Hub != nil {
+		e.Trunk = e.Row.TrunkIn
 		s.d.Hub.Publish(e)
 	}
 }

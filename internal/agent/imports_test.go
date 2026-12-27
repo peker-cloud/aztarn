@@ -48,6 +48,9 @@ func TestImportsWithoutSearch(t *testing.T) {
 		}
 	}
 	for pkg := range imports {
+		if strings.HasSuffix(pkg, "/goldenstage") {
+			continue // of the tests: it is in no program
+		}
 		if pkg == module+"agent" || strings.HasPrefix(pkg, module+"agent/") {
 			visit(pkg, nil)
 		}

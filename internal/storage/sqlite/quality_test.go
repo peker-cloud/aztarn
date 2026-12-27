@@ -15,6 +15,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
@@ -153,13 +154,21 @@ func TestMigrateFromBeforeTheAnalysis(t *testing.T) {
 	}
 	// A call can still arrive for that day, with all of its values.
 	late := callAt(2, yesterday.Time().Add(2*time.Hour))
-	late.TrunkOut, late.Findings = new(string), []writeq.Finding{{Rule: "media.none", Version: 1, Severity: writeq.SeverityWarning}}
+	late.TrunkOut, late.Findings = new("late-carrier"), []writeq.Finding{{Rule: "media.none", Version: 1, Severity: writeq.SeverityWarning}}
 	now := callAt(3, today.Time())
 	if err := s.Write(t.Context(), []writeq.Record{late, now}); err != nil {
 		t.Fatal(err)
 	}
 	if c := readCall(t, s, late); c.Row.TrunkOut == nil || len(c.Row.Findings) != 1 {
 		t.Errorf("a new call of an older day: %+v", c.Row)
+	}
+	// The file of that day has no index for the trunk.
+	for _, text := range []string{"trunk:late-carrier", "trunk.out:late-carrier", "trunk:other"} {
+		step := storage.SearchStep{Query: parse(t, text, query.Calls), Scope: access.Everything(), From: yesterday.Time(), To: today.Add(1).Time(), Limit: 50}
+		res, err := s.Search(t.Context(), step)
+		if err != nil || (len(res.Rows) == 1) != (text != "trunk:other") {
+			t.Errorf("%s: %+v, %v", text, res, err)
+		}
 	}
 	for _, k := range []storage.TypeDay{{Type: storage.TypeMinute, Day: yesterday}} {
 		f, err := s.files.acquire(t.Context(), k, toWrite)

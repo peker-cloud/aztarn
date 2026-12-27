@@ -74,6 +74,8 @@ type Options struct {
 	Skip string
 	// Failed is told of a rule that failed. It can be nil.
 	Failed func(rule, why string)
+	// Only has the positions of the rules to evaluate; nil: all.
+	Only []int
 }
 
 // Analyze measures a call and evaluates the rules. It reads the summary and
