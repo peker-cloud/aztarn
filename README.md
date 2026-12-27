@@ -12,7 +12,15 @@
 
 Aztarn is an open-source tool for monitoring SIP calls. It shows calls in progress and stored calls with their call flow in the exact order things happened, counts RTP packets in each direction while the call is still running, keeps RTCP quality reports, finds any call in milliseconds, raises alerts and exports evidence that any carrier can open in Wireshark.
 
-> **Status:** in development. The constitution and all feature specifications are written; the capture agent (spec 001), the collector (spec 002) and storage with retention, S3 archive, backup and a standalone mode (spec 003) are implemented. There is no search, API or web UI yet: stored calls are read with `aztarn storage`. Code, plans and tasks follow the Spec Kit workflow described in [docs/speckit/README.md](docs/speckit/README.md).
+> **Status:** in development, without a release yet.
+>
+> | | |
+> | --- | --- |
+> | **Works today** | Capture agent (001), collector with HEP input (002), storage with retention, S3 archive, backup and standalone mode (003), search and API (004), web UI in English and Spanish: live panel, search, call flow, raw SIP, deep search, nodes and call comparison (005) |
+> | **Next** | Quality metrics, diagnostics, trunks and concurrency history (006): planned, with its tasks written |
+> | **Specified, not built** | Leg correlation (007), users and roles (008), alerts and integrations (009), exports, on-demand capture and listening (010), packages and installers (011), investigation workspace (013), registrations and signaling security (014) |
+>
+> Until 008, people sign in with API tokens. Until 011, Aztarn is built from source. Some performance targets are still to be confirmed on the reference hardware, and the web UI has not been tested in Safari. The highlights below describe the complete product. Code, plans and tasks follow the Spec Kit workflow described in [docs/speckit/README.md](docs/speckit/README.md).
 
 ## Highlights
 
