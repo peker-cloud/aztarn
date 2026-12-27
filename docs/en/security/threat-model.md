@@ -6,7 +6,7 @@ status: complete
 
 # Threat model
 
-This page says what Aztarn protects, from whom, and by which means. It covers the agent, the collector, the storage and the API; users, sessions and the web interface are added with specification 008.
+This page says what Aztarn protects, from whom, and by which means. It covers the agent, the collector, the storage, the API and the web interface. Users and roles are added with specification 008; until then, whoever has a token is a person or a program.
 
 ## What is protected
 
@@ -19,6 +19,7 @@ This page says what Aztarn protects, from whom, and by which means. It covers th
 | The audit files | `state.dir`; see [Audit log](audit-log.md) |
 | Who searched for what | The access record in `state.dir`, saved searches and the matches of deep searches. They hold numbers and, in the matches, pieces of SIP |
 | API tokens | Only their hashes, in `state.dir`. The token is shown once |
+| Sessions of the web interface | In the memory of the collector, and only their hashes. The browser has the session in a cookie |
 
 ## Who is considered
 
@@ -30,6 +31,8 @@ This page says what Aztarn protects, from whom, and by which means. It covers th
 | Somebody who holds a token | Its permissions, its nodes and its expiry. A call that it may not see answers like one that does not exist. Requests, streams and searches are limited per token, each search has a time limit, and everything it searches or reads is recorded |
 | Somebody who sends a crafted query | The parser is fuzzed and bounded, and the text of a query reaches the database only as a parameter, never as SQL. Expressions run in linear time |
 | Somebody who sends crafted SIP, RTP or HEP | Every parser is fuzzed and bounded; tables and queues have limits and count what they refuse |
+| Somebody who puts HTML or a script in a SIP message, to have it run in the browser of whoever looks at the call | Everything from outside is written as text: the pages are built by a type that has no way to write it as HTML. The policy of the page refuses every script and style that is not a file of Aztarn. The tests open calls with a collection of such texts and require that nothing runs |
+| Somebody who has a page on another site | The cookie is not sent from other sites, changes from another site are refused (AZ-1401), and no site can show Aztarn inside its own page |
 | Somebody who controls a monitored node | The agent opens no port and accepts only the instructions of its protocol. Its certificate can be revoked. It can send false data about its own node, not read data of others |
 | Somebody who controls the collector process | The database roles below |
 | Somebody who can change files in the archive or a backup | Every file is verified against its manifest before anything is loaded; encrypted backups cannot be changed without the key |
@@ -60,6 +63,16 @@ With SQLite there are no roles: whoever controls the service user controls the d
 - **A reverse proxy** sees everything in clear. Whoever controls an address in `api.trusted_proxies` can write any client address into the access record.
 
 [Hardening](hardening.md#the-api) says what to do about each.
+
+## The web interface
+
+- **It has no way around the API.** Every page uses the same check of permissions and nodes, the same limits and the same access record as the API.
+- **A stolen session** works like the token that opened it, until the person signs out, it expires, or the token is revoked. It cannot be used to find out the token. The cookie is not readable by scripts, and with HTTPS it is never sent without encryption.
+- **A monitoring screen** opens the live panel and nothing else, but whoever stands in front of it reads what it shows.
+- **Addresses contain what was searched**, so numbers stay in the history of the browser and in the log of a proxy. See [What an address contains](../user-guide/screens.md#what-an-address-contains).
+- **Nothing is loaded from other servers**: no fonts, scripts or images. Nobody outside learns that somebody uses it.
+
+[Hardening](hardening.md#the-web-interface) has the settings.
 
 ## The archive
 

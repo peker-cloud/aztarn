@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
-	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
@@ -70,7 +69,7 @@ func aggregateEndpoints() []endpoint {
 const maxFilter = 100
 
 func aggregates(c *call, name string, typ storage.DayType, counted string) error {
-	r := search.CountRequest{Identity: c.who, Type: typ, Range: c.rangeText(), Nodes: c.params["node"], Sources: c.params["source"], Names: c.params[name]}
+	r := search.CountRequest{Type: typ, Range: c.rangeText(), Nodes: c.params["node"], Sources: c.params["source"], Names: c.params[name]}
 	if max(len(r.Nodes), len(r.Sources), len(r.Names)) > maxFilter {
 		return invalid(fmt.Sprintf("a filter has more than %d values", maxFilter))
 	}
@@ -90,10 +89,7 @@ func aggregates(c *call, name string, typ storage.DayType, counted string) error
 		}
 		r.By = append(r.By, d)
 	}
-	if c.s.o.Searcher == nil {
-		return errcode.New(errcode.APIStorageNotAvailable)
-	}
-	n, err := c.s.o.Searcher.Counts(c.ctx, r)
+	n, err := c.Counts(r)
 	if err != nil {
 		return err
 	}

@@ -138,8 +138,8 @@ func printCollectorConfigErrors(env *Env, path string, err error) {
 
 func runCollectorCheckConfig(env *Env, args []string, m mode) int {
 	fs := NewFlagSet(env, m.name, m.usage)
-	check := fs.Bool("check-config", false, env.Loc.T("cli.collector.flag.check_config"))
-	path := fs.String("config", m.path, env.Loc.T("cli.collector.flag.config"))
+	check := fs.Bool("check-config", false, i18n.Key("cli.collector.flag.check_config"))
+	path := fs.String("config", m.path, i18n.Key("cli.collector.flag.config"))
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
 	}
@@ -156,7 +156,7 @@ func runCollectorCheckConfig(env *Env, args []string, m mode) int {
 
 func runCollectorRun(ctx context.Context, env *Env, args []string, m mode) int {
 	fs := NewFlagSet(env, m.name+" run", m.runUsage)
-	path := fs.String("config", m.path, env.Loc.T("cli.collector.flag.config"))
+	path := fs.String("config", m.path, i18n.Key("cli.collector.flag.config"))
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
 	}
@@ -173,7 +173,7 @@ func runCollectorRun(ctx context.Context, env *Env, args []string, m mode) int {
 
 func socketFlag(env *Env, fsName, usage string) (*flag.FlagSet, *string) {
 	fs := NewFlagSet(env, fsName, usage)
-	return fs, fs.String("socket", config.Defaults().Admin.Socket, env.Loc.T("cli.collector.flag.socket"))
+	return fs, fs.String("socket", config.Defaults().Admin.Socket, i18n.Key("cli.collector.flag.socket"))
 }
 
 // admin sends req and maps errors to the exit codes of contracts/cli.md.
@@ -195,7 +195,7 @@ func admin(ctx context.Context, env *Env, socket string, req AdminRequest) ([]by
 			exit = CollectorExitDenied
 		case errcode.CollectorTokenLimit.Number, errcode.APITokenLimit.Number:
 			exit = CollectorExitLimit
-		case errcode.CollectorNodeUnknown.Number, errcode.APITokenUnknown.Number:
+		case errcode.CollectorNodeUnknown.Number, errcode.APITokenUnknown.Number, errcode.APITokenNoRenewal.Number:
 			exit = CollectorExitUnknown
 		case errcode.CollectorAuditUnwritable.Number:
 			exit = CollectorExitAudit
@@ -214,8 +214,8 @@ func show(env *Env, cmd string, reply []byte, asJSON bool) int {
 
 func runCollectorStatus(ctx context.Context, env *Env, args []string) int {
 	fs, socket := socketFlag(env, "collector status", "cli.collector.status.usage")
-	asJSON := fs.Bool("json", false, env.Loc.T("cli.collector.flag.json"))
-	diag := fs.Bool("diag", false, env.Loc.T("cli.collector.status.flag.diag"))
+	asJSON := fs.Bool("json", false, i18n.Key("cli.collector.flag.json"))
+	diag := fs.Bool("diag", false, i18n.Key("cli.collector.status.flag.diag"))
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
 	}
@@ -235,9 +235,9 @@ func runCollectorStatus(ctx context.Context, env *Env, args []string) int {
 
 func runCollectorTokenCreate(ctx context.Context, env *Env, args []string) int {
 	fs, socket := socketFlag(env, "collector token create", "cli.collector.token.usage")
-	node := fs.String("node", "", env.Loc.T("cli.collector.token.flag.node"))
-	ttl := fs.String("ttl", "", env.Loc.T("cli.collector.token.flag.ttl"))
-	address := fs.String("address", "", env.Loc.T("cli.collector.token.flag.address"))
+	node := fs.String("node", "", i18n.Key("cli.collector.token.flag.node"))
+	ttl := fs.String("ttl", "", i18n.Key("cli.collector.token.flag.ttl"))
+	address := fs.String("address", "", i18n.Key("cli.collector.token.flag.address"))
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
 	}
@@ -250,7 +250,7 @@ func runCollectorTokenCreate(ctx context.Context, env *Env, args []string) int {
 
 func runCollectorAgentList(ctx context.Context, env *Env, args []string) int {
 	fs, socket := socketFlag(env, "collector agent list", "cli.collector.agent.usage")
-	asJSON := fs.Bool("json", false, env.Loc.T("cli.collector.flag.json"))
+	asJSON := fs.Bool("json", false, i18n.Key("cli.collector.flag.json"))
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
 	}

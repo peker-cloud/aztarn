@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"testing"
 	"time"
+
+	"github.com/peker-cloud/aztarn/internal/build"
 )
 
 // Requirements: 004/FR-027, 004/FR-032
@@ -22,7 +24,7 @@ func TestAPIDefaults(t *testing.T) {
 		"deep_search 2":  d.MaxRange.D() == 7*day && d.MaxDuration.D() == 30*time.Minute && d.MaxResults == 10000 && d.Expire.D() == day && d.PauseQueuePct == 10,
 		"saved_searches": c.SavedSearches.MaxPerOwner == 100,
 		"access_log":     c.AccessLog.Retention.D() == 90*day && c.AccessLog.MaxBytes == 256<<20,
-		"server":         c.Server.SourceURL == SourceURL,
+		"server":         c.Server.SourceURL == build.Repository,
 	} {
 		if !ok {
 			t.Errorf("the defaults of %s are not the documented ones", name)

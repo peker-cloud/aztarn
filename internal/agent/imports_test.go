@@ -10,11 +10,11 @@ import (
 	"testing"
 )
 
-// The packages of the agent do not depend on search and API. The one way to
+// The packages of the agent do not depend on search, API and web UI. The one way to
 // them is internal/cli, which holds the commands of every mode of the
 // single binary (001 T110).
 //
-// Requirements: 004/FR-031
+// Requirements: 004/FR-031, 005/FR-030
 func TestImportsWithoutSearch(t *testing.T) {
 	const module = "github.com/peker-cloud/aztarn/internal/"
 	out, err := exec.Command("go", "list", "-f", `{{.ImportPath}} {{join .Imports " "}}`, "-deps", ".", "./...").Output()
@@ -39,7 +39,7 @@ func TestImportsWithoutSearch(t *testing.T) {
 		seen[pkg] = true
 		path = append(slices.Clone(path), strings.TrimPrefix(pkg, module))
 		top, _, _ := strings.Cut(strings.TrimPrefix(pkg, module), "/")
-		if strings.HasPrefix(pkg, module) && slices.Contains([]string{"query", "access", "accesslog", "search", "api"}, top) {
+		if strings.HasPrefix(pkg, module) && slices.Contains([]string{"query", "access", "accesslog", "search", "api", "ui", "session", "calldiff"}, top) {
 			t.Errorf("the agent reaches %s", strings.Join(path, " → "))
 		}
 		for _, i := range imports[pkg] {

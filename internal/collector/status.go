@@ -25,6 +25,7 @@ type (
 	CallCounts      = statusview.CallCounts
 	WriteQueue      = statusview.WriteQueue
 	APIStatus       = statusview.APIStatus
+	UIStatus        = statusview.UIStatus
 	StorageStatus   = statusview.StorageStatus
 	MaintenanceDone = statusview.MaintenanceDone
 )
@@ -67,6 +68,12 @@ func (rt *Runtime) StatusView() Status {
 	if rt.API != nil {
 		s.API = rt.API.Status()
 		s.API.Tokens = len(rt.APITokens.List(false))
+		s.UI = &UIStatus{Enabled: rt.Sessions != nil, Sessions: map[string]int{}}
+		if rt.Sessions != nil {
+			for k, n := range rt.Sessions.Counts() {
+				s.UI.Sessions[string(k)] = n
+			}
+		}
 	}
 	for _, r := range rt.NodeStore.List() {
 		if r.Revoked != nil {
@@ -96,6 +103,39 @@ func (rt *Runtime) StorageView() *StorageStatus {
 
 // RecentEvents returns the last n events.
 func (rt *Runtime) RecentEvents(n int) []observe.Event { return rt.Events.Recent(n) }
+
+// dropEvents say that data was lost, or deleted before its time.
+var dropEvents = []observe.EventType{observe.EventWriteQueueFull, observe.EventCapReached, observe.EventEarlyDrop, observe.EventDropUnarchived}
+
+// Notices is what every page says to whoever manages the installation.
+func (rt *Runtime) Notices() statusview.Notices {
+	var out statusview.Notices
+	if rt.store != nil {
+		out.Storage = StorageReady
+		switch {
+		case rt.Queue.Failing():
+			out.Storage = StorageUnavailable
+		case rt.disk.Paused():
+			d := rt.disk.State()
+			out.Storage, out.Pause = StoragePaused, statusview.Pause{Reason: d.Reason, Value: d.Value, Threshold: d.Threshold}
+		}
+	}
+	if rt.API != nil {
+		out.CertificateNotAfter, out.CertificateUnusable = rt.API.CertificateNotice()
+	}
+	out.Drops, out.DropsAt = rt.Events.Since(rt.Clock.Now().Add(-statusview.DropsFor), dropEvents...)
+	return out
+}
+
+// SetupView is what connecting a node needs of the configuration.
+func (rt *Runtime) SetupView() statusview.Setup {
+	cfg := rt.Config()
+	ttl, address := rt.tokenDefaults()
+	return statusview.Setup{
+		TokenTTL: ttl, AgentAddress: address,
+		HEPUDP: cfg.HEP.Listen.UDP, HEPTCP: cfg.HEP.Listen.TCP, HEPTLS: cfg.HEP.Listen.TLS, HEPInternalCA: cfg.HEP.TLS.CertFile == "",
+	}
+}
 
 // DiagView builds the diagnostic bundle of `status --diag`.
 func (rt *Runtime) DiagView() observe.Diag {

@@ -346,7 +346,7 @@ func (s *Shard) addObservation(c *Call, it *ingest.Item, corrected int64, corr c
 		if !c.advance(m, corrected, s.cfg.Limits.DialogsPerCall) {
 			s.drop(ReasonDialogsCap)
 		}
-		s.sdp(c, m)
+		h.sdp = s.sdp(c, m)
 	}
 }
 
@@ -394,14 +394,15 @@ func (s *Shard) sampleClock(h *Hop, obs *Observation) {
 
 // sdp registers the media endpoints a message's SDP announces. An SDP
 // replaces what the same sender (its tag, from the same address) announced
-// before, so a re-INVITE that moves the media updates the expected flows.
-func (s *Shard) sdp(c *Call, m *ingest.SIP) {
+// before, so a re-INVITE that moves the media updates the expected flows. It
+// tells whether there is one.
+func (s *Shard) sdp(c *Call, m *ingest.SIP) bool {
 	if len(m.Body) == 0 || !bytes.Contains(bytes.ToLower(m.ContentType), []byte("application/sdp")) {
-		return
+		return false
 	}
 	var sess sdp.Session
 	if sdp.Parse(m.Body, &sess) != nil {
-		return
+		return false
 	}
 	var eps []netip.AddrPort
 	for _, md := range sess.Media() {
@@ -422,7 +423,7 @@ func (s *Shard) sdp(c *Call, m *ingest.SIP) {
 		c.announced = map[string][]netip.AddrPort{}
 	}
 	if slices.Equal(c.announced[who], eps) {
-		return
+		return true
 	}
 	c.announced[who] = eps
 	old := c.Media
@@ -449,6 +450,7 @@ func (s *Shard) sdp(c *Call, m *ingest.SIP) {
 		}
 	}
 	c.media = true
+	return true
 }
 
 func (s *Shard) unannounce(c *Call, ep netip.AddrPort) {

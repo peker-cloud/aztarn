@@ -59,6 +59,12 @@ mkdir -p ~/chromium-tmp
 export AZTARN_CHROME=/snap/bin/chromium TMPDIR=~/chromium-tmp
 ```
 
+The e2e suite also compares the main screens with images in `internal/ui/e2e/testdata/snapshots`. How letters are drawn depends on the system, its fonts and the version of Chromium, which `place.txt` names. On any other machine the screens are drawn and not compared, and the test says so. When a screen changes on purpose, write the images again on that machine, look at them, and commit them:
+
+```bash
+UI_SNAPSHOTS=write go test -tags e2e -run TestSnapshots ./internal/ui/e2e
+```
+
 ## Network namespaces for the integration suite
 
 Integration and security tests run real processes and sockets inside a private network namespace, so they never touch the host network. They need unprivileged user namespaces:

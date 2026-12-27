@@ -16,23 +16,30 @@ Avoid: orange accents, monospace fonts outside raw SIP and code, heavy gradients
 | `--toolbar` | `rgba(250,251,253,.9)` | Window toolbar |
 | `--card` | `#FFFFFF` | Cards |
 | `--row-alt` | `#F7F9FC` | Alternating table rows |
-| `--fill-subtle` | `#EEF1F5` | Search fields, chips, segmented track (`#E7EAEF`) |
+| `--fill-subtle` | `#EEF1F5` | Search fields, chips |
 | `--border` | `rgba(0,0,0,.08)` | Card and window borders (`.12` for the window) |
 | `--divider` | `rgba(0,0,0,.05)` | Row separators |
 | `--text` | `#1C1F24` | Primary text |
 | `--text-secondary` | `#4B5260` | Secondary text |
-| `--text-tertiary` | `#6B7380` | Captions, labels |
-| `--accent` | `#1769E0` | Single accent (links, primary buttons, selection) |
+| `--text-tertiary` | `#5F6673` | Captions, labels |
+| `--accent` | `#1769E0` | Single accent (primary buttons, selection, shapes) |
+| `--accent-text` | `#145FCC` | Accent as text (links) |
 | `--accent-strong` | `#0F4FAE` | Selected text, hover |
 | `--accent-tint` | `rgba(23,105,224,.13)` | Selected sidebar item, badges (`#E7EFFC`) |
 | `--ok` | `#2BA84A` | Within threshold, node connected |
-| `--sev-critical` | `#E0362C` (text `#C4241B`, tint `#FDECEA`) | Critical findings, failed responses |
-| `--sev-warning` | `#E8A317` (text `#9A6500`, tint `#FDF3DC`) | Warning findings, values above a warning threshold |
+| `--sev-critical` | `#E0362C` (text `#C4241B`, tint `#FDECEA`) | Critical findings, SIP error codes, mistakes in a form, actions that cannot be undone |
+| `--sev-warning` | `#E8A317` (text `#8C5B00`, tint `#FDF3DC`) | Warning findings, values above a warning threshold |
 | `--sev-notice` | `#1769E0` (text `#0F4FAE`, tint `#E7EFFC`) | Notice findings |
 | `--sev-info` | `#8A94A3` (text `#4B5260`, tint `#EEF1F5`) | Info findings |
+| `--leg-b` | `#8A5CF6` | Second leg in call flows (dashed when probable); calls closed without an end in the chart of the live panel |
+| `--cancelled` | `#0E8F8A` | Cancelled calls in the chart of the live panel. The others are `--accent`, `--text-secondary` and an outline: none looks like a severity |
+| `--track` | `#E9ECF1` | Track of RTP bars and segmented controls |
+| `--raw` | `#F4F6F9` | Block of raw SIP and code |
+| `--control-top`, `--control` | `#FFFFFF`, `#F3F5F8` | Gradient of a default button; fields |
+| `--control-border` | `rgba(0,0,0,.14)` | Border of controls |
+| `--primary-top`, `--primary` | `#2872DB`, `#1769E0` | Gradient of the primary button, with white text |
 
-Red, amber and green are reserved for severity, status and quality scales; they are never decorative. A finding's color always comes from its effective severity, so the same condition looks different under different analysis profiles.
-| `--leg-b` | `#8A5CF6` | Second leg in call flows (dashed when probable) |
+Red, amber and green are reserved for severity, status and quality scales; they are never decorative. A SIP status from 400 to 699 is red wherever it is shown, in the text of a list and in the arrow and label of a ladder, always and whatever its cause: SIP itself calls it an error, so the color repeats a fact and decides nothing. Aztarn informs and does not alarm: every other observed value, such as a loss or a duration, is shown in the color of the text and complete, and no screen highlights or leaves out a value by its own choice. Only a threshold that an operator configured gives those a color. A finding's color always comes from its effective severity, so the same condition looks different under different analysis profiles.
 
 ### Color (dark theme)
 
@@ -44,10 +51,30 @@ Red, amber and green are reserved for severity, status and quality scales; they 
 | `--toolbar` | `rgba(34,38,45,.92)` |
 | `--card` | `#1E2228` |
 | `--row-alt` | `#232830` |
-| `--text` / `--text-secondary` / `--text-tertiary` | `#E6E9EE` / `#B4BAC4` / `#8E96A3` |
+| `--fill-subtle` | `#2A3039` |
+| `--border` | `rgba(255,255,255,.10)` (`.14` for the window) |
+| `--divider` | `rgba(255,255,255,.06)` |
+| `--text` | `#E6E9EE` |
+| `--text-secondary` | `#B4BAC4` |
+| `--text-tertiary` | `#A0A8B4` |
 | `--accent` | `#3D8BF2` |
+| `--accent-text` | `#7DB3F8` |
+| `--accent-strong` | `#A3CAFB` |
+| `--accent-tint` | `rgba(61,139,242,.20)` |
+| `--ok` | `#3FBF62` |
+| `--sev-critical` | `#F0554B` (text `#FF9A92`, tint `#3A2022`) |
+| `--sev-warning` | `#E8A317` (text `#F2C05C`, tint `#372B14`) |
+| `--sev-notice` | `#3D8BF2` (text `#A3CAFB`, tint `#1C2C45`) |
+| `--sev-info` | `#8A94A3` (text `#B4BAC4`, tint `#2A3039`) |
+| `--leg-b` | `#A78BFA` |
+| `--cancelled` | `#1F9A93` |
+| `--track` | `#343B46` |
+| `--raw` | `#171B20` |
+| `--control-top`, `--control` | `#363D48`, `#2C323B` |
+| `--control-border` | `rgba(255,255,255,.16)` |
+| `--primary-top`, `--primary` | `#2872DB`, `#1769E0` |
 
-All text and status colors must meet WCAG 2.1 AA contrast in both themes; status is never conveyed by color alone (always a word or icon as well).
+All text and status colors must meet WCAG 2.1 AA contrast in both themes, on every background where they are used (a test computes it); status is never conveyed by color alone (always a word or icon as well).
 
 ### Typography
 
@@ -60,13 +87,13 @@ All text and status colors must meet WCAG 2.1 AA contrast in both themes; status
 
 - Window: radius 16 px, border `rgba(0,0,0,.12)`, shadow `0 30px 60px rgba(16,24,40,.18), 0 2px 6px rgba(16,24,40,.08)`.
 - Cards: radius 14 px, shadow `0 1px 2px rgba(16,24,40,.05), 0 6px 18px rgba(16,24,40,.06)`.
-- Controls: radius 8 px. Default button: gradient `#FFFFFF` to `#F3F5F8`, border `rgba(0,0,0,.14)`, inner top highlight. Primary button: gradient `#3D8BF2` to `#1769E0`, border `#1459C2`, subtle inner highlight.
+- Controls: radius 8 px. Default button: gradient `#FFFFFF` to `#F3F5F8`, border `rgba(0,0,0,.14)`, inner top highlight. Primary button: gradient `#2872DB` to `#1769E0`, border `#1459C2`, subtle inner highlight.
 - Status dots: 10 px circles with a soft inner shadow (`inset 0 -1px 2px rgba(0,0,0,.25), inset 0 1px 1px rgba(255,255,255,.6)`).
 - Live indicator: green dot with a pulsing ring; no animation under reduced motion.
 
 ## Layout
 
-- A centered window (max width about 1384 px) on the desktop background, with a left sidebar (210–240 px) and the content area.
+- A window on the desktop background, with a left sidebar (210–240 px) and the content area. The work screens (live panel, search, call detail, call comparison) use the full width of the browser, with a small margin; the others are centered with a max width of about 1384 px. The sidebar does not move between both.
 - Sidebar: app icon and name, navigation (Live, Search, Quality, Nodes and alerts), contextual lists (trunks with status and active count, nodes with clock offset, saved searches, configuration sections), user and "About" at the bottom.
 - Wording follows `docs/speckit/terminology.md`: measurements and observations, thresholds next to values, no judgments.
 - Toolbar: page title and subtitle (for example "Updated 1 s ago · 7 of 7 nodes"), segmented control for views, search field, actions (default buttons, one primary).
@@ -75,18 +102,18 @@ All text and status colors must meet WCAG 2.1 AA contrast in both themes; status
 
 ## Components
 
-- **Segmented control**: track `--fill-subtle`, selected segment white with a small shadow.
+- **Segmented control**: track `--track`, selected segment `--control-top` with a small shadow.
 - **Search field with tokens**: filters render as blue chips inside the field (`to: *8888`, `trunk: carrier-a`), focus ring `0 0 0 3px rgba(23,105,224,.15)`.
 - **Tables**: header 11.5 px tertiary text, rows 13 px with alternating `--row-alt`, numeric columns right-aligned.
-- **RTP bars**: two thin capsules per call (6 px high), outbound and inbound, track `#E9ECF1`, fill blue gradient; a failing direction uses the red gradient and bold red count.
+- **RTP bars**: two thin capsules per call (6 px high), outbound and inbound, track `--track`, fill blue gradient in both directions. The difference in length shows media in one direction; severity colors are added by 006, for a direction with a finding and always with its name.
 - **Quality strip / heatmap**: rounded 4 px cells, within threshold `#BFE3C8`, above warning threshold `#F6D58A`, above critical threshold `#EE7C73`, with a legend and tooltips.
 - **Concurrency chart**: area for active calls (accent with light fill), line for calls with active findings (red), dashed gray line for the same period last week; annotation of notable moments.
 - **Switch**: 36 × 20 px, blue gradient when on.
-- **Badges**: count badges in `--accent-tint`; state badges ("firing") in the bad tint.
-- **Call flow ladder**: lanes per node with name and IP header row; messages as arrows with the label above; leg A solid accent, leg B `--leg-b` dashed when probable; duplicates in gray; time-correction marker "+4 ms" in the label; selected row tinted `rgba(23,105,224,.10)`; rows virtualized.
-- **Raw SIP pane**: light gray block (`#F4F6F9`) with monospace text, wrapped, scrollable.
+- **Badges**: count badges in `--accent-tint`; state badges ("firing") in the critical tint.
+- **Call flow ladder**: lanes per node with name and IP header row; messages as arrows with the label above; an answer from 400 to 699 in red; leg A solid accent, leg B `--leg-b` dashed when probable; duplicates in gray; time-correction marker "+4 ms" in the label; selected row tinted `rgba(23,105,224,.10)`; rows virtualized.
+- **Raw SIP pane**: block in `--raw` with monospace text, wrapped, scrollable.
 - **Diagnostics panel**: header with the analysis profile in use and a "Re-evaluate" control; findings list ordered by severity, each with severity dot, rule name, measured value against threshold, evidence links (jump to message, stream or time range), acknowledge and suppress actions; suggestions in a separate collapsible section shown only when the user's assistance level includes them.
-- **About dialog**: centered card with the 64 px icon, "Aztarn", version with commit and build date, the Wellington quotation in italics with its attribution, "Made by Benjamín Peker" and the link https://peker.cloud, "Free software · GNU AGPL v3 or later" with a link to the license text, a "Source code" link to the running version, and a Close button. The sidebar footer repeats the "Source code" link. It does not explain the name or the icon.
+- **About dialog**: centered card with the 64 px icon, "Aztarn", version with commit and its date, the Wellington quotation in italics with its attribution, "Made by Benjamín Peker" and the link https://peker.cloud, "Free software · GNU AGPL v3 or later" with a link to the license text, a "Source code" link to the running version, and a Close button. The sidebar footer repeats the "Source code" link. It does not explain the name or the icon.
 
 ## Screens
 

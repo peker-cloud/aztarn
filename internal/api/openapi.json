@@ -17,6 +17,9 @@
   "security": [
     {
       "token": []
+    },
+    {
+      "session": []
     }
   ],
   "paths": {
@@ -757,6 +760,12 @@
           }
         ],
         "x-aztarn-events": {
+          "beat": {
+            "description": "The connection is there. Every 2 seconds, and only for a request with a session of the web interface.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveBeat"
+            }
+          },
           "gap": {
             "description": "Events are missing: ask for the calls again, or rely on those that follow.",
             "schema": {
@@ -1576,6 +1585,12 @@
         "type": "http",
         "scheme": "bearer",
         "description": "A token of aztarn collector api-token create."
+      },
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-aztarn",
+        "description": "The session of a person in the web interface; aztarn-local on this host without encryption. A request with a token does not use it."
       }
     },
     "responses": {
@@ -3253,6 +3268,11 @@
           }
         }
       },
+      "LiveBeat": {
+        "type": "object",
+        "description": "Says that the connection is there.",
+        "properties": {}
+      },
       "LiveCall": {
         "type": "object",
         "description": "A call in progress. What is not known is null.",
@@ -3270,7 +3290,9 @@
           "dst",
           "node_ids",
           "messages",
-          "flows"
+          "flows",
+          "rtp_from_caller",
+          "rtp_from_callee"
         ],
         "properties": {
           "call_uuid": {
@@ -3338,6 +3360,24 @@
             "type": "integer",
             "format": "int64",
             "description": "How many media flows."
+          },
+          "rtp_from_caller": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LiveTotals"
+              }
+            ],
+            "nullable": true,
+            "description": "Null while the direction is not known."
+          },
+          "rtp_from_callee": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LiveTotals"
+              }
+            ],
+            "nullable": true,
+            "description": "Null while the direction is not known."
           }
         }
       },
@@ -3444,7 +3484,7 @@
         "properties": {
           "reason": {
             "type": "string",
-            "description": "`expired` or `revoked` (the token), `max_duration` or `shutdown`."
+            "description": "`expired`, `revoked` or `renewed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`."
           }
         }
       },
@@ -3526,6 +3566,26 @@
             "type": "integer",
             "format": "int64",
             "description": "How many."
+          }
+        }
+      },
+      "LiveTotals": {
+        "type": "object",
+        "description": "The counters of one direction of a call in progress, from the node that saw most packets of it.",
+        "required": [
+          "packets",
+          "lost"
+        ],
+        "properties": {
+          "packets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -4439,6 +4499,14 @@
             ],
             "description": "Absent while the API is turned off."
           },
+          "ui": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UIStatus"
+              }
+            ],
+            "description": "Absent while the API is turned off."
+          },
           "events": {
             "type": "array",
             "items": {
@@ -4675,6 +4743,27 @@
           "took_ms": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "UIStatus": {
+        "type": "object",
+        "description": "The web interface in the status view.",
+        "required": [
+          "enabled",
+          "sessions"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "sessions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Counts the open ones by kind, `normal` and `monitoring`."
           }
         }
       },

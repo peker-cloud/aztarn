@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sync"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/conf"
@@ -23,10 +24,13 @@ const (
 // CodeRange is the error code of a value out of range.
 const CodeRange = codeRange
 
-var sourceName = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
+var sourceName = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[a-z0-9-]{1,64}$`) })
 
 // isAbs accepts a Linux absolute path, or one of the OS running the check.
 func isAbs(p string) bool { return path.IsAbs(p) || filepath.IsAbs(p) }
+
+// ValidSourceName tells whether a HEP source can have a name.
+func ValidSourceName(s string) bool { return sourceName().MatchString(s) }
 
 func keyPath(i int) string { return fmt.Sprintf("hep.sources[%d]", i) }
 
@@ -99,6 +103,7 @@ func Validate(c *Config, cpus int) Errors {
 	validateHEP(c, bad, rng)
 	validateStorage(c, bad, rng)
 	validateAPI(c, cpus, bad, rng, between)
+	validateUI(c, rng, between)
 
 	rng("writeq.max_bytes", c.WriteQ.MaxBytes >= 1<<20 && c.WriteQ.MaxBytes <= 64<<30, "must be 1MiB–64GiB")
 	rng("writeq.batch", c.WriteQ.Batch >= 1 && c.WriteQ.Batch <= 10_000, "must be 1–10000")
@@ -151,7 +156,7 @@ func validateHEP(c *Config, bad func(string, string, ...any), rng func(string, b
 	for i, s := range h.Sources {
 		key := keyPath(i)
 		switch {
-		case !sourceName.MatchString(s.Name):
+		case !sourceName().MatchString(s.Name):
 			bad(key+".name", "%q is not a name of 1–64 characters a-z, 0-9 and -", s.Name)
 		case names[s.Name]:
 			bad(key+".name", "name %q is used twice", s.Name)

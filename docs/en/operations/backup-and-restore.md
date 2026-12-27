@@ -13,12 +13,12 @@ status: complete
 | Content | Included |
 |---|---|
 | The configuration file | Always |
-| The state directory: internal authority, enrolled nodes, tokens, audit files, access record, saved searches | Always. Without it every agent has to enroll again |
+| The state directory: internal authority, enrolled nodes, tokens, audit files, access record, saved searches, preferences | Always. Without it every agent has to enroll again |
 | Operational data in the database | Always |
 | Stored calls | With `--with-calls` |
 | Credential files that the configuration names | With `--with-secrets`; without it, the command lists them |
 
-Everything stored is from one moment, also while calls are being written. Deep searches and their matches are not included.
+Everything stored is from one moment, also while calls are being written. Deep searches and their matches are not included, and neither are the sessions of the web interface.
 
 ## Make a backup
 
@@ -85,10 +85,18 @@ It reads the whole file, compares every part with the manifest and changes nothi
 
 6. Agents reconnect by themselves if the new host has the name or address that they use. They keep their certificates.
 
-7. Look at the API tokens that the command listed. A new host cannot know what was revoked after the backup: those tokens are valid again. Revoke them:
+7. Look at the API tokens that the command listed. A new host cannot know what was revoked or renewed after the backup, so every token comes back expired. Renew those that are still in use, and give the new token to its owner. Their saved searches and preferences stay:
 
    ```bash
-   sudo aztarn collector api-token revoke ID
+   sudo aztarn collector api-token renew ID
+   ```
+
+   People sign in to the web interface again: a backup has no sessions.
+
+   To see all of them:
+
+   ```bash
+   sudo aztarn collector api-token list --all
    ```
 
 ## Restore over existing data
@@ -105,7 +113,7 @@ sudo systemctl start aztarn-collector
 - Call data that is stored now is removed, also when the backup has none.
 - The configuration file of the host stays. If the one of the backup differs, it is written beside it as `collector.yaml.from-backup`.
 - The audit files and the access record that were there are kept; see [Audit log](../security/audit-log.md#after-a-restore).
-- API tokens that were revoked here stay revoked, also when the backup has them as valid. Tokens created after the backup are gone.
+- API tokens that were revoked here stay revoked, also when the backup has them as valid. Tokens that were renewed here since keep their newer secret. Tokens created after the backup are gone, and everybody signs in to the web interface again.
 
 ## Versions and interruptions
 

@@ -4,7 +4,6 @@
 package api
 
 import (
-	"errors"
 	"net/http"
 	"time"
 
@@ -73,27 +72,14 @@ type SavedSearches struct {
 	SavedSearches []SavedSearch `json:"saved_searches"` // by name
 }
 
-func savedEndpoints(o *Options) []endpoint {
+func savedEndpoints() []endpoint {
 	rule := access.Rule{Permission: access.ViewCalls}
-	send := func(c *call, status int, x saved.Search, err error) error {
-		if errors.Is(err, saved.ErrNotOwner) {
-			return statusError{err, http.StatusForbidden}
-		}
-		if err != nil {
-			return err
-		}
-		return c.answer(status, new(savedSearch(o.Saved, &x)))
-	}
 	return []endpoint{
 		{
 			method: http.MethodGet, path: "/saved-searches", rule: rule, answer: SavedSearches{},
 			doc: "The saved searches of the token, and those that others share.",
 			serve: func(c *call) error {
-				out := SavedSearches{SavedSearches: []SavedSearch{}}
-				for _, x := range o.Saved.List(c.who) {
-					out.SavedSearches = append(out.SavedSearches, savedSearch(o.Saved, &x))
-				}
-				return c.answer(http.StatusOK, &out)
+				return c.answer(http.StatusOK, c.SavedSearches())
 			},
 		},
 		{
@@ -104,15 +90,13 @@ func savedEndpoints(o *Options) []endpoint {
 				if err := c.body(&in); err != nil {
 					return err
 				}
-				x, err := o.Saved.Create(c.who, in.values())
-				return send(c, http.StatusCreated, x, err)
+				return reply(c, http.StatusCreated)(c.CreateSavedSearch(in))
 			},
 		},
 		{
 			method: http.MethodGet, path: "/saved-searches/{id}", rule: rule, answer: SavedSearch{}, doc: "A saved search.",
 			serve: func(c *call) error {
-				x, err := o.Saved.Get(c.who, c.vars["id"])
-				return send(c, http.StatusOK, x, err)
+				return reply(c, http.StatusOK)(c.SavedSearch(c.vars["id"]))
 			},
 		},
 		{
@@ -123,16 +107,14 @@ func savedEndpoints(o *Options) []endpoint {
 				if err := c.body(&in); err != nil {
 					return err
 				}
-				x, err := o.Saved.Change(c.who, c.vars["id"], in.Version, in.values())
-				return send(c, http.StatusOK, x, err)
+				return reply(c, http.StatusOK)(c.ChangeSavedSearch(c.vars["id"], in))
 			},
 		},
 		{
 			method: http.MethodDelete, path: "/saved-searches/{id}", rule: rule, answer: SavedSearch{},
 			doc: "Deletes a saved search and answers with what it was. Only its owner can; with settings.manage and without a limit to nodes, also a shared one whose owner is no longer valid.",
 			serve: func(c *call) error {
-				x, err := o.Saved.Delete(c.who, c.vars["id"])
-				return send(c, http.StatusOK, x, err)
+				return reply(c, http.StatusOK)(c.DeleteSavedSearch(c.vars["id"]))
 			},
 		},
 	}
@@ -156,14 +138,14 @@ func savedSearch(s *saved.Store, x *saved.Search) SavedSearch {
 
 // savedRequest reads the parameter saved, which stands for a query and its
 // range.
-func (c *call) savedRequest() (id string, given bool, err error) {
+func (c *call) savedRequest() (*string, error) {
 	if !c.params.Has("saved") {
-		return "", false, nil
+		return nil, nil
 	}
 	for _, p := range []string{"q", "from", "to", "last", "tz"} {
 		if c.params.Has(p) {
-			return "", false, invalid("saved is not accepted together with " + p)
+			return nil, invalid("saved is not accepted together with " + p)
 		}
 	}
-	return c.params.Get("saved"), true, nil
+	return new(c.params.Get("saved")), nil
 }

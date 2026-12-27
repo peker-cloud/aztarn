@@ -4,7 +4,7 @@ title: Referencia de configuración
 section: 5
 status: complete
 generated: docgen:config
-source_sha256: ce5f1a2515807e45d5b0637aa4390fc798407c3fab21915866035ea8dc64bc99
+source_sha256: ca6f69f804a1548540b1a2ad33e26396331c52c3047c633b4f0e9f0083b14882
 ---
 
 # Referencia de configuración
@@ -194,7 +194,10 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `saved_searches.max_per_owner` | `AZTARN_COLLECTOR_SAVED_SEARCHES_MAX_PER_OWNER` | integer | `100` | `SIGHUP` | Búsquedas guardadas por token. |
 | `access_log.retention` | `AZTARN_COLLECTOR_ACCESS_LOG_RETENTION` | duration | `90d` | `SIGHUP` | Tiempo que se conserva el registro de accesos. |
 | `access_log.max_bytes` | `AZTARN_COLLECTOR_ACCESS_LOG_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Tamaño máximo del registro de accesos. En el límite se borran los archivos más antiguos. |
-| `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Dirección del código fuente de esta versión. Quien sirve una versión modificada debe apuntarla al código modificado. |
+| `ui.enabled` | `AZTARN_COLLECTOR_UI_ENABLED` | bool | `true` | restart | Si se sirve la interfaz web. Necesita la API. |
+| `ui.session_idle` | `AZTARN_COLLECTOR_UI_SESSION_IDLE` | duration | `12h` | `SIGHUP` | Tiempo sin uso tras el cual se cierra la sesión de una persona. |
+| `ui.session_max` | `AZTARN_COLLECTOR_UI_SESSION_MAX` | duration | `7d` | `SIGHUP` | Tiempo máximo que una persona permanece con la sesión iniciada. |
+| `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Dirección del código fuente de esta versión. El valor predeterminado lleva a la versión o al commit que se ejecuta. Quien sirve una versión modificada debe apuntarla al código modificado. |
 | `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Dirección de /healthz, /readyz y /metrics. |
 | `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Ocupación de la cola de escritura, en porcentaje, por encima de la cual /readyz informa que no está listo. |
 | `admin.socket` | `AZTARN_COLLECTOR_ADMIN_SOCKET` | string | `/run/aztarn/collector.sock` | restart | Ruta del socket de administración local. |

@@ -528,10 +528,13 @@ func apiDocument(a *apiTypes, list []api.Described) ([]byte, error) {
 			{"license", object{{"name", "AGPL-3.0-or-later"}, {"url", "https://www.gnu.org/licenses/agpl-3.0.html"}}},
 		}},
 		{"servers", []object{{{"url", api.Base}}}},
-		{"security", []object{{{"token", []string{}}}}},
+		{"security", []object{{{"token", []string{}}}, {{"session", []string{}}}}},
 		{"paths", paths},
 		{"components", object{
-			{"securitySchemes", object{{"token", object{{"type", "http"}, {"scheme", "bearer"}, {"description", "A token of aztarn collector api-token create."}}}}},
+			{"securitySchemes", object{
+				{"token", object{{"type", "http"}, {"scheme", "bearer"}, {"description", "A token of aztarn collector api-token create."}}},
+				{"session", object{{"type", "apiKey"}, {"in", "cookie"}, {"name", api.CookieSecure}, {"description", "The session of a person in the web interface; " + api.CookieLocal + " on this host without encryption. A request with a token does not use it."}}},
+			}},
 			{"responses", responses},
 			{"schemas", schemas},
 		}},

@@ -9,6 +9,8 @@
 
 Alerting needs call context that generic metrics lack (one-way media rate by trunk, bursts of a specific failure response). Everything else is delegated to the operator's existing monitoring stack. Rules evaluate in memory, never by querying the database (Principles III and V).
 
+This feature delivers its own screens inside the frame of 005 (005 FR-021): alert rules, destinations, silences and history.
+
 Related specifications: 002 (self metrics, clock offsets), 006 (aggregates), 008 (permissions, scopes), 005 (alerts screens).
 
 ## User Scenarios & Testing *(mandatory)*

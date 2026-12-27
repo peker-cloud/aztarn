@@ -74,12 +74,22 @@ func TestIndexLimit(t *testing.T) {
 	}
 }
 
+// Requirements: 005/FR-003
+func TestSameTotals(t *testing.T) {
+	row := func(packets, lost uint64) *IndexRow {
+		return &IndexRow{Media: Media{FromCaller: &Totals{packets, lost}}}
+	}
+	if !row(5, 1).Same(row(5, 1)) || row(5, 1).Same(row(6, 1)) || row(5, 1).Same(row(5, 2)) || row(5, 1).Same(&IndexRow{}) {
+		t.Error("a change of the totals is a change of the row, and nothing else is")
+	}
+}
+
 // Requirements: 002/FR-019
 func TestIndexRowFieldNames(t *testing.T) {
 	b, _ := json.Marshal(&IndexRow{})
 	var m map[string]any
 	_ = json.Unmarshal(b, &m)
-	want := strings.Fields("call_uuid call_id state partial caller callee from_uri to_uri node_ids src dst first_at hops flows")
+	want := strings.Fields("call_uuid call_id state partial caller callee from_uri to_uri node_ids src dst first_at hops flows media")
 	if len(m) != len(want) {
 		t.Errorf("%d fields: %s", len(m), b)
 	}

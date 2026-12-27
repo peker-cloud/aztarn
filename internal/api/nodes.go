@@ -4,19 +4,13 @@
 package api
 
 import (
-	"cmp"
-	"errors"
-	"net"
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
-	"github.com/peker-cloud/aztarn/internal/conf"
-	"github.com/peker-cloud/aztarn/internal/errcode"
 )
 
 // Administrator does the audited actions on nodes (admin.Server).
@@ -67,22 +61,13 @@ type RevokedNode struct {
 	RevokedAt time.Time `json:"revoked_at"`
 }
 
-func nodeEndpoints(o *Options) []endpoint {
+func nodeEndpoints() []endpoint {
 	manage := access.Rule{Permission: access.ManageNodes, Whole: true}
 	return []endpoint{
 		{
 			method: http.MethodGet, path: "/nodes", doc: "The nodes, with their connection and clock.",
 			rule: access.Rule{Permission: access.ViewCalls}, answer: Nodes{},
-			serve: func(c *call) error {
-				out := Nodes{Nodes: []Node{}}
-				for _, n := range o.Nodes.List() {
-					if c.scope.AllowsNode(n.ID) {
-						out.Nodes = append(out.Nodes, node(&n))
-					}
-				}
-				slices.SortFunc(out.Nodes, func(a, b Node) int { return cmp.Compare(a.ID, b.ID) })
-				return c.answer(http.StatusOK, &out)
-			},
+			serve: func(c *call) error { return c.answer(http.StatusOK, c.Nodes()) },
 		},
 		{
 			method: http.MethodPost, path: "/enrollment-tokens", doc: "Creates a token with which one agent can enroll. It leaves an audit record.",
@@ -92,50 +77,16 @@ func nodeEndpoints(o *Options) []endpoint {
 				if err := c.body(&r); err != nil {
 					return err
 				}
-				var ttl time.Duration
-				if r.TTL != "" {
-					var err error
-					if ttl, err = conf.ParseDuration(r.TTL); err != nil {
-						return invalid("ttl: " + err.Error())
-					}
-					if ttl < state.MinTokenTTL || ttl > state.MaxTokenTTL {
-						return invalid(state.ErrTokenTTL.Error())
-					}
-				}
-				if r.Node != "" && !state.ValidNodeID(r.Node) {
-					return invalid("node is not a name of a-z, 0-9 and -")
-				}
-				if r.Address != "" {
-					if _, _, err := net.SplitHostPort(r.Address); err != nil {
-						return invalid("address is not host:port")
-					}
-				}
-				t, err := o.Admin.CreateToken(c.actor(), r.Node, ttl, r.Address)
-				if err != nil {
-					return err
-				}
-				return c.answer(http.StatusCreated, &EnrollmentToken{t.Token, t.TokenID, text(t.Node), t.Address, t.ExpiresAt.UTC()})
+				return reply(c, http.StatusCreated)(c.CreateEnrollmentToken(r))
 			},
 		},
 		{
 			method: http.MethodPost, path: "/nodes/{id}/revoke", doc: "Revokes a node and ends its session. It leaves an audit record.",
 			rule: manage, answer: RevokedNode{},
-			serve: func(c *call) error {
-				r, err := o.Admin.RevokeNode(c.actor(), c.vars["id"])
-				if errcode.Is(err, errcode.CollectorNodeUnknown) {
-					return errors.Join(errcode.New(errcode.APINotFound), err)
-				}
-				if err != nil {
-					return err
-				}
-				return c.answer(http.StatusOK, &RevokedNode{r.Node, r.RevokedAt.UTC()})
-			},
+			serve: func(c *call) error { return reply(c, http.StatusOK)(c.RevokeNode(c.vars["id"])) },
 		},
 	}
 }
-
-// actor is who asked, for the audit.
-func (c *call) actor() state.Actor { return state.Actor{User: c.who.Name, APIToken: c.who.ID} }
 
 func node(n *nodes.Status) Node {
 	out := Node{ID: n.ID, Kind: n.Kind, Auth: n.Auth, SourceName: text(n.SourceName), Connection: n.Connection, Drops: counts(n.Drops)}

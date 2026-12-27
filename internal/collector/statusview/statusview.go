@@ -27,6 +27,7 @@ type Status struct {
 	WriteQ  WriteQueue      `json:"write_queue"`
 	Storage *StorageStatus  `json:"storage"`       // null without a database
 	API     *APIStatus      `json:"api,omitempty"` // absent while the API is turned off
+	UI      *UIStatus       `json:"ui,omitempty"`  // absent while the API is turned off
 	Events  []observe.Event `json:"events"`        // the latest ones
 }
 
@@ -84,6 +85,46 @@ type StorageStatus struct {
 type MaintenanceDone struct {
 	At     time.Time `json:"at"`
 	Result string    `json:"result"` // `ok` or `failed`
+}
+
+// Notices is what whoever manages the installation has to know on every page
+// (005 FR-016). It is read from memory: nothing is measured for it.
+type Notices struct {
+	Storage string // `ready`, `paused` or `unavailable`; empty without a database
+	Pause   Pause  // of a paused one
+	// CertificateNotAfter is set when the certificate of the API is about to
+	// expire, or did.
+	CertificateNotAfter *time.Time
+	CertificateUnusable bool // the newer files are not in use
+	// Drops counts the events of the last day that say that data was lost
+	// or deleted before its time.
+	Drops   int
+	DropsAt time.Time // the latest of them
+}
+
+// Pause is the limit that paused the writes, and what was measured.
+type Pause struct {
+	Reason           string // storage.PauseFreeSpace and the others
+	Value, Threshold float64
+}
+
+// DropsFor is how long an event stays in Notices.
+const DropsFor = 24 * time.Hour
+
+// Setup is what connecting a node needs of the configuration.
+type Setup struct {
+	TokenTTL     time.Duration // of an enrollment token
+	AgentAddress string        // where agents connect; its host can be empty
+	// The HEP listeners as host:port; empty for one that is turned off.
+	HEPUDP, HEPTCP, HEPTLS string
+	HEPInternalCA          bool // the TLS listener uses the certificate of the internal CA
+}
+
+// UIStatus is the web interface in the status view (005 contracts/cli.md).
+type UIStatus struct {
+	Enabled bool `json:"enabled"`
+	// Sessions counts the open ones by kind, `normal` and `monitoring`.
+	Sessions map[string]int `json:"sessions"`
 }
 
 // APIStatus is the API part of the status view (004 contracts/cli.md).

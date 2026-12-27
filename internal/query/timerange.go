@@ -111,6 +111,21 @@ func Last(s string) (time.Duration, bool) {
 	return time.Duration(n) * unit, true
 }
 
+// LastText writes a duration for Last, in the largest unit that has no
+// remainder. Less than a second counts as one.
+func LastText(d time.Duration) string {
+	n := int64((d + time.Second - 1) / time.Second)
+	switch {
+	case n%86400 == 0 && n > 86400:
+		return strconv.FormatInt(n/86400, 10) + "d"
+	case n%3600 == 0:
+		return strconv.FormatInt(n/3600, 10) + "h"
+	case n%60 == 0:
+		return strconv.FormatInt(n/60, 10) + "m"
+	}
+	return strconv.FormatInt(n, 10) + "s"
+}
+
 // layouts are those of a local time.
 var layouts = []string{"2006-01-02T15:04:05", "2006-01-02T15:04", "2006-01-02 15:04:05", "2006-01-02 15:04", "2006-01-02"}
 

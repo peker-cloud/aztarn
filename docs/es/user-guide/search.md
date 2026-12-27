@@ -2,12 +2,12 @@
 title: Lenguaje de búsqueda
 section: 6
 status: complete
-source_sha256: b6a793b10aca90ca7f2af6051ec253780e3da06da5e9fc81c0963809f34dcdea
+source_sha256: e7bfe9168c6a0739271257bb3d49b5ec41fc8b1b4e02557df70f43df0d5cf3fd
 ---
 
 # Lenguaje de búsqueda
 
-Una línea de texto encuentra llamadas: condiciones de la forma `campo:valor`, una al lado de la otra. El mismo lenguaje sirve para las llamadas guardadas, las llamadas en curso y las solicitudes fuera de llamadas. Esta página lo explica; la [guía de la API](../integrations/api-guide.md) muestra cómo enviarlo. La interfaz web, que llega con la especificación 005, también lo usa.
+Una línea de texto encuentra llamadas: condiciones de la forma `campo:valor`, una al lado de la otra. El mismo lenguaje sirve para las llamadas guardadas, las llamadas en curso y las solicitudes fuera de llamadas. Esta página lo explica; la [guía de la API](../integrations/api-guide.md) muestra cómo enviarlo, y [Pantallas](screens.md#búsqueda) cómo buscar con el navegador.
 
 ## Para empezar
 
@@ -39,7 +39,7 @@ from:1155* code:>=500 duration:<3s -ua:"probe"
 - `-` antes de una condición o de un paréntesis: no se tiene que cumplir.
 - Un valor con espacios va entre comillas: `ua:"Example PBX"`. Dentro de las comillas, escriba `\"` para una comilla y `\\` para una barra invertida.
 
-Un texto sin campo se rechaza, porque adivinar el campo ocultaría qué se buscó.
+Un texto sin campo se rechaza, porque adivinar el campo ocultaría qué se buscó. La [pantalla de búsqueda](screens.md#búsqueda) agrega el campo a un texto que es solo un número o un Call-ID, y lo muestra.
 
 ## Valores
 
@@ -116,7 +116,19 @@ Un texto dentro de los mensajes, como el contenido de un encabezado, lo encuentr
 
 ## Guardar una búsqueda
 
-Una búsqueda que repite se puede guardar con un nombre. Los ejemplos usan el comando `api` de la [guía de la API](../integrations/api-guide.md#crear-un-token):
+Una búsqueda que repite se puede guardar con un nombre.
+
+### Con la pantalla
+
+Ejecute la búsqueda, seleccione **Guardar esta búsqueda** y póngale un nombre. Elija si su período cuenta hacia atrás desde el momento en que alguien la ejecuta, o es siempre el que está en pantalla. Si no marca **La ven todos los que pueden ver llamadas**, solo usted la ve.
+
+Aparece en la barra lateral de todas las pantallas, primero las suyas y después las que otros comparten, con su propietario. La barra tiene hasta 20; la pantalla de búsqueda sin una búsqueda las tiene todas, con su consulta y su período.
+
+Para cambiar una, ábrala, cambie las condiciones o el período, busque, y seleccione **Cambiar**: guarda lo que está en pantalla. La página avisa cuando eso no es lo que está guardado. Si mientras tanto cambió la búsqueda en otra ventana, nada se sobrescribe: la página muestra cómo está guardada ahora y pregunta de nuevo.
+
+### Con la API
+
+Los ejemplos usan el comando `api` de la [guía de la API](../integrations/api-guide.md#crear-un-token):
 
 ```bash
 api http://127.0.0.1:9063/api/v1/saved-searches -H 'Content-Type: application/json' -d '{"name": "Busy, last day", "query": "code:486", "last": "24h", "shared": true}'
@@ -146,7 +158,7 @@ api -X DELETE http://127.0.0.1:9063/api/v1/saved-searches/SAVED_ID
 ```
 
 - Un token puede tener 100 (`saved_searches.max_per_owner`).
-- **Cuando un token vence o se revoca, sus búsquedas privadas se borran.** Las compartidas quedan, y un token con `settings.manage` puede borrarlas. Antes de reemplazar un token, comparta lo que quiere conservar, o guárdelo de nuevo con el nuevo.
+- **Cuando un token se revoca, sus búsquedas privadas se borran.** Cuando vence quedan por 90 días, y vuelven a estar cuando se lo [renueva](../administration/sso-and-tokens.md#renovar-un-token). Las compartidas quedan, y un token con `settings.manage` puede borrarlas. Antes de reemplazar un token, comparta lo que quiere conservar, o guárdelo de nuevo con el nuevo.
 - Cuando una versión posterior no puede leer una consulta guardada, la búsqueda queda como está y `error` dice por qué.
 
 ## Cuando una consulta no es válida

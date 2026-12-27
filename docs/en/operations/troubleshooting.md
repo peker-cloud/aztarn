@@ -14,8 +14,9 @@ Find the symptom and go to its page. Every error carries an AZ code, explained i
 | Messages are missing, repeated or in an unexpected order; HEP does not arrive; the collector is not ready | [Collector troubleshooting](collector-troubleshooting.md) |
 | Calls are not stored, the disk is full, a call opens without its messages | [Storage troubleshooting](storage-troubleshooting.md) |
 | The API refuses a request, or a search is slow or incomplete | Below |
+| The web interface does not open, asks to sign in, or does not change | [Below](#the-web-interface) |
 
-Symptoms of media and of the web interface are added with their specifications.
+Symptoms of media are added with their specification.
 
 ## The API refuses a request
 
@@ -32,6 +33,22 @@ Symptoms of media and of the web interface are added with their specifications.
 | 503 with AZ-1341 | The access record cannot be written: look at the free space and the permissions of `state.dir` |
 
 A token that was revoked works again: a backup made before the revocation was restored on another host. Revoke it again; see [Backup and restore](backup-and-restore.md#restore-on-a-new-host).
+
+## The web interface
+
+| You see | What to check |
+|---|---|
+| The page does not open from another computer | The API listens only on its host by default. Use SSH, or [open it to the network](../installation/collector-configuration.md#open-the-api-to-the-network) |
+| A line of JSON with AZ-1320 in place of the sign-in page | `ui.enabled` is `false` |
+| The token is not accepted (AZ-1400) | It was not copied whole, or it expired or was revoked. The answer is the same for all of these: `aztarn collector api-token list --all` tells which |
+| The sign-in page comes back again and again behind a proxy | The proxy removes the cookie, or does not send `X-Forwarded-Proto: https` |
+| A form is refused with AZ-1401 | The proxy changes the `Host` header. Pass it on as the browser sent it |
+| A screen is not in the menu | The token lacks its permission. A monitoring screen has only the live panel (AZ-1402) |
+| Everybody has to sign in again | The collector was restarted: sessions are kept in memory |
+| The live panel says that its values are not current | The connection was lost, or it is the fifth panel of the same token (AZ-1327): the limit is `api.max_streams_per_identity`. Behind a proxy, turn its buffering off |
+| The live panel changes every 5 seconds only | The collector is busy with the calls that arrive, and says so. See [Collector troubleshooting](collector-troubleshooting.md) |
+| Times are some hours off | Look at the time zone, beside each time. It is that of the browser unless the [preferences](../user-guide/screens.md#preferences) say another |
+| The page asks to be loaded again | The collector was updated while the page was open |
 
 ## A search is slow or incomplete
 

@@ -23,6 +23,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/filelock"
 	"github.com/peker-cloud/aztarn/internal/search/deep"
@@ -214,6 +215,14 @@ type stateFile struct {
 	data []byte
 }
 
+// rootFile returns the name of a file that is directly in root.
+func rootFile(root, p string) string {
+	if filepath.Dir(p) != filepath.Clean(root) {
+		return ""
+	}
+	return filepath.Base(p)
+}
+
 // listState lists the regular files of the state directory.
 func listState(o *Options) (out []stateFile, err error) {
 	root := o.Config.State.Dir
@@ -230,7 +239,7 @@ func listState(o *Options) (out []stateFile, err error) {
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || strings.HasPrefix(d.Name(), tempPrefix) || d.Name() == admin.AuditLock || o.Skip != "" && inside(p, o.Skip) {
+		if !d.Type().IsRegular() || strings.HasPrefix(d.Name(), tempPrefix) || d.Name() == admin.AuditLock || rootFile(root, p) == state.FileSessions || o.Skip != "" && inside(p, o.Skip) {
 			return nil
 		}
 		st, err := d.Info()

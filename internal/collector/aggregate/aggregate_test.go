@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
@@ -186,6 +187,27 @@ func TestInputs(t *testing.T) {
 	for k, n := range want {
 		if got[k] != n {
 			t.Errorf("%s: %d, want %d (rows %v)", k, got[k], n, got)
+		}
+	}
+}
+
+// Requirements: 005/FR-010, 005/FR-022
+func TestPending(t *testing.T) {
+	f := newFixture(100)
+	f.a.Add(m0, "edge-a", src1, KindOutcome, "answered", 1)
+	f.a.Add(m0, "edge-a", src1, KindMethod, "OPTIONS", 7)
+	f.a.Flush(m0.Add(time.Minute + FlushDelay))
+	f.a.Add(m0, "edge-a", src1, KindOutcome, "failed", 2) // late
+	f.a.Add(m0.Add(time.Minute), "edge-b", src1, KindOutcome, "answered", 4)
+	edge, err := access.Nodes("edge-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for want, scope := range map[uint64]access.Scope{6: access.Everything(), 2: edge} {
+		n := uint64(0)
+		f.a.Pending(scope, func(_ time.Time, _ string, x uint64) { n += x })
+		if n != want {
+			t.Errorf("%d calls, want %d", n, want)
 		}
 	}
 }

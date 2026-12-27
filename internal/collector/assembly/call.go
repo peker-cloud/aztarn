@@ -136,6 +136,7 @@ type Hop struct {
 	Retransmission bool
 	Uncorrected    bool
 	Observations   []Observation
+	sdp            bool // its body was read as SDP
 	emitted        bool
 }
 
@@ -328,7 +329,7 @@ func (c *Call) Row() *live.IndexRow {
 		CallUUID: c.UUID.String(), CallID: c.CallID, State: c.State, Partial: c.Partial,
 		Caller: UserPart(c.FromURI), Callee: UserPart(c.ToURI), FromURI: c.FromURI, ToURI: c.ToURI,
 		NodeIDs: slices.Clone(c.Nodes), Src: src, Dst: dst, FirstAt: time.Unix(0, c.FirstNS).UTC(),
-		Hops: len(c.Hops), Flows: len(c.Flows),
+		Hops: len(c.Hops), Flows: len(c.Flows), Media: c.liveMedia(),
 	}
 }
 

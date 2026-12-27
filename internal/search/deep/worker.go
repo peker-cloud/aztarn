@@ -51,8 +51,8 @@ const (
 	calmFor  = 10 * time.Second // before a job goes on
 )
 
-// load decides whether jobs pause.
-type load struct {
+// Load decides whether what can wait gives way to the calls that arrive.
+type Load struct {
 	at      time.Time // of the last look
 	dropped uint64
 	dropAt  time.Time
@@ -60,8 +60,8 @@ type load struct {
 	reason  string
 }
 
-// look returns why jobs pause now, or "".
-func (l *load) look(now time.Time, p Pressure, percent int) string {
+// Look returns why it has to wait now, or "".
+func (l *Load) Look(now time.Time, p Pressure, percent int) string {
 	if l.at.IsZero() || now.Sub(l.at) > dropsFor {
 		l.dropped, l.dropAt = p.Dropped, time.Time{} // nobody looked: it is not known when
 	}
@@ -296,7 +296,7 @@ func (m *Manager) take(worker int, cfg *config.DeepSearch) (next *job, workers i
 		m.stop = false
 		return nil, 0, false
 	}
-	reason := m.load.look(now, m.o.Pressure(), cfg.PauseQueuePct)
+	reason := m.load.Look(now, m.o.Pressure(), cfg.PauseQueuePct)
 	m.promote(now)
 	running := 0
 	changed := false

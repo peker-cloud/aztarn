@@ -2,12 +2,12 @@
 title: Registro de auditoría
 section: 9
 status: complete
-source_sha256: b2bec8aec70d0a7eefbfa9b171122df6cc4e5489e57f8b76dadb50b71fe4aacb
+source_sha256: 58a69b723dcabbefafa228948496a2f610f883b8869b36e87af15698f5394609
 ---
 
 # Registro de auditoría
 
-El colector escribe un registro de cada acción que cambia quién puede conectarse o qué datos se conservan. Los registros están en archivos de su directorio de estado, para que existan también cuando la base de datos no responde. Quién buscó y leyó llamadas está en el [registro de acceso](#registro-de-acceso), que es aparte. Los usuarios de la interfaz web se agregan con la especificación 008.
+El colector escribe un registro de cada acción que cambia quién puede conectarse o qué datos se conservan. Los registros están en archivos de su directorio de estado, para que existan también cuando la base de datos no responde. Quién buscó y leyó llamadas está en el [registro de acceso](#registro-de-acceso), que es aparte. Lo que alguien hace en la interfaz web deja los mismos registros que en la API, con el token con el que inició sesión. Los usuarios se agregan con la especificación 008.
 
 ## Qué se registra
 
@@ -18,7 +18,7 @@ El colector escribe un registro de cada acción que cambia quién puede conectar
 | `config_reload` | Se volvió a leer la configuración. `changes` lista cada retención que cambió, con su valor anterior y el nuevo | El archivo de configuración |
 | `storage_rehydrate` | Se trajo un día de vuelta del archivo | El día |
 | `storage_restore` | Se restauró un respaldo | El almacenamiento y la hora del respaldo |
-| `api_token.create`, `api_token.revoke` | Se creó o se revocó un token de la API. `api_token` tiene su nombre, permisos, nodos y vencimiento | El ID del token, nunca su secreto |
+| `api_token.create`, `api_token.renew`, `api_token.revoke` | Se creó, se renovó o se revocó un token de la API. `api_token` tiene su nombre, permisos, nodos y vencimiento | El ID del token, nunca su secreto |
 
 **El registro va primero.** Si no puede escribirse, la acción no se realiza (AZ-1152) y el comando lo indica.
 
@@ -34,7 +34,7 @@ sudo jq -r 'select(.action == "config_reload" and .changes) | [.at, .actor.user,
 | Campo | Contenido |
 |---|---|
 | `at` | Hora, UTC |
-| `actor` | ID y nombre de usuario del proceso que lo pidió |
+| `actor` | ID y nombre de usuario del proceso que lo pidió. Para la interfaz web y la API, el nombre del token en `user` y su ID en `api_token` |
 | `action`, `target` | Ver arriba |
 | `result` | `ok`, o `refused` con su `code` |
 | `changes` | Configuración que cambió |
@@ -79,7 +79,8 @@ sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @t
 | `call.read_raw` | Se abrió una llamada con su SIP sin procesar |
 | `live.subscribe`, `live.end` | Empezó y terminó una transmisión en vivo |
 | `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches` | Búsquedas profundas |
-| `access.denied` | Una solicitud sin un token válido, o sin el permiso. La primera de una dirección en un minuto tiene su propio registro; las otras son un solo registro con `count` y `until` |
+| `session.begin`, `session.end` | Alguien inició sesión en la interfaz web, y la sesión terminó. `object` tiene su tipo y el motivo del fin: `sign_out`, `idle`, `max`, `token` (vencido, revocado o renovado) o `limit` |
+| `access.denied` | Un inicio de sesión que no se aceptó (AZ-1400), una solicitud sin un token válido, o sin el permiso. La primera de una dirección en un minuto tiene su propio registro; las otras son un solo registro con `count` y `until` |
 
 | Campo | Contenido |
 |---|---|

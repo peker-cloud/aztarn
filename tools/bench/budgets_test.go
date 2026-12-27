@@ -30,7 +30,7 @@ func fixedValue(v float64) *float64 { return &v }
 // map are updated together.
 // specSource is the source of a budget set by a specification's success
 // criterion instead of the constitution, such as "spec 001 SC-005".
-var specSource = regexp.MustCompile(`^spec \d{3} SC-\d{3}$`)
+var specSource = regexp.MustCompile(`^spec \d{3} (SC|FR)-\d{3}$`)
 
 var constitutionRows = map[string][]rowBudget{
 	"Agent, 100 concurrent calls (~10,000 RTP packets/s)": {

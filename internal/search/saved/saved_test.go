@@ -42,7 +42,8 @@ type rig struct {
 	st    *broken
 	path  string
 	clk   *clock.Fake
-	ended map[string]bool
+	ended map[string]bool // expired or gone
+	gone  map[string]bool
 	most  int
 }
 
@@ -56,7 +57,7 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &rig{t: t, st: &broken{State: st}, path: filepath.Join(dir, state.FileSavedSearches), clk: clock.NewFake(t0), ended: map[string]bool{}, most: 100}
+	r := &rig{t: t, st: &broken{State: st}, path: filepath.Join(dir, state.FileSavedSearches), clk: clock.NewFake(t0), ended: map[string]bool{}, gone: map[string]bool{}, most: 100}
 	r.open()
 	return r
 }
@@ -67,6 +68,7 @@ func (r *rig) open() {
 	if r.Store, err = Open(Options{
 		State: r.st, MaxPerOwner: func() int { return r.most }, MaxRange: func() time.Duration { return 7 * 24 * time.Hour }, Clock: r.clk,
 		Token: func(id string) (*access.Identity, bool) { return nil, !r.ended[id] },
+		Gone:  func(id string) bool { return r.gone[id] },
 	}); err != nil {
 		r.t.Fatal(err)
 	}
@@ -288,7 +290,7 @@ func TestQueryOfAnotherVersion(t *testing.T) {
 	}
 }
 
-// Requirements: 004/FR-009
+// Requirements: 004/FR-009, 005/FR-032
 func TestEndOfTheOwner(t *testing.T) {
 	r := newRig(t)
 	a, b, admin := token("a"), token("b"), token("admin", access.ManageSettings)
@@ -303,7 +305,11 @@ func TestEndOfTheOwner(t *testing.T) {
 		v.Shared = true
 		r.create(who, v)
 	}
-	r.ended["a"] = true
+	// While it is expired its searches wait for the renewal.
+	if n := r.EndToken("a", access.TokenExpired) + r.EndToken("a", access.TokenRenewed); n != 0 {
+		t.Errorf("%d deleted by an expiry", n)
+	}
+	r.ended["a"], r.gone["a"] = true, true
 	if n := r.EndToken("a", access.TokenRevoked); n != 1 {
 		t.Errorf("%d deleted", n)
 	}
@@ -312,8 +318,13 @@ func TestEndOfTheOwner(t *testing.T) {
 	}
 	_, err = r.Create(a, day("after the end"))
 	r.refused("a token that ended", err, errcode.APIUnauthenticated)
-	// b expires while the collector is stopped.
+	// b expires while the collector is stopped, and is no longer listed later.
 	r.ended["b"] = true
+	r.open()
+	if l := names(r.List(b)); fmt.Sprint(l) != "[private shared by a shared by b]" {
+		t.Errorf("after an expiry: %v", l)
+	}
+	r.gone["b"] = true
 	r.open()
 	var kept []Search
 	file, err := os.ReadFile(r.path)
@@ -335,7 +346,7 @@ func TestEndOfTheOwner(t *testing.T) {
 	c := token("c")
 	r.create(c, day("private"))
 	r.st.full, r.ended["c"] = true, true
-	if n := r.EndToken("c", access.TokenExpired); n != 1 || len(r.List(c)) != 1 {
+	if n := r.EndToken("c", access.TokenForgotten); n != 1 || len(r.List(c)) != 1 {
 		t.Errorf("%d, %v", n, names(r.List(c)))
 	}
 }

@@ -2,7 +2,7 @@
 title: Búsqueda profunda
 section: 6
 status: complete
-source_sha256: 44542424041cb9b783642e3d76c74578e2b08e9b3aa9e73d71feaf780024dfea
+source_sha256: 081d25c25f1439e8313105df84a194a42e06e0f400684929efa2407a9d4aa80d
 ---
 
 # Búsqueda profunda
@@ -19,9 +19,26 @@ El token necesita el permiso `deep_search`, que incluye ver el SIP crudo:
 sudo aztarn collector api-token create --name deep --permission calls.view --permission calls.view_raw --permission deep_search
 ```
 
-Los ejemplos usan el comando `api` de la [guía de la API](../integrations/api-guide.md#crear-un-token). La interfaz web, que llega con la especificación 005, hace lo mismo con un formulario.
+La pantalla **Búsqueda profunda** y la API hacen lo mismo. Los ejemplos de la API usan el comando `api` de su [guía](../integrations/api-guide.md#crear-un-token).
 
-## Iniciar una
+## Con la pantalla
+
+1. Abra **Búsqueda profunda**, o presione `g` y después `d`.
+2. Escriba el **texto a buscar**, o solo el nombre de un **encabezado**. El método y el código de respuesta la limitan a algunos mensajes: todo esto debe cumplirse en el mismo.
+3. En **Solo en las llamadas que cumplen**, escriba condiciones del [lenguaje de búsqueda](search.md), como `to:*0142`. La hacen más corta.
+4. Elija el período y seleccione **Iniciar**.
+
+![Una búsqueda profunda con su estado y sus coincidencias](../images/deep-search.png)
+
+Una búsqueda con `header:`, o con un texto sin campo, no puede encontrarlo en los resúmenes. La pantalla de búsqueda entonces lo dice y ofrece preparar una búsqueda profunda. Completa este formulario y no inicia nada.
+
+La página de una búsqueda profunda tiene su estado, el motivo cuando está en pausa o se detuvo, qué parte del período se revisó, y sus coincidencias a medida que aparecen. Puede salir de ella: la búsqueda profunda continúa, y está en la lista de **Búsqueda profunda** cuando vuelve. La página trae coincidencias nuevas hasta tener 100; el resto está en la página siguiente.
+
+Cada coincidencia tiene el texto que la rodea, en una línea, con ↵ donde termina una línea del mensaje. Ábrala, y la llamada aparece en el mensaje que coincidió. `Esc` vuelve a las coincidencias.
+
+**Sin revisar por dentro** cuenta las llamadas cuyos mensajes no se pudieron leer, con el motivo. **Cancelar** termina la búsqueda profunda y conserva sus coincidencias. **Usar estas condiciones otra vez** completa el formulario con ellas.
+
+## Iniciar una con la API
 
 Esto busca `7731` en el encabezado `X-Campaign`, en las llamadas del último día a números que terminan en 0142:
 

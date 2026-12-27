@@ -11,6 +11,8 @@ Two independent sources of media quality exist: what the network shows at each o
 
 Diagnostics follow Constitution Principle XIV (Measure, Explain, Never Decide): rules produce findings with evidence, every rule is configurable, the default profile is conservative, interpretation is optional, and nothing acts automatically. Wording follows Principle XV and `docs/speckit/terminology.md`.
 
+This feature delivers its own screens inside the frame of 005 (005 FR-021): trunks, findings, the diagnostics panel, quality views and concurrency history.
+
 Related specifications: 001 (counters, RTCP), 002 (assembly and close), 003 (storage), 005 (views), 007 (legs), 008 (permissions), 009 (alerts may reference metrics and findings).
 
 ## User Scenarios & Testing *(mandatory)*

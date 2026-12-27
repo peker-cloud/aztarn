@@ -6,7 +6,7 @@ status: complete
 
 # Search language
 
-One line of text finds calls: conditions of the form `field:value`, side by side. The same language works for stored calls, for calls in progress and for requests outside calls. This page explains it; the [API guide](../integrations/api-guide.md) shows how to send it. The web interface, which arrives with specification 005, uses it too.
+One line of text finds calls: conditions of the form `field:value`, side by side. The same language works for stored calls, for calls in progress and for requests outside calls. This page explains it; the [API guide](../integrations/api-guide.md) shows how to send it, and [Screens](screens.md#search) how to search with the browser.
 
 ## Start here
 
@@ -38,7 +38,7 @@ from:1155* code:>=500 duration:<3s -ua:"probe"
 - `-` before a condition or a parenthesis: it must not hold.
 - A value with spaces goes between quotes: `ua:"Example PBX"`. Inside quotes, write `\"` for a quote and `\\` for a backslash.
 
-A text without a field is refused, because guessing a field would hide what was searched.
+A text without a field is refused, because guessing a field would hide what was searched. The [search screen](screens.md#search) adds the field to a text that is only a number or a Call-ID, and shows it.
 
 ## Values
 
@@ -115,7 +115,19 @@ A text inside the messages, such as the content of a header, is found by a [deep
 
 ## Save a search
 
-A search that you repeat can be kept with a name. The examples use the command `api` of the [API guide](../integrations/api-guide.md#create-a-token):
+A search that you repeat can be kept with a name.
+
+### With the screen
+
+Run the search, select **Save this search** and give it a name. Choose whether its period counts back from the moment when somebody runs it, or always is the one on the screen. Unless you mark **Everybody who can view calls sees it**, only you see it.
+
+It appears in the sidebar of every screen, your own first and then those that others share, with their owner. The sidebar has up to 20; the search screen without a search has them all, with their query and period.
+
+To change one, open it, change the conditions or the period, search, and select **Change**: it saves what is on the screen. The page says when that is not what is saved. If you changed the search in another window meanwhile, nothing is overwritten: the page shows how it is saved now and asks again.
+
+### With the API
+
+The examples use the command `api` of the [API guide](../integrations/api-guide.md#create-a-token):
 
 ```bash
 api http://127.0.0.1:9063/api/v1/saved-searches -H 'Content-Type: application/json' -d '{"name": "Busy, last day", "query": "code:486", "last": "24h", "shared": true}'
@@ -145,7 +157,7 @@ api -X DELETE http://127.0.0.1:9063/api/v1/saved-searches/SAVED_ID
 ```
 
 - A token can have 100 (`saved_searches.max_per_owner`).
-- **When a token expires or is revoked, its private searches are deleted.** The shared ones stay, and a token with `settings.manage` can delete them. Before you replace a token, share what you want to keep, or save it again with the new one.
+- **When a token is revoked, its private searches are deleted.** When it expires they stay for 90 days, and are there again after it is [renewed](../administration/sso-and-tokens.md#renew-a-token). The shared ones stay, and a token with `settings.manage` can delete them. Before you replace a token, share what you want to keep, or save it again with the new one.
 - When a later version cannot read a saved query, the search stays as it is and `error` says why.
 
 ## When a query is not valid

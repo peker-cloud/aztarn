@@ -4,7 +4,7 @@ title: Referencia de métricas
 section: 5
 status: complete
 generated: docgen:metrics
-source_sha256: 5074b9a633423859428c0733f753acf1632384859565f9d0a635c389cd821fa3
+source_sha256: 67ed8a8724e5df005ccb373d0b30a95e54533c3b85636f2fea957f29f780baa3
 ---
 
 # Referencia de métricas
@@ -99,6 +99,14 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_storage_redirected_total` | counter | `reason` | Registros guardados en un día distinto al de su inicio, por motivo. |
 | `collector_storage_retries_total` | counter | `reason` | Lotes escritos de nuevo, por motivo. |
 | `collector_storage_rows_total` | counter | `type` | Filas guardadas, por tipo de dato. |
+| `collector_ui_board_seconds` | histogram | - | Tiempo para preparar una actualización de un tablero. |
+| `collector_ui_boards` | gauge | - | Tableros que preparan los paneles en vivo, uno por cada filtro y alcance de datos. |
+| `collector_ui_panels` | gauge | - | Paneles en vivo abiertos. |
+| `collector_ui_request_seconds` | histogram | `page` | Tiempo para responder una página; en un flujo, hasta que comienza. |
+| `collector_ui_requests_total` | counter | `page`, `status` | Solicitudes de la interfaz web, por página y estado. |
+| `collector_ui_sessions` | gauge | `kind` | Sesiones abiertas, por tipo. |
+| `collector_ui_sessions_ended_total` | counter | `reason` | Sesiones terminadas, por razón. |
+| `collector_ui_sign_ins_total` | counter | `result` | Intentos de inicio de sesión, por resultado. |
 | `collector_write_batch_records` | histogram | - | Registros por escritura en el destino de almacenamiento. |
 | `collector_write_queue_bytes` | gauge | - | Bytes de llamadas cerradas en espera de escritura. |
 | `collector_write_seconds` | histogram | `result` | Duración de las escrituras en el destino de almacenamiento, por resultado. |

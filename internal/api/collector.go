@@ -16,6 +16,8 @@ type Collector interface {
 	StatusView() statusview.Status
 	StorageView() *statusview.StorageStatus
 	RecentEvents(n int) []observe.Event
+	Notices() statusview.Notices
+	SetupView() statusview.Setup
 }
 
 // Events is the answer of GET /collector/events.
@@ -23,12 +25,12 @@ type Events struct {
 	Events []observe.Event `json:"events"`
 }
 
-func collectorEndpoints(o *Options) []endpoint {
+func collectorEndpoints() []endpoint {
 	rule := access.Rule{Permission: access.ManageSettings, Whole: true}
 	return []endpoint{
 		{
 			method: http.MethodGet, path: "/collector/status", doc: "The state of the collector, as aztarn collector status --json shows it.", rule: rule, answer: statusview.Status{},
-			serve: func(c *call) error { return c.answer(http.StatusOK, o.Collector.StatusView()) },
+			serve: func(c *call) error { return c.answer(http.StatusOK, c.CollectorStatus()) },
 		},
 		{
 			method: http.MethodGet, path: "/collector/events", doc: "The latest events of the collector, the newest first.", rule: rule, answer: Events{},
@@ -38,16 +40,12 @@ func collectorEndpoints(o *Options) []endpoint {
 				if err != nil {
 					return err
 				}
-				out := Events{Events: o.Collector.RecentEvents(n)}
-				if out.Events == nil {
-					out.Events = []observe.Event{}
-				}
-				return c.answer(http.StatusOK, &out)
+				return c.answer(http.StatusOK, c.CollectorEvents(n))
 			},
 		},
 		{
 			method: http.MethodGet, path: "/collector/storage", doc: "The state of the storage: its size, days and last maintenance.", rule: rule, answer: statusview.StorageStatus{},
-			serve: func(c *call) error { return c.answer(http.StatusOK, o.Collector.StorageView()) },
+			serve: func(c *call) error { return c.answer(http.StatusOK, c.CollectorStorage()) },
 		},
 	}
 }

@@ -98,6 +98,14 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_storage_redirected_total` | counter | `reason` | Records stored under another day than the one they started, by reason. |
 | `collector_storage_retries_total` | counter | `reason` | Batches written again, by reason. |
 | `collector_storage_rows_total` | counter | `type` | Rows stored, by data type. |
+| `collector_ui_board_seconds` | histogram | - | Time to prepare an update of a board. |
+| `collector_ui_boards` | gauge | - | Boards that prepare the live panels, one for each filter and data scope. |
+| `collector_ui_panels` | gauge | - | Live panels that are open. |
+| `collector_ui_request_seconds` | histogram | `page` | Time to answer a page; for a stream, until it begins. |
+| `collector_ui_requests_total` | counter | `page`, `status` | Requests of the web interface, by page and status. |
+| `collector_ui_sessions` | gauge | `kind` | Open sessions, by kind. |
+| `collector_ui_sessions_ended_total` | counter | `reason` | Sessions ended, by reason. |
+| `collector_ui_sign_ins_total` | counter | `result` | Attempts to sign in, by result. |
 | `collector_write_batch_records` | histogram | - | Records per write to the storage sink. |
 | `collector_write_queue_bytes` | gauge | - | Bytes of closed calls waiting to be written. |
 | `collector_write_seconds` | histogram | `result` | Duration of writes to the storage sink, by result. |

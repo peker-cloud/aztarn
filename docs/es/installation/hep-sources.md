@@ -2,7 +2,7 @@
 title: Fuentes HEP
 section: 4
 status: complete
-source_sha256: d29a73ce7107071d3d48265bf1ddc4bee2612512f31e0095d6963da9aa986c1a
+source_sha256: 4b8cada2e29803832655a04d6ee060675338e901a29d00a9b59162ae1c7db8cb
 ---
 
 # Fuentes HEP
@@ -10,6 +10,8 @@ source_sha256: d29a73ce7107071d3d48265bf1ddc4bee2612512f31e0095d6963da9aa986c1a
 Los nodos que no pueden ejecutar el agente pueden enviar HEP al colector: heplify, el módulo HEP de una PBX o el módulo de traza de un proxy SIP. El colector acepta HEP v3, y HEP v2 de fuentes sin clave.
 
 ## Permitir una fuente
+
+La pantalla **Nodos**, con **Preparar una fuente HEP**, escribe las líneas y los comandos de esta página con sus valores, y genera la clave: vea [Nodos y enrolamiento](../administration/nodes.md#preparar-una-fuente-hep).
 
 Solo se aceptan las fuentes listadas. Todo lo demás se rechaza y se cuenta.
 
@@ -59,6 +61,8 @@ heplify -i eth0 -m SIPRTCP -hs 192.0.2.5:9064 -hi 2001 -hp "$HEP_KEY"
 ```
 
 `-hs` es el colector, `-hi` el ID de captura y `-hp` la clave. `-nt tcp` o `-nt tls` cambia el transporte. Los nombres de las opciones pueden variar entre versiones; `heplify -h` las lista.
+
+Por TLS heplify revisa el certificado del colector. Con la CA interna, la fuente debe confiar en `/var/lib/aztarn/collector/ca.crt` del colector: agréguelo a los certificados en los que confía su sistema, y use en `-hs` uno de los nombres de `agents.server_names`. `-skipverify` cifra sin revisar quién responde.
 
 ## Módulos HEP de PBX
 

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
@@ -153,6 +154,22 @@ func (a *Aggregator) Item(it ingest.Item) {
 			nm = strconv.Itoa(it.SIP.Status/100) + "xx"
 		}
 		a.Add(time.Unix(0, it.CaptureNS), it.Node, it.SIP.Src.Addr(), KindMethod, nm, 1)
+	}
+}
+
+// Pending calls add for the outcomes that Flush did not write yet, of the
+// nodes of a scope.
+func (a *Aggregator) Pending(s access.Scope, add func(minute time.Time, outcome string, n uint64)) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, minutes := range []map[int64]map[key]uint64{a.open, a.fixes} {
+		for m, counts := range minutes {
+			for k, n := range counts {
+				if k.kind == KindOutcome && s.AllowsNode(k.node) {
+					add(time.Unix(m, 0).UTC(), k.name, n)
+				}
+			}
+		}
 	}
 }
 

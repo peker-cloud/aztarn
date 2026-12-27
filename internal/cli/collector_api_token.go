@@ -19,6 +19,8 @@ func runCollectorAPIToken(ctx context.Context, env *Env, args []string) int {
 			return runCollectorAPITokenList(ctx, env, args[1:])
 		case "revoke":
 			return runCollectorAPITokenRevoke(ctx, env, args[1:])
+		case "renew":
+			return runCollectorAPITokenRenew(ctx, env, args[1:])
 		}
 	}
 	fmt.Fprintln(env.Stderr, env.Loc.T("cli.collector.api_token.usage"))
@@ -62,6 +64,25 @@ func runCollectorAPITokenList(ctx context.Context, env *Env, args []string) int 
 		return code
 	}
 	return show(env, "api_token_list", reply, *asJSON)
+}
+
+func runCollectorAPITokenRenew(ctx context.Context, env *Env, args []string) int {
+	fs, socket := socketFlag(env, "collector api-token renew", "cli.collector.api_token.usage")
+	ttl := fs.String("ttl", "", env.Loc.T("cli.collector.api_token.flag.ttl"))
+	asJSON := fs.Bool("json", false, env.Loc.T("cli.collector.flag.json"))
+	pos, code, ok := ParseArgs(env, fs, args)
+	if !ok {
+		return code
+	}
+	if len(pos) != 1 {
+		fmt.Fprintln(env.Stderr, env.Loc.T("cli.collector.api_token.usage"))
+		return ExitUsage
+	}
+	reply, code := admin(ctx, env, *socket, AdminRequest{Cmd: "api_token_renew", ID: pos[0], TTL: *ttl})
+	if code != ExitOK {
+		return code
+	}
+	return show(env, "api_token_renew", reply, *asJSON)
 }
 
 func runCollectorAPITokenRevoke(ctx context.Context, env *Env, args []string) int {

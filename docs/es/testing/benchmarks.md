@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: 3ca4a9192d4a2653012d2697f50a64a130cd6cf68b6b60b4a2e4e0e49b672ad7
+source_sha256: d238c31eab8ba58acb7368f4d762a072c8ddff13b0ee1126ddb3b557043c2a73
 ---
 
 # Benchmarks y hardware de referencia
@@ -42,6 +42,14 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `deep.share` | búsquedas profundas como máximo 50% de un núcleo, en 10 segundos |
 | `deep.search_p95` | búsquedas como máximo 25% más lentas en el p95 mientras trabaja una búsqueda profunda |
 | `deep.drops` | 0 descartes mientras trabaja una búsqueda profunda |
+| `ui.panels_cpu` | 20 paneles en vivo agregan como máximo 25 % de un núcleo |
+| `ui.panels_rss` | 20 paneles en vivo agregan como máximo 64 MiB |
+| `ui.panels_p95` | como máximo 2000 ms en el p95 desde la captura de una llamada nueva hasta un panel en vivo |
+| `ui.panels_drops` | 0 descartes con 20 paneles en vivo |
+| `ui.page_weight` | cada página por debajo de 300 KiB con sus estilos y scripts, comprimidos |
+| `ui.live_first` | menos de 1000 ms desde abrir el panel en vivo hasta sus primeros datos |
+| `ui.call_first` | menos de 1000 ms desde abrir una llamada de 5.000 mensajes hasta sus primeros mensajes |
+| `ui.call_pause` | como máximo 100 ms entre dos imágenes al recorrer esa llamada |
 
 Los resultados de las últimas mediciones, con el tamaño de sus datos, están en [Planificación de capacidad](../operations/capacity.md). La búsqueda sobre 30 días de 2,4 millones de llamadas, y las búsquedas profundas junto a 5.000 llamadas simultáneas, esperan al hardware de referencia.
 
@@ -50,17 +58,19 @@ Los resultados de las últimas mediciones, con el tamaño de sus datos, están e
 - Los benchmarks **micro** son funciones `Benchmark` de Go sobre las rutas críticas (decodificación de paquetes, analizadores). Cada uno se ejecuta seis veces y se compara la mediana.
 - Los benchmarks **de sistema** inician procesos reales con las tasas de tráfico del perfil y leen de `/proc` la CPU, la memoria máxima y las escrituras en disco durante una ventana estable. El colector se ejecuta dentro de un cgroup de 2 vCPU y 4 GB. Cada funcionalidad agrega los benchmarks de sistema de sus presupuestos; mientras tanto, el presupuesto figura como todavía no medido.
 
-Un perfil puede nombrar sus propios benchmarks de sistema. El colector tiene tres, en Linux:
+Un perfil puede nombrar sus propios benchmarks de sistema. El colector tiene cuatro, en Linux:
 
 ```bash
 unshare -rn make bench-system BENCH_PROFILE=collector-sustain
 unshare -rn make bench-system BENCH_PROFILE=collector-idle
 unshare -rn make bench-system BENCH_PROFILE=live-api
+unshare -rn make bench-system BENCH_PROFILE=ui-panels
 ```
 
 - `collector-sustain` mantiene 5.000 llamadas simultáneas a 50 llamadas nuevas por segundo, enviadas por agentes sintéticos con el protocolo del agente, durante diez minutos. `AZTARN_BENCH_COLLECTOR_WINDOW_S` cambia el tiempo medido. `AZTARN_BENCH_COLLECTOR_LOG` indica un archivo para el log del colector, con el retraso en vivo de cada minuto. La ejecución falla en lugar de informar un resultado cuando no se alcanzó la carga. Las llamadas cerradas van a memoria con una latencia de escritura simulada, o a PostgreSQL con `BENCH_SINK=postgres`.
 - `collector-idle` lee la memoria residente del colector tras 60 segundos sin entrada.
 - `live-api` pone 100 suscriptores de `GET /live/events`, con 25 tokens y varias consultas, sobre la carga de `collector-sustain`. Mide desde la captura del mensaje más nuevo de un evento hasta que el cliente lo tiene (`api.live_p95`). El reloj de una máquina virtual puede adelantarse a saltos. `live-api` y `collector-sustain` los dejan fuera de las demoras, e informan cuántos hubo y las demoras con ellos.
+- `ui-panels` pone 20 paneles en vivo de la interfaz web, con 5 filtros, sobre la misma carga. Se ejecuta dos veces, así que tarda el doble: primero sin paneles, para la memoria, y después con partes de la ventana sin ellos y con ellos, para el procesador.
 
 Con `BENCH_SINK=postgres` la ejecución también informa cuánto se llenó la cola de escritura y cuánto escribió el servidor de base de datos. Hay que ejecutarla como root sin `unshare`, porque un espacio de red propio solo llega a la base de datos por un socket Unix. `AZTARN_BENCH_STORAGE_CALLS` guarda antes esa cantidad de llamadas en el día actual, porque las escrituras crecen con el tamaño de los índices.
 
@@ -103,6 +113,14 @@ make bench-system BENCH_PROFILE=deep-search
 `deep-search` llena un día de llamadas con su detalle, en PostgreSQL y después en SQLite, ejecuta un colector sobre él y hace llegar 50 llamadas cortas por segundo todo el tiempo. En turnos de 20 segundos busca sin una búsqueda profunda y con una al lado. Informa la mayor parte de un procesador en 10 segundos, cuánto crece el p95 de las búsquedas y lo que se descartó. SQLite recibe como máximo 100.000 llamadas. El día completo necesita unos 7 GB; `AZTARN_BENCH_STORAGE_CALLS` define uno más chico, y `BENCH_SINK=postgres` o `BENCH_SINK=sqlite` mide una sola base de datos.
 
 Estos siete usan el servidor de base de datos de las pruebas de almacenamiento (ver [requisitos](prerequisites.md)), iniciado de modo que escriba en disco como uno de producción.
+
+Otro mide las páginas en un navegador del mismo equipo, en cualquier plataforma:
+
+```bash
+make bench-system BENCH_PROFILE=ui-open
+```
+
+`ui-open` abre cada página en los dos idiomas, y después el panel en vivo y una llamada de 5.000 mensajes cinco veces cada uno, siempre con la caché vacía. Necesita [Chromium](prerequisites.md#chromium-para-la-batería-de-extremo-a-extremo-y-la-documentación), y ningún servidor de base de datos. La red entre una persona y el colector no está en los tiempos.
 
 Sin un gestor de usuario de systemd, el colector se fija a 2 CPU y su pico de memoria se compara con el límite.
 

@@ -281,7 +281,7 @@ func Assemble(r *Replay) ([]*assembly.Call, *clockcorr.Corrector) {
 		return cmp.Or(cmp.Compare(a.FirstNS, b.FirstNS), cmp.Compare(a.CallID, b.CallID))
 	})
 	for _, c := range calls {
-		sh.CloseCall(c, "shutdown", clk.Now())
+		sh.CloseCall(c, assembly.CloseShutdown, clk.Now())
 	}
 	return closed, corr
 }

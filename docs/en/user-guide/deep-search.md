@@ -18,9 +18,26 @@ The token needs the permission `deep_search`, which includes seeing raw SIP:
 sudo aztarn collector api-token create --name deep --permission calls.view --permission calls.view_raw --permission deep_search
 ```
 
-The examples use the command `api` of the [API guide](../integrations/api-guide.md#create-a-token). The web interface, which arrives with specification 005, does the same with a form.
+The screen **Deep search** and the API do the same. The examples of the API use the command `api` of its [guide](../integrations/api-guide.md#create-a-token).
 
-## Start one
+## With the screen
+
+1. Open **Deep search**, or press `g` and then `d`.
+2. Write the **text to find**, or only the name of a **header**. The method and the response code narrow it to some messages: all of this must hold in the same one.
+3. Under **Only in the calls that match**, write conditions of the [search language](search.md), such as `to:*0142`. They make it shorter.
+4. Choose the period and select **Start**.
+
+![A deep search with its state and its matches](../images/deep-search.png)
+
+A search with `header:`, or with a text that has no field, cannot find it in the summaries. The search screen then says so and offers to prepare a deep search. It fills in this form and does not start anything.
+
+The page of a deep search has its state, the reason when it is paused or was stopped, which part of the period was looked at, and its matches as they are found. You can leave it: the deep search goes on, and is in the list of **Deep search** when you come back. The page brings new matches until it has 100; the rest is on the next page.
+
+Each match has the text around it, in one line, with ↵ where a line of the message ends. Open it, and the call appears at the message that matched. `Esc` goes back to the matches.
+
+**Not looked into** counts the calls whose messages could not be read, with the reason. **Cancel** ends the deep search and keeps its matches. **Use these conditions again** fills in the form with them.
+
+## Start one with the API
 
 This looks for `7731` in the header `X-Campaign`, in the calls of the last day to numbers that end in 0142:
 

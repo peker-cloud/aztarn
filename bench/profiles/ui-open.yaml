@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Pages of the web interface in a browser of this computer (spec 005 SC-001,
+# SC-003, FR-019): their weight, the time to the first live data, and a call
+# of 5,000 messages. It needs Chromium.
+schema: 1
+name: ui-open
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+collector_limits: {cpus: 2, memory_gb: 4}
+systems: [ui-open]

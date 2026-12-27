@@ -189,6 +189,7 @@ Answer 200: a stream (`text/event-stream`) with these events.
 
 | Event | Data | Description |
 |---|---|---|
+| `beat` | [LiveBeat](#livebeat) | The connection is there. Every 2 seconds, and only for a request with a session of the web interface. |
 | `gap` | [LiveGap](#livegap) | Events are missing: ask for the calls again, or rely on those that follow. |
 | `call` | [LiveUpdate](#liveupdate) | A call that matches: at the start one for each current call, then each new or changed one, at most once per second for a call. |
 | `ready` | [LiveReady](#liveready) | The current calls were sent. |
@@ -839,6 +840,13 @@ One HEP node in the status view.
 | `auth` | string | Known values: `certificate`, `hep_key`, `none`. |
 | `state` | string | Known values: `connected`, `disconnected`, `revoked`, `receiving`, `idle`. |
 
+### LiveBeat
+
+Says that the connection is there.
+
+| Field | Type | Description |
+|---|---|---|
+
 ### LiveCall
 
 A call in progress. What is not known is null.
@@ -859,6 +867,8 @@ A call in progress. What is not known is null.
 | `node_ids` | list of string | Every node that observed it. |
 | `messages` | integer | How many messages, retransmissions included. |
 | `flows` | integer | How many media flows. |
+| `rtp_from_caller` | [LiveTotals](#livetotals) or null | Null while the direction is not known. |
+| `rtp_from_callee` | [LiveTotals](#livetotals) or null | Null while the direction is not known. |
 
 ### LiveCalls
 
@@ -904,7 +914,7 @@ The last event of a stream.
 
 | Field | Type | Description |
 |---|---|---|
-| `reason` | string | `expired` or `revoked` (the token), `max_duration` or `shutdown`. |
+| `reason` | string | `expired`, `revoked` or `renewed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`. |
 
 ### LiveGap
 
@@ -941,6 +951,15 @@ Says that the current calls were sent.
 | Field | Type | Description |
 |---|---|---|
 | `calls` | integer | How many. |
+
+### LiveTotals
+
+The counters of one direction of a call in progress, from the node that saw most packets of it.
+
+| Field | Type | Description |
+|---|---|---|
+| `packets` | integer |  |
+| `lost` | integer |  |
 
 ### LiveUpdate
 
@@ -1236,6 +1255,7 @@ The status view of `aztarn collector status`. JSON field names are stable and ne
 | `write_queue` | [WriteQueue](#writequeue) |  |
 | `storage` | [StorageStatus](#storagestatus) or null | Null without a database. |
 | `api` | [APIStatus](#apistatus) | Absent while the API is turned off. Can be absent. |
+| `ui` | [UIStatus](#uistatus) | Absent while the API is turned off. Can be absent. |
 | `events` | list of [Event](#event) | The latest ones. |
 
 ### StorageStatus
@@ -1301,6 +1321,15 @@ The answer of GET /transactions.
 | `not_measured` | list of string | Fields of the query that this version does not measure. |
 | `next` | string or null | Cursor of the next page; null after the last one. |
 | `took_ms` | integer |  |
+
+### UIStatus
+
+The web interface in the status view.
+
+| Field | Type | Description |
+|---|---|---|
+| `enabled` | boolean |  |
+| `sessions` | object with values of type integer | Counts the open ones by kind, `normal` and `monitoring`. |
 
 ### Version
 

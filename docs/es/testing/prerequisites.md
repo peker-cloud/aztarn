@@ -2,7 +2,7 @@
 title: Requisitos previos
 section: 11
 status: complete
-source_sha256: 5a189252e03ca11fdce53e0fb4977d6652627121e75c0401b329dbd52b6cb811
+source_sha256: 530fe41a3f0bfc394555c0084fc37defd42a84db87b69a29db860858e007ede1
 ---
 
 # Requisitos previos
@@ -58,6 +58,12 @@ El Chromium de Snap, que es el que instala Ubuntu, no puede leer `/tmp`. Indique
 ```bash
 mkdir -p ~/chromium-tmp
 export AZTARN_CHROME=/snap/bin/chromium TMPDIR=~/chromium-tmp
+```
+
+La batería e2e también compara las pantallas principales con imágenes en `internal/ui/e2e/testdata/snapshots`. Cómo se dibujan las letras depende del sistema, sus fuentes y la versión de Chromium, que están en `place.txt`. En cualquier otro equipo las pantallas se dibujan y no se comparan, y la prueba lo dice. Cuando una pantalla cambia a propósito, escriba las imágenes de nuevo en ese equipo, mírelas e inclúyalas en el commit:
+
+```bash
+UI_SNAPSHOTS=write go test -tags e2e -run TestSnapshots ./internal/ui/e2e
 ```
 
 ## Espacios de nombres de red para la batería de integración

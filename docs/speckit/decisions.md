@@ -102,6 +102,14 @@ Short records of the main decisions behind the constitution and specifications. 
 - **Why**: The API is the first part of Aztarn that people reach over the network to read calls, and Principle IV requires authorization on the server on every endpoint. Building all of 008 first would delay search with nothing to protect yet. An API without identity, even only on the local host, would let every account on the server read every call.
 - **Trade-off**: Until 008 there are no personal accounts: the audit names the token, so each person or script needs its own. Creating one needs access to the server.
 - **Consequences for 008**: It must not add a second access check or a second kind of token. It extends the token with an owner, and gives an owner to the ones that already exist.
-- **Specifications reviewed**: 004 (FR-012, FR-034 to FR-037), 008 (FR-011 and context), 005 (needs 008 for the login screen, unchanged), the implementation order in `specs/README.md`.
+- **Specifications reviewed**: 004 (FR-012, FR-034 to FR-037), 008 (FR-011 and context), 005 (needed 008 for the login screen; changed by D19), the implementation order in `specs/README.md`.
 - **Revisit if**: 008 is built before 004 is released.
 
+## D19. Web UI before users and roles, signing in with a token
+
+- **Decision**: The order is 005, 006, 007 and then 008. Until 008, a person signs in to the web UI with their own API token, which is exchanged for a browser session with the permissions, nodes and expiry of the token. Tokens can be renewed (new secret, same identity) from 005 on.
+- **Why**: 008 needs sessions in any case, and its scopes by trunk need the trunks of 006. Built first, it would protect screens that do not exist. An access that depends on a command on the server cannot be lost while the server can be administered.
+- **Trade-off**: The token takes the place of the user and of the role, so whoever has its text can sign in. It has an expiry, can be revoked, and the browser does not keep it. Until 008 there is no separation between customers on one installation, only limits by node.
+- **Consequences for 008**: It adds users who sign in to the same sessions, gives an owner to each token, and passes to that user the saved searches and preferences of the token. Tokens stay, for scripts and integrations.
+- **Specifications reviewed**: 004 (FR-034), 005 (FR-009, FR-032), 006, 007 (they need only permissions, unchanged), 008 (context, FR-011), the implementation order in `specs/README.md`.
+- **Revisit if**: An installation has to serve several customers before 008 is built.

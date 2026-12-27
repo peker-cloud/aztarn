@@ -9,7 +9,9 @@
 
 Aztarn exposes call records and, optionally, audio. Access control and auditability are part of Principle IV. Scopes are the base of multi-tenant use: one installation can serve several customers, each seeing only their data.
 
-Spec 004 is built first and already provides basic API tokens (permissions, node limits, expiry, creation on the server with a command) and the single place where access is decided. This feature extends them and does not replace them (decision D18).
+Spec 004 is built first and already provides basic API tokens (permissions, node limits, expiry, creation on the server with a command) and the single place where access is decided. This feature extends them and does not replace them (decision D18). Spec 005 comes before this one too: it provides browser sessions, opened with a token, and the renewal of tokens (decision D19). This feature adds users who sign in to those sessions.
+
+This feature delivers its own screens inside the frame of 005 (005 FR-021): users, roles, tokens, SSO, settings and the audit viewer.
 
 Related specifications: 003 (tables), 004 (API authorization and tokens), 005 (screens), 010 (listen and export permissions).
 
@@ -119,7 +121,7 @@ An admin reviews who logged in, who searched for a number, who exported a pcap, 
 - **FR-001**: Local passwords MUST be hashed with argon2id using documented parameters; minimum length and breached-password checks against a bundled list of common passwords.
 - **FR-002**: TOTP second factor MUST be supported, optional or mandatory per role, with recovery codes shown once.
 - **FR-003**: OIDC (authorization code with PKCE) and LDAP/LDAPS (including Active Directory) MUST be supported with group-to-role and group-to-scope mapping.
-- **FR-004**: Sessions MUST use secure, HttpOnly, SameSite=Strict cookies, rotate on login and privilege change, expire on idle and absolute timeouts, and be revocable individually and per user.
+- **FR-004**: Sessions MUST use secure, HttpOnly, SameSite=Strict cookies (without the secure mark only on a local address without encryption, 005 R-04), rotate on login and privilege change, expire on idle and absolute timeouts, and be revocable individually and per user.
 - **FR-005**: Login MUST be rate limited per account and per source IP with temporary lockout; responses MUST not reveal whether an account exists.
 - **FR-006**: The installer MUST create the first admin with a one-time password that expires and forces a change.
 
@@ -132,7 +134,7 @@ An admin reviews who logged in, who searched for a number, who exported a pcap, 
 
 **Tokens**
 
-- **FR-011**: API tokens MUST have a name, owner, permissions (subset of the owner's), scope, expiry and last-used time; secrets MUST be shown once and stored hashed; tokens MUST be revocable. Tokens created with 004 (FR-034) MUST keep working with the same permissions and nodes, and MUST receive an owner when this feature is installed.
+- **FR-011**: API tokens MUST have a name, owner, permissions (subset of the owner's), scope, expiry and last-used time; secrets MUST be shown once and stored hashed; tokens MUST be revocable. Tokens created with 004 (FR-034) MUST keep working with the same permissions and nodes, and MUST receive an owner when this feature is installed; the preferences and saved searches of a token (005) pass to the user who becomes its owner. Owners MUST be able to renew their tokens from the UI and the API, under the rules of 005 FR-032.
 
 **Audit**
 

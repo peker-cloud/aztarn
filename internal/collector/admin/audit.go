@@ -34,6 +34,7 @@ const (
 	// API tokens (004 contracts/cli.md).
 	ActionAPITokenCreate = "api_token.create"
 	ActionAPITokenRevoke = "api_token.revoke"
+	ActionAPITokenRenew  = "api_token.renew" // 005 contracts/cli.md
 
 	ResultOK      = "ok"
 	ResultRefused = "refused"

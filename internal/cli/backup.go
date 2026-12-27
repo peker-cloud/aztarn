@@ -241,14 +241,18 @@ func runRestore(ctx context.Context, env *Env, args []string) int {
 	if res.AccessKept != "" {
 		say("access_kept", res.AccessKept)
 	}
-	if n := len(res.TokensRevoked); n > 0 {
-		say("tokens_revoked", n)
-		printTokens(env.Stdout, res.TokensRevoked)
+	tokens := func(key string, list []access.Token) {
+		if len(list) > 0 {
+			say(key, len(list))
+			printTokens(env.Stdout, list)
+		}
 	}
-	if n := len(res.TokensValid); n > 0 {
-		say("tokens_valid", n)
-		printTokens(env.Stdout, res.TokensValid)
-		say("tokens_revoke")
+	tokens("tokens_revoked", res.TokensRevoked)
+	tokens("tokens_valid", res.TokensValid)
+	tokens("tokens_renewed", res.TokensRenewed)
+	tokens("tokens_expired", res.TokensExpired)
+	if len(res.TokensExpired) > 0 {
+		say("tokens_renew")
 	}
 	if len(res.Missing) > 0 {
 		say("missing")

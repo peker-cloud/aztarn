@@ -10,6 +10,7 @@ package errcode
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 
@@ -82,6 +83,18 @@ func Wrap(c Code, cause error, args ...any) *Error {
 	return &Error{Code: c, Args: args, Cause: cause}
 }
 
+// Text is an argument of a message that is translated itself.
+type Text struct {
+	key  string
+	args []any
+}
+
+// Say returns an argument with the text of a catalog key.
+func Say(key string, args ...any) Text { return Text{key, args} }
+
+// String renders the English text.
+func (t Text) String() string { return i18n.English(t.key, t.args...) }
+
 // Error renders "AZ-NNNN: <English message>[: cause]". Text on stderr and in
 // logs is English (constitution, language rules).
 func (e *Error) Error() string {
@@ -97,7 +110,13 @@ func (e *Error) Unwrap() error { return e.Cause }
 
 // Localized renders the message in l's language, without the cause.
 func (e *Error) Localized(l i18n.Localizer) string {
-	return e.Code.ID() + ": " + l.T(e.Code.MessageKey(), e.Args...)
+	args := slices.Clone(e.Args)
+	for i, a := range args {
+		if t, ok := a.(Text); ok {
+			args[i] = l.T(t.key, t.args...)
+		}
+	}
+	return e.Code.ID() + ": " + l.T(e.Code.MessageKey(), args...)
 }
 
 // Is reports whether err carries code c.

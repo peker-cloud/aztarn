@@ -50,8 +50,14 @@ func FuzzQuery(f *testing.F) {
 	}
 	places := []query.Place{query.Calls, query.Live, query.Transactions, query.DeepSearch}
 	f.Fuzz(func(t *testing.T, s string) {
+		joined(t, s)
 		for _, p := range places {
 			q, err := query.Parse(s, p)
+			for _, m := range query.Meant(s, p) {
+				if m == s {
+					t.Fatalf("%q means itself", s)
+				}
+			}
 			if err != nil {
 				e, ok := errors.AsType[*query.Error](err)
 				if !ok || e.Position < 0 || e.Length < 0 || e.Position+e.Length > len(s) {
@@ -60,6 +66,7 @@ func FuzzQuery(f *testing.F) {
 				_ = e.Localized(i18n.For("es"))
 				continue
 			}
+			sameParts(t, s, q)
 			written := q.String()
 			if len(written) <= query.MaxText {
 				again, err := query.Parse(written, p)

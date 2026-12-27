@@ -535,8 +535,23 @@ func (a *benchAgent) run(ctx context.Context, cfg transport.Config, start time.T
 	}
 }
 
+// followers are clients of the collector during the measured window.
+type followers interface {
+	start(context.Context, *benchCollector) error
+	measure(on bool)
+	end() // may be called again
+}
+
+// sustainWindow is how long the load is measured.
+func sustainWindow(env *SystemEnv) time.Duration {
+	if s, err := strconv.Atoi(os.Getenv("AZTARN_BENCH_COLLECTOR_WINDOW_S")); err == nil && s > 0 {
+		return time.Duration(s) * time.Second
+	}
+	return time.Duration(env.Profile.Rates.DurationS) * time.Second
+}
+
 // sustain runs the load, followed by clients unless it is nil.
-func sustain(ctx context.Context, env *SystemEnv, clients *liveClients) ([]Measurement, error) {
+func sustain(ctx context.Context, env *SystemEnv, clients followers) ([]Measurement, error) {
 	var db *benchDB
 	switch s := os.Getenv("BENCH_SINK"); s {
 	case "", "mem":
@@ -559,10 +574,7 @@ func sustain(ctx context.Context, env *SystemEnv, clients *liveClients) ([]Measu
 	if r.CollectorConcurrentCalls <= 0 || r.CollectorNewCPS <= 0 {
 		return nil, fmt.Errorf("the profile has no collector rates")
 	}
-	window := time.Duration(r.DurationS) * time.Second
-	if s, err := strconv.Atoi(os.Getenv("AZTARN_BENCH_COLLECTOR_WINDOW_S")); err == nil && s > 0 {
-		window = time.Duration(s) * time.Second
-	}
+	window := sustainWindow(env)
 	dir, err := os.MkdirTemp("", "aztarn-bench-collector")
 	if err != nil {
 		return nil, err

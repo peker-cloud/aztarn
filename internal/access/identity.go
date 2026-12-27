@@ -3,7 +3,10 @@
 
 package access
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
 
 // Kind is how somebody was identified.
 type Kind string
@@ -34,6 +37,10 @@ type Identity struct {
 	Name        string
 	Permissions []Permission
 	Scope       Scope
+	// Generation tells the secrets of a token apart: each renewal has the
+	// next one.
+	Generation int
+	ExpiresAt  time.Time
 }
 
 // Can tells whether the identity has a permission.

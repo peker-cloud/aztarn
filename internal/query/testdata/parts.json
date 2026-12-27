@@ -1,0 +1,17 @@
+[
+  {"text": "", "parts": []},
+  {"text": "to:*0142", "parts": ["to:*0142"]},
+  {"text": "  to:*0142   code:486 ", "parts": ["to:*0142", "code:486"]},
+  {"text": "code:486 OR code:603", "parts": ["code:486", "OR", "code:603"]},
+  {"text": "code:486 or code:603", "parts": ["code:486", "or", "code:603"]},
+  {"text": "(src:192.0.2.0/24 OR dst:192.0.2.0/24) release:network", "parts": ["(", "src:192.0.2.0/24", "OR", "dst:192.0.2.0/24", ")", "release:network"]},
+  {"text": "from:1155* -ua:\"probe one\"", "parts": ["from:1155*", "-", "ua:\"probe one\""]},
+  {"text": "-(node:edge-a node:edge-b)", "parts": ["-", "(", "node:edge-a", "node:edge-b", ")"]},
+  {"text": "ua:\"a \\\" (b) \\\\\" code:200", "parts": ["ua:\"a \\\" (b) \\\\\"", "code:200"]},
+  {"text": "port:\"5060\"..\"5070\" code:>=500", "parts": ["port:\"5060\"..\"5070\"", "code:>=500"]},
+  {"text": "to:\"+54 11 5555-0142\"(code:486)", "parts": ["to:\"+54 11 5555-0142\"", "(", "code:486", ")"]},
+  {"text": "ua:\"not closed code:486", "parts": ["ua:\"not closed code:486"]},
+  {"text": "1155550142 to:", "parts": ["1155550142", "to:"]},
+  {"text": "--code:486 - )x", "parts": ["-", "-", "code:486", "-", ")", "x"]},
+  {"text": "node:añ\tua:\"é\\", "parts": ["node:añ", "ua:\"é\\"]}
+]

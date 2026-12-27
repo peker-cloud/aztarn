@@ -5,8 +5,6 @@ package closer
 
 import (
 	"bytes"
-	"cmp"
-	"math"
 	"net/netip"
 	"slices"
 	"strings"
@@ -17,7 +15,6 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
-	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/sdp"
 	"github.com/peker-cloud/aztarn/internal/sip"
@@ -94,10 +91,10 @@ func summary(r *writeq.CallRecord, c *assembly.Call) {
 	times(r, c, invites)
 	src, dst := c.Path()
 	r.Src, r.Dst = address(src), address(dst)
-	caller := callerTag(c, invites)
+	caller := c.CallerTag(invites)
 	r.ReleasedBy = releasedBy(c, r, invites, caller)
 	offeredByCaller := messages(r, c, caller)
-	r.RTPFwd, r.RTPRev = totals(c, offeredByCaller)
+	r.RTPFwd, r.RTPRev = c.Totals(offeredByCaller)
 }
 
 func millis(ns int64) *int64 {
@@ -143,24 +140,6 @@ func address(a netip.AddrPort) *netip.AddrPort {
 	}
 	a = netip.AddrPortFrom(a.Addr().Unmap(), a.Port())
 	return &a
-}
-
-// callerTag returns the From tag of the side in the record's caller field:
-// that of the first INVITE, or of the message that created the call when
-// its start was not observed.
-func callerTag(c *assembly.Call, invites []*assembly.Hop) string {
-	if len(invites) > 0 {
-		return invites[0].FromTag
-	}
-	tag, arrival := "", uint64(math.MaxUint64)
-	for _, h := range c.Hops {
-		for i := range h.Observations {
-			if a := h.Observations[i].Arrival; a < arrival || tag == "" {
-				tag, arrival = h.FromTag, a
-			}
-		}
-	}
-	return tag
 }
 
 // releasedBy tells who ended the call: the sender of the BYE or CANCEL, or
@@ -284,72 +263,6 @@ func codecs(list []string, s *sdp.Session) []string {
 		}
 	}
 	return list
-}
-
-// totals returns the RTP counters per direction. They come from the node
-// that saw the most packets of that direction: the sum of nodes would
-// count the same packet twice.
-func totals(c *assembly.Call, offeredByCaller bool) (fwd, rev *writeq.RTPTotals) {
-	forward := agentv1.Direction_DIRECTION_OFFERER_TO_ANSWERER
-	if !offeredByCaller {
-		forward = agentv1.Direction_DIRECTION_ANSWERER_TO_OFFERER
-	}
-	for _, node := range c.Nodes {
-		byDir := map[bool][]*agentv1.FlowSnapshot{}
-		for _, f := range c.Flows {
-			if f.Node == node && f.Snapshot.GetStats().GetPackets() > 0 {
-				is := f.Snapshot.GetDirection() == forward
-				byDir[is] = append(byDir[is], f.Snapshot)
-			}
-		}
-		for is, best := range map[bool]**writeq.RTPTotals{true: &fwd, false: &rev} {
-			if t := nodeTotals(byDir[is]); t != nil && (*best == nil || t.Packets > (*best).Packets) {
-				*best = t
-			}
-		}
-	}
-	return fwd, rev
-}
-
-// nodeTotals adds the flows of one direction on one node. Two flows of the
-// same media section at the same time are one stream seen before and after
-// a relay, so only the larger counts; flows that follow each other (the
-// media moved) are added. The jitter is that of the flow with most packets.
-func nodeTotals(flows []*agentv1.FlowSnapshot) *writeq.RTPTotals {
-	slices.SortStableFunc(flows, func(a, b *agentv1.FlowSnapshot) int {
-		return cmp.Or(cmp.Compare(a.GetMediaIndex(), b.GetMediaIndex()), cmp.Compare(a.GetStats().GetFirstAtNs(), b.GetStats().GetFirstAtNs()))
-	})
-	var kept []*agentv1.FlowSnapshot
-	end := int64(0)
-	for _, f := range flows {
-		st := f.GetStats()
-		if n := len(kept) - 1; n >= 0 && kept[n].GetMediaIndex() == f.GetMediaIndex() && st.GetFirstAtNs() < end {
-			if st.GetPackets() > kept[n].GetStats().GetPackets() {
-				kept[n] = f
-			}
-			end = max(end, st.GetLastAtNs())
-			continue
-		}
-		kept, end = append(kept, f), st.GetLastAtNs()
-	}
-	if len(kept) == 0 {
-		return nil
-	}
-	t, largest := &writeq.RTPTotals{}, uint64(0)
-	for _, f := range kept {
-		st := f.GetStats()
-		t.Packets += st.GetPackets()
-		t.Bytes += st.GetBytes()
-		t.Lost += st.GetLost()
-		if st.GetPackets() > largest {
-			largest, t.JitterUS = st.GetPackets(), nil
-			if ms := st.JitterMs; ms != nil && *ms >= 0 && *ms < math.MaxInt32 {
-				us := int64(math.Round(*ms * 1000))
-				t.JitterUS = &us
-			}
-		}
-	}
-	return t
 }
 
 // bounded copies the counters of messages that were not kept, within the

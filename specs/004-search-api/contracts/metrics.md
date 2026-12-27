@@ -8,7 +8,7 @@ Labels have fixed sets of values. Queries, numbers, addresses, token names and t
 | `collector_api_request_seconds` (for a stream, until it begins) | histogram | `endpoint` |
 | `collector_api_connections` | gauge | – |
 | `collector_api_streams` | gauge | – |
-| `collector_api_refused_total` | counter | `reason`: `unauthenticated`, `permission`, `scope`, `rate`, `connections` (over the limit, or not from a declared proxy), `streams`, `size` |
+| `collector_api_refused_total` | counter | `reason`: `unauthenticated`, `permission`, `scope`, `rate`, `connections` (over the limit, or not from a declared proxy), `streams`, `size`; 005 adds `site` and `monitoring` |
 | `collector_api_tokens` | gauge | `state` |
 | `collector_api_certificate_expiry_timestamp_seconds` | gauge | – |
 | `collector_search_total` | counter | `result`: `ok`, `partial`, `refused`, `error`, `disconnected` |

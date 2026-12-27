@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -182,6 +183,22 @@ func (l *EventLog) Add(e Event) {
 		}
 		l.log.LogAttrs(context.Background(), slog.LevelWarn, "collector event", attrs...)
 	}
+}
+
+// Since counts the kept events of some types from a moment on, and returns
+// when the latest was.
+func (l *EventLog) Since(from time.Time, types ...EventType) (n int, last time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for i := range l.ring {
+		if e := &l.ring[i]; !e.At.Before(from) && slices.Contains(types, e.Type) {
+			n++
+			if e.At.After(last) {
+				last = e.At
+			}
+		}
+	}
+	return n, last
 }
 
 // Recent returns up to n events, newest first.

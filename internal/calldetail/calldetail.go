@@ -46,9 +46,8 @@ type Block struct {
 var dictFS embed.FS
 
 var (
-	dicts   = loadDicts()
-	current = slices.Max(append(dictIDs(), 0))
-	// The agent, in the same binary, never pays for the decoders.
+	// The agent, in the same binary, never pays for these.
+	dicts   = sync.OnceValue(loadDicts)
 	readers = sync.OnceValue(newReaders)
 )
 
@@ -76,9 +75,12 @@ func loadDicts() map[uint32][]byte {
 	return out
 }
 
+// current is the newest dictionary, or 0 without any.
+func current() uint32 { return slices.Max(append(dictIDs(), 0)) }
+
 func dictIDs() []uint32 {
 	var ids []uint32
-	for n := range dicts {
+	for n := range dicts() {
 		ids = append(ids, n)
 	}
 	slices.Sort(ids)
@@ -93,7 +95,7 @@ func newReaders() map[uint32]*zstd.Decoder {
 			zstd.WithDecoderMaxMemory(MaxDecoded), zstd.WithDecoderMaxWindow(MaxDecoded),
 		}
 		if n != 0 {
-			opts = append(opts, zstd.WithDecoderDicts(dicts[n]))
+			opts = append(opts, zstd.WithDecoderDicts(dicts()[n]))
 		}
 		d, err := zstd.NewReader(nil, opts...)
 		if err != nil {
@@ -111,7 +113,7 @@ type Encoder struct {
 }
 
 // NewEncoder returns an encoder with the newest dictionary.
-func NewEncoder() (*Encoder, error) { return NewEncoderDict(current) }
+func NewEncoder() (*Encoder, error) { return NewEncoderDict(current()) }
 
 // NewEncoderDict returns an encoder with dictionary n; 0 is none.
 func NewEncoderDict(n uint32) (*Encoder, error) {
@@ -122,7 +124,7 @@ func NewEncoderDict(n uint32) (*Encoder, error) {
 		zstd.WithEncoderConcurrency(2), zstd.WithWindowSize(1 << 20),
 	}
 	if n != 0 {
-		d, ok := dicts[n]
+		d, ok := dicts()[n]
 		if !ok {
 			return nil, fmt.Errorf("calldetail: dictionary %d is not known", n)
 		}

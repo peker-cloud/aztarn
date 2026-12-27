@@ -35,18 +35,24 @@ const (
 	FileAPITokenUse = "api-token-use.json"
 	// FileSavedSearches has the saved searches (004 FR-009).
 	FileSavedSearches = "saved-searches.json"
-	fileNodes         = "nodes.json"
-	fileTokens        = "tokens.json"
-	tempPrefix        = ".tmp-"
+	// FileSessions has the sessions of the web interface, with the hashes of
+	// their secrets (005 R-04). It is in no backup.
+	FileSessions = "sessions.json"
+	// FilePreferences has what each person chose for the web interface (005
+	// FR-028).
+	FilePreferences = "preferences.json"
+	fileNodes       = "nodes.json"
+	fileTokens      = "tokens.json"
+	tempPrefix      = ".tmp-"
 )
 
 // ErrDirMode: the directory is missing or readable by others (AZ-1101).
 var ErrDirMode = errors.New("state directory missing or with permissions wider than 0700")
 
-var nodeIDRe = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
+var nodeIDRe = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[a-z0-9-]{1,64}$`) })
 
 // ValidNodeID reports whether id is a valid agent node ID.
-func ValidNodeID(id string) bool { return nodeIDRe.MatchString(id) }
+func ValidNodeID(id string) bool { return nodeIDRe().MatchString(id) }
 
 // Revocation of a node.
 type Revocation struct {

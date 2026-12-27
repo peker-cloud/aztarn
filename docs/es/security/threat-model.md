@@ -2,12 +2,12 @@
 title: Modelo de amenazas
 section: 9
 status: complete
-source_sha256: e140d136b8fea39f2e6cf6bddde6b81e6f183dbbf8c7fd0aaad8b3e739336a30
+source_sha256: 9498089bbc5249294eebfb1868934437da3d1998bd606a33c624e2550b874caf
 ---
 
 # Modelo de amenazas
 
-Esta página dice qué protege Aztarn, de quién y con qué medios. Cubre el agente, el colector, el almacenamiento y la API; los usuarios, las sesiones y la interfaz web se agregan con la especificación 008.
+Esta página dice qué protege Aztarn, de quién y con qué medios. Cubre el agente, el colector, el almacenamiento, la API y la interfaz web. Los usuarios y los roles se agregan con la especificación 008; hasta entonces, quien tiene un token es una persona o un programa.
 
 ## Qué se protege
 
@@ -20,6 +20,7 @@ Esta página dice qué protege Aztarn, de quién y con qué medios. Cubre el age
 | Los archivos de auditoría | `state.dir`; vea [Registro de auditoría](audit-log.md) |
 | Quién buscó qué | El registro de acceso en `state.dir`, las búsquedas guardadas y las coincidencias de las búsquedas profundas. Contienen números y, en las coincidencias, partes de SIP |
 | Tokens de la API | Solo sus hashes, en `state.dir`. El token se muestra una vez |
+| Sesiones de la interfaz web | En la memoria del colector, y solo sus hashes. El navegador tiene la sesión en una cookie |
 
 ## A quién se considera
 
@@ -31,6 +32,8 @@ Esta página dice qué protege Aztarn, de quién y con qué medios. Cubre el age
 | Alguien que tiene un token | Sus permisos, sus nodos y su vencimiento. Una llamada que no puede ver responde como una que no existe. Las solicitudes, transmisiones y búsquedas se limitan por token, cada búsqueda tiene un límite de tiempo, y todo lo que busca o lee se registra |
 | Alguien que envía una consulta manipulada | El analizador se prueba con fuzzing y tiene cotas, y el texto de una consulta llega a la base solo como parámetro, nunca como SQL. Las expresiones se ejecutan en tiempo lineal |
 | Alguien que envía SIP, RTP o HEP manipulado | Cada analizador se prueba con fuzzing y tiene cotas; las tablas y colas tienen límites y cuentan lo que rechazan |
+| Alguien que pone HTML o un script en un mensaje SIP, para que se ejecute en el navegador de quien mira la llamada | Todo lo que viene de afuera se escribe como texto: las páginas se arman con un tipo que no tiene cómo escribirlo como HTML. La política de la página rechaza todo script y estilo que no sea un archivo de Aztarn. Las pruebas abren llamadas con una colección de esos textos y exigen que nada se ejecute |
+| Alguien que tiene una página en otro sitio | La cookie no se envía desde otros sitios, los cambios desde otro sitio se rechazan (AZ-1401), y ningún sitio puede mostrar Aztarn dentro de su propia página |
 | Alguien que controla un nodo monitoreado | El agente no abre ningún puerto y acepta solo las instrucciones de su protocolo. Su certificado puede revocarse. Puede enviar datos falsos sobre su propio nodo, no leer los de otros |
 | Alguien que controla el proceso del colector | Los roles de base de datos de abajo |
 | Alguien que puede cambiar archivos en el archivo S3 o en un respaldo | Cada archivo se verifica contra su manifiesto antes de cargar nada; los respaldos cifrados no pueden cambiarse sin la clave |
@@ -61,6 +64,16 @@ Con SQLite no hay roles: quien controla el usuario del servicio controla los dat
 - **Un proxy inverso** ve todo en claro. Quien controla una dirección de `api.trusted_proxies` puede escribir cualquier dirección de cliente en el registro de acceso.
 
 [Endurecimiento](hardening.md#la-api) dice qué hacer con cada punto.
+
+## La interfaz web
+
+- **No tiene un camino que evite la API.** Cada página usa el mismo control de permisos y nodos, los mismos límites y el mismo registro de acceso que la API.
+- **Una sesión robada** funciona como el token que la abrió, hasta que la persona cierra la sesión, vence, o se revoca el token. No sirve para averiguar el token. Los scripts no pueden leer la cookie, y con HTTPS nunca se envía sin cifrar.
+- **Una pantalla de monitoreo** abre el panel en vivo y nada más, pero quien está delante lee lo que muestra.
+- **Las direcciones contienen lo que se buscó**, así que quedan números en el historial del navegador y en el registro de un proxy. Vea [Qué contiene una dirección](../user-guide/screens.md#qué-contiene-una-dirección).
+- **Nada se carga de otros servidores**: ni fuentes, ni scripts, ni imágenes. Nadie de afuera se entera de que alguien la usa.
+
+[Endurecimiento](hardening.md#la-interfaz-web) tiene los ajustes.
 
 ## El archivo
 

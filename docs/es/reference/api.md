@@ -4,7 +4,7 @@ title: Referencia de la API
 section: 5
 status: complete
 generated: docgen:api
-source_sha256: 1cd08aa912409344a4daece75f7394e98161b3986030962e2c6635f738e70f99
+source_sha256: 30ace5b97b056583fb1aefd36d43099c3609aca1458748bb386a266832933261
 ---
 
 # Referencia de la API
@@ -190,6 +190,7 @@ Respuesta 200: un flujo (`text/event-stream`) con estos eventos.
 
 | Evento | Datos | Descripción |
 |---|---|---|
+| `beat` | [LiveBeat](#livebeat) | The connection is there. Every 2 seconds, and only for a request with a session of the web interface. |
 | `gap` | [LiveGap](#livegap) | Events are missing: ask for the calls again, or rely on those that follow. |
 | `call` | [LiveUpdate](#liveupdate) | A call that matches: at the start one for each current call, then each new or changed one, at most once per second for a call. |
 | `ready` | [LiveReady](#liveready) | The current calls were sent. |
@@ -840,6 +841,13 @@ One HEP node in the status view.
 | `auth` | string | Valores conocidos: `certificate`, `hep_key`, `none`. |
 | `state` | string | Valores conocidos: `connected`, `disconnected`, `revoked`, `receiving`, `idle`. |
 
+### LiveBeat
+
+Says that the connection is there.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+
 ### LiveCall
 
 A call in progress. What is not known is null.
@@ -860,6 +868,8 @@ A call in progress. What is not known is null.
 | `node_ids` | lista de string | Every node that observed it. |
 | `messages` | integer | How many messages, retransmissions included. |
 | `flows` | integer | How many media flows. |
+| `rtp_from_caller` | [LiveTotals](#livetotals) o null | Null while the direction is not known. |
+| `rtp_from_callee` | [LiveTotals](#livetotals) o null | Null while the direction is not known. |
 
 ### LiveCalls
 
@@ -905,7 +915,7 @@ The last event of a stream.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `reason` | string | `expired` or `revoked` (the token), `max_duration` or `shutdown`. |
+| `reason` | string | `expired`, `revoked` or `renewed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`. |
 
 ### LiveGap
 
@@ -942,6 +952,15 @@ Says that the current calls were sent.
 | Campo | Tipo | Descripción |
 |---|---|---|
 | `calls` | integer | How many. |
+
+### LiveTotals
+
+The counters of one direction of a call in progress, from the node that saw most packets of it.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `packets` | integer |  |
+| `lost` | integer |  |
 
 ### LiveUpdate
 
@@ -1237,6 +1256,7 @@ The status view of `aztarn collector status`. JSON field names are stable and ne
 | `write_queue` | [WriteQueue](#writequeue) |  |
 | `storage` | [StorageStatus](#storagestatus) o null | Null without a database. |
 | `api` | [APIStatus](#apistatus) | Absent while the API is turned off. Puede faltar. |
+| `ui` | [UIStatus](#uistatus) | Absent while the API is turned off. Puede faltar. |
 | `events` | lista de [Event](#event) | The latest ones. |
 
 ### StorageStatus
@@ -1302,6 +1322,15 @@ The answer of GET /transactions.
 | `not_measured` | lista de string | Fields of the query that this version does not measure. |
 | `next` | string o null | Cursor of the next page; null after the last one. |
 | `took_ms` | integer |  |
+
+### UIStatus
+
+The web interface in the status view.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `enabled` | boolean |  |
+| `sessions` | objeto con valores de tipo integer | Counts the open ones by kind, `normal` and `monitoring`. |
 
 ### Version
 

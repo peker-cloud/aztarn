@@ -123,6 +123,7 @@ type Config struct {
 		Retention Duration `yaml:"retention" default:"90d" reload:"sighup" doc:"cfg.collector.access_log.retention"`
 		MaxBytes  Bytes    `yaml:"max_bytes" default:"256MiB" reload:"sighup" doc:"cfg.collector.access_log.max_bytes"`
 	} `yaml:"access_log"`
+	UI     UI `yaml:"ui"`
 	Server struct {
 		SourceURL string `yaml:"source_url" default:"https://github.com/peker-cloud/aztarn" reload:"restart" doc:"cfg.collector.server.source_url"`
 	} `yaml:"server"`

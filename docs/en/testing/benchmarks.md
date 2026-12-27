@@ -41,6 +41,14 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `deep.share` | deep searches at most 50% of one core, over 10 seconds |
 | `deep.search_p95` | searches at most 25% slower at p95 while a deep search works |
 | `deep.drops` | 0 drops while a deep search works |
+| `ui.panels_cpu` | 20 live panels add at most 25 % of one core |
+| `ui.panels_rss` | 20 live panels add at most 64 MiB |
+| `ui.panels_p95` | at most 2000 ms at p95 from the capture of a new call to a live panel |
+| `ui.panels_drops` | 0 drops with 20 live panels |
+| `ui.page_weight` | each page below 300 KiB with its styles and scripts, compressed |
+| `ui.live_first` | below 1000 ms from opening the live panel to its first data |
+| `ui.call_first` | below 1000 ms from opening a call of 5,000 messages to its first messages |
+| `ui.call_pause` | at most 100 ms between two images while going through that call |
 
 The results of the last runs, with the size of their data, are in [Capacity planning](../operations/capacity.md). Search over 30 days of 2.4 million calls, and deep searches beside 5,000 simultaneous calls, wait for the reference hardware.
 
@@ -49,17 +57,19 @@ The results of the last runs, with the size of their data, are in [Capacity plan
 - **Micro** benchmarks are Go `Benchmark` functions on hot paths (packet decoding, parsers). They run six times each, and the median is compared.
 - **System** benchmarks start real processes at the profile's traffic rates and read CPU, peak memory and disk writes from `/proc` over a steady window. The collector runs inside a cgroup of 2 vCPU and 4 GB. Each feature adds the system benchmarks for its budgets; until then a budget is reported as not measured yet.
 
-A profile can name its own system benchmarks. The collector has three, on Linux:
+A profile can name its own system benchmarks. The collector has four, on Linux:
 
 ```bash
 unshare -rn make bench-system BENCH_PROFILE=collector-sustain
 unshare -rn make bench-system BENCH_PROFILE=collector-idle
 unshare -rn make bench-system BENCH_PROFILE=live-api
+unshare -rn make bench-system BENCH_PROFILE=ui-panels
 ```
 
 - `collector-sustain` holds 5,000 concurrent calls at 50 new calls per second, sent by synthetic agents over the agent protocol, for ten minutes. `AZTARN_BENCH_COLLECTOR_WINDOW_S` changes the time measured. `AZTARN_BENCH_COLLECTOR_LOG` names a file for the log of the collector, with the live delay of each minute. The run fails instead of reporting a result when the load was not reached. Closed calls go to memory with a simulated write latency, or to PostgreSQL with `BENCH_SINK=postgres`.
 - `collector-idle` reads the resident memory of the collector after 60 seconds without input.
 - `live-api` puts 100 subscribers of `GET /live/events`, from 25 tokens and with several queries, on the load of `collector-sustain`. It measures from the capture of the newest message of an event until the client has it (`api.live_p95`). The clock of a virtual machine can be set forward in steps. `live-api` and `collector-sustain` leave them out of the delays, and report how many there were and the delays with them.
+- `ui-panels` puts 20 live panels of the web interface, with 5 filters, on the same load. It runs twice, so it takes twice as long: first without panels, for the memory, and then with parts of the window without them and with them, for the processor.
 
 With `BENCH_SINK=postgres` the run also reports how full the write queue was and how much the database server wrote. Run it as root without `unshare`, because a network namespace of its own reaches the database only through a Unix socket. `AZTARN_BENCH_STORAGE_CALLS` stores that many calls in the current day first, because writes grow with the size of the indexes.
 
@@ -102,6 +112,14 @@ make bench-system BENCH_PROFILE=deep-search
 `deep-search` fills a day of calls with their detail, in PostgreSQL and then in SQLite, runs a collector on it, and lets 50 short calls per second arrive all the time. In turns of 20 seconds it searches without and with a deep search beside it. It reports the largest share of a processor over 10 seconds, by how much the p95 of the searches grows, and what was dropped. SQLite gets at most 100,000 calls. The full day needs about 7 GB; `AZTARN_BENCH_STORAGE_CALLS` sets a smaller one, and `BENCH_SINK=postgres` or `BENCH_SINK=sqlite` measures only one database.
 
 These seven use the database server of the storage tests (see [prerequisites](prerequisites.md)), started so that it writes to the disk as a production one does.
+
+One measures the pages in a browser of the same computer, on every platform:
+
+```bash
+make bench-system BENCH_PROFILE=ui-open
+```
+
+`ui-open` opens every page in both languages, and then the live panel and a call of 5,000 messages five times each, always with an empty cache. It needs [Chromium](prerequisites.md#chromium-for-the-end-to-end-suite-and-the-documentation), and no database server. The network between a person and the collector is not in the times.
 
 Without a systemd user manager, the collector is pinned to 2 CPUs and its peak memory is checked against the limit.
 

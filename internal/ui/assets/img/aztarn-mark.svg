@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 150 512 250" role="img" aria-label="Aztarn">
+  <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M120 342H398Q438 342 438 302V280" stroke-width="30"/>
+    <path d="M436 276L420 214M440 278L462 222" stroke-width="12"/>
+    <circle cx="230" cy="250" r="90" stroke-width="22"/>
+    <path d="M236 256a14 14 0 1 0 -28 0a28 28 0 1 0 56 0a42 42 0 1 0 -84 0a56 56 0 1 0 112 0" stroke-width="16"/>
+    <path d="M40 372H100" stroke-width="12" stroke-dasharray="2 22"/>
+  </g>
+  <g fill="currentColor"><circle cx="419" cy="210" r="11"/><circle cx="463" cy="218" r="11"/></g>
+</svg>

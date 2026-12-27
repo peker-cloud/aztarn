@@ -19,11 +19,29 @@ curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(api|search|deep_sear
 | `collector_search_seconds` | Time of the searches. `kind="indexed"` are those that an index leads |
 | `collector_search_total` | Searches by result. `partial` reached the time limit or lost a day while reading; `refused` had a query that is not valid, or found the limit of simultaneous searches |
 | `collector_api_request_seconds` | Time to answer, by endpoint |
-| `collector_api_refused_total` | Refused requests: `unauthenticated`, `permission`, `scope`, `rate`, `streams`, `connections`, `size` |
+| `collector_api_refused_total` | Refused requests: `unauthenticated`, `permission`, `scope`, `rate`, `streams`, `connections`, `size`, `site` (a change sent from another site) and `monitoring` (not available to a monitoring screen) |
 | `collector_api_certificate_expiry_timestamp_seconds` | End of the certificate |
 | `collector_deep_search_jobs`, `collector_deep_search_busy_seconds_total` | Deep searches by state, and the processor time that they used |
 | `collector_access_log_records_total` | Records of the access record. When `failed` grows, searches are being refused |
 | `collector_access_log_deleted_total` | Deleted files. With the reason of the size, records were lost before their retention |
+
+## The web interface
+
+```bash
+curl -s http://127.0.0.1:9062/metrics | grep collector_ui_
+```
+
+| Metric | What it tells |
+|---|---|
+| `collector_ui_request_seconds` | Time to answer, by page |
+| `collector_ui_requests_total` | Pages by status. A status of 500 or more has its cause in the log, with the number of the request |
+| `collector_ui_sessions` | Open sessions; `kind="monitoring"` are the monitoring screens |
+| `collector_ui_sign_ins_total` | Attempts to sign in, by result. Many that were refused are also in the [access record](../security/audit-log.md#access-record), with their address |
+| `collector_ui_sessions_ended_total` | Why sessions ended: signed out, unused, at their longest time, with their token, or at the limit |
+| `collector_ui_panels`, `collector_ui_boards` | Open live panels, and the boards that prepare them. Panels with the same filter and the same nodes share one board, so the second number is what costs |
+| `collector_ui_board_seconds` | Time to prepare one update of a board |
+
+`aztarn collector status` also shows the open sessions. The screen **System** has the state of the collector for whoever may see it: see [Nodes and enrollment](../administration/nodes.md#the-state-of-the-system).
 
 ## Counts by node
 

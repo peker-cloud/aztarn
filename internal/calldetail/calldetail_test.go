@@ -78,7 +78,7 @@ func TestRoundTrip(t *testing.T) {
 
 // Requirements: 003/FR-001, 003/FR-003
 func TestUnreadable(t *testing.T) {
-	e := encoder(t, current)
+	e := encoder(t, current())
 	block, _ := e.Detail(detail())
 	newer := detail()
 	newer.Schema = 2
@@ -130,18 +130,18 @@ func TestUnreadable(t *testing.T) {
 
 // Requirements: 003/FR-003
 func TestDictionariesNeverChange(t *testing.T) {
-	if len(dicts) == 0 || len(dicts) != len(dictHashes) {
-		t.Fatalf("%d dictionaries, %d hashes", len(dicts), len(dictHashes))
+	if len(dicts()) == 0 || len(dicts()) != len(dictHashes) {
+		t.Fatalf("%d dictionaries, %d hashes", len(dicts()), len(dictHashes))
 	}
 	for n, want := range dictHashes {
-		sum := sha256.Sum256(dicts[n])
+		sum := sha256.Sum256(dicts()[n])
 		if got := hex.EncodeToString(sum[:]); got != want {
 			t.Errorf("dictionary %d has hash %s, want %s", n, got, want)
 		}
-		if len(dicts[n]) > 64<<10 {
-			t.Errorf("dictionary %d has %d bytes", n, len(dicts[n]))
+		if len(dicts()[n]) > 64<<10 {
+			t.Errorf("dictionary %d has %d bytes", n, len(dicts()[n]))
 		}
-		if id := inspect(t, dicts[n]); id != ZstdID(n) {
+		if id := inspect(t, dicts()[n]); id != ZstdID(n) {
 			t.Errorf("dictionary %d has zstd ID %d", n, id)
 		}
 	}
@@ -181,7 +181,7 @@ func TestDictionaryHasNoGoldenText(t *testing.T) {
 					continue
 				}
 				checked++
-				for n, d := range dicts {
+				for n, d := range dicts() {
 					if bytes.Contains(d, v) {
 						t.Errorf("dictionary %d holds %q of case %s", n, v, c.ID)
 					}
