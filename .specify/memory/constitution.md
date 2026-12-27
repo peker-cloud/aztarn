@@ -123,7 +123,7 @@ Aztarn is an observability tool and an assistant for professionals. It measures,
 
 - Analysis output is a set of **findings**: observations produced by versioned rules, each showing the rule, the measured value, the threshold it crossed, the evidence (messages, streams, reports, time ranges) and, where relevant, a confidence value. A finding is never presented as a root cause or a conclusion.
 - Every analysis rule is individually enabled or disabled, with configurable thresholds, minimum duration or sample size, and severity, globally and per tenant, trunk or node.
-- Analysis profiles (Conservative, Standard, Strict, Custom) preset rules and thresholds. The default profile is Conservative: only findings backed by strong evidence are enabled, to keep false positives near zero.
+- Analysis profiles (Conservative, Standard, Strict, Custom) preset rules and thresholds. The default profile is Conservative: only rules backed by strong evidence produce findings above Info, to keep false positives near zero. Its other rules may stay enabled at Info, the lowest severity.
 - Users choose an assistance level (Off, Metrics only, Findings, Findings with suggestions). Suggestions (possible causes, next checks) come from a curated catalog, are clearly separated from measurements, and can be turned off.
 - Stored calls can be re-evaluated with another profile on demand without altering stored data.
 - Nothing acts automatically. Alerts, on-demand captures, exports to other systems and any feed to external controls (such as firewalls) are disabled by default and run only when explicitly configured by an authorized user. Every such configuration change is audited.
@@ -201,4 +201,4 @@ These targets MUST be verified by benchmarks and load tests on the reference har
 - Amendments require a written rationale, an updated version number and a review of affected specifications. Versioning of this document: MAJOR for removed or redefined principles, MINOR for new principles or sections, PATCH for clarifications.
 - Every plan's Constitution Check is the compliance review. Unjustified complexity is rejected.
 
-**Version**: 1.0.4 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-27
+**Version**: 1.0.5 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-27

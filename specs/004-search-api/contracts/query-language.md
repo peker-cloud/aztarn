@@ -67,7 +67,9 @@ A field with two sides (`number`, `ip`, `port`, `loss`, `jitter`) or a list (`no
 | `partial` | enum `yes`, `no` | C L | no | The start was not observed |
 | `state` | enum | L | – | `trying`, `early`, `confirmed`, `terminating`, `failed` |
 | `trunk`, `trunk.in`, `trunk.out` | text | C L | since 006 | Since 006. Either side of the call, or one. Compared exactly |
-| `media` | enum `both`, `one_way`, `none` | C | no | Since 006. Only answered calls where it could be observed |
+| `destination` | text | C | no | Since 006. Destination group when the call was stored. Compared exactly |
+| `node.first` | text | C | no | Since 006. The node that observed the call first, under which the statistics count it |
+| `media` | enum `both`, `one_way`, `no_media` | C | no | Since 006. `media:none` finds the calls where it could not be observed, or that were not answered |
 | `mos` | decimal | C | no | Since 006 |
 | `finding`, `severity` | text, enum | C L | yes | Since 006. In calls in progress, the findings so far. `severity` means at least that one, without suppressed ones |
 | `group` | text | C | no | Since 007 |

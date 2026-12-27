@@ -26,8 +26,9 @@ The schema stays 1: older readers ignore the new fields, and an older block has 
 | `trunk_out` | text ≤ 64 | yes | New. The outgoing trunk |
 | `mos_x100` | int 100–500 | yes | Existing. Lowest of both directions |
 | `mos_estimated` | bool | yes | New. False when reported by RTCP-XR |
-| `media_class` | text | yes | New. `both`, `one_way`, `none`; absent when it could not be observed or was not answered |
+| `media_class` | text | yes | New. `both`, `one_way`, `no_media`; absent when it could not be observed or was not answered. A metric and not a rule: always computed, also under pressure or with the rules disabled |
 | `count_node` | text ≤ 128 | yes | New. The node under which statistics count the call |
+| `destination` | text ≤ 64 | yes | New. Destination group when the call was stored |
 | `finding_rules` | text[] ≤ 32 | yes | Existing. All, suppressed ones included |
 | `finding_severity` | int 1–4 | yes | Existing. Highest that is not suppressed: 1 Info, 2 Notice, 3 Warning, 4 Critical |
 | `findings` | json ≤ 8 KiB | yes | New. List of Finding |
@@ -76,7 +77,7 @@ The value of a cell is the sum of its rows, and the largest of the maxima. The r
 
 ## Acknowledgement
 
-`ops.finding_ack`, insert only: `id`, `call_day`, `call_uuid`, `rule`, `state` (`acknowledged`, `pending`), `by_id`, `by_name`, `at`, `note` ≤ 500 characters. Index `(call_uuid, rule, id)`. The latest row counts. Deleted when the day of its calls is dropped. In the backup.
+`calls.finding_ack`, partitioned by `call_day`, insert only: `id`, `call_day`, `call_uuid`, `rule`, `state` (`acknowledged`, `pending`), `by_id`, `by_name`, `at`, `note` ≤ 500 characters. Index `(call_uuid, rule, id)`. The latest row counts. Its storage-day type `finding_ack` has the retention of `call`: the whole partition is dropped, and never single rows. In standalone mode, a file per day, created with its first row. It is neither frozen nor archived, because a call can be acknowledged on any day. In the backup.
 
 ```text
 pending ──acknowledge──> acknowledged ──undo──> pending
@@ -89,7 +90,7 @@ pending ──acknowledge──> acknowledged ──undo──> pending
 | Section | Content | Permission |
 |---|---|---|
 | `trunks` | Trunk | `settings.manage` |
-| `destinations` | `name`, `prefixes` | `settings.manage` |
+| `destinations` | `name` (as that of a trunk), `prefixes` (1–200, digits) | `settings.manage` |
 | `numbers` | Normalization rules, general | `settings.manage` |
 | `profile` | Name of the active one | `rules.manage` |
 | `profiles` | Those that were cloned: `name`, `base`, rule changes | `rules.manage` |
@@ -122,18 +123,20 @@ planned ──from──> active ──until──> expired
 
 ## Bounds
 
-| What | Limit |
-|---|---|
-| Points of a stream, all series | 240; 96 MiB |
-| Coverage table | 65,536 pairs, 24 h |
-| Drops kept per node | the latest 64 intervals |
-| Findings of a call | 32, 8 KiB |
-| `definitions.json`, `suppressions.json` | 1 MiB each |
-| Trunks, matches of one, destination groups, prefixes of one | 500, 64, 200, 200 |
-| Normalization rules, general and by trunk | 100, 50 |
-| Cloned profiles, overrides | 20, 1,000 |
-| Suppressions | 500 |
-| Quality combinations per minute, concurrency included | 5,000 |
-| Rows of a map | 100 trunks per page |
-| Re-evaluations at the same time | 2, within the limits of searches |
-| Preview | 1,000 calls, 200 details |
+| What | Limit | When reached |
+|---|---|---|
+| Points of a stream | 240 | Neighbors join and the step doubles |
+| Memory of all series | 96 MiB (`analysis.series_max_bytes`) | New streams have none; `collector_series_refused_total` |
+| Coverage table | 65,536 pairs, 24 h | The oldest leaves; `collector_coverage_evicted_total`. Its calls give `not_covered` |
+| Drops kept per node | the latest 64 intervals | The two oldest join in one that covers both; `collector_node_drop_intervals_joined_total` |
+| Coverage, drops, outcomes in a block | 64 each | Drops join; the others are marked as cut, and the rules that need them are not evaluated (`overflow`) |
+| Findings of a call | 32, 8 KiB | Evidence is shortened, then the lowest severities are left out and counted in the outcome |
+| `definitions.json`, `suppressions.json` | 1 MiB each | Refused (AZ-1503) |
+| Trunks, matches of one, destination groups, prefixes of one | 500, 64, 200, 200 | Refused (AZ-1503) |
+| Normalization rules, general and by trunk | 100, 50 | Refused (AZ-1503) |
+| Cloned profiles, overrides | 20, 1,000 | Refused (AZ-1503) |
+| Suppressions | 500 | Refused (AZ-1503) |
+| Quality combinations per minute, concurrency included | 5,000 (`limits.quality_keys`) | Joined under `other`; `collector_quality_folded_total`, AZ-1511 |
+| Rows of a map | 100 trunks per page | Next page |
+| Re-evaluations at the same time | 2, within the limits of searches | Waits, then refused as a search |
+| Preview | 1,000 calls, 200 details | The answer says how many were looked at |

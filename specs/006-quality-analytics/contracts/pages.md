@@ -5,7 +5,7 @@ Rows for the page table of [005](../../005-web-ui/contracts/pages.md). None is o
 | Method and path | Permission | Whole | Record | What |
 |---|---|---|---|---|
 | `GET /quality` | `calls.view` | no | – | Map: `metric`, `by`, range, `step`, `compare`; a cell leads to the search |
-| `GET /quality/trend` | `calls.view` | no | – | One trunk, node or destination: every metric over time |
+| `GET /quality/trend` | `calls.view` | no | – | One trunk, node or destination: every metric over time; failures by code, findings by rule and distribution of the setup time, each value leading to its calls |
 | `GET /concurrency` | `calls.view` | no | – | Maximum and mean, with the week before |
 | `GET /findings` | `calls.view` | no | `search` | List: `q`, range, `state`, `rule`, `severity` |
 | `POST /calls/{uuid}/acknowledge` | `findings.acknowledge` | no | access | `rule`, `note`, `state` |

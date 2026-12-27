@@ -36,6 +36,7 @@ Labels have fixed sets of values. Trunks, numbers and names never appear; metric
 | `collector_findings_total` | counter | `rule`, `severity`, `suppressed` |
 | `collector_analysis_live_paused` | gauge | – |
 | `collector_series_bytes`, `collector_series_refused_total` | gauge, counter | – |
-| `collector_coverage_entries` | gauge | – |
+| `collector_coverage_entries`, `collector_coverage_evicted_total` | gauge, counter | – |
+| `collector_node_drop_intervals_joined_total` | counter | – |
 | `collector_quality_keys`, `collector_quality_folded_total` | gauge, counter | – |
 | `collector_definitions_version` | gauge | – |

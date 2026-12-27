@@ -5,6 +5,7 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules. 
 | Method and path | Permission | Nodes | Record |
 |---|---|---|---|
 | `GET /quality` | `calls.view` | yes | – |
+| `GET /quality/breakdown` | `calls.view` | yes | – |
 | `GET /concurrency` | `calls.view` | yes | – |
 | `GET /findings` | `calls.view` | yes | access, first page |
 | `GET /calls/{uuid}/analysis` | `calls.view` | yes | – |
@@ -32,11 +33,20 @@ Range and `tz` as in 004. `metric` (one or more of [rules.md](./rules.md#thresho
               "base": {"value": 95.1, "weeks": 3}}}}]}
 ```
 
+- The calls of a cell: `trunk:`, `destination:` or `node.first:` with the range of the cell; `none` finds those without a value.
 - `observed`: `full`, `part`, `none`. A cell with `none` has no values; one with `calls: 0` was observed and had no calls.
 - `of` is the denominator. `few`: under the fewest calls; then there is no `threshold`.
 - `trunk=none` gives the calls without a trunk. `trunk` with `destination` is refused (AZ-1308).
 - `1m` exists for the last 30 days; an older range is refused with the finest step available.
 - At most 1,500 steps and 100 groups per page, `cursor` for more.
+
+## `GET /quality/breakdown`
+
+Range and the filters of `/quality`, for one trunk, node, destination or the total. No steps: the whole range. `calls`, and:
+
+- `codes`: `code`, `class` (`3xx` to `6xx`, `none`: ended without an answer), `calls`;
+- `findings`: `rule`, `severity`, `calls`, `suppressed`;
+- `setup_time`: `successful` and `failed`, each a list of `from_ms`, `to_ms`, `calls`.
 
 ## `GET /concurrency`
 
@@ -50,7 +60,7 @@ As `GET /calls`, with `q`; `state`: `pending` (default), `acknowledged`, `suppre
 
 Without parameters: what was stored. With `profile`: evaluated now, `stored: false`, and nothing changes; it needs the detail, otherwise 409 with AZ-1505. Gives `profile`, `version`, `outcomes`, `findings`, `streams` (values by phase, `mos` with `estimated`, `delay`, `reason`), `segments`, `series`.
 
-`GET /calls/{uuid}` and the rows of a search gain `trunk_in`, `trunk_out`, `mos`, `mos_estimated`, `media_class`, `findings`, `finding_severity`, `analysis_ref`. Live rows and events: `trunk_in`, `trunk_out`, `provisional`.
+`GET /calls/{uuid}` and the rows of a search gain `trunk_in`, `trunk_out`, `mos`, `mos_estimated`, `media_class`, `destination`, `count_node`, `findings`, `finding_severity`, `analysis_ref`. Live rows and events: `trunk_in`, `trunk_out`, `provisional`.
 
 ## `/definitions`
 

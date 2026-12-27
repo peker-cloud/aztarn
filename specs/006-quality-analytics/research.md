@@ -22,7 +22,7 @@ Decisions for [plan.md](./plan.md). Each one names the requirements it serves.
 - The package knows nothing of the collector, the database or HTML. A rule is one file with its test: ID, version, parameters with limits, what it needs, `Evaluate`. A panic in a rule is caught, counted, and reported as `not_evaluated: failed`.
 - **SDP** is parsed again from the stored messages, with the parser of 001, to know hold, codecs and addresses over time.
 - **Budget**: 1 ms per call on average (SC-004). Most of the work is SDP, two to four messages per call.
-- **Under pressure** (write queue above its threshold, as deep search measures it) rules are skipped with the reason `pressure`. Metrics are always computed: they are part of the row.
+- **Under pressure** (write queue above its threshold, as deep search measures it) rules are skipped with the reason `pressure`. Metrics are always computed, because they are part of the row and the statistics are made of them. The class of the media (`media_class`) is a metric, so the share of one-way media does not depend on the load.
 - **Rejected**: Analyzing `assembly.Call` directly. Faster, but a second implementation would be needed for stored calls, and the two could disagree.
 
 ## R-04. Knowing that something absent could have been seen (FR-025, SC-006, SC-014)
@@ -108,8 +108,8 @@ The agent sends nothing for a stream that was announced and never arrived. An ab
 - **Writing** is as in 002 R-14: insert only, and what arrives late is a row of difference. Both resolutions are kept in memory; a quarter is written 10 s after it ends.
 - **After a stop without warning**, up to 15 minutes of a quarter would be missing although its minutes are stored. At each start, the quarters of the last 24 h are compared with their minutes and the difference is written. It gives the same result however often it runs.
 - **Limit**: 5,000 combinations per minute (`limits.quality_keys`); the rest goes to `other`, counted. The total never does.
-- **Denominators** are counters of their own: calls answered, calls where both directions could be observed, calls with loss known, with MOS known. The class of the media (`both`, `one_way`, `none`, or absent when it could not be observed) uses the default parameters of the rules, whether they are enabled or not.
-- **Recomputing** (`aztarn collector statistics recompute`): for each complete day whose calls exist, sums the rows of the calls and writes the differences. Running it twice writes nothing the second time. It uses the trunks stored with each call and the destination groups of today. It works in portions and waits while the write queue is over its threshold. It does not touch concurrency.
+- **Denominators** are counters of their own: calls answered, calls where both directions could be observed, calls with loss known, with MOS known. The class of the media (`both`, `one_way`, `no_media`, or absent when it could not be observed) uses the default parameters of the rules, whether they are enabled or not.
+- **Recomputing** (`aztarn collector statistics recompute`): for each complete day whose calls exist, sums the rows of the calls and writes the differences. Running it twice writes nothing the second time. It uses the trunks and the destination group stored with each call. It works in portions and waits while the write queue is over its threshold. It does not touch concurrency.
 - **Not archived**: 13 months in the database is what 003 promises for statistics; the archive keeps the calls.
 - **Rejected**: Rows by pair of trunks (up to one per call at 50 calls per second). Only minutes: 30 days of one trunk would read 43,200 rows. TimescaleDB (D3).
 
@@ -161,10 +161,10 @@ The documentation says which are standards and which are practice. The table by 
 ## R-15. Storing findings, and the pending list (FR-011, FR-015, FR-036)
 
 - **Decision**: The row of the call keeps the findings (`findings`, JSON up to 8 KiB), because rows live 30 days and details 15. Also: rule names (`finding_rules`, all), highest severity of those not suppressed (`finding_severity`), and which definitions evaluated it (`analysis_ref`: profile and version). `analysis_ref` absent means "not analyzed", different from "without findings". The result of every rule, with its reason, goes in the detail.
-- **Acknowledgements**: table `ops.finding_ack`, insert only; the latest row of a call and rule counts. It is deleted with the day of its calls. They are recorded in the access record and not in the audit of administration, so that many of them never block an administrative change (004 FR-030).
+- **Acknowledgements**: table `calls.finding_ack`, partitioned by the day of the call, insert only; the latest row of a call and rule counts. The partition is dropped when the calls of that day are, so that retention never deletes rows (Principle V). It is a type of day of its own because a frozen day of calls no longer changes. They are recorded in the access record and not in the audit of administration, so that many of them never block an administrative change (004 FR-030).
 - **Pending** = a finding that is not suppressed and whose latest row is not an acknowledgement. The list is a search with one more condition, so filters, pages and limits of time are those of 004.
 - **Index**: `(start_at, call_uuid)` over the rows with a severity only. Calls without findings cost nothing.
-- **Search**: `trunk:` either side, `trunk.in:` and `trunk.out:` one side; `media:` with `both`, `one_way`, `none`, for the link of the map; `mos`, `finding` and `severity` become measured. Names of trunks are compared exactly, which can use the index (004 R-06 left this open).
+- **Search**: `trunk:` either side, `trunk.in:` and `trunk.out:` one side; `media:` with `both`, `one_way`, `no_media`; `destination:` and `node.first:`, so that every cell of the map has a search with exactly its calls (`node:` finds the calls that a node observed, also those counted under another one). `none` is not a value of `media`, because in this language it means that the value is absent; `mos`, `finding` and `severity` become measured. Names of trunks are compared exactly, which can use the index (004 R-06 left this open).
 
 ## R-16. Concurrency (FR-019, User Story 6)
 
@@ -179,7 +179,7 @@ The documentation says which are standards and which are practice. The table by 
 
 - **Decision**: The same local time on the same weekday, in the zone of the person, 1 to 4 weeks before. It is computed with local dates and not by subtracting 168 hours. A time that does not exist on the day of the change is not compared; one that happens twice uses the first.
 - The base of a rate adds numerators and denominators of the weeks, so a week with few calls weighs little. Percentiles add the distributions. The answer carries how many weeks had data.
-- 30-minute cells are two quarters. Steps: 15 min, 30 min, 1 h, 1 day; per minute for ranges up to 6 h within the last 30 days.
+- 30-minute cells are two quarters. Steps: 15 min, 30 min, 1 h, 1 day; 1 min within the last 30 days. When nobody chooses, the trend and concurrency take 1 min up to 6 h, the map and the others 30 min up to 2 days, 1 h up to 14 days and 1 day beyond; the API accepts any step that gives at most 1,500.
 
 ## R-18. Screens (FR-012, FR-033 to FR-035)
 

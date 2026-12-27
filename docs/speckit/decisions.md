@@ -122,3 +122,11 @@ Short records of the main decisions behind the constitution and specifications. 
 - **Limits**: One home per setting. Definitions that cannot be read never stop the collector: it uses the defaults and records an event.
 - **Specifications reviewed**: 005 (the UI still does not change the configuration file, unchanged), 006 (FR-027), 007 (its correlation settings stay in the file unless its own revision decides otherwise), 008 (permissions already named, unchanged), 009 (its alert rules are operational data by 003 FR-005; its revision applies this decision).
 - **Revisit if**: Installations are managed only by automation and nobody uses the screens.
+
+## D21. Conservative keeps weaker rules at Info (constitution 1.0.5)
+
+- **Decision**: The Conservative profile gives a severity above Info only to rules backed by strong evidence. The other rules may stay enabled at Info.
+- **Why**: Principle XIV said that only findings with strong evidence are enabled, and 006 FR-010 kept loss, jitter, estimated MOS and setup time at Info. A measured value above its documented threshold is information worth seeing, and Info asks nobody to act.
+- **Trade-off**: More lines in the diagnostics panel. An administrator can disable each rule.
+- **Specifications reviewed**: 006 (FR-010 already says this, unchanged), 009 (an alert chooses its severities, unchanged), 014 (its rules follow the same limit).
+- **Revisit if**: People report that findings at Info distract them.

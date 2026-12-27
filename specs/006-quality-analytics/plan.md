@@ -22,7 +22,7 @@ Decisions are in [research.md](./research.md) (R-01 to R-21).
 
 **Primary Dependencies**: No new module. The E-model and the distributions are ours.
 
-**Storage**: One migration by engine: columns `trunk_out`, `mos_estimated`, `media_class`, `count_node`, `findings`; tables `quality_minute`, `quality_quarter`, `finding_ack`; storage-day type `quality_minute`. Past days are not rewritten. `definitions.json` and `suppressions.json` in the state directory. Additive fields in the detail block.
+**Storage**: One migration by engine: columns `trunk_out`, `mos_estimated`, `media_class`, `count_node`, `destination`, `findings`; tables `quality_minute`, `quality_quarter`, `finding_ack`; storage-day types `quality_minute` and `finding_ack`. Past days are not rewritten. `definitions.json` and `suppressions.json` in the state directory. Additive fields in the detail block.
 
 **Testing**: Golden stages `measurements` and `findings` for three profiles; reference tests against the packets and against the tables of G.107; statistics compared with a direct sum in both engines; `integration`, `e2e` and `security` for each screen; benchmark profiles `analysis` and `quality`.
 
@@ -47,7 +47,7 @@ Decisions are in [research.md](./research.md) (R-01 to R-21).
 | III | Bounded Everything | Every table and list has a limit ([data-model.md](./data-model.md#bounds)); what exceeds it is joined under `other` or reported. | Pass |
 | IV | Secure by Design | New permissions, given only by a command; audit before each change; no regular expressions from users; no numbers in metrics or logs. | Pass |
 | V | Write Once, Read Cheap | Findings go in the row of the call; statistics are insert only, with differences for what arrives late (R-11, R-15). | Pass |
-| VI | Test-First with Golden Captures | 13 kinds of new cases, reviewed by a person; each rule with positive and negative ones. | Pass |
+| VI | Test-First with Golden Captures | 22 new cases, reviewed by a person; each rule with positive and negative ones. | Pass |
 | VII | One Language, One Binary | Go only, no new module. | Pass |
 | VIII | English First, Localized Always | Names, descriptions and suggestions of rules by key, in en and es. | Pass |
 | IX | Configurable with Safe Defaults | Works from the first call (FR-042). Everything can be changed and returned to its default (R-08). | Pass |
@@ -98,7 +98,7 @@ internal/
 │   ├── nodes/                   # intervals of drops
 │   ├── writeq/, admin/, config/
 ├── storage/                     # migrations, new columns, statistics, acknowledgements
-├── query/                       # trunk, trunk.in, trunk.out, media, mos, finding, severity
+├── query/                       # trunk, trunk.in, trunk.out, destination, node.first, media, mos, finding, severity
 ├── access/                      # two permissions, change of the permissions of a token
 ├── api/, ui/, ui/panel/         # endpoints and screens
 ├── session/                     # assistance level

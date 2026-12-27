@@ -22,6 +22,8 @@ IDs are stable. A change of what a rule measures raises its version. Sources of 
 
 "Custom" is not a fourth set of values: it is any profile cloned from these three.
 
+Under Conservative, only rules with strong evidence are above Info; the others stay at Info (constitution XIV, decision D21).
+
 ## Parameters
 
 | Rule | Parameter | Range |
