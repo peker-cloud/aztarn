@@ -66,9 +66,10 @@ A field with two sides (`number`, `ip`, `port`, `loss`, `jitter`) or a list (`no
 | `jitter` | duration | C | no | In either direction |
 | `partial` | enum `yes`, `no` | C L | no | The start was not observed |
 | `state` | enum | L | – | `trying`, `early`, `confirmed`, `terminating`, `failed` |
-| `trunk` | text | C, later L | since 006 | Since 006 |
+| `trunk`, `trunk.in`, `trunk.out` | text | C L | since 006 | Since 006. Either side of the call, or one. Compared exactly |
+| `media` | enum `both`, `one_way`, `none` | C | no | Since 006. Only answered calls where it could be observed |
 | `mos` | decimal | C | no | Since 006 |
-| `finding`, `severity` | text, enum | C | no | Since 006 |
+| `finding`, `severity` | text, enum | C L | yes | Since 006. In calls in progress, the findings so far. `severity` means at least that one, without suppressed ones |
 | `group` | text | C | no | Since 007 |
 | `tenant` | text | C, later L | since 008 | Since 008 |
 | `header` | see below | deep search | – | `header:X-Campaign` (present), `header:"X-Campaign=7731"` (contains) |

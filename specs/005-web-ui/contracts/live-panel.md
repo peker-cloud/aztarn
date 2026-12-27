@@ -23,3 +23,5 @@
 The live index row and `LiveCall` of the API get `rtp_from_caller` and `rtp_from_callee`, with `packets` and `lost`, `null` while not known. They follow the rule of a stored call: totals of the node that saw most of that direction. `counters` of an event does not change.
 
 `GET /live/events` sends `beat` as well, but only to a request with a session, in place of the comment line every 15 s that a token gets: a script in a page does not see comments. The page of a call in progress uses it.
+
+> **Added by 006**: `trunk_in`, `trunk_out` and `provisional` in each row, values and strip by trunk, and the filters `finding:` and `trunk:` ([contract](../../006-quality-analytics/contracts/pages.md#what-each-screen-says)).

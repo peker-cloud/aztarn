@@ -218,9 +218,9 @@ Numbers FR-001 to FR-023 are stable; later requirements continue the sequence in
 
 **Aggregates**
 
-- **FR-019**: The collector MUST maintain per-minute aggregates by trunk, destination prefix group and node: session metrics (FR-006), counts of findings per rule and severity, loss and jitter distributions, MOS distribution, and concurrent calls (maximum and mean). The tenant is added by 008. The number of combinations per minute MUST be bounded, and what exceeds it MUST be joined under "other" and counted, never lost. The counts of traffic outside calls stay as 002 defines them.
+- **FR-019**: The collector MUST maintain per-minute aggregates by trunk, destination prefix group and node: session metrics (FR-006), counts of findings per rule and severity, loss and jitter distributions, MOS distribution, and concurrent calls (maximum and mean). The tenant is added by 008. The number of combinations per minute MUST be bounded, and what exceeds it MUST be joined under "other" and counted, never lost. The counts of traffic outside calls stay as 002 defines them. These aggregates MUST exist in total and for each node, trunk, destination group, trunk within a node and group within a node; a trunk crossed with a destination group is not aggregated. They MUST be kept per minute for 30 days and per quarter of an hour for 13 months.
 - **FR-028**: Values that are shares of calls (one-way media, no media) MUST state what they are a share of, MUST count only calls where they could be observed, and MUST NOT depend on whether a rule is enabled or suppressed.
-- **FR-020**: Aggregates MUST be computed in memory at call close and flushed once per minute; recomputation from raw rows only through an explicit admin command. Concurrent calls are counted while calls are in progress. The command MUST NOT count a call twice, MUST say which days it cannot recompute because their calls have expired, and MUST give way to receiving and storing calls.
+- **FR-020**: Aggregates MUST be computed in memory at call close and flushed once per minute, and once per quarter for that resolution. After a stop without warning, quarters MUST be completed from the stored minutes; any other recomputation from raw rows only through an explicit admin command. Concurrent calls are counted while calls are in progress. The command MUST NOT count a call twice, MUST say which days it cannot recompute because their calls have expired, and MUST give way to receiving and storing calls.
 - **FR-029**: Percentiles over many minutes MUST be computed from the stored distributions, never by averaging percentiles, and their maximum error MUST be documented.
 - **FR-021**: The system MUST provide baseline comparison (current window versus the same weekday and time in previous weeks; 4 by default) from aggregates. The comparison MUST follow the local time of the person across clock changes, and MUST say how many of the weeks had data.
 
@@ -295,7 +295,7 @@ Numbers FR-001 to FR-023 are stable; later requirements continue the sequence in
 - HEP sources give signaling and, some of them, RTCP; they have no network counters. Their calls have session metrics and endpoint reports only.
 - Color for default thresholds waits for a confirmation because a limit that nobody chose is not yet a statement about that network; the numbers and names are there from the start.
 - One configuration of rules, trunks and normalization serves the whole installation until 008 adds tenants.
-- Calls, stored findings and aggregates keep the retention of 003 (30 days, with the call, and 13 months).
+- Calls, stored findings and aggregates keep the retention of 003 (30 days, with the call, and 13 months; per minute only the last 30 days of the aggregates of this feature).
 - The stored call (003) already has fields for one trunk, MOS, findings and severity; the second trunk is a new field that past days do not have, and they are not rewritten.
 - Rule IDs are those of FR-008; the examples of the golden case format (012) that write them differently are aligned when this feature is built.
 

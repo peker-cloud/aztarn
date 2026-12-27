@@ -112,14 +112,16 @@ calls:
 calls:
   - call_key: c1
     findings:
-      - rule: media.one_way
+      - rule: media.one-way
         rule_version: 1
         severity: warning
         measured: "b-to-a packets 0 after answer"
-        threshold: "> 0 packets within 2000000 us"
+        threshold: "> 0 packets within 10000000 us"
         evidence: [stream:node-a:b-to-a, hop:7]
         confidence: null
 ```
+
+Since 006, each call also has `outcomes`: the rules that were not evaluated, each with its reasons. Rule IDs, parameters and reasons are those of [006](../../006-quality-analytics/contracts/rules.md).
 
 A profile with no findings is written as `findings: []`, because explicitly empty is what false-positive tests check against (006 SC-001).
 

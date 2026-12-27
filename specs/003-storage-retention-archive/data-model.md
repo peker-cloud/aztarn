@@ -35,6 +35,7 @@ Table `calls.call`, one row per closed call, partitioned by `day`.
 | `hops`, `retransmissions`, `flows` | int ≥ 0 | no | |
 | `corrections`, `overflow` | json ≤ 16 KiB | yes | As in 002 |
 | `trunk`, `mos_x100`, `finding_rules`, `finding_severity`, `analysis_ref` | – | yes | Filled by 006 |
+| `trunk_out`, `mos_estimated`, `media_class`, `count_node`, `findings` | – | yes | Added by 006 ([data model](../006-quality-analytics/data-model.md#call-row-callscall)). `trunk` is the incoming one |
 | `correlation_group` | uuid | yes | Filled by 007 |
 | `tenant` | text ≤ 64 | yes | Filled by 008 |
 
@@ -50,7 +51,7 @@ A text over its limit is cut at a character boundary; the detail block keeps the
 | `call_id` | Call-ID |
 | `src_ip`, `dst_ip` | addresses |
 | `final_status` | response code |
-| `trunk`, `tenant` where not null | 006, 008 |
+| `trunk`, `trunk_out`, `tenant` where not null; `(start_at, call_uuid)` where there is a severity | 006, 008 |
 
 ## Call detail block
 
@@ -74,7 +75,7 @@ Table `ops.storage_day`, one row per data type and day. Written by maintenance, 
 
 | Field | Type | Rule |
 |---|---|---|
-| `type` | enum | `call`, `detail` (with additions), `minute`, `non_invite`, `non_invite_tx` |
+| `type` | enum | `call`, `detail` (with additions), `minute`, `non_invite`, `non_invite_tx`; 006 adds `quality_minute`, and its quarters are dropped with `minute` |
 | `day` | date | Unique with `type` |
 | `state` | enum | See below |
 | `origin` | enum | `live`, `rehydrated` |

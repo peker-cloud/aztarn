@@ -123,3 +123,5 @@ A sign-in that fails is an `access.denied` with AZ-1400, summarized as in 004. T
 | Visits | 10,000, 1 h | fixed | The oldest is forgotten; its next reading is recorded |
 | Preferences | 1,000 | fixed | Those of the oldest ended identity go first |
 | Body of a form | 64 KiB | fixed | Refused |
+
+> **Added by 006**: the preference `assistance` ([data model](../006-quality-analytics/data-model.md#preference-005)).
