@@ -28,6 +28,10 @@ Related specifications: 001 (counters, RTCP), 002 (assembly and close), 003 (sto
 - Q: Where are rules, profiles, overrides, trunks and normalization changed? → A: From the UI and the API, with permission, validation and a record of each change (FR-027; decision D20, constitution 1.0.4). They are not in the configuration file.
 - Q: Are findings produced only when a call ends? → A: One-way media and no media are also evaluated while the call is in progress, marked as provisional and evaluated again at close (FR-026).
 - Q: Do the default thresholds color values and findings? → A: Every threshold has a default and works from the first call. Color appears for those that an administrator set or confirmed, which takes one action (FR-034, FR-042).
+- Q: Does a call that crosses two carriers with the same Call-ID belong to one trunk or to both? → A: To both: an incoming and an outgoing trunk at most. It counts once in each and once in the totals (FR-022).
+- Q: Does ASR have a default threshold? → A: No: it shows its value and its difference from previous weeks, and an administrator can set a threshold for all or per trunk. NER keeps a default. Thresholds only mark values and produce findings; they send nothing (FR-042).
+- Q: When somebody acknowledges a finding, for whom does it leave the pending list? → A: For the whole team. The list opens with the pending ones, the acknowledged ones are one action away, and it can be undone (FR-015).
+- Q: How does an existing token get the new permissions? → A: With a command on the server that changes the permissions of a token and keeps its identity. The upgrade gives no permission by itself (FR-043).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -87,6 +91,7 @@ An operator views the quality heatmap: one row per trunk, one cell per 30 minute
 2. **Given** the baseline comparison option, **When** selected, **Then** each cell shows its difference against the same weekday and time in previous weeks, and says how many weeks had data.
 3. **Given** a cell with fewer calls than the minimum sample, **When** it is shown, **Then** it shows its value and number of calls, marked as few calls, and is not compared with a threshold.
 4. **Given** a window without data because the collector was not running, **When** the heatmap renders, **Then** the cell reads "no data", different from a window without calls.
+5. **Given** a new installation, **When** ASR is chosen, **Then** each cell shows its value without a threshold mark, and with the baseline option its difference once a previous week has data.
 
 ---
 
@@ -102,8 +107,9 @@ An administrator defines trunks (by IP and port ranges, node and optional header
 
 1. **Given** normalization rules for a trunk, **When** a call on that trunk is stored, **Then** both raw and normalized numbers are stored and searchable.
 2. **Given** a change in rules, **When** saved, **Then** it applies to new calls; existing calls keep their stored forms (documented).
-3. **Given** two definitions that match the same call, **When** it is assigned, **Then** the one with the highest priority wins, and the preview shows the overlap before saving.
+3. **Given** two definitions that match the same call, **When** it is assigned, **Then** the one with the highest priority wins on each side of the call, and the preview shows the overlap before saving.
 4. **Given** no trunk is defined, **When** the quality views are opened, **Then** they work by node, and addresses that carry many calls are offered as candidates for a trunk.
+5. **Given** a proxy between two carriers that keeps the Call-ID, **When** a call comes in from one and goes out through the other, **Then** it counts in both trunks, once in the totals, and a search by either trunk finds it.
 
 ---
 
@@ -118,7 +124,7 @@ An engineer opens the list of findings of the last hours, filters by rule, sever
 **Acceptance Scenarios**:
 
 1. **Given** findings of several rules, **When** the list is filtered, **Then** it shows the same calls as the equivalent search.
-2. **Given** a finding, **When** a person with permission acknowledges it, **Then** everybody sees who did it, when and their note, and the finding itself does not change.
+2. **Given** a finding, **When** a person with permission acknowledges it, **Then** it leaves the pending list of everybody, the call shows who did it, when and their note, and the finding itself does not change; **When** it is undone, **Then** it is pending again.
 3. **Given** a suppression for a rule, a trunk and a period, **When** new calls match it, **Then** the finding is stored and marked as suppressed, does not count as active, and the suppression is visible in the list and in the rule until it expires by itself.
 
 ---
@@ -151,6 +157,7 @@ An operator who plans capacity sees how many calls were in progress at each mome
 - Late messages that arrive after a call was stored: shown with the call; stored findings do not change and the panel says so.
 - A call that is put on hold while a provisional finding is open: the finding ends at that moment, with its times.
 - A call whose detail expired: its stored findings are shown; evidence links and re-evaluation say that the detail is no longer there.
+- A proxy that retries a failed call through another carrier with the same Call-ID: the attempts are visible in the diagram, and the call counts only in the trunk that answered or was tried last (documented).
 - A trunk that is renamed, redefined or deleted: past calls keep the trunk they were stored with.
 - A call that passes through an SBC as two dialogs: until 007 links them, each one is a call with its own trunk, and counts as one attempt in each trunk.
 - A person limited to some nodes: values by trunk count only the calls of those nodes, and the screen says so.
@@ -195,15 +202,15 @@ Numbers FR-001 to FR-023 are stable; later requirements continue the sequence in
   - `session.srd`: Session Request Delay above threshold;
   - `clock.offset-applied`: clock offset correction above threshold applied to a message of the call (Info).
 - **FR-025**: Each rule MUST declare what it needs to have observed. When a call does not have it, the rule MUST produce no finding and MUST be reported as not evaluated, with its reason. In particular, a rule about absent media MUST only be evaluated when a point that counts RTP is on the path of that media, and did not drop data during the interval. "Finding", "evaluated, condition not met" and "not evaluated" MUST be distinguishable for each rule of a call, in the panel and in the API.
-- **FR-009**: Every rule MUST be enabled or disabled individually and have configurable parameters and severity (Info, Notice, Warning, Critical), globally and with overrides per trunk or node. Overrides per tenant arrive with 008. When several overrides apply to a call, the order in which they win MUST be fixed and documented. The effective configuration and the origin of each override MUST be visible.
+- **FR-009**: Every rule MUST be enabled or disabled individually and have configurable parameters and severity (Info, Notice, Warning, Critical), globally and with overrides per trunk (either side of the call) or node. Overrides per tenant arrive with 008. When several overrides apply to a call, the order in which they win MUST be fixed and documented. The effective configuration and the origin of each override MUST be visible.
 - **FR-010**: The system MUST provide analysis profiles: Conservative (default; only rules backed by strong evidence enabled above Info, with conservative thresholds), Standard, Strict, and Custom. Profile contents and default thresholds MUST be documented, and administrators MUST be able to clone and edit profiles. The profiles that come with the product MUST NOT be editable, so that a later version can improve them.
-- **FR-042**: A new installation MUST work without configuring anything of this feature: the Conservative profile is active, every rule and metric has a documented default threshold, findings are produced and shown with the first calls, and the quality views work by node until there are trunks.
+- **FR-042**: A new installation MUST work without configuring anything of this feature: the Conservative profile is active, every rule and metric has a documented default threshold, except ASR, ACD and the number of calls, whose usual values depend on the business and which have one only when an administrator sets it, findings are produced and shown with the first calls, and the quality views work by node until there are trunks.
 - **FR-011**: Each finding MUST include: rule ID and version, severity, measured value, threshold and parameters used, evidence references (messages, streams, reports, time ranges), confidence where applicable, and the profile that produced it. Findings MUST NOT be presented as root causes.
 - **FR-012**: Users MUST be able to choose an assistance level (Off, Metrics only, Findings, Findings with suggestions); administrators MUST be able to set the default and the maximum allowed level. "Off" shows the measurements without thresholds or findings; "Metrics only" adds the thresholds. The level is one of the preferences of 005 and changes what the screens show, not what is computed or what the API answers. The initial default is "Findings".
 - **FR-013**: Suggestions MUST come from a curated, versioned catalog linked to rules (possible causes and next checks), be localized, be shown separately from measurements and findings, and be disableable globally.
 - **FR-014**: Findings MUST be computed at call close and stored with the call. Users MUST be able to re-evaluate a stored call with another profile on demand without modifying stored findings. The result of a re-evaluation is shown and not stored.
 - **FR-026**: While a call is in progress, `media.one-way` and `media.none` MUST also be evaluated, under the same conditions as at close (FR-025). Their findings MUST be marked as provisional ("so far"), MUST appear on screen at most 5 seconds after the minimum duration of the rule has passed, and MUST stay visible with their end time when the media returns. They are not stored, acknowledged or counted in aggregates: the evaluation at close replaces them. The live panel MUST be able to filter by them. No other rule is evaluated before the close. Under pressure this evaluation MUST be the first to give way.
-- **FR-015**: Users with permission MUST be able to acknowledge findings, with an optional note, and suppress a rule for a scope and time window; suppressions MUST be visible, expire as configured, and be audited. A suppressed finding MUST still be stored, marked as suppressed. An acknowledgement MUST last as long as its call. The number of suppressions MUST be bounded, and each MUST have an end.
+- **FR-015**: Users with permission MUST be able to acknowledge findings, with an optional note, and suppress a rule for a scope and time window; suppressions MUST be visible, expire as configured, and be audited. A suppressed finding MUST still be stored, marked as suppressed. An acknowledgement applies to everybody: the list of findings opens with those that are pending, and shows the acknowledged ones on request. Those with the permission MUST be able to undo it, and both actions MUST be recorded. It MUST NOT change the finding, the search results or the aggregates. An acknowledgement MUST last as long as its call. The number of suppressions MUST be bounded, and each MUST have an end.
 - **FR-016**: Rule, profile, threshold and suppression changes MUST be audited and MUST NOT alter findings already stored. If the record cannot be written, the change MUST NOT take place.
 - **FR-027**: Rules, profiles, overrides, trunks, destination groups, normalization and the limits of the assistance level MUST be changed from the UI and the API, by those with the permission, and MUST NOT also exist in the configuration file, so that each has one home. Every change MUST be validated as a whole before it applies, MUST apply to new calls without a restart, and MUST record who made it, when, and the values before and after. A change based on a version that somebody else has replaced meanwhile MUST be refused with that explanation. All of them MUST be readable and writable through the API as one document, to review them, keep them under version control or copy them to another installation. Each value MUST be returnable to its default with one action. If the saved definitions cannot be read, the collector MUST keep receiving and storing calls, use the defaults and record an event.
 - **FR-017**: Findings MUST NOT trigger any action by themselves. Alerts (spec 009), captures (spec 010) and any external feed act only when an authorized user explicitly configures them to.
@@ -219,7 +226,7 @@ Numbers FR-001 to FR-023 are stable; later requirements continue the sequence in
 
 **Trunks and normalization**
 
-- **FR-022**: Administrators MUST be able to define trunks by IP and port ranges, nodes and optional header matches, with priorities for overlapping definitions. Each trunk has a stable name, with which calls are stored. A call belongs to one trunk or to none, with its direction (incoming or outgoing) when it can be told. Calls without a trunk MUST be visible as such and not hidden.
+- **FR-022**: Administrators MUST be able to define trunks by IP and port ranges, nodes and optional header matches, with priorities for overlapping definitions. Each trunk has a stable name, with which calls are stored. A call has at most one incoming trunk (where it comes from) and one outgoing trunk (where it goes); either can be absent. On each side, the matching definition with the highest priority wins. The call counts once in each of its trunks and once in the totals, so the sum of the trunks can be higher than the total, and the screens MUST say so. When a call tries several destinations, its outgoing trunk is that of the one that answered, or of the last one tried. Searching by trunk MUST find the call by either side, and MUST allow asking for one side only. Calls without a trunk MUST be visible as such and not hidden.
 - **FR-030**: Administrators MUST be able to group destinations by number prefix, for the aggregates; the longest prefix wins. Without groups, nothing is aggregated by destination.
 - **FR-023**: Administrators MUST be able to define number normalization rules per trunk (E.164 conversion, prefixes added or removed), applied at ingest; raw numbers MUST always be kept. A number that no rule matches keeps the form that 003 gives it today.
 - **FR-031**: Before saving trunks or normalization, administrators MUST be able to see their effect on recent calls, without changing them.
@@ -232,6 +239,7 @@ Numbers FR-001 to FR-023 are stable; later requirements continue the sequence in
 - **FR-035**: Every value in the quality views MUST lead to the calls behind it with one action, as a search that any person can edit. When the calls have expired and the aggregates remain, the screen MUST say so.
 - **FR-036**: The fields `trunk`, `mos`, `finding` and `severity` of the search language (004) MUST become measured, also for calls in progress where they can be known. A call stored before this feature, or before its trunk was defined, has no value; it MUST NOT be shown as without findings.
 - **FR-037**: Everything the screens show or change MUST be available in the API under the rules of 004. New permissions use the names of 008 FR-007: acknowledging findings, managing rules, profiles and suppressions, and managing settings for trunks and normalization. Metrics and findings are visible to those who can view the call. A limit to nodes MUST apply to aggregates, findings and concurrency.
+- **FR-043**: Those allowed to administer the collector MUST be able to change the permissions of an existing token with a command on the server, to add or to remove them. The token keeps its secret, expiry, nodes, saved searches and preferences. The rules of 004 FR-035 on which permissions need others apply. The change MUST take effect on the next request, and what a removed permission allowed (live streams, deep searches) MUST end within 5 seconds. It MUST leave an audit record with the permissions before and after; without the record, the change MUST NOT take place. A revoked token cannot be changed. Upgrading MUST NOT give a permission to any token.
 
 **Operation**
 
@@ -246,7 +254,7 @@ Numbers FR-001 to FR-023 are stable; later requirements continue the sequence in
 - **Analysis rule** (ID, version, parameters, what it needs to have observed), **Analysis profile**, **Scope override** (trunk or node), **Finding** (stored, or provisional while the call is in progress), **Rule outcome** (finding, condition not met, not evaluated with its reason), **Suggestion**.
 - **Acknowledgement** (who, when, note; one finding), **Suppression** (rule, scope, period, who).
 - **Minute aggregate** (minute, trunk, destination group, node), **Concurrency** (maximum and mean per minute).
-- **Trunk definition** (stable name, matches, priority), **Destination group**, **Normalization rule**.
+- **Trunk definition** (stable name, matches, priority; a call refers to one incoming and one outgoing at most), **Destination group**, **Normalization rule**.
 
 ## Success Criteria *(mandatory)*
 
@@ -273,12 +281,12 @@ Numbers FR-001 to FR-023 are stable; later requirements continue the sequence in
 - Reference implementation tests for RFC 3550 jitter and loss, RFC 3611 fields and the G.107 E-model.
 - Configuration tests for scope overrides, profiles, assistance levels and suppressions.
 - Aggregate verification test comparing flushed aggregates against raw rows, in server and standalone modes, with restarts, corrections and clock changes.
-- Access tests for every new screen, endpoint and action, and browser, accessibility and script injection tests of 005 for the new screens.
+- Access tests for every new screen, endpoint and action, permissions added to and removed from a token in use, and browser, accessibility and script injection tests of 005 for the new screens.
 - Benchmarks for SC-004, SC-007, SC-008, SC-009, SC-011 and SC-013.
 
 ## Documentation Requirements
 
-- Metrics glossary with standard references; media path analysis guide; analysis rule catalog with parameters, default thresholds per profile, what each rule needs to have observed and examples; how to tune profiles and overrides; assistance levels; suggestion catalog; trunk, destination and normalization configuration; reading the quality views and the concurrency history; all in English and Spanish following `docs/speckit/terminology.md`.
+- What to do after upgrading: giving the new permissions to existing tokens. Metrics glossary with standard references; media path analysis guide; analysis rule catalog with parameters, default thresholds per profile, what each rule needs to have observed and examples; how to tune profiles and overrides; assistance levels; suggestion catalog; trunk, destination and normalization configuration; reading the quality views and the concurrency history; all in English and Spanish following `docs/speckit/terminology.md`.
 
 ## Assumptions
 
@@ -288,7 +296,7 @@ Numbers FR-001 to FR-023 are stable; later requirements continue the sequence in
 - Color for default thresholds waits for a confirmation because a limit that nobody chose is not yet a statement about that network; the numbers and names are there from the start.
 - One configuration of rules, trunks and normalization serves the whole installation until 008 adds tenants.
 - Calls, stored findings and aggregates keep the retention of 003 (30 days, with the call, and 13 months).
-- The fields for trunk, MOS, findings and severity already exist in the stored call (003), so past days are not rewritten.
+- The stored call (003) already has fields for one trunk, MOS, findings and severity; the second trunk is a new field that past days do not have, and they are not rewritten.
 - Rule IDs are those of FR-008; the examples of the golden case format (012) that write them differently are aligned when this feature is built.
 
 ## Out of Scope

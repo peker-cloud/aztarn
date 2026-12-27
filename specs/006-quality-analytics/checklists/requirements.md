@@ -36,7 +36,7 @@
 - Revised on 2026-12-26 against the constitution and the implemented 001 to 005:
   - Rules declare what they need to have observed; otherwise "not evaluated" (FR-025, SC-006). The draft gave false findings with direct media or with one direction observed.
   - Shares of calls do not depend on which rules are enabled (FR-028); percentiles come from distributions (FR-029).
-  - Added the list of findings and the concurrency history as stories, and FR-024 to FR-042: screens, search fields, API, permissions, bounds, backups and metrics.
+  - Added the list of findings and the concurrency history as stories, and FR-024 to FR-043: screens, search fields, API, permissions, bounds, backups and metrics.
   - Trunks and normalization are P1, because the quality views by trunk need them.
   - Overrides and aggregates by tenant go to 008; counts of registrations and scanning sources go to 014.
 - FR-001 to FR-023 and SC-001 to SC-005 keep their numbers.
