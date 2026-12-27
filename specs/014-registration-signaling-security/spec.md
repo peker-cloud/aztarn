@@ -129,6 +129,7 @@ An administrator enables the suspicious-source list, chooses which rules and sev
 ## Assumptions
 
 - Signaling passes through observed nodes (agents or HEP sources).
+- 006 adds no counts of traffic outside calls. The per-minute counts of successful and failed registrations and of requests from scanning sources, which its draft had, are delivered here.
 
 ## Out of Scope
 

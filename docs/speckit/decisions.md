@@ -113,3 +113,12 @@ Short records of the main decisions behind the constitution and specifications. 
 - **Consequences for 008**: It adds users who sign in to the same sessions, gives an owner to each token, and passes to that user the saved searches and preferences of the token. Tokens stay, for scripts and integrations.
 - **Specifications reviewed**: 004 (FR-034), 005 (FR-009, FR-032), 006, 007 (they need only permissions, unchanged), 008 (context, FR-011), the implementation order in `specs/README.md`.
 - **Revisit if**: An installation has to serve several customers before 008 is built.
+
+## D20. Rules and trunks are changed in the web interface (constitution 1.0.4)
+
+- **Decision**: Analysis rules, profiles, thresholds, overrides, trunks, destination groups and number normalization are changed in the UI and the API, and not in the configuration file. Everything that the collector needs to start and to be reached (addresses, credentials, limits, retention) stays in the file.
+- **Why**: A threshold is adjusted while looking at the calls that crossed it, by the engineer who knows the trunk, who often has no access to the server. The file cannot say who changed a value, and acknowledgements and suppressions need stored, audited records in any case.
+- **Trade-off**: More screens and tests, and Principle IX needed an exception. What a file gives (review, version control, copying between installations) is kept by reading and writing the definitions as one document through the API.
+- **Limits**: One home per setting. Definitions that cannot be read never stop the collector: it uses the defaults and records an event.
+- **Specifications reviewed**: 005 (the UI still does not change the configuration file, unchanged), 006 (FR-027), 007 (its correlation settings stay in the file unless its own revision decides otherwise), 008 (permissions already named, unchanged), 009 (its alert rules are operational data by 003 FR-005; its revision applies this decision).
+- **Revisit if**: Installations are managed only by automation and nobody uses the screens.

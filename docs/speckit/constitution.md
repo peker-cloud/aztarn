@@ -86,6 +86,7 @@ Storage is designed so that writing is sequential and searching never touches ra
 
 - Every behavior that an operator may reasonably want to change (retention per data type, archive on/off and contents, capture interfaces and ports, limits, flush intervals, correlation methods, thresholds, alert rules, resources) is configurable.
 - Configuration lives in one YAML file per binary, every key can be overridden by an environment variable, configuration is validated at startup (`--check-config`), and safe parameters reload on `SIGHUP`.
+- One exception: definitions that people tune while they look at calls (analysis rules, profiles, thresholds and scope overrides, trunks, destination groups and number normalization) are changed in the UI and the API. They require a permission, are validated, audited and backed up, and are readable and writable as one document through the API. A setting has one home: it is never in both places.
 - Defaults are conservative, secure and documented. A fresh install works without editing configuration beyond what the installer generates.
 
 ### X. Documentation Is Part of Done
@@ -200,4 +201,4 @@ These targets MUST be verified by benchmarks and load tests on the reference har
 - Amendments require a written rationale, an updated version number and a review of affected specifications. Versioning of this document: MAJOR for removed or redefined principles, MINOR for new principles or sections, PATCH for clarifications.
 - Every plan's Constitution Check is the compliance review. Unjustified complexity is rejected.
 
-**Version**: 1.0.3 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-22
+**Version**: 1.0.4 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-27
