@@ -372,7 +372,10 @@ new Stream(page.panel, {
     if (version !== page.version) location.reload(); // another collector, with other rows
     skew = Date.parse(at) - Date.now();
   },
-  view: (all) => change({ ...all, order: all.rows.map((r) => r.id) }),
+  view: (all) => {
+    change({ ...all, order: all.rows.map((r) => r.id) });
+    performance.mark("live"); // the first data can be read (SC-001)
+  },
   update: change,
   counts: numbers,
   nodes,

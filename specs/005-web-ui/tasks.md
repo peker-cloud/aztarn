@@ -250,23 +250,45 @@ description: "Task list for the web UI (005)"
 
 **Independent Test**: Each field, with the version of the build.
 
-- [ ] T088 [P] [US9] Tests in `internal/ui/about_test.go`: every field of FR-017 word for word in both languages, commit and date from the build and "not known" without them, the configured source address equal here, in `GET /version` and in `aztarn version` (FR-017, FR-017a, R-18)
-- [ ] T089 [US9] Write the dialog and its page in `internal/ui/about.go`, and print the source address in `aztarn version` in `internal/cli/` (FR-017, FR-017a) (depends on T088)
-- [ ] T090 [US9] Browser test in `internal/ui/e2e/about_test.go`: dialog and page, focus returned on closing, the source code link before signing in, `Accessible` (FR-017, FR-017a; SC-005) (depends on T089)
+- [X] T088 [P] [US9] Tests in `internal/ui/about_test.go`: every field of FR-017 word for word in both languages, commit and date from the build and "not known" without them, the configured source address equal here, in `GET /version` and in `aztarn version` (FR-017, FR-017a, R-18)
+- [X] T089 [US9] Write the dialog and its page in `internal/ui/about.go`, and print the source address in `aztarn version` in `internal/cli/` (FR-017, FR-017a) (depends on T088)
+- [X] T090 [US9] Browser test in `internal/ui/e2e/about_test.go`: dialog and page, focus returned on closing, the source code link before signing in, `Accessible` (FR-017, FR-017a; SC-005) (depends on T089)
 
 ---
 
 ## Phase 13: Polish & Cross-Cutting Concerns
 
-- [ ] T091 [P] Benchmark `ui-open` in `tools/bench/ui_open.go`: weight of each page, time to the first live data, a call of 5,000 messages; and `collector-idle` with the UI, against the budgets (FR-019, FR-020; SC-001, SC-003, SC-011)
-- [ ] T092 [P] Snapshots of the key screens in `internal/ui/e2e/snapshot_test.go` with their tolerance and the references in `internal/ui/e2e/testdata/` (Testing Requirements)
-- [ ] T093 [P] Finish `docs/{en,es}`: `installation/collector-configuration.md`, `security/{threat-model,audit-log}.md`, `operations/{monitoring,troubleshooting,backup-and-restore}.md`, `testing/{prerequisites,benchmarks}.md`; images of T053 in the user guide
-- [ ] T094 Load test in `internal/collector/integration_ui_load_test.go`: panels, searches and a deep search while calls arrive; no drop, and an answer to every page (FR-030; SC-009)
-- [ ] T095 Run `FuzzHTML` and the fuzz targets of `internal/query` for the configured time; add what they find to `testdata/` (SC-006)
-- [ ] T096 Measure the binary, the resident memory of the agent and of the idle collector before and after, and record them in research.md R-17; the agent must not grow beyond the variation between runs without the change, measured with at least five of each (SC-011)
-- [ ] T097 Run [quickstart.md](./quickstart.md) from start to end in Chromium and by hand in Firefox; correct what differs
-- [ ] T098 Test in `internal/ui/routes_test.go` that every row of contracts/pages.md exists; compare the code with spec, contracts and data model, and correct the documents or the code; update the amended contracts of 002, 003 and 004
-- [ ] T099 Set the status of `specs/005-web-ui/spec.md` to `Implementing`, which makes `reqcov` require a test for each requirement except FR-013 and FR-015. Gates: `make check`, `make test`, `make bench`, with the state of each success criterion recorded here. Open until somebody has them: Safari, the reference laptop (SC-001, SC-003), a person who has never used Aztarn (SC-007)
+- [X] T091 [P] Benchmark `ui-open` in `tools/bench/ui_open.go`: weight of each page, time to the first live data, a call of 5,000 messages; and `collector-idle` with the UI, against the budgets (FR-019, FR-020; SC-001, SC-003, SC-011)
+- [X] T092 [P] Snapshots of the key screens in `internal/ui/e2e/snapshot_test.go` with their tolerance and the references in `internal/ui/e2e/testdata/` (Testing Requirements)
+- [X] T093 [P] Finish `docs/{en,es}`: `installation/collector-configuration.md`, `security/{threat-model,audit-log}.md`, `operations/{monitoring,troubleshooting,backup-and-restore}.md`, `testing/{prerequisites,benchmarks}.md`; images of T053 in the user guide
+- [X] T094 Load test in `internal/collector/integration_ui_load_test.go`: panels, searches and a deep search while calls arrive; no drop, and an answer to every page (FR-030; SC-009)
+- [X] T095 Run `FuzzHTML` and the fuzz targets of `internal/query` for the configured time; add what they find to `testdata/` (SC-006)
+- [X] T096 Measure the binary, the resident memory of the agent and of the idle collector before and after, and record them in research.md R-17; the agent must not grow beyond the variation between runs without the change, measured with at least five of each (SC-011)
+- [X] T097 Run [quickstart.md](./quickstart.md) from start to end in Chromium and by hand in Firefox; correct what differs
+- [X] T098 Test in `internal/ui/routes_test.go` that every row of contracts/pages.md exists; compare the code with spec, contracts and data model, and correct the documents or the code; update the amended contracts of 002, 003 and 004
+- [X] T099 Set the status of `specs/005-web-ui/spec.md` to `Implementing`, which makes `reqcov` require a test for each requirement except FR-013 and FR-015. Gates: `make check`, `make test`, `make bench`, with the state of each success criterion recorded here. Open until somebody has them: Safari, the reference laptop (SC-001, SC-003), a person who has never used Aztarn (SC-007)
+
+### State of the success criteria (2026-12-26)
+
+Measured on the development machine; the profiles are in `docs/en/testing/benchmarks.md`.
+
+| Criterion | State |
+|---|---|
+| SC-001 | Met here: first live data after 85 ms at most without a cache, browser and collector on one machine; 0.4 s in Firefox over the network of a virtual machine. **Open**: the reference laptop over a LAN |
+| SC-002 | Met: p95 1.25 s from capture to panel |
+| SC-003 | Met here: first messages of 5,000 after 286 ms at most, longest pause 50 ms. **Open**: the reference laptop |
+| SC-004 | Met: `make check` compares both catalogs and refuses text outside them |
+| SC-005 | Met: no violation on any page, in both languages and themes |
+| SC-006 | Met: the corpus runs nothing. `FuzzHTML`, `FuzzQuery` and `FuzzRange`, 60 s each, found nothing, so nothing was added to `testdata/` |
+| SC-007 | **Open**: needs a person who has never used Aztarn |
+| SC-008 | Met: every row of the page table |
+| SC-009 | Met: 20 panels add 3.2 % of a core and 11 MiB at 5,000 simultaneous calls, without drops. With 250 calls per second, pages and deep searches beside them (`TestPagesUnderLoad`), every page answered within 25 ms |
+| SC-010 | Met |
+| SC-011 | Met: 21.7 MiB with the UI on. The agent did not grow (research R-17) |
+| SC-012 | Met; an open screen goes to sign-in within 1 s of the renewal |
+| FR-019 | Met: the heaviest page is 30 KiB of 300 |
+
+[quickstart.md](./quickstart.md) was run with a real collector and agent, by hand in Firefox 162 and by the suites in Chromium. It showed that a connection that goes silent without being closed kept old values on the screen as current: the event `beat` was added to the [contract](./contracts/live-panel.md) and to both streams. Safari is **open**.
 
 ---
 

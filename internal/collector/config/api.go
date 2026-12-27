@@ -59,9 +59,6 @@ type DeepSearch struct {
 	PauseQueuePct  int      `yaml:"pause_queue_pct" default:"10" reload:"sighup" doc:"cfg.collector.deep_search.pause_queue_pct"`
 }
 
-// SourceURL is the address of the source code of an unmodified version.
-const SourceURL = "https://github.com/peker-cloud/aztarn"
-
 // sqliteReaders is the fixed number of simultaneous reads of the SQLite
 // backend; one stays free to open calls (R-09).
 const sqliteReaders = 4

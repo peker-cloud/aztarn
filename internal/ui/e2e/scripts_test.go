@@ -14,7 +14,9 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/chromedp/chromedp/kb"
 
@@ -224,4 +226,50 @@ new Stream("/stream", { row: (v) => window.got.push(v.n) }, (state, last, code) 
 	p = browser.Open(t, browser.Options{})
 	p.Go(url)
 	p.Until("window.loads >= 1")
+}
+
+// A cable that is pulled closes nothing: the page notices the silence, says
+// that its values are old, and connects again.
+//
+// Requirements: 005/FR-003, 005/FR-010
+func TestStreamThatGoesSilent(t *testing.T) {
+	var silent atomic.Bool
+	var asked atomic.Int32
+	url := site(t, "en", "", `
+import { Stream } from "./stream.js";
+window.states = [];
+const began = performance.now();
+new Stream("/stream", {}, (state) => window.states.push([state, performance.now() - began]));`,
+		func(w http.ResponseWriter, r *http.Request) {
+			asked.Add(1)
+			w.Header().Set("Content-Type", "text/event-stream")
+			_ = http.NewResponseController(w).Flush()
+			for beat := time.NewTicker(2 * time.Second); r.Context().Err() == nil; {
+				select {
+				case <-beat.C:
+				case <-r.Context().Done():
+				}
+				if !silent.Load() {
+					_, _ = io.WriteString(w, "event: beat\ndata: {}\n\n")
+					_ = http.NewResponseController(w).Flush()
+				}
+			}
+		})
+	p := browser.Open(t, browser.Options{})
+	p.Go(url)
+	p.Until(`window.states.length === 1 && window.states[0][0] === "current" && performance.now() > 7500`)
+	if n := asked.Load(); n != 1 {
+		t.Fatalf("%d connections while it beats", n)
+	}
+	silent.Store(true)
+	from := browser.Eval[float64](p, "performance.now()")
+	p.Until(`window.states[1]?.[0] === "old"`)
+	if after := browser.Eval[float64](p, "performance.now()") - from; after > 5500 {
+		t.Errorf("old after %.0f ms of silence", after)
+	}
+	silent.Store(false)
+	p.Until(`window.states[2]?.[0] === "current"`)
+	if n := asked.Load(); n < 2 {
+		t.Error("it did not connect again")
+	}
 }

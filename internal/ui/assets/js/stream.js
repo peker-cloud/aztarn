@@ -5,7 +5,8 @@
 // page, and says when its values are not current.
 
 const hiddenFor = 10_000; // ms without being seen before it closes
-const staleAfter = 5_000; // ms without connection before its values are old
+const staleAfter = 5_000; // ms without connection, or without a beat, before its values are old
+const answerIn = 10_000; // ms for a try to connect
 const longest = 30_000; // ms between two tries
 
 // The end of these is the end of the session. The page is asked for again,
@@ -21,6 +22,7 @@ export class Stream {
   #last = null; // when the last event came
   #retry = 0;
   #stale = 0;
+  #silent = 0;
   #rest = 0;
   #over = false;
 
@@ -54,6 +56,7 @@ export class Stream {
   }
 
   #close() {
+    clearTimeout(this.#silent);
     clearTimeout(this.#retry);
     this.#retry = 0;
     this.#source?.close();
@@ -61,8 +64,17 @@ export class Stream {
     this.#lost();
   }
 
-  #lost() {
-    this.#stale ||= setTimeout(() => this.#state("old", this.#last), staleAfter);
+  #lost(after = staleAfter) {
+    this.#stale ||= setTimeout(() => this.#state("old", this.#last), after);
+  }
+
+  // A network that disappears closes nothing: only the silence tells.
+  #heard() {
+    clearTimeout(this.#silent);
+    this.#silent = setTimeout(() => {
+      this.#lost(0);
+      this.#again();
+    }, staleAfter);
   }
 
   #open() {
@@ -71,9 +83,13 @@ export class Stream {
       source.addEventListener(name, (e) => {
         if (source !== this.#source) return;
         this.#last = new Date();
+        this.#heard();
         f(JSON.parse(e.data));
       });
     for (const [name, f] of Object.entries(this.#events)) on(name, f);
+    on("beat", () => {});
+    clearTimeout(this.#silent);
+    this.#silent = setTimeout(() => this.#again(), answerIn);
     on("end", ({ reason }) => {
       if (signedOut.has(reason)) {
         this.#close();
@@ -89,6 +105,7 @@ export class Stream {
       clearTimeout(this.#stale);
       this.#stale = 0;
       this.#tries = 0;
+      this.#heard();
       this.#state("current", this.#last);
     };
     source.onerror = () => {
@@ -100,6 +117,7 @@ export class Stream {
   }
 
   #again(after = Math.min(1000 * 2 ** this.#tries++, longest)) {
+    clearTimeout(this.#silent);
     this.#source?.close();
     this.#source = null;
     this.#lost();
@@ -113,7 +131,9 @@ export class Stream {
 
   // A stream does not say why it was refused.
   async #ask() {
+    clearTimeout(this.#silent);
     const gone = new AbortController();
+    const late = setTimeout(() => gone.abort(), answerIn);
     try {
       const answer = await fetch(this.#url, { signal: gone.signal, headers: { "Aztarn-Passive": "1" } });
       if (answer.status === 401) {
@@ -129,6 +149,7 @@ export class Stream {
     } catch {
       // Not reachable: as any other loss.
     } finally {
+      clearTimeout(late);
       gone.abort();
     }
     this.#again();

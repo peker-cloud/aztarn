@@ -4,7 +4,7 @@ title: Referencia de la API
 section: 5
 status: complete
 generated: docgen:api
-source_sha256: c3859bbd71ea6d3090ff47f6a5ecfdfb954e5b9c5594ab4c8ec01e5cf15279f8
+source_sha256: 30ace5b97b056583fb1aefd36d43099c3609aca1458748bb386a266832933261
 ---
 
 # Referencia de la API
@@ -190,6 +190,7 @@ Respuesta 200: un flujo (`text/event-stream`) con estos eventos.
 
 | Evento | Datos | Descripción |
 |---|---|---|
+| `beat` | [LiveBeat](#livebeat) | The connection is there. Every 2 seconds, and only for a request with a session of the web interface. |
 | `gap` | [LiveGap](#livegap) | Events are missing: ask for the calls again, or rely on those that follow. |
 | `call` | [LiveUpdate](#liveupdate) | A call that matches: at the start one for each current call, then each new or changed one, at most once per second for a call. |
 | `ready` | [LiveReady](#liveready) | The current calls were sent. |
@@ -839,6 +840,13 @@ One HEP node in the status view.
 | `name` | string |  |
 | `auth` | string | Valores conocidos: `certificate`, `hep_key`, `none`. |
 | `state` | string | Valores conocidos: `connected`, `disconnected`, `revoked`, `receiving`, `idle`. |
+
+### LiveBeat
+
+Says that the connection is there.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
 
 ### LiveCall
 

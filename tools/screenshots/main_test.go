@@ -5,9 +5,6 @@ package main
 
 import (
 	"bytes"
-	"context"
-	"errors"
-	"os"
 	"strings"
 	"testing"
 )
@@ -27,31 +24,5 @@ func TestArguments(t *testing.T) {
 		if code := Run(t.TempDir(), x.args, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), x.want) {
 			t.Errorf("%q: exit %d, %s", x.args, code, stderr.String())
 		}
-	}
-}
-
-// A failure stops the images, and what was started is still cleaned up, the
-// last one first.
-//
-// Requirements: 012/FR-012
-func TestStage(t *testing.T) {
-	var out bytes.Buffer
-	var dir string
-	order := ""
-	err := onStage(context.Background(), &out, func(s testing.TB) {
-		dir = s.TempDir()
-		s.Cleanup(func() { order += "a" })
-		s.Cleanup(func() { order += "b"; s.Fatal("again") })
-		s.Fatalf("no %s", "page")
-		order += "never"
-	})
-	if err == nil || order != "ba" || out.String() != "no page\nagain\n" {
-		t.Errorf("%v, %q, %q", err, order, out.String())
-	}
-	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("%s stays: %v", dir, err)
-	}
-	if err := onStage(context.Background(), &out, func(testing.TB) {}); err != nil {
-		t.Error(err)
 	}
 }

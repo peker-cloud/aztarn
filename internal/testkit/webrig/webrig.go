@@ -136,6 +136,7 @@ func Start(t testing.TB, corpus string, change ...func(*config.Config)) *Rig {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg.Storage.Disk.MinFreePct = 1 // a test does not depend on the disk of its host
 	for _, c := range change {
 		c(cfg)
 	}

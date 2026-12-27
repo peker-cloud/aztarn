@@ -77,12 +77,12 @@ func newVisit() string {
 	return hex.EncodeToString(b[:])
 }
 
-var visitID = regexp.MustCompile(`^[0-9a-f]{32}$`)
+var visitID = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[0-9a-f]{32}$`) })
 
 // callRaw answers with a call and its captured text, as the API does.
 func callRaw(q *request) error {
 	id := q.params.Get("visit")
-	if !visitID.MatchString(id) {
+	if !visitID().MatchString(id) {
 		return invalid("visit is not the identifier of a visit")
 	}
 	x := visit{q.Session.ID, strings.ToLower(q.vars["uuid"]), id}

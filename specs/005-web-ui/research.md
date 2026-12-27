@@ -136,22 +136,24 @@ Decisions for [spec.md](./spec.md). Each has the decision, the reason and what w
 - **Decision**: Embedded files; the name served contains the start of their SHA-256, with one year of cache. They are compressed once, when first asked for. Modules import each other by fixed names, so the server rewrites the names in the import map, which is a file of its own with a fingerprint.
 - **Import maps** must be inline for browsers today, which the policy refuses. Therefore modules are served under a directory with the fingerprint of all of them (`/assets/<hash>/panel.js`) and import by relative name. There is no import map.
 - An open page of an earlier version asks for a directory that no longer exists: it gets 404, and the live stream says the version, so the page asks to be reloaded.
-- Budget: 300 KB for HTML, CSS and scripts, compressed; a test adds them up per page.
+- Budget: 300 KB for HTML, CSS and scripts, compressed; a test adds them up per page, and the benchmark `ui-open` measures what a browser receives.
 
 ## R-16. Tests and what this machine can prove
 
 - **Browser tests** use `chromedp` (MIT) with the installed Chromium, as 012 R-06 decided, in the suites `e2e` and `security`. The module enters `go.mod` for tests; a test checks that the binary does not contain it.
 - **Budgets**: profile `ui-panels` (20 panels with 5 different filters at 5,000 simultaneous calls, SC-009), `ui-open` (page weight, time to the first data, a call with 5,000 messages) and `collector-idle` with the UI (SC-011).
-- **Snapshots** of key screens are compared with a tolerance and are specific to one platform; the reference ones are made in the container of the tests. They warn of a change that somebody has to look at.
+- **Snapshots** of key screens are compared with a tolerance and are specific to one platform; the reference ones are made with the Chromium of the Linux machine that runs the suites, in English with the light theme and in Spanish with the dark one. A file beside them names the place: the system, the version of the browser and the width of its letters. Anywhere else the screens are drawn and not compared, and the test says so. A pixel differs when one of its colors is more than 32 of 255 away, and a screen when 0.5 % of its pixels do; two runs differ by 0.01 % at most. They warn of a change that somebody has to look at.
 - **Firefox** is checked by hand with the quickstart. **Safari is not available** on the development machine and stays open. So do the reference laptop (SC-001, SC-003) and a person who has never used Aztarn (SC-007).
 
 ## R-17. Dependencies and size
 
 - **Decision**: No new module in the product. For tests: `chromedp` with its own dependencies (MIT, BSD) and axe-core (MPL-2.0).
-- The agent must not import `internal/ui`; the test of 004 on its import graph covers it. The size of the binary and the resident memory of agent and idle collector are measured before and after. Before: 29,946,016 bytes.
+- The agent must not import `internal/ui`; the test of 004 on its import graph covers it. The size of the binary and the resident memory of agent and idle collector are measured before and after.
+- **Measured** (Linux, stripped; six runs of each, interleaved, on the development machine): the binary went from 29,946,016 to 31,985,824 bytes (+6.8 %). The agent stays the same: 30.8–31.3 MiB at 100 calls, against 31.0–31.6 before. The idle collector went down from 23.1–23.5 to 21.2–21.5 MiB, with the UI on.
+- The first measurement had the agent 0.7 MiB larger. It is one binary, so an agent paid at its start for what only the collector uses. Three rules follow, for later features as well: a text of the help is looked up only when the help is shown, a catalog is parsed only for the language that somebody asks for, and expressions, dictionaries and tables that an agent does not use are made at their first use (`sync.OnceValue`). What the packages allocate at the start went from 685 KB before the UI, and 809 KB with it, to 383 KB.
 
 ## R-18. About, source code and what is not shown (FR-013, FR-015, FR-017, FR-017a, FR-021)
 
 - **Decision**: Version, commit and date come from what Go records in the binary (`vcs.revision`, `vcs.time`). The date is that of the commit and not of the build, so that two builds of the same source stay equal; the dialog says "source of" next to it. A build without that information says that it is not known. The spec and the design reference say the same.
-- The address of the source code is the one that `GET /version` returns, and `aztarn version` prints it. The text of the license is embedded and served by the collector, so it opens without Internet access.
+- The address of the source code is the same in the interface, in `GET /version` and in `aztarn version`: the one of `server.source_url` when somebody set it; otherwise the release or the commit of the build in the repository of the project, and the repository when neither is known. `aztarn version` reads the configuration of the host for it, or the file of `--config`. The text of the license is embedded and served by the collector, so it opens without Internet access.
 - **Screens of later features** have no row in the page table, and therefore no address and no place in the navigation. A test compares the navigation with the table. Fields that are not measured are left out of the assisted filters; typed by hand, the search says that they are not measured (004 FR-016).

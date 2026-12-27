@@ -363,6 +363,15 @@ input.choice[type="checkbox"] { margin-right: 10px; vertical-align: -3px; }
 .sidebar footer a[aria-current] { color: var(--accent-strong); font-weight: 600; }
 dl.keys { margin: 0; }
 dialog dl.keys { margin: 14px 0; }
+.about .head { display: flex; align-items: center; gap: 14px; }
+.about .head h2 { font-size: 20px; }
+.about .mark { width: 64px; height: 64px; }
+.about dl.pairs { margin: 14px 0; }
+.about dl.pairs > div { display: contents; }
+div.about { max-width: 560px; }
+.about p { margin: 6px 0; }
+.about blockquote { margin: 14px 0; padding-left: 12px; border-left: 3px solid var(--divider); }
+.about blockquote p:first-child { font-style: italic; }
 dl.keys dt { white-space: nowrap; }
 
 /* Deep searches. */

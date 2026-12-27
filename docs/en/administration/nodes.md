@@ -20,6 +20,8 @@ What a person cannot do is not offered, and the collector refuses it when asked 
 
 ## The list
 
+![Two agents and a HEP source in the list of nodes](../images/nodes.png)
+
 | Column | Meaning |
 |---|---|
 | Input | Agent or HEP, and how the node is authenticated: a certificate, a key, or nothing |
@@ -47,6 +49,8 @@ The token is shown this once, and one agent can use it once. If you lose it, cre
 
 HEP sources are in the configuration of the collector, so the page creates nothing. **Prepare a HEP source** writes what to do, in order:
 
+![The steps for a HEP source, with its key](../images/hep-source.png)
+
 1. The command that stores the key on the collector.
 2. The lines for `collector.yaml`, and whether they need a reload or a restart.
 3. The command of heplify for the source, or the values for another program.
@@ -64,6 +68,8 @@ To end a HEP source, remove its entry from `hep.sources` and reload the collecto
 ## The state of the system
 
 **System** shows the collector, its storage and the latest 200 events: what was measured, next to its threshold and with its [code](../reference/error-codes.md). Events are kept in memory since the collector started; the log has them all.
+
+![The state of the collector and its latest events](../images/system.png)
 
 These notices appear on every screen of a person with `settings.manage`, with a link to the detail:
 

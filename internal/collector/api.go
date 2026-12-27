@@ -11,6 +11,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/api"
+	"github.com/peker-cloud/aztarn/internal/build"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/hepsrv"
@@ -105,7 +106,7 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 			p.Counts = o.Searcher.Counts
 		}
 		rt.Panels = panel.New(p)
-		pages, err := ui.New(ui.Options{API: s, Panels: rt.Panels, Preferences: rt.Preferences, SourceURL: cfg.Server.SourceURL, Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log})
+		pages, err := ui.New(ui.Options{API: s, Panels: rt.Panels, Preferences: rt.Preferences, SourceURL: cfg.Server.SourceURL, Build: build.Read(), Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log})
 		if err != nil {
 			return nil, err
 		}

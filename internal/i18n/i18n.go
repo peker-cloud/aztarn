@@ -31,35 +31,34 @@ const Fallback = "en"
 // Languages lists the supported languages, fallback first.
 var Languages = []string{"en", "es"}
 
-var (
-	loadOnce sync.Once
-	catalogs map[string]map[string]string
-	loadErr  error
-)
-
-func load() {
-	catalogs = make(map[string]map[string]string, len(Languages))
+// catalogs parses each language when it is first asked for: an agent needs
+// none while it runs, and most of them would keep the memory.
+var catalogs = func() map[string]func() map[string]string {
+	out := make(map[string]func() map[string]string, len(Languages))
 	for _, lang := range Languages {
-		raw, err := catalogFS.ReadFile("catalog/" + lang + ".yaml")
-		if err != nil {
-			loadErr = fmt.Errorf("i18n: read catalog %s: %w", lang, err)
-			return
-		}
-		m := map[string]string{}
-		if err := yaml.Unmarshal(raw, &m); err != nil {
-			loadErr = fmt.Errorf("i18n: parse catalog %s: %w", lang, err)
-			return
-		}
-		catalogs[lang] = m
+		out[lang] = sync.OnceValue(func() map[string]string { return load(lang) })
 	}
+	return out
+}()
+
+// load panics when the embedded data is broken: caught by the unit tests.
+func load(lang string) map[string]string {
+	raw, err := catalogFS.ReadFile("catalog/" + lang + ".yaml")
+	if err != nil {
+		panic(fmt.Errorf("i18n: read catalog %s: %w", lang, err))
+	}
+	m := map[string]string{}
+	if err := yaml.Unmarshal(raw, &m); err != nil {
+		panic(fmt.Errorf("i18n: parse catalog %s: %w", lang, err))
+	}
+	return m
 }
 
 func catalog(lang string) map[string]string {
-	loadOnce.Do(load)
-	if loadErr != nil {
-		panic(loadErr) // embedded data is broken: caught by the unit tests
+	if of := catalogs[lang]; of != nil {
+		return of()
 	}
-	return catalogs[lang]
+	return nil
 }
 
 // Keys returns the sorted keys of one language's catalog.

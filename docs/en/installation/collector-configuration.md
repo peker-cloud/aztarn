@@ -66,7 +66,7 @@ The command exits with 0 when the file is valid and with 2 otherwise, listing ev
 |---|---|---|
 | TCP 9060 | `agents.listen` | Agents and enrollment, TLS 1.3 |
 | 127.0.0.1:9062 | `observe.listen` | `/healthz`, `/readyz` and `/metrics`, without authentication: keep it on an internal address |
-| 127.0.0.1:9063 | `api.listen` | REST API, with a token; `api.enabled: false` closes it. Another address needs `api.tls` or `api.trusted_proxies` |
+| 127.0.0.1:9063 | `api.listen` | Web interface and REST API, with a token; `api.enabled: false` closes both. Another address needs `api.tls` or `api.trusted_proxies` |
 | None | `hep.listen.udp`, `.tcp`, `.tls` | HEP, closed by default |
 | Unix socket | `admin.socket` | `aztarn collector status`, `token` and `agent` |
 
@@ -130,11 +130,30 @@ server {
 
 - **`X-Forwarded-Proto`** must be `https`. The collector refuses a request that reached the proxy without encryption (AZ-1310).
 - **`X-Forwarded-For`** gives the address that the request limits and the [access record](../security/audit-log.md#access-record) use. The proxy must add the address that it saw at the end. What a client writes there itself is not believed.
-- **`proxy_buffering off`** and a read timeout above 15 seconds let [live events](../integrations/api-guide.md#follow-live-calls) through.
+- **`proxy_buffering off`** and a read timeout above 15 seconds let [live events](../integrations/api-guide.md#follow-live-calls) and the live panel through.
 - With a proxy on the same host, programs on that host have to use the proxy as well: a request that goes directly to 127.0.0.1:9063 is refused, because it does not say that it was encrypted.
 - With the proxy on another host, use an address of an internal network in `api.listen`: this part of the way is not encrypted. To encrypt it as well, set `api.tls` too.
 
 Then allow the port only for those who need it: see the [firewall guide](../security/firewall.md#the-api). [Hardening](../security/hardening.md#the-api) has the rest of the list.
+
+## The web interface
+
+It is part of the collector: there is nothing else to install, and it loads nothing from the Internet. Open the address of the API in a browser, for example `https://collector.example.com:9063/`, and sign in with a [token for a person](../administration/sso-and-tokens.md#a-token-for-a-person).
+
+While the API listens only on its host, reach it from your computer through SSH and open `http://127.0.0.1:9063/`:
+
+```bash
+ssh -L 9063:127.0.0.1:9063 collector.example.com
+```
+
+| Key | Default | What it does |
+|---|---|---|
+| `ui.enabled` | `true` | `false` leaves only the API |
+| `ui.session_idle` | `12h` | Signs out a person who does nothing for this time |
+| `ui.session_max` | `7d` | The longest time that a person stays signed in |
+| `server.source_url` | The source code of your version | Where the link **Source code** leads. If you changed Aztarn, set the address of your source: see [Licensing](../development/licensing.md) |
+
+The session times change with a reload; `ui.enabled` needs a restart. Sessions are kept in memory, so everybody signs in again after a restart.
 
 ## Run as a service
 

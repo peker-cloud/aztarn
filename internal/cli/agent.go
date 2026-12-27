@@ -94,9 +94,9 @@ func printConfigErrors(env *Env, path string, err error) {
 
 func runCheckConfig(env *Env, args []string) int {
 	fs := NewFlagSet(env, "agent", "cli.agent.usage")
-	check := fs.Bool("check-config", false, env.Loc.T("cli.agent.flag.check_config"))
-	path := fs.String("config", config.DefaultPath, env.Loc.T("cli.agent.flag.config"))
-	noSystem := fs.Bool("no-system", false, env.Loc.T("cli.agent.flag.no_system"))
+	check := fs.Bool("check-config", false, i18n.Key("cli.agent.flag.check_config"))
+	path := fs.String("config", config.DefaultPath, i18n.Key("cli.agent.flag.config"))
+	noSystem := fs.Bool("no-system", false, i18n.Key("cli.agent.flag.no_system"))
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
 	}
@@ -117,7 +117,7 @@ func runCheckConfig(env *Env, args []string) int {
 
 func runAgentRun(ctx context.Context, env *Env, args []string) int {
 	fs := NewFlagSet(env, "agent run", "cli.agent.run.usage")
-	path := fs.String("config", config.DefaultPath, env.Loc.T("cli.agent.flag.config"))
+	path := fs.String("config", config.DefaultPath, i18n.Key("cli.agent.flag.config"))
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
 	}
@@ -134,9 +134,9 @@ func runAgentRun(ctx context.Context, env *Env, args []string) int {
 
 func runAgentEnroll(ctx context.Context, env *Env, args []string) int {
 	fs := NewFlagSet(env, "agent enroll", "cli.agent.enroll.usage")
-	path := fs.String("config", config.DefaultPath, env.Loc.T("cli.agent.flag.config"))
-	collector := fs.String("collector", "", env.Loc.T("cli.agent.enroll.flag.collector"))
-	token := fs.String("token", "", env.Loc.T("cli.agent.enroll.flag.token"))
+	path := fs.String("config", config.DefaultPath, i18n.Key("cli.agent.flag.config"))
+	collector := fs.String("collector", "", i18n.Key("cli.agent.enroll.flag.collector"))
+	token := fs.String("token", "", i18n.Key("cli.agent.enroll.flag.token"))
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
 	}
@@ -161,9 +161,9 @@ func runAgentEnroll(ctx context.Context, env *Env, args []string) int {
 
 func runAgentStatus(ctx context.Context, env *Env, args []string) int {
 	fs := NewFlagSet(env, "agent status", "cli.agent.status.usage")
-	asJSON := fs.Bool("json", false, env.Loc.T("cli.agent.status.flag.json"))
-	diag := fs.Bool("diag", false, env.Loc.T("cli.agent.status.flag.diag"))
-	socket := fs.String("socket", config.Defaults().Status.Socket, env.Loc.T("cli.agent.status.flag.socket"))
+	asJSON := fs.Bool("json", false, i18n.Key("cli.agent.status.flag.json"))
+	diag := fs.Bool("diag", false, i18n.Key("cli.agent.status.flag.diag"))
+	socket := fs.String("socket", config.Defaults().Status.Socket, i18n.Key("cli.agent.status.flag.socket"))
 	if code, ok := ParseFlags(env, fs, args); !ok {
 		return code
 	}

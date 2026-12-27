@@ -27,6 +27,8 @@ The screen **Deep search** and the API do the same. The examples of the API use 
 3. Under **Only in the calls that match**, write conditions of the [search language](search.md), such as `to:*0142`. They make it shorter.
 4. Choose the period and select **Start**.
 
+![A deep search with its state and its matches](../images/deep-search.png)
+
 A search with `header:`, or with a text that has no field, cannot find it in the summaries. The search screen then says so and offers to prepare a deep search. It fills in this form and does not start anything.
 
 The page of a deep search has its state, the reason when it is paused or was stopped, which part of the period was looked at, and its matches as they are found. You can leave it: the deep search goes on, and is in the list of **Deep search** when you come back. The page brings new matches until it has 100; the rest is on the next page.

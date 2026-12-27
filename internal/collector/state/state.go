@@ -49,10 +49,10 @@ const (
 // ErrDirMode: the directory is missing or readable by others (AZ-1101).
 var ErrDirMode = errors.New("state directory missing or with permissions wider than 0700")
 
-var nodeIDRe = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
+var nodeIDRe = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[a-z0-9-]{1,64}$`) })
 
 // ValidNodeID reports whether id is a valid agent node ID.
-func ValidNodeID(id string) bool { return nodeIDRe.MatchString(id) }
+func ValidNodeID(id string) bool { return nodeIDRe().MatchString(id) }
 
 // Revocation of a node.
 type Revocation struct {

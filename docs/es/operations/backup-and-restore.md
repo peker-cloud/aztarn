@@ -2,7 +2,7 @@
 title: Respaldo y restauración
 section: 8
 status: complete
-source_sha256: 7a5ba90353a53af68e4af74977d84a821073ede10149dfc8871726f01510f13d
+source_sha256: e7e822bdf311dcf2a1079d620d10513b85ce1e2474dfdddf6e1c4fcc1a30b6cd
 ---
 
 # Respaldo y restauración
@@ -19,7 +19,7 @@ source_sha256: 7a5ba90353a53af68e4af74977d84a821073ede10149dfc8871726f01510f13d
 | Llamadas guardadas | Con `--with-calls` |
 | Archivos de credenciales que nombra la configuración | Con `--with-secrets`; sin esa opción, el comando los lista |
 
-Todo lo guardado corresponde a un mismo momento, también mientras se escriben llamadas. Las búsquedas profundas y sus coincidencias no se incluyen.
+Todo lo guardado corresponde a un mismo momento, también mientras se escriben llamadas. Las búsquedas profundas y sus coincidencias no se incluyen, y tampoco las sesiones de la interfaz web.
 
 ## Hacer un respaldo
 

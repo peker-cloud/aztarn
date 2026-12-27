@@ -84,6 +84,7 @@ func table() []page {
 		{method: http.MethodGet, path: "/preferences", anyone: true, monitoring: true, params: []string{"saved"}, title: "ui.preferences.title", serve: preferencesPage},
 		{method: http.MethodPost, path: "/preferences", anyone: true, monitoring: true, form: preferenceFields, title: "ui.preferences.title", serve: savePreferences},
 		{method: http.MethodPost, path: "/sign-out", anyone: true, monitoring: true, records: session[1:], title: "ui.sign_out", serve: signOut},
+		{method: http.MethodGet, path: "/about", anyone: true, monitoring: true, title: "ui.about.title", serve: aboutPage},
 		{method: http.MethodGet, path: "/license", rule: public, monitoring: true, file: true, serve: license},
 		{
 			method: http.MethodGet, path: "/assets/{hash}/{file}", rule: public, monitoring: true, file: true,

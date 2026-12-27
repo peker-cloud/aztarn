@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/peker-cloud/aztarn/internal/api"
+	"github.com/peker-cloud/aztarn/internal/build"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/errcode"
@@ -31,6 +32,7 @@ const typeHTML = "text/html; charset=utf-8"
 type Options struct {
 	API       *api.Server // with sessions
 	SourceURL string      // server.source_url
+	Build     build.Info  // of this binary
 	Panels    *panel.Boards
 	// Preferences of those who sign in.
 	Preferences *session.Preferences

@@ -23,6 +23,7 @@ import (
 // Bounds of a stream (research R-15).
 const (
 	heartbeat  = 15 * time.Second
+	pulse      = 2 * time.Second // of a page, which calls its values old after 5 s of silence
 	writeEvent = 10 * time.Second
 	writeEnd   = 3 * time.Second // of a stream that is over
 	// gather is how long events are collected after some were sent, for a
@@ -73,6 +74,9 @@ type LiveCalls struct {
 	Calls []LiveCall `json:"calls"` // the newest first
 	More  bool       `json:"more"`  // there are more calls that match
 }
+
+// LiveBeat says that the connection is there.
+type LiveBeat struct{}
 
 // LiveGap says that events are missing.
 type LiveGap struct {
@@ -136,6 +140,7 @@ type event struct {
 }
 
 var liveEvents = []event{
+	{"beat", "The connection is there. Every 2 seconds, and only for a request with a session of the web interface.", LiveBeat{}},
 	{"gap", "Events are missing: ask for the calls again, or rely on those that follow.", LiveGap{}},
 	{"call", "A call that matches: at the start one for each current call, then each new or changed one, at most once per second for a call.", LiveUpdate{}},
 	{"ready", "The current calls were sent.", LiveReady{}},
@@ -425,7 +430,7 @@ type Feed interface {
 // feed sends what a Feed has until the stream has to end.
 func (c *Caller) feed(st *liveStream, gone <-chan struct{}, f Feed) error {
 	clk := c.s.o.Clock
-	beat, longest := clk.NewTicker(heartbeat), clk.NewTimer(c.s.o.Config().StreamMax.D())
+	beat, longest := clk.NewTicker(pulse), clk.NewTimer(c.s.o.Config().StreamMax.D())
 	defer beat.Stop()
 	defer longest.Stop()
 	for {
@@ -439,7 +444,7 @@ func (c *Caller) feed(st *liveStream, gone <-chan struct{}, f Feed) error {
 		case <-gone:
 			return errOver
 		case <-beat.C():
-			err = st.send([]byte(":\n\n"), true)
+			err = st.send(sse("beat", 0, LiveBeat{}), true)
 		case <-f.Wake():
 			if b := f.Next(); len(b) > 0 && st.ending() == "" {
 				err = st.send(b, true)
@@ -511,8 +516,13 @@ func (c *call) follow(st *liveStream, sub *live.Subscription, hub *live.Hub, q *
 		}
 	}
 
+	// A page has to notice a silent connection, and does not see comments.
+	every, sign := heartbeat, []byte(":\n\n")
+	if c.session != "" {
+		every, sign = pulse, sse("beat", 0, LiveBeat{})
+	}
 	clk := c.s.o.Clock
-	beat, longest := clk.NewTicker(heartbeat), clk.NewTimer(c.s.o.Config().StreamMax.D())
+	beat, longest := clk.NewTicker(every), clk.NewTimer(c.s.o.Config().StreamMax.D())
 	defer beat.Stop()
 	defer longest.Stop()
 	pause := time.NewTimer(0)
@@ -529,7 +539,7 @@ func (c *call) follow(st *liveStream, sub *live.Subscription, hub *live.Hub, q *
 		case <-c.r.Context().Done():
 			return errOver
 		case <-beat.C():
-			err = st.send([]byte(":\n\n"), true)
+			err = st.send(sign, true)
 		case <-pause.C:
 			events = sub.C
 		case d := <-events:

@@ -6,7 +6,7 @@ status: complete
 
 # Audit log
 
-The collector writes a record of every action that changes who may connect or which data is kept. The records are in files of its state directory, so that they exist also when the database does not answer. Who searched and read calls is in the [access record](#access-record), which is separate. The users of the web interface are added with specification 008.
+The collector writes a record of every action that changes who may connect or which data is kept. The records are in files of its state directory, so that they exist also when the database does not answer. Who searched and read calls is in the [access record](#access-record), which is separate. What somebody does in the web interface leaves the same records as in the API, with the token that they signed in with. Users are added with specification 008.
 
 ## What is recorded
 
@@ -33,7 +33,7 @@ sudo jq -r 'select(.action == "config_reload" and .changes) | [.at, .actor.user,
 | Field | Content |
 |---|---|
 | `at` | Time, UTC |
-| `actor` | User ID and name of the process that asked |
+| `actor` | User ID and name of the process that asked. For the web interface and the API, the name of the token in `user` and its ID in `api_token` |
 | `action`, `target` | See above |
 | `result` | `ok`, or `refused` with its `code` |
 | `changes` | Settings that changed |

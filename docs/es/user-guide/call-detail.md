@@ -2,7 +2,7 @@
 title: Detalle de llamada y diagrama de flujo SIP
 section: 6
 status: complete
-source_sha256: 845ae89709ce281924778564155ee70cfdd81368fafae4050a4355f85cdb06c0
+source_sha256: 48b201daebe79749ee07665b87b5290904e399ac373ed6ad4fa689f17e1905f6
 ---
 
 # Detalle de llamada y diagrama de flujo SIP
@@ -21,6 +21,8 @@ Abra una llamada desde la lista de la [búsqueda](screens.md#búsqueda), con un 
 
 El tiempo va hacia abajo. Cada línea vertical es una dirección, bajo el nombre del primer nodo que la vio. Cada flecha es un mensaje, desde la dirección que lo envió hasta la que lo recibió. Una respuesta tiene el método al que responde: `200 (INVITE)`.
 
+![El resumen y los mensajes de una llamada que vieron tres nodos](../images/call-detail.png)
+
 El orden es aquel en que ocurrieron las cosas: una respuesta nunca va antes de su solicitud, aunque los relojes de los nodos difieran.
 
 | Usted ve | Significa |
@@ -37,6 +39,8 @@ Un aviso sobre el diagrama dice cuándo no se observó el inicio de la llamada, 
 ### Leer un mensaje
 
 Seleccione un mensaje para leerlo como se capturó. El texto se carga en ese momento, y eso deja una lectura en el [registro de acceso](../security/audit-log.md): una por cada vez que abre la llamada, sin importar cuántos mensajes seleccione. Abrir la llamada, o un enlace a uno de sus mensajes, no deja ninguna.
+
+![Un mensaje como se capturó, junto al diagrama](../images/call-detail-raw.png)
 
 - Los caracteres que no se pueden ver, y los bytes que no son texto, se escriben, por ejemplo `\xff`. **Bytes exactos** muestra cada byte.
 - **Copiar** copia el mensaje. Si tiene bytes que no son texto, copia lo que usted ve.
@@ -63,6 +67,8 @@ Los mensajes nuevos y los contadores de medios aparecen solos, y el mensaje que 
 
 Hay una fila por cada flujo y cada nodo que lo midió, así puede comparar el mismo flujo en dos puntos de la red. Cuando la pérdida es 0 % en un nodo y 5 % en el siguiente, los paquetes se perdieron entre ellos.
 
+![Los medios de una llamada y sus correcciones de reloj](../images/call-detail-media.png)
+
 - **Sentido** es de quien ofreció los medios en el SDP, o de quien respondió la oferta.
 - **Dirección en el SDP** compara la dirección que se anunció con la observada. Difieren detrás de un NAT.
 - **Paquetes, pérdida, jitter** y **pausa más larga** son lo que midió el nodo.
@@ -77,6 +83,8 @@ La última tabla tiene lo que se sumó a las horas de cada nodo, y de dónde sal
 ## Comparar dos llamadas
 
 En la lista de la [búsqueda](screens.md#búsqueda), marque la casilla de dos llamadas y seleccione **Comparar**. La página las pone lado a lado: primero sus valores, como los códecs, los tiempos y cómo terminaron, y después sus mensajes.
+
+![Dos llamadas lado a lado](../images/compare.png)
 
 Cada mensaje está junto a su equivalente en la otra llamada, con el tiempo desde el inicio de su propia llamada. Debajo está lo que difiere: la primera línea, cada encabezado y cada línea del SDP. El orden de los encabezados no es una diferencia.
 

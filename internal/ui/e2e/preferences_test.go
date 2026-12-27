@@ -146,7 +146,7 @@ func on(t *testing.T, r *webrig.Rig, p *browser.Page) (out []string) {
 		// Not pages: a stream, JSON and files.
 		"/live/panel": nil, "/calls/{uuid}/state": nil, "/calls/{uuid}/raw": nil, "/deep-searches/{id}/state": nil, "/license": nil, "/assets/{hash}/{file}": nil,
 		// Not in this version yet.
-		"/about": nil,
+		"/about": {"/about"},
 	}
 	b, err := os.ReadFile("../../../specs/005-web-ui/contracts/pages.md")
 	if err != nil {

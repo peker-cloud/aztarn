@@ -230,6 +230,9 @@ func A(p ...Part) Node { return el("a", p) }
 // B is a text that stands out.
 func B(p ...Part) Node { return el("b", p) }
 
+// Blockquote is a quotation.
+func Blockquote(p ...Part) Node { return el("blockquote", p) }
+
 // Br is a line break.
 func Br() Node { return el("br", nil) }
 

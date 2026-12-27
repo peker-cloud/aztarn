@@ -2,12 +2,12 @@
 title: Registro de auditoría
 section: 9
 status: complete
-source_sha256: 1ab244b5ddd5584389d891f35afeff58d5f7091d5e2262ebc51c7d37fc0c3311
+source_sha256: 58a69b723dcabbefafa228948496a2f610f883b8869b36e87af15698f5394609
 ---
 
 # Registro de auditoría
 
-El colector escribe un registro de cada acción que cambia quién puede conectarse o qué datos se conservan. Los registros están en archivos de su directorio de estado, para que existan también cuando la base de datos no responde. Quién buscó y leyó llamadas está en el [registro de acceso](#registro-de-acceso), que es aparte. Los usuarios de la interfaz web se agregan con la especificación 008.
+El colector escribe un registro de cada acción que cambia quién puede conectarse o qué datos se conservan. Los registros están en archivos de su directorio de estado, para que existan también cuando la base de datos no responde. Quién buscó y leyó llamadas está en el [registro de acceso](#registro-de-acceso), que es aparte. Lo que alguien hace en la interfaz web deja los mismos registros que en la API, con el token con el que inició sesión. Los usuarios se agregan con la especificación 008.
 
 ## Qué se registra
 
@@ -34,7 +34,7 @@ sudo jq -r 'select(.action == "config_reload" and .changes) | [.at, .actor.user,
 | Campo | Contenido |
 |---|---|
 | `at` | Hora, UTC |
-| `actor` | ID y nombre de usuario del proceso que lo pidió |
+| `actor` | ID y nombre de usuario del proceso que lo pidió. Para la interfaz web y la API, el nombre del token en `user` y su ID en `api_token` |
 | `action`, `target` | Ver arriba |
 | `result` | `ok`, o `refused` con su `code` |
 | `changes` | Configuración que cambió |

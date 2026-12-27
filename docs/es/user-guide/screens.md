@@ -2,7 +2,7 @@
 title: Pantallas
 section: 6
 status: complete
-source_sha256: b04651501cc0156df5adbe2f2c91e650eff0352b2f3e902cb040407e3b600e6f
+source_sha256: 495ca93813b2d32437d737eb0b3aa9fe2195dae104bc57d5dd21bfafe8c82719
 ---
 
 # Pantallas
@@ -12,6 +12,8 @@ La interfaz web muestra lo que el recolector sabe, a quien tenga un token. Esta 
 ## Iniciar sesión
 
 Abra la dirección del recolector, por ejemplo `https://aztarn.example.com`, y escriba un token de la API. El administrador [lo crea](../administration/sso-and-tokens.md). El navegador no guarda el token: recibe una sesión con los permisos, los nodos y el vencimiento del token.
+
+![La página de inicio de sesión con el campo del token](../images/sign-in.png)
 
 - Una sesión termina cuando la cierra, cuando nadie la usa durante 12 horas, después de 7 días, o cuando el token vence o se revoca. El administrador puede cambiar ambos tiempos.
 - Después de que termina, la página siguiente pide el token y luego lo lleva a donde estaba.
@@ -24,6 +26,7 @@ La interfaz sigue el idioma, la zona horaria y el tema claro u oscuro de su nave
 
 - A la izquierda están las pantallas que puede abrir, el nombre de su token y cómo cerrar la sesión. En una ventana angosta están arriba.
 - **Preferencias** y **Atajos de teclado** están debajo del nombre de su token.
+- **Acerca de** muestra la versión, el commit con el que se compiló y la fecha de su código, la licencia y dónde está el código fuente. `aztarn version` muestra lo mismo en el servidor.
 - **Código fuente** lleva al código fuente de la versión en ejecución.
 - Un error tiene un código como `AZ-1305`, qué significa y qué revisar. El número de la solicitud lo encuentra en el registro del recolector.
 - Un guion (–) es un valor que no se observó o no se midió. Nunca es un cero.
@@ -53,6 +56,8 @@ Ninguna tecla hace esto mientras escribe en un campo.
 
 Lo que elige se guarda con su token: es igual en cualquier navegador y en todas sus pantallas, y se conserva después de renovar el token. Cuando se revoca el token, se borra. Nadie más ve un cambio.
 
+![Las preferencias de una persona](../images/preferences.png)
+
 | Preferencia | Valores | Sin elegir |
 |---|---|---|
 | Idioma | Inglés o español | El del navegador |
@@ -68,6 +73,8 @@ Lo que elige se guarda con su token: es igual en cualquier navegador y en todas 
 ## En vivo
 
 La primera pantalla: lo que pasa ahora. Cambia sola, sin volver a cargar la página.
+
+![El panel en vivo con llamadas en curso y las llamadas por minuto](../images/live.png)
 
 - **Llamadas en curso** y **Llamadas de hoy** cuentan todas las llamadas que puede ver. Hoy comienza a la medianoche en su zona horaria, e incluye las llamadas que siguen en curso.
 - **Llamadas por minuto, última hora** pone cada llamada en el minuto en que inició, según cómo terminó. La línea discontinua es la misma hora de una semana antes. Cuando ese día no está guardado, la pantalla lo dice y no hay línea. Seleccione un tramo para buscar sus llamadas, o abra **Tabla** para ver los números, que también son enlaces. Estos recuentos se leen una vez por minuto.
@@ -89,6 +96,8 @@ Inicie sesión con **Pantalla de monitoreo** marcada, mejor con un token propio 
 ## Búsqueda
 
 Alcanza con un número o un Call-ID: escríbalo, elija el período y presione Intro. La pantalla escribe la condición por usted, así ve qué se buscó. Para lo demás están el [lenguaje de búsqueda](search.md) y **Agregar un filtro**, que arma una condición con un campo, una comparación y un valor.
+
+![Resultados de una búsqueda con una condición y un período](../images/search.png)
 
 Cada condición se convierte en una ficha dentro del campo. Para cambiar una, selecciónela; la cruz la quita. Con el teclado:
 

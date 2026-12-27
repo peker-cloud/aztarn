@@ -5,6 +5,7 @@ package ui
 
 import (
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/ui/assets"
 	"github.com/peker-cloud/aztarn/internal/ui/html"
 )
@@ -43,7 +44,7 @@ func (q *request) show(status int, v view) error {
 			),
 		),
 		html.P(html.ID("said"), html.Class("unseen"), html.Role("status")),
-		q.help(),
+		q.help(), q.aboutDialog(),
 	}})
 }
 
@@ -83,6 +84,7 @@ func (q *request) footer() html.Node {
 		html.P(html.Class("who"), html.Icon("key"), html.Span(html.Class("unseen"), html.T("ui.signed_in_as")), html.Span(html.Data(q.Who.Name))),
 		html.A(html.Class("item"), html.Href(q.to("/preferences")), html.If(q.page != nil && q.page.path == "/preferences", html.Aria("current", "page")), html.Icon("preferences"), html.T("ui.preferences.title")),
 		html.A(html.ID("open-help"), html.Href(q.to("/preferences").At("keys")), html.DataAttr("dialog", "help"), html.DataAttr("key", "?"), html.T("ui.keys.title")),
+		html.A(html.ID("open-about"), html.Href(q.to("/about")), html.If(q.page != nil && q.page.path == "/about", html.Aria("current", "page")), html.DataAttr("dialog", "about"), html.T("ui.about.title")),
 		q.source(),
 		html.Form(html.Method("post"), html.Action(q.to("/sign-out")), html.Button(html.Type("submit"), html.Class("plain"), html.Icon("sign-out"), html.T("ui.sign_out"))),
 	)
@@ -90,7 +92,7 @@ func (q *request) footer() html.Node {
 
 // source is the link that the license asks for (FR-017a).
 func (q *request) source() html.Node {
-	return html.A(html.Href(html.External(q.s.o.SourceURL)), html.T("ui.source"))
+	return html.A(html.Href(html.External(q.s.o.Build.SourceURL(q.s.o.SourceURL, storage.BinaryVersion()))), html.T("ui.source"))
 }
 
 // notices are what a person has to know on every page.

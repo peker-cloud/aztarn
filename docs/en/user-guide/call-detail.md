@@ -20,6 +20,8 @@ Open a call from the list of the [search](screens.md#search), with a click or wi
 
 Time goes down. Each vertical line is an address, under the name of the first node that saw it. Each arrow is a message, from the address that sent it to the one that received it. An answer has the method that it answers: `200 (INVITE)`.
 
+![The summary and the messages of a call that three nodes saw](../images/call-detail.png)
+
 The order is the one in which things happened: an answer never comes before its request, even when the clocks of the nodes differ.
 
 | You see | It means |
@@ -36,6 +38,8 @@ A notice above the ladder says when the start of the call was not observed, when
 ### Read a message
 
 Select a message to read it as it was captured. The text is loaded at that moment, and this leaves a reading in the [access record](../security/audit-log.md): one for each time that you open the call, however many messages you select. Opening the call, or a link to one of its messages, leaves none.
+
+![A message as it was captured, beside the ladder](../images/call-detail-raw.png)
 
 - Characters that cannot be seen, and bytes that are not text, are written out, such as `\xff`. **Exact bytes** shows every byte.
 - **Copy** copies the message. With bytes that are not text, it copies what you see.
@@ -62,6 +66,8 @@ New messages and media counters appear by themselves, and the message that you s
 
 There is a row for each stream and each node that measured it, so you can compare the same stream at two points of the network. When the loss is 0% at one node and 5% at the next, the packets were lost between them.
 
+![The media of a call and its clock corrections](../images/call-detail-media.png)
+
 - **Direction** is from who offered the media in the SDP, or from who answered the offer.
 - **Address in the SDP** compares the address that was announced with the one observed. They differ behind a NAT.
 - **Packets, loss, jitter** and **longest gap** are what the node measured.
@@ -76,6 +82,8 @@ The last table has what was added to the times of each node, and where that come
 ## Compare two calls
 
 In the list of the [search](screens.md#search), mark the box of two calls and select **Compare**. The page puts them side by side: first their values, such as codecs, times and how they ended, and then their messages.
+
+![Two calls side by side](../images/compare.png)
 
 Each message is beside its equivalent in the other call, with the time since the start of its own call. Below it is what differs: the first line, each header, and each line of the SDP. The order of the headers is not a difference.
 

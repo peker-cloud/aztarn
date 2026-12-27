@@ -4,7 +4,6 @@
 package ui
 
 import (
-	"net/http"
 	"os"
 	"regexp"
 	"slices"
@@ -199,8 +198,14 @@ func TestTableIsTheContract(t *testing.T) {
 		if got != want {
 			t.Errorf("%s %s: %+v, the contract says %+v", r.method, r.path, got, want)
 		}
+		delete(declared, r.method+" "+r.path)
 	}
-	if r, _, _ := p.find(http.MethodGet, "/assets/x/app.css"); r == nil {
-		t.Error("no style sheet")
+	// The rest of the contract is served as well.
+	for name := range declared {
+		method, path, _ := strings.Cut(name, " ")
+		path = strings.NewReplacer("{hash}", "x", "{file}", "app.css").Replace(path)
+		if r, _, _ := p.find(method, path); r == nil || strings.Contains(path, "{") {
+			t.Errorf("%s of the contract is not served", name)
+		}
 	}
 }

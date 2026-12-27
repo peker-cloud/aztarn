@@ -196,7 +196,7 @@ Every configuration key, generated from the configuration structs. Every key can
 | `ui.enabled` | `AZTARN_COLLECTOR_UI_ENABLED` | bool | `true` | restart | Whether the web interface is served. It needs the API. |
 | `ui.session_idle` | `AZTARN_COLLECTOR_UI_SESSION_IDLE` | duration | `12h` | `SIGHUP` | Time without use after which a person is signed out. |
 | `ui.session_max` | `AZTARN_COLLECTOR_UI_SESSION_MAX` | duration | `7d` | `SIGHUP` | Longest time that a person stays signed in. |
-| `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Address of the source code of this version. Who serves a modified version must point it to the modified source. |
+| `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Address of the source code of this version. The default leads to the release or commit that runs. Who serves a modified version must point it to the modified source. |
 | `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Address of /healthz, /readyz and /metrics. |
 | `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Write queue fill, in percent, above which /readyz reports not ready. |
 | `admin.socket` | `AZTARN_COLLECTOR_ADMIN_SOCKET` | string | `/run/aztarn/collector.sock` | restart | Path of the local admin socket. |

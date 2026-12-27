@@ -36,7 +36,7 @@ Open `http://127.0.0.1:9063/`. From another computer, `ssh -L 9063:127.0.0.1:906
 | Type only the number of the call in the search | The call is found; the address has an absolute range |
 | Open the call, look, and leave; open it again and select two messages | `access.jsonl` has exactly one `call.read_raw` |
 | Send the address to a person who is signed in, through a chat | It opens without signing in again |
-| Unplug the network for 10 s with the panel open | Values are marked as not current, then go on |
+| Unplug the network for 10 s with the panel open. On one machine, `kill -STOP` the collector and then `kill -CONT` | Values are marked as not current after 5 s, then go on |
 | Hide the tab for a minute | `collector_ui_panels` goes down, and up when the tab is shown |
 
 ## 4. Renewing and revoking (SC-012)
@@ -54,7 +54,9 @@ Sign in with "monitoring screen". Expected: only the live panel; `/search` and a
 ## 6. Budgets
 
 ```bash
-make bench PROFILES=ui-open,ui-panels,collector-idle
+make bench-system BENCH_PROFILE=ui-open
+unshare -rn make bench-system BENCH_PROFILE=ui-panels
+unshare -rn make bench-system BENCH_PROFILE=collector-idle
 ```
 
 Expected: SC-001, SC-003, SC-009, SC-011 and FR-019 within their limits, or stated as open on this hardware (R-16).

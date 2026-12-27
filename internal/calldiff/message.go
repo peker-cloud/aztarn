@@ -6,6 +6,7 @@ package calldiff
 import (
 	"regexp"
 	"strings"
+	"sync"
 )
 
 // text is a message in its parts. It is read without the SIP parser, which
@@ -82,19 +83,25 @@ func canonical(name string) string {
 	}
 }
 
+// expression is compiled when it is first used: the package is in the agent
+// too, which never compares calls.
+func expression(text string) func() *regexp.Regexp {
+	return sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(text) })
+}
+
 // What each call has of its own (R-11). It is not a difference between two
 // calls unless somebody asks.
 var (
-	tag    = regexp.MustCompile(`(?i);\s*tag=[^;,>\s]*`)
-	branch = regexp.MustCompile(`(?i);\s*branch=[^;,\s]*`)
-	number = regexp.MustCompile(`^\s*\d+`)
-	acked  = regexp.MustCompile(`^\s*\d+\s+\d+`)
-	digest = regexp.MustCompile(`(?i)\b(nonce|cnonce|response|opaque|nc)=("[^"]*"|[^",\s]*)`)
+	tag    = expression(`(?i);\s*tag=[^;,>\s]*`)
+	branch = expression(`(?i);\s*branch=[^;,\s]*`)
+	number = expression(`^\s*\d+`)
+	acked  = expression(`^\s*\d+\s+\d+`)
+	digest = expression(`(?i)\b(nonce|cnonce|response|opaque|nc)=("[^"]*"|[^",\s]*)`)
 
-	origin = regexp.MustCompile(`^o=(\S*) \S+ \S+`)
-	port   = regexp.MustCompile(`^(m=\S+ )(?:[1-9]\d*)`) // port 0 refuses the media, and is a difference
-	rtcp   = regexp.MustCompile(`^a=rtcp:\d+`)
-	secret = regexp.MustCompile(`inline:\S+`)
+	origin = expression(`^o=(\S*) \S+ \S+`)
+	port   = expression(`^(m=\S+ )(?:[1-9]\d*)`) // port 0 refuses the media, and is a difference
+	rtcp   = expression(`^a=rtcp:\d+`)
+	secret = expression(`inline:\S+`)
 )
 
 // shared is the value of a header without what is of its call.
@@ -103,15 +110,15 @@ func shared(name, value string) string {
 	case "Call-ID", "Date", "Timestamp", "Session-Id", "RSeq", "Content-Length": // the last one follows from the body
 		return ""
 	case "From", "To":
-		return tag.ReplaceAllString(value, "")
+		return tag().ReplaceAllString(value, "")
 	case "Via":
-		return branch.ReplaceAllString(value, "")
+		return branch().ReplaceAllString(value, "")
 	case "CSeq":
-		return number.ReplaceAllString(value, "")
+		return number().ReplaceAllString(value, "")
 	case "RAck":
-		return acked.ReplaceAllString(value, "")
+		return acked().ReplaceAllString(value, "")
 	case "Authorization", "Proxy-Authorization", "WWW-Authenticate", "Proxy-Authenticate":
-		return digest.ReplaceAllString(value, "$1")
+		return digest().ReplaceAllString(value, "$1")
 	}
 	return value
 }
@@ -120,13 +127,13 @@ func shared(name, value string) string {
 func sharedSDP(l string) string {
 	switch kindSDP(l) {
 	case "o":
-		return origin.ReplaceAllString(l, "o=$1")
+		return origin().ReplaceAllString(l, "o=$1")
 	case "m":
-		return port.ReplaceAllString(l, "$1")
+		return port().ReplaceAllString(l, "$1")
 	case "a=rtcp":
-		return rtcp.ReplaceAllString(l, "a=rtcp:")
+		return rtcp().ReplaceAllString(l, "a=rtcp:")
 	case "a=crypto":
-		return secret.ReplaceAllString(l, "")
+		return secret().ReplaceAllString(l, "")
 	case "a=ice-ufrag", "a=ice-pwd", "a=ssrc", "a=candidate":
 		return ""
 	}

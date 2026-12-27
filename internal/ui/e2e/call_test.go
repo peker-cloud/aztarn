@@ -345,14 +345,7 @@ func TestErrorCodeInProgress(t *testing.T) {
 // Requirements: 005/FR-011, 005/FR-020
 func TestCallOfFiveThousandMessages(t *testing.T) {
 	r := quick(t)
-	const id, count = "long@example.com", 5000
-	at := r.Clock.Now()
-	list := []webrig.Message{{At: at, First: "INVITE sip:5550002@example.com SIP/2.0", CallID: id, CSeq: "1 INVITE"}}
-	for i := 1; i < count; i++ {
-		list = append(list, webrig.Message{At: at.Add(time.Duration(i) * time.Millisecond), First: "INFO sip:5550002@example.com SIP/2.0", CallID: id, CSeq: fmt.Sprintf("%d INFO", i+1)})
-	}
-	r.Play(list...)
-	uuid := r.Live(id, count)
+	uuid := r.LongCall(5000)
 	p := searching(t, r, browser.Options{})
 	open(p, r, uuid)
 	// The browser writes the entry some time after it paints.
@@ -363,22 +356,7 @@ func TestCallOfFiveThousandMessages(t *testing.T) {
 	if paint > 1000 || ready > 1000 {
 		t.Errorf("the first messages after %.0f ms, the ladder after %.0f ms", paint, ready)
 	}
-	longest := browser.Eval[float64](p, `new Promise((done) => {
-  const place = document.querySelector(".ladder");
-  let last = 0, longest = 0, n = 0;
-  const step = (now) => {
-    if (last) longest = Math.max(longest, now - last);
-    last = now;
-    if (++n > 240) return done(longest);
-    if (n < 120) place.scrollTop += 700;
-    else {
-      if (n === 120) document.querySelector('.hop[tabindex="0"]').focus();
-      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: n % 40 ? "PageDown" : "End", bubbles: true, cancelable: true }));
-    }
-    requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-})`)
+	longest := browser.Eval[float64](p, webrig.LadderPause)
 	t.Logf("the longest pause: %.0f ms", longest)
 	if longest > 100 {
 		t.Errorf("a pause of %.0f ms", longest)

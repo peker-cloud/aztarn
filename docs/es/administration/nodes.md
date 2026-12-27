@@ -2,7 +2,7 @@
 title: Nodos y enrolamiento
 section: 7
 status: complete
-source_sha256: cc9e7ed83f5b3a7de98871de9e942bdedef9bdeb608822f5048a8ba8784f21c3
+source_sha256: 0ff2bf832b1171f0e585ec9159aa6db8a137a5f38e490621885deda88566860c
 ---
 
 # Nodos y enrolamiento
@@ -20,6 +20,8 @@ Un nodo es un agente o una fuente HEP que envía datos al colector. La pantalla 
 Lo que una persona no puede hacer no se ofrece, y el colector lo rechaza cuando se pide directamente. Una pantalla de monitoreo no tiene ninguna de estas páginas.
 
 ## La lista
+
+![Dos agentes y una fuente HEP en la lista de nodos](../images/nodes.png)
 
 | Columna | Significado |
 |---|---|
@@ -48,6 +50,8 @@ El token se muestra solo esta vez, y un agente puede usarlo una vez. Si lo pierd
 
 Las fuentes HEP están en la configuración del colector, así que la página no crea nada. **Preparar una fuente HEP** escribe qué hacer, en orden:
 
+![Los pasos para una fuente HEP, con su clave](../images/hep-source.png)
+
 1. El comando que guarda la clave en el colector.
 2. Las líneas para `collector.yaml`, y si necesitan una recarga o un reinicio.
 3. El comando de heplify para la fuente, o los valores para otro programa.
@@ -65,6 +69,8 @@ Para terminar una fuente HEP, quite su entrada de `hep.sources` y recargue el co
 ## El estado del sistema
 
 **Sistema** muestra el colector, su almacenamiento y los últimos 200 eventos: lo que se midió, junto a su umbral y con su [código](../reference/error-codes.md). Los eventos se guardan en memoria desde que inició el colector; el log los tiene todos.
+
+![El estado del colector y sus últimos eventos](../images/system.png)
 
 Estos avisos aparecen en todas las pantallas de una persona con `settings.manage`, con un enlace al detalle:
 

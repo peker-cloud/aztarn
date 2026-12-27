@@ -189,6 +189,7 @@ Answer 200: a stream (`text/event-stream`) with these events.
 
 | Event | Data | Description |
 |---|---|---|
+| `beat` | [LiveBeat](#livebeat) | The connection is there. Every 2 seconds, and only for a request with a session of the web interface. |
 | `gap` | [LiveGap](#livegap) | Events are missing: ask for the calls again, or rely on those that follow. |
 | `call` | [LiveUpdate](#liveupdate) | A call that matches: at the start one for each current call, then each new or changed one, at most once per second for a call. |
 | `ready` | [LiveReady](#liveready) | The current calls were sent. |
@@ -838,6 +839,13 @@ One HEP node in the status view.
 | `name` | string |  |
 | `auth` | string | Known values: `certificate`, `hep_key`, `none`. |
 | `state` | string | Known values: `connected`, `disconnected`, `revoked`, `receiving`, `idle`. |
+
+### LiveBeat
+
+Says that the connection is there.
+
+| Field | Type | Description |
+|---|---|---|
 
 ### LiveCall
 

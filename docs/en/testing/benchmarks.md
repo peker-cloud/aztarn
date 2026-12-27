@@ -45,6 +45,10 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `ui.panels_rss` | 20 live panels add at most 64 MiB |
 | `ui.panels_p95` | at most 2000 ms at p95 from the capture of a new call to a live panel |
 | `ui.panels_drops` | 0 drops with 20 live panels |
+| `ui.page_weight` | each page below 300 KiB with its styles and scripts, compressed |
+| `ui.live_first` | below 1000 ms from opening the live panel to its first data |
+| `ui.call_first` | below 1000 ms from opening a call of 5,000 messages to its first messages |
+| `ui.call_pause` | at most 100 ms between two images while going through that call |
 
 The results of the last runs, with the size of their data, are in [Capacity planning](../operations/capacity.md). Search over 30 days of 2.4 million calls, and deep searches beside 5,000 simultaneous calls, wait for the reference hardware.
 
@@ -108,6 +112,14 @@ make bench-system BENCH_PROFILE=deep-search
 `deep-search` fills a day of calls with their detail, in PostgreSQL and then in SQLite, runs a collector on it, and lets 50 short calls per second arrive all the time. In turns of 20 seconds it searches without and with a deep search beside it. It reports the largest share of a processor over 10 seconds, by how much the p95 of the searches grows, and what was dropped. SQLite gets at most 100,000 calls. The full day needs about 7 GB; `AZTARN_BENCH_STORAGE_CALLS` sets a smaller one, and `BENCH_SINK=postgres` or `BENCH_SINK=sqlite` measures only one database.
 
 These seven use the database server of the storage tests (see [prerequisites](prerequisites.md)), started so that it writes to the disk as a production one does.
+
+One measures the pages in a browser of the same computer, on every platform:
+
+```bash
+make bench-system BENCH_PROFILE=ui-open
+```
+
+`ui-open` opens every page in both languages, and then the live panel and a call of 5,000 messages five times each, always with an empty cache. It needs [Chromium](prerequisites.md#chromium-for-the-end-to-end-suite-and-the-documentation), and no database server. The network between a person and the collector is not in the times.
 
 Without a systemd user manager, the collector is pinned to 2 CPUs and its peak memory is checked against the limit.
 

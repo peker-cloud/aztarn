@@ -12,6 +12,8 @@ The web interface shows what the collector knows, to whoever has a token. This p
 
 Open the address of the collector, for example `https://aztarn.example.com`, and type an API token. The administrator [creates it](../administration/sso-and-tokens.md). The browser does not keep the token: it gets a session with the permissions, the nodes and the expiry of the token.
 
+![The sign-in page with the field for the token](../images/sign-in.png)
+
 - A session ends when you sign out, when nobody uses it for 12 hours, after 7 days, or when the token expires or is revoked. The administrator can change both times.
 - After it ends, the next page asks for the token and then takes you where you were.
 - When your token expires in 14 days or less, every screen says so, with the ID that the administrator needs to renew it.
@@ -23,6 +25,7 @@ The interface follows the language, the time zone and the light or dark theme of
 
 - On the left are the screens that you may open, the name of your token, and how to sign out. On a narrow window they are at the top.
 - **Preferences** and **Keyboard shortcuts** are below the name of your token.
+- **About** shows the version, the commit it was built from and the date of its source, the license, and where the source code is. `aztarn version` prints the same on the server.
 - **Source code** leads to the source code of the version that is running.
 - An error has a code such as `AZ-1305`, what it means and what to check. The number of the request finds it in the log of the collector.
 - A dash (–) is a value that was not observed or not measured. It is never a zero.
@@ -52,6 +55,8 @@ No key does this while you write in a field.
 
 What you choose is kept with your token: it is the same in every browser and on every screen of yours, and stays after the token is renewed. When the token is revoked, it is deleted. Nobody else sees a change.
 
+![The preferences of a person](../images/preferences.png)
+
 | Preference | Values | Without a choice |
 |---|---|---|
 | Language | English or Spanish | That of the browser |
@@ -67,6 +72,8 @@ What you choose is kept with your token: it is the same in every browser and on 
 ## Live
 
 The first screen: what happens now. It changes by itself, without loading the page again.
+
+![The live panel with calls in progress and the calls per minute](../images/live.png)
 
 - **Calls in progress** and **Calls today** count every call that you may see. Today begins at midnight in your time zone, and includes the calls that are still in progress.
 - **Calls per minute, last hour** puts each call in the minute in which it began, by how it ended. The dashed line is the same hour one week before. When that day is not stored, the screen says so and there is no line. Select a step to search its calls, or open **Table** for the numbers, which are links too. These counts are read once per minute.
@@ -88,6 +95,8 @@ Sign in with **Monitoring screen** marked, best with a token of its own that onl
 ## Search
 
 A number or a Call-ID is enough: type it, choose the period and press Enter. The screen writes the condition for you, so you see what was searched. For anything else there are the [search language](search.md) and **Add a filter**, which makes a condition from a field, a comparison and a value.
+
+![Search results with a condition and a period](../images/search.png)
 
 Each condition becomes a token inside the field. To change one, select it; the cross removes it. With the keyboard:
 

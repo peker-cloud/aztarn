@@ -6,6 +6,9 @@
 package browser
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -116,5 +119,31 @@ func TestAxe(t *testing.T) {
 	}
 	if !slices.Contains(rules, "label") || !slices.Contains(rules, "button-name") {
 		t.Errorf("rules that failed: %q", rules)
+	}
+}
+
+// Requirements: 012/FR-015
+func TestImageWithoutAddresses(t *testing.T) {
+	im := image.NewGray(image.Rect(0, 0, 64, 1))
+	copy(im.Pix, "person@example.com") // without compression the pixels are in the file as they are
+	var b bytes.Buffer
+	if err := (&png.Encoder{CompressionLevel: png.NoCompression}).Encode(&b, im); err != nil || !address.Match(b.Bytes()) {
+		t.Fatalf("not an image with an address: %v", err)
+	}
+	got, err := plain(b.Bytes())
+	if err != nil || address.Match(got) {
+		t.Fatalf("%q %v", got, err)
+	}
+	again, err := png.Decode(bytes.NewReader(got))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for x := range 64 {
+		if again.At(x, 0) != im.At(x, 0) {
+			t.Fatalf("pixel %d changed", x)
+		}
+	}
+	if same, err := plain(got); err != nil || !bytes.Equal(same, got) {
+		t.Errorf("a plain image changed: %v", err)
 	}
 }

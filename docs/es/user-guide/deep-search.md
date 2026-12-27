@@ -2,7 +2,7 @@
 title: Búsqueda profunda
 section: 6
 status: complete
-source_sha256: aa165c133752218c8fa575dc1451a32b3474c49b0d10cffee95cfce2a8218ad4
+source_sha256: 081d25c25f1439e8313105df84a194a42e06e0f400684929efa2407a9d4aa80d
 ---
 
 # Búsqueda profunda
@@ -27,6 +27,8 @@ La pantalla **Búsqueda profunda** y la API hacen lo mismo. Los ejemplos de la A
 2. Escriba el **texto a buscar**, o solo el nombre de un **encabezado**. El método y el código de respuesta la limitan a algunos mensajes: todo esto debe cumplirse en el mismo.
 3. En **Solo en las llamadas que cumplen**, escriba condiciones del [lenguaje de búsqueda](search.md), como `to:*0142`. La hacen más corta.
 4. Elija el período y seleccione **Iniciar**.
+
+![Una búsqueda profunda con su estado y sus coincidencias](../images/deep-search.png)
 
 Una búsqueda con `header:`, o con un texto sin campo, no puede encontrarlo en los resúmenes. La pantalla de búsqueda entonces lo dice y ofrece preparar una búsqueda profunda. Completa este formulario y no inicia nada.
 

@@ -4,11 +4,14 @@
 package browser
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"image/png"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -340,7 +343,39 @@ func (p *Page) Until(js string) {
 func (p *Page) URL() string { p.t.Helper(); return Run(p, chromedp.Location()) }
 
 // Image returns what is seen, as PNG.
-func (p *Page) Image() []byte { p.t.Helper(); return Run(p, chromedp.CaptureScreenshot()) }
+func (p *Page) Image() []byte {
+	p.t.Helper()
+	b, err := plain(Run(p, chromedp.CaptureScreenshot()))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return b
+}
+
+// address is what tools/check and the git hooks look for in every file, as
+// bytes and in the history too. Compressed pixels can look like one.
+var address = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
+
+// plain compresses an image again, when its bytes look like an address.
+func plain(b []byte) ([]byte, error) {
+	if !address.Match(b) {
+		return b, nil
+	}
+	im, err := png.Decode(bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	for _, level := range []png.CompressionLevel{png.BestCompression, png.DefaultCompression, png.BestSpeed} {
+		var out bytes.Buffer
+		if err := (&png.Encoder{CompressionLevel: level}).Encode(&out, im); err != nil {
+			return nil, err
+		}
+		if !address.Match(out.Bytes()) {
+			return out.Bytes(), nil
+		}
+	}
+	return nil, errors.New("browser: no way to compress the image without something like an address in it")
+}
 
 // Context is that of the tab, for what this package does not have.
 func (p *Page) Context() context.Context { return p.ctx }

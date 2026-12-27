@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: faac0e085c8f88c7271c45a6ea2999492847c3db0483fb081c24b68d0c03cecf
+source_sha256: d238c31eab8ba58acb7368f4d762a072c8ddff13b0ee1126ddb3b557043c2a73
 ---
 
 # Benchmarks y hardware de referencia
@@ -46,6 +46,10 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `ui.panels_rss` | 20 paneles en vivo agregan como máximo 64 MiB |
 | `ui.panels_p95` | como máximo 2000 ms en el p95 desde la captura de una llamada nueva hasta un panel en vivo |
 | `ui.panels_drops` | 0 descartes con 20 paneles en vivo |
+| `ui.page_weight` | cada página por debajo de 300 KiB con sus estilos y scripts, comprimidos |
+| `ui.live_first` | menos de 1000 ms desde abrir el panel en vivo hasta sus primeros datos |
+| `ui.call_first` | menos de 1000 ms desde abrir una llamada de 5.000 mensajes hasta sus primeros mensajes |
+| `ui.call_pause` | como máximo 100 ms entre dos imágenes al recorrer esa llamada |
 
 Los resultados de las últimas mediciones, con el tamaño de sus datos, están en [Planificación de capacidad](../operations/capacity.md). La búsqueda sobre 30 días de 2,4 millones de llamadas, y las búsquedas profundas junto a 5.000 llamadas simultáneas, esperan al hardware de referencia.
 
@@ -109,6 +113,14 @@ make bench-system BENCH_PROFILE=deep-search
 `deep-search` llena un día de llamadas con su detalle, en PostgreSQL y después en SQLite, ejecuta un colector sobre él y hace llegar 50 llamadas cortas por segundo todo el tiempo. En turnos de 20 segundos busca sin una búsqueda profunda y con una al lado. Informa la mayor parte de un procesador en 10 segundos, cuánto crece el p95 de las búsquedas y lo que se descartó. SQLite recibe como máximo 100.000 llamadas. El día completo necesita unos 7 GB; `AZTARN_BENCH_STORAGE_CALLS` define uno más chico, y `BENCH_SINK=postgres` o `BENCH_SINK=sqlite` mide una sola base de datos.
 
 Estos siete usan el servidor de base de datos de las pruebas de almacenamiento (ver [requisitos](prerequisites.md)), iniciado de modo que escriba en disco como uno de producción.
+
+Otro mide las páginas en un navegador del mismo equipo, en cualquier plataforma:
+
+```bash
+make bench-system BENCH_PROFILE=ui-open
+```
+
+`ui-open` abre cada página en los dos idiomas, y después el panel en vivo y una llamada de 5.000 mensajes cinco veces cada uno, siempre con la caché vacía. Necesita [Chromium](prerequisites.md#chromium-para-la-batería-de-extremo-a-extremo-y-la-documentación), y ningún servidor de base de datos. La red entre una persona y el colector no está en los tiempos.
 
 Sin un gestor de usuario de systemd, el colector se fija a 2 CPU y su pico de memoria se compara con el límite.
 

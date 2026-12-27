@@ -2,7 +2,7 @@
 title: Diagnóstico por síntoma
 section: 8
 status: stub
-source_sha256: c563a0411a52ccb7d418f366d182b0f48a2e5a65dbff8d366d6a634d35d1174f
+source_sha256: 2fdce62b3ee1524c470beae1de81f6cc3379138139fe9d72e1bc3be182c8af45
 ---
 
 # Diagnóstico por síntoma
@@ -15,8 +15,9 @@ Busque el síntoma y vaya a su página. Cada error lleva un código AZ, explicad
 | Faltan mensajes, se repiten o están en un orden inesperado; HEP no llega; el colector no está listo | [Diagnóstico del colector](collector-troubleshooting.md) |
 | Las llamadas no se guardan, el disco está lleno, una llamada se abre sin sus mensajes | [Diagnóstico del almacenamiento](storage-troubleshooting.md) |
 | La API rechaza una solicitud, o una búsqueda es lenta o incompleta | Abajo |
+| La interfaz web no abre, pide iniciar sesión, o no cambia | [Abajo](#la-interfaz-web) |
 
-Los síntomas de los medios y de la interfaz web se agregan con sus especificaciones.
+Los síntomas de los medios se agregan con su especificación.
 
 ## La API rechaza una solicitud
 
@@ -33,6 +34,22 @@ Los síntomas de los medios y de la interfaz web se agregan con sus especificaci
 | 503 con AZ-1341 | No se puede escribir el registro de acceso: mire el espacio libre y los permisos de `state.dir` |
 
 Un token revocado vuelve a funcionar: se restauró en otro equipo un respaldo hecho antes de la revocación. Revóquelo de nuevo; vea [Respaldo y restauración](backup-and-restore.md#restaurar-en-un-equipo-nuevo).
+
+## La interfaz web
+
+| Usted ve | Qué verificar |
+|---|---|
+| La página no abre desde otra computadora | Por defecto la API escucha solo en su equipo. Use SSH, o [ábrala a la red](../installation/collector-configuration.md#abrir-la-api-a-la-red) |
+| Una línea de JSON con AZ-1320 en lugar de la página de inicio de sesión | `ui.enabled` es `false` |
+| No se acepta el token (AZ-1400) | No se copió completo, o venció o se revocó. La respuesta es la misma en todos los casos: `aztarn collector api-token list --all` dice cuál es |
+| Detrás de un proxy, la página de inicio de sesión vuelve una y otra vez | El proxy quita la cookie, o no envía `X-Forwarded-Proto: https` |
+| Un formulario se rechaza con AZ-1401 | El proxy cambia el encabezado `Host`. Páselo como lo envió el navegador |
+| Una pantalla no está en el menú | Al token le falta su permiso. Una pantalla de monitoreo tiene solo el panel en vivo (AZ-1402) |
+| Todos tienen que iniciar sesión de nuevo | Se reinició el colector: las sesiones se guardan en memoria |
+| El panel en vivo dice que sus valores no están actualizados | Se perdió la conexión, o es el quinto panel del mismo token (AZ-1327): el límite es `api.max_streams_per_identity`. Detrás de un proxy, desactive su almacenamiento intermedio |
+| El panel en vivo cambia solo cada 5 segundos | El colector está ocupado con las llamadas que llegan, y lo dice. Vea [Diagnóstico del colector](collector-troubleshooting.md) |
+| Las horas difieren en algunas horas | Mire la zona horaria, junto a cada hora. Es la del navegador, salvo que las [preferencias](../user-guide/screens.md#preferencias) digan otra |
+| La página pide que se cargue de nuevo | Se actualizó el colector mientras la página estaba abierta |
 
 ## Una búsqueda es lenta o incompleta
 

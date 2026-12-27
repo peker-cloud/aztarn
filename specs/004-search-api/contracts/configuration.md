@@ -35,7 +35,7 @@ Keys of the collector file, under the rules of 002: one file, `AZTARN_COLLECTOR_
 | `saved_searches.max_per_owner` | 100 | sighup | Up to 1,000 |
 | `access_log.retention` | `90d` | sighup | 1 d to 10 y |
 | `access_log.max_bytes` | `256MiB` | sighup | 32 MiB to 64 GiB |
-| `server.source_url` | the address of this repository | restart | What `GET /version` returns (Principle XII, 005 FR-017a). Who serves a modified version points it to the modified source |
+| `server.source_url` | the address of this repository | restart | What `GET /version` returns (Principle XII, 005 FR-017a). **Changed by 005**: without a value of the operator, it leads to the release or the commit of the build ([R-18](../../005-web-ui/research.md)). Who serves a modified version points it to the modified source |
 
 ## Error codes added
 

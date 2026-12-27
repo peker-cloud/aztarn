@@ -2,7 +2,7 @@
 title: Monitoreo del propio Aztarn
 section: 8
 status: stub
-source_sha256: 3d37d194d447c68d901487d4840346e7b40151537754acdf9911d2db100b6912
+source_sha256: 7a83f37ba6cc17571911175100e01d18c674e761787ac1ee592fe943ea7f09a7
 ---
 
 # Monitoreo del propio Aztarn
@@ -25,6 +25,24 @@ curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(api|search|deep_sear
 | `collector_deep_search_jobs`, `collector_deep_search_busy_seconds_total` | Búsquedas profundas por estado, y el tiempo de procesador que usaron |
 | `collector_access_log_records_total` | Registros del registro de acceso. Cuando crece `failed`, se están rechazando búsquedas |
 | `collector_access_log_deleted_total` | Archivos borrados. Con la razón del tamaño, se perdieron registros antes de su retención |
+
+## La interfaz web
+
+```bash
+curl -s http://127.0.0.1:9062/metrics | grep collector_ui_
+```
+
+| Métrica | Qué dice |
+|---|---|
+| `collector_ui_request_seconds` | Tiempo de respuesta, por página |
+| `collector_ui_requests_total` | Páginas por estado. Un estado de 500 o más tiene su causa en el log, con el número de la solicitud |
+| `collector_ui_sessions` | Sesiones abiertas; `kind="monitoring"` son las pantallas de monitoreo |
+| `collector_ui_sign_ins_total` | Intentos de inicio de sesión, por resultado. Los que se rechazaron están también en el [registro de acceso](../security/audit-log.md#registro-de-acceso), con su dirección |
+| `collector_ui_sessions_ended_total` | Por qué terminaron las sesiones: las cerró la persona, nadie las usó, llegaron a su tiempo máximo, terminaron con su token, o por el límite |
+| `collector_ui_panels`, `collector_ui_boards` | Paneles en vivo abiertos, y los tableros que los preparan. Los paneles con el mismo filtro y los mismos nodos comparten un tablero, así que el segundo número es lo que cuesta |
+| `collector_ui_board_seconds` | Tiempo para preparar una actualización de un tablero |
+
+`aztarn collector status` también muestra las sesiones abiertas. La pantalla **Sistema** tiene el estado del colector para quien puede verlo: vea [Nodos y enrolamiento](../administration/nodes.md#el-estado-del-sistema).
 
 ## Conteos por nodo
 

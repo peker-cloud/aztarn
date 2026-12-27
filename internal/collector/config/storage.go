@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -119,10 +120,12 @@ const (
 )
 
 var (
-	roleName   = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
-	bucketName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
-	prefixName = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9_.=-]*(/[A-Za-z0-9_-][A-Za-z0-9_.=-]*)*$`)
-	regionName = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
+	roleName   = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`) })
+	bucketName = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`) })
+	prefixName = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9_.=-]*(/[A-Za-z0-9_-][A-Za-z0-9_.=-]*)*$`)
+	})
+	regionName = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[a-z0-9-]{1,64}$`) })
 )
 
 // DiskPath returns the path whose volume is watched, or an empty text.
@@ -220,7 +223,7 @@ func validateStorage(c *Config, bad func(string, string, ...any), rng func(strin
 
 	p := &s.Postgres
 	for _, r := range []struct{ key, name string }{{"writer", p.Roles.Writer}, {"reader", p.Roles.Reader}} {
-		if !roleName.MatchString(r.name) {
+		if !roleName().MatchString(r.name) {
 			bad("storage.postgres.roles."+r.key, "%q is not a role name of 1–63 characters a-z, 0-9 and _", r.name)
 		}
 	}
@@ -283,13 +286,13 @@ func validateArchive(s *Storage, bad func(string, string, ...any), rng func(stri
 	case a.Enabled:
 		bad(k+"endpoint", "the archive needs the address of its storage service")
 	}
-	if (a.Bucket != "" || a.Enabled) && !bucketName.MatchString(a.Bucket) {
+	if (a.Bucket != "" || a.Enabled) && !bucketName().MatchString(a.Bucket) {
 		bad(k+"bucket", "%q is not a bucket name", a.Bucket)
 	}
-	if a.Region != "" && !regionName.MatchString(a.Region) {
+	if a.Region != "" && !regionName().MatchString(a.Region) {
 		bad(k+"region", "%q is not a region name", a.Region)
 	}
-	if a.Prefix != "" && (!prefixName.MatchString(a.Prefix) || len(a.Prefix) > 512) {
+	if a.Prefix != "" && (!prefixName().MatchString(a.Prefix) || len(a.Prefix) > 512) {
 		bad(k+"prefix", "%q is not a prefix such as aztarn/site-1, without a slash at the start or end", a.Prefix)
 	}
 	if a.Enabled && len(a.Types) == 0 {

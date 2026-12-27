@@ -25,6 +25,24 @@ curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(api|search|deep_sear
 | `collector_access_log_records_total` | Records of the access record. When `failed` grows, searches are being refused |
 | `collector_access_log_deleted_total` | Deleted files. With the reason of the size, records were lost before their retention |
 
+## The web interface
+
+```bash
+curl -s http://127.0.0.1:9062/metrics | grep collector_ui_
+```
+
+| Metric | What it tells |
+|---|---|
+| `collector_ui_request_seconds` | Time to answer, by page |
+| `collector_ui_requests_total` | Pages by status. A status of 500 or more has its cause in the log, with the number of the request |
+| `collector_ui_sessions` | Open sessions; `kind="monitoring"` are the monitoring screens |
+| `collector_ui_sign_ins_total` | Attempts to sign in, by result. Many that were refused are also in the [access record](../security/audit-log.md#access-record), with their address |
+| `collector_ui_sessions_ended_total` | Why sessions ended: signed out, unused, at their longest time, with their token, or at the limit |
+| `collector_ui_panels`, `collector_ui_boards` | Open live panels, and the boards that prepare them. Panels with the same filter and the same nodes share one board, so the second number is what costs |
+| `collector_ui_board_seconds` | Time to prepare one update of a board |
+
+`aztarn collector status` also shows the open sessions. The screen **System** has the state of the collector for whoever may see it: see [Nodes and enrollment](../administration/nodes.md#the-state-of-the-system).
+
 ## Counts by node
 
 The counts per minute of `/aggregates/calls` count each call once, under the node that observed it **first**. A search by node finds every call that the node observed. With two nodes on the path of the same calls, the second one therefore shows fewer calls in the counts than in a search. The answer says so with `counted_by`. Compare the counts of one node over time, and use a search to know what a node observed.

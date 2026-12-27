@@ -29,6 +29,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/testkit/browser"
+	"github.com/peker-cloud/aztarn/internal/testkit/stage"
 	"github.com/peker-cloud/aztarn/internal/testkit/webrig"
 )
 
@@ -179,7 +180,7 @@ func Run(root string, args []string, stdout, stderr io.Writer) int {
 	}
 	defer browser.Stop()
 	n := 0
-	err = onStage(context.Background(), stderr, func(t testing.TB) {
+	err = stage.Run(context.Background(), stderr, func(t testing.TB) {
 		r := webrig.Start(t, filepath.Join(root, "testdata", "golden"))
 		_, secret := r.Token("operator", nil)
 		for _, lang := range []string{"en", "es"} {

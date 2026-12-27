@@ -2,7 +2,7 @@
 title: Configuración del colector
 section: 4
 status: complete
-source_sha256: 1dc603afc4e62ee398c3fd96cc2fe977fa60fa60b88c1bdbdd64e817f6d9eef6
+source_sha256: 1f43a73621a64d44e892eb6b5a474993bda6d51901a46fec91736c46d4478ce2
 ---
 
 # Configuración del colector
@@ -67,7 +67,7 @@ El comando termina con 0 cuando el archivo es válido y con 2 en caso contrario,
 |---|---|---|
 | TCP 9060 | `agents.listen` | Agentes y enrolamiento, TLS 1.3 |
 | 127.0.0.1:9062 | `observe.listen` | `/healthz`, `/readyz` y `/metrics`, sin autenticación: manténgalo en una dirección interna |
-| 127.0.0.1:9063 | `api.listen` | API REST, con un token; `api.enabled: false` la cierra. Otra dirección necesita `api.tls` o `api.trusted_proxies` |
+| 127.0.0.1:9063 | `api.listen` | Interfaz web y API REST, con un token; `api.enabled: false` cierra las dos. Otra dirección necesita `api.tls` o `api.trusted_proxies` |
 | Ninguno | `hep.listen.udp`, `.tcp`, `.tls` | HEP, cerrado por defecto |
 | Socket Unix | `admin.socket` | `aztarn collector status`, `token` y `agent` |
 
@@ -131,11 +131,30 @@ server {
 
 - **`X-Forwarded-Proto`** debe ser `https`. El colector rechaza una solicitud que llegó al proxy sin cifrar (AZ-1310).
 - **`X-Forwarded-For`** da la dirección que usan los límites de solicitudes y el [registro de acceso](../security/audit-log.md#registro-de-acceso). El proxy debe agregar al final la dirección que vio. No se cree lo que un cliente escriba ahí.
-- **`proxy_buffering off`** y un tiempo de lectura de más de 15 segundos dejan pasar los [eventos en vivo](../integrations/api-guide.md#seguir-llamadas-en-vivo).
+- **`proxy_buffering off`** y un tiempo de lectura de más de 15 segundos dejan pasar los [eventos en vivo](../integrations/api-guide.md#seguir-llamadas-en-vivo) y el panel en vivo.
 - Con un proxy en el mismo equipo, los programas de ese equipo también tienen que usar el proxy: una solicitud que va directamente a 127.0.0.1:9063 se rechaza, porque no dice que se cifró.
 - Con el proxy en otro equipo, use en `api.listen` una dirección de una red interna: esa parte del camino no va cifrada. Para cifrarla también, defina además `api.tls`.
 
 Después, permita el puerto solo a quienes lo necesitan: vea la [guía de firewall](../security/firewall.md#la-api). El resto de la lista está en [Endurecimiento](../security/hardening.md#la-api).
+
+## La interfaz web
+
+Es parte del colector: no hay nada más que instalar, y no carga nada de Internet. Abra la dirección de la API en un navegador, por ejemplo `https://collector.example.com:9063/`, e inicie sesión con un [token para una persona](../administration/sso-and-tokens.md#un-token-para-una-persona).
+
+Mientras la API escucha solo en su equipo, llegue a ella desde su computadora por SSH y abra `http://127.0.0.1:9063/`:
+
+```bash
+ssh -L 9063:127.0.0.1:9063 collector.example.com
+```
+
+| Clave | Valor por defecto | Qué hace |
+|---|---|---|
+| `ui.enabled` | `true` | `false` deja solo la API |
+| `ui.session_idle` | `12h` | Cierra la sesión de una persona que no hace nada durante este tiempo |
+| `ui.session_max` | `7d` | El tiempo máximo que una persona permanece con la sesión iniciada |
+| `server.source_url` | El código fuente de su versión | Adónde lleva el enlace **Código fuente**. Si modificó Aztarn, ponga la dirección de su código: vea [Licencia](../development/licensing.md) |
+
+Los tiempos de la sesión cambian con una recarga; `ui.enabled` necesita un reinicio. Las sesiones se guardan en memoria, así que todos inician sesión de nuevo después de un reinicio.
 
 ## Ejecutar como servicio
 

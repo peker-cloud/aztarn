@@ -118,11 +118,11 @@ func TestSessionInTheAPI(t *testing.T) {
 	}
 }
 
-// last expects the end of a stream, after any number of heartbeats.
+// last expects the end of a stream, after any number of beats.
 func (f *follower) last(want string) {
 	f.r.t.Helper()
 	got := f.next()
-	for got == ":" {
+	for got == "beat" {
 		got = f.next()
 	}
 	if got != want {

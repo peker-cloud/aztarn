@@ -760,6 +760,12 @@
           }
         ],
         "x-aztarn-events": {
+          "beat": {
+            "description": "The connection is there. Every 2 seconds, and only for a request with a session of the web interface.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveBeat"
+            }
+          },
           "gap": {
             "description": "Events are missing: ask for the calls again, or rely on those that follow.",
             "schema": {
@@ -3261,6 +3267,11 @@
             "description": "Known values: `connected`, `disconnected`, `revoked`, `receiving`, `idle`."
           }
         }
+      },
+      "LiveBeat": {
+        "type": "object",
+        "description": "Says that the connection is there.",
+        "properties": {}
       },
       "LiveCall": {
         "type": "object",

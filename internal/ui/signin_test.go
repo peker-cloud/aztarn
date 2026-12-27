@@ -21,6 +21,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/api"
+	"github.com/peker-cloud/aztarn/internal/build"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/session"
@@ -31,8 +32,9 @@ import (
 // site is the UI of a collector, asked without the network.
 type site struct {
 	*webrig.Rig
-	t  *testing.T
-	ui *ui.Server
+	t     *testing.T
+	ui    *ui.Server
+	build build.Info // of its pages
 }
 
 func open(t *testing.T, change ...func(*config.Config)) *site {
@@ -48,7 +50,7 @@ func (s *site) with(more ...ui.Row) {
 	s.t.Helper()
 	pages := ui.Pages(more...)
 	var err error
-	if s.ui, err = ui.NewWith(ui.Options{API: s.API, Panels: s.Panels, Preferences: s.Preferences, SourceURL: s.Config().Server.SourceURL, Clock: s.Clock, Metrics: s.Metrics, Log: s.Log}, pages...); err != nil {
+	if s.ui, err = ui.NewWith(ui.Options{API: s.API, Panels: s.Panels, Preferences: s.Preferences, SourceURL: s.Config().Server.SourceURL, Build: s.build, Clock: s.Clock, Metrics: s.Metrics, Log: s.Log}, pages...); err != nil {
 		s.t.Fatal(err)
 	}
 }

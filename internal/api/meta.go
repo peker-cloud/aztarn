@@ -6,10 +6,10 @@ package api
 import (
 	"encoding/json"
 	"net/http"
-	"runtime/debug"
 	"slices"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/build"
 	"github.com/peker-cloud/aztarn/internal/i18n"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/storage"
@@ -71,13 +71,10 @@ type Version struct {
 }
 
 func version(sourceURL string) Version {
-	v := Version{Version: storage.BinaryVersion(), License: "AGPL-3.0-or-later", SourceURL: sourceURL}
-	if b, ok := debug.ReadBuildInfo(); ok {
-		for _, s := range b.Settings {
-			if s.Key == "vcs.revision" {
-				v.Commit = &s.Value
-			}
-		}
+	made, v := build.Read(), storage.BinaryVersion()
+	out := Version{Version: v, License: build.License, SourceURL: made.SourceURL(sourceURL, v)}
+	if made.Commit != "" {
+		out.Commit = &made.Commit
 	}
-	return v
+	return out
 }

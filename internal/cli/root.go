@@ -87,8 +87,7 @@ func Main(ctx context.Context, env *Env, args []string) int {
 		printUsage(env, env.Stdout)
 		return ExitOK
 	case "--version", "-version", "version":
-		fmt.Fprintln(env.Stdout, env.Loc.T("cli.version", version))
-		return ExitOK
+		return printVersion(env, args[1:])
 	}
 	mu.RLock()
 	c, ok := commands[args[0]]
@@ -123,13 +122,16 @@ func Fail(env *Env, err error, exit int) int {
 }
 
 // NewFlagSet returns a flag set for a command whose parse errors are
-// reported as AZ-2100 and whose -h output is localized.
+// reported as AZ-2100 and whose -h output is localized. The usage of a flag
+// can be a catalog key: it is looked up only for -h, so a service does not
+// load the catalog for it.
 func NewFlagSet(env *Env, name, usageKey string) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.Usage = func() {
 		fmt.Fprintln(env.Stdout, env.Loc.T(usageKey))
 		fs.SetOutput(env.Stdout)
+		fs.VisitAll(func(f *flag.Flag) { f.Usage = env.Loc.T(f.Usage) })
 		fs.PrintDefaults()
 		fs.SetOutput(io.Discard)
 	}

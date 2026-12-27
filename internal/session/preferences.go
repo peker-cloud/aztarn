@@ -43,12 +43,13 @@ type Choice struct {
 // DefaultChoice is that of who chose nothing.
 var DefaultChoice = Choice{PageSize: 50, Shortcuts: true}
 
-var zoneName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_+/-]{0,63}$`)
+// zoneName is compiled when it is first used, as an agent has it too.
+var zoneName = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_+/-]{0,63}$`) })
 
 // ValidZone tells whether a time zone can be chosen. The names have to mean
 // the same to the browser, which does not know every file of a system.
 func ValidZone(name string) bool {
-	if !zoneName.MatchString(name) || name == "Local" || name == "Factory" || strings.HasPrefix(name, "posix") || strings.HasPrefix(name, "right/") {
+	if !zoneName().MatchString(name) || name == "Local" || name == "Factory" || strings.HasPrefix(name, "posix") || strings.HasPrefix(name, "right/") {
 		return false
 	}
 	_, err := time.LoadLocation(name)

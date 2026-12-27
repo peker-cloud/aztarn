@@ -10,13 +10,16 @@
 | `counts` | `as_of`, `today_from` (when today began), `today`, `minutes`: `from` and 60 values of `answered`, `cancelled`, `failed`, `other` and `in_progress`; `last_week` with 60 values, or `null`; `reason`. What needs the storage is `null`, with the code in `reason`, while it does not answer. Once per minute |
 | `nodes` | Status, active calls and clock offset of each node, when they change, at most every 5 s |
 | `pace` | `every_ms`: 250, or 5000 while the collector is under pressure. When it changes |
+| `beat` | Nothing (`{}`). Every 2 s, so that the page notices a connection that went silent without being closed |
 | `end` | `expired`, `revoked`, `renewed`, `sign_out`, `idle`, `max`, `limit`, `max_duration`, `shutdown` |
 
 - **Row**: `id`, `state`, `partial`, `first_at`, `caller`, `callee`, `nodes`, `messages`, `media`: `{"from_caller": {"packets", "lost"}, "from_callee": {…}}`, or `null` while no media was seen; a direction is `null` while no media of it was seen, or while nobody knows which side sent it; the page shows a dash. No raw SIP.
 - At most 4 `update` per second for a panel, and one change per second for a call.
-- A comment line every 15 s. After `max_duration` (`api.stream_max`) the page connects again without a notice.
-- The page marks its values as not current 5 s after losing the connection, with the time of the last event. `end` with `expired`, `revoked`, `renewed`, `sign_out`, `idle`, `max` or `limit` goes to the sign-in screen.
+- After `max_duration` (`api.stream_max`) the page connects again without a notice.
+- The page marks its values as not current 5 s after losing the connection, or 5 s after the last event of one that is silent, with the time of that event. It then connects again; a try without an answer ends after 10 s. `end` with `expired`, `revoked`, `renewed`, `sign_out`, `idle`, `max` or `limit` goes to the sign-in screen.
 
 ## Live events of 002 and 004
 
 The live index row and `LiveCall` of the API get `rtp_from_caller` and `rtp_from_callee`, with `packets` and `lost`, `null` while not known. They follow the rule of a stored call: totals of the node that saw most of that direction. `counters` of an event does not change.
+
+`GET /live/events` sends `beat` as well, but only to a request with a session, in place of the comment line every 15 s that a token gets: a script in a page does not see comments. The page of a call in progress uses it.
