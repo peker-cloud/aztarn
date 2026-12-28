@@ -27,6 +27,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/testkit/openapi"
 )
@@ -227,12 +228,36 @@ func must(t *testing.T, err error) {
 	}
 }
 
+// stored counts the calls that a list has; none while one is in progress.
+func (r *apiRig) stored(t *testing.T, token string) int {
+	var found api.Calls
+	_, b := r.ask(t, token, "/calls")
+	must(t, json.Unmarshal(b, &found))
+	for _, c := range found.Calls {
+		var d api.CallDetail
+		_, b := r.ask(t, token, "/calls/"+c.CallUUID+"?raw=false")
+		must(t, json.Unmarshal(b, &d))
+		if d.State != "stored" {
+			return 0
+		}
+	}
+	return len(found.Calls)
+}
+
 // calls sends the calls that the guides find, and waits until they are
 // stored.
 func (r *apiRig) calls(t *testing.T, token string) {
 	t.Helper()
 	at := time.Now().Add(-20 * time.Second)
 	uri := " sip:" + callee + "@example.org SIP/2.0"
+	// One call from before the trunk of the guide was defined.
+	must(t, refused(r.rt, at.Add(10*time.Second), "third@example.com", callee, "1155550199", "503 Service Unavailable"))
+	eventually(t, "the call without a trunk is stored", func() bool { return r.stored(t, token) == 1 })
+	d := r.rt.Definitions.Current().Document().Clone()
+	d.Trunks = []definitions.Trunk{{Name: "carrier-a", Matches: []definitions.Match{{Network: "198.51.100.0/24"}}}}
+	d.Destinations = []definitions.Destination{{Name: "mobile", Prefixes: []string{callee[:6]}}}
+	_, err := r.rt.Definitions.Change(d.Version, "root", d, func(_, _ *definitions.Document) error { return nil })
+	must(t, err)
 	must(t, route(r.rt, ingest.SourceAgent, "first@example.com", caller, callee,
 		message{at: at, first: "INVITE" + uri, cseq: "1 INVITE", extra: "User-Agent: " + agent + "\r\n"},
 		message{at: at.Add(4 * time.Second), back: true, first: "SIP/2.0 180 Ringing", cseq: "1 INVITE", tag: "t"},
@@ -241,25 +266,11 @@ func (r *apiRig) calls(t *testing.T, token string) {
 		message{at: at.Add(8 * time.Second), first: "BYE" + uri, cseq: "2 BYE", tag: "t"},
 		message{at: at.Add(8100 * time.Millisecond), back: true, first: "SIP/2.0 200 OK", cseq: "2 BYE", tag: "t"}))
 	must(t, refused(r.rt, at.Add(9*time.Second), "second@example.com", caller, callee, "486 Busy Here"))
-	must(t, refused(r.rt, at.Add(10*time.Second), "third@example.com", callee, "1155550199", "503 Service Unavailable"))
 	// Agents count requests outside calls; those of HEP sources are stored.
 	must(t, route(r.rt, ingest.SourceHEP, "register@example.com", caller, caller,
 		message{at: at, first: "REGISTER sip:example.org SIP/2.0", cseq: "1 REGISTER"},
 		message{at: at.Add(20 * time.Millisecond), back: true, first: "SIP/2.0 403 Forbidden", cseq: "1 REGISTER", tag: "t"}))
-	eventually(t, "every call is stored", func() bool {
-		var found api.Calls
-		_, b := r.ask(t, token, "/calls")
-		must(t, json.Unmarshal(b, &found))
-		for _, c := range found.Calls {
-			var d api.CallDetail
-			_, b := r.ask(t, token, "/calls/"+c.CallUUID+"?raw=false")
-			must(t, json.Unmarshal(b, &d))
-			if d.State != "stored" {
-				return false
-			}
-		}
-		return len(found.Calls) == 3
-	})
+	eventually(t, "every call is stored", func() bool { return r.stored(t, token) == 3 })
 	eventually(t, "the registration is stored", func() bool {
 		_, b := r.ask(t, token, "/transactions?q=method:REGISTER")
 		return strings.Contains(string(b), caller)
@@ -293,7 +304,13 @@ func hasFields(example, answer any, at string) error {
 			return fmt.Errorf("%s is %v", at, answer)
 		}
 		if len(e) > 0 {
-			return hasFields(e[0], a[0], at+"[0]")
+			var err error
+			for _, x := range a { // one of them is like the first of the example
+				if err = hasFields(e[0], x, at+"[]"); err == nil {
+					return nil
+				}
+			}
+			return err
 		}
 	}
 	return nil
@@ -616,8 +633,13 @@ func (r *apiRig) tokenGuide(t *testing.T) {
 				if !strings.Contains(out, id) {
 					t.Errorf("%s\n%s", line, out)
 				}
-				// Revoked: refused from the next request on.
-				if status, b := r.ask(t, limited, "/calls"); status != http.StatusUnauthorized {
+				// Renewed or revoked: refused from the next request on. With
+				// other permissions it goes on.
+				want := http.StatusUnauthorized
+				if strings.Contains(line, "set-permissions") {
+					want = http.StatusOK
+				}
+				if status, b := r.ask(t, limited, "/calls"); status != want {
 					t.Errorf("%d %s", status, b)
 				}
 			default:

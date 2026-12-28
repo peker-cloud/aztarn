@@ -33,6 +33,7 @@ type page struct {
 	params     []string // of the address; every other one is refused
 	several    string   // the one of params that can be given more than once
 	form       []string // fields of the body of a POST; every other one is refused
+	most       int64    // bytes of the body; 64 KiB when 0
 	title      string   // catalog key
 	file       bool     // it answers something that is not a page: a file, data or a stream
 	wide       bool     // it uses the full width

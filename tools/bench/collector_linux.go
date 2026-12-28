@@ -35,7 +35,9 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
+	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/netpkt"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/synth"
@@ -61,7 +63,7 @@ func init() {
 	if path := os.Getenv(benchCollectorConfig); path != "" {
 		os.Exit(collectorChild(path, os.Getenv(benchCollectorResult)))
 	}
-	budgets := []string{"collector.sustain_drops", "live.latency"}
+	budgets := []string{"collector.sustain_drops", "live.latency", "analysis.live_share"}
 	if os.Getenv("BENCH_SINK") == "postgres" {
 		budgets = append(budgets, "storage.queue_fill", "storage.write_rate")
 	}
@@ -213,13 +215,18 @@ func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(c
 	if c.api, err = freePort(); err != nil {
 		return nil, err
 	}
-	state := filepath.Join(dir, "state")
-	if err := os.Mkdir(state, 0o700); err != nil {
+	stateDir := filepath.Join(dir, "state")
+	if err := os.Mkdir(stateDir, 0o700); err != nil {
 		return nil, err
+	}
+	if n := env.Profile.Rates.Trunks; n > 0 {
+		if err := defineTrunks(stateDir, n); err != nil {
+			return nil, err
+		}
 	}
 	path := filepath.Join(dir, "collector.yaml")
 	y := fmt.Sprintf("storage: %s\nagents: {listen: %q, server_names: [collector.example.com]}\nstate: {dir: %q}\nobserve: {listen: %q}\napi: {listen: %q}\nadmin: {socket: %q}\n",
-		storageYAML, c.agents, state, c.observe, c.api, c.sock)
+		storageYAML, c.agents, stateDir, c.observe, c.api, c.sock)
 	if err := os.WriteFile(path, []byte(y), 0o600); err != nil {
 		return nil, err
 	}
@@ -256,6 +263,19 @@ func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(c
 		}
 	}
 	return c, nil
+}
+
+// defineTrunks writes the trunks of the called side, before the start.
+func defineTrunks(dir string, n int) error {
+	files, err := state.Open(dir)
+	if err != nil {
+		return err
+	}
+	s := definitions.Open(files, clock.Real())
+	d := s.Current().Document().Clone()
+	d.Trunks = benchTrunks(n)
+	_, err = s.Change(d.Version, "bench", d, func(_, _ *definitions.Document) error { return nil })
+	return err
 }
 
 // wait sleeps; it fails when ctx ends or the collector exits.
@@ -352,10 +372,12 @@ type benchCall struct {
 	msgs     []benchMsg
 	up, down time.Time
 	a, b     *agentv1.Endpoint // media
+	oneWay   bool              // only from a to b
 }
 
-// benchLoad generates the calls of the run and their messages.
-func benchLoad(calls int, hold time.Duration, shape loadShape, cps float64) ([]*benchCall, error) {
+// benchLoad generates the calls of the run and their messages. A share of
+// them, oneWay, has media in one direction.
+func benchLoad(calls int, hold time.Duration, shape loadShape, cps, oneWay float64) ([]*benchCall, error) {
 	prof := &synth.Profile{
 		Seed: 1, CallMix: synth.CallMix{AnswerRatio: 1}, Duration: synth.Duration{Mu: math.Log(hold.Seconds()), CapS: hold.Seconds()},
 		Codecs: []synth.Codec{{Name: "PCMU", PayloadType: 0, Bytes: 160, Weight: 1}}, Topology: synth.Topology{B2BUALegs: 1},
@@ -375,9 +397,9 @@ func benchLoad(calls int, hold time.Duration, shape loadShape, cps float64) ([]*
 		if c == nil {
 			n := len(out)
 			c = &benchCall{
-				id: []byte(id),
-				a:  &agentv1.Endpoint{Ip: []byte{192, 0, 2, byte(1 + n%250)}, Port: uint32(10000 + 2*(n/250%20000))},
-				b:  &agentv1.Endpoint{Ip: []byte{198, 51, 100, byte(1 + n%250)}, Port: uint32(10000 + 2*(n/250%20000))},
+				id: []byte(id), oneWay: int(float64(n+1)*oneWay) > int(float64(n)*oneWay),
+				a: &agentv1.Endpoint{Ip: []byte{192, 0, 2, byte(1 + n%250)}, Port: uint32(10000 + 2*(n/250%20000))},
+				b: &agentv1.Endpoint{Ip: []byte{198, 51, 100, byte(1 + n%250)}, Port: uint32(10000 + 2*(n/250%20000))},
 			}
 			byID[id] = c
 			out = append(out, c)
@@ -491,6 +513,9 @@ func (a *benchAgent) tick(now time.Time) error {
 			if !c.up.IsZero() && now.After(c.up) && now.Before(c.down) {
 				packets := uint64(now.Sub(c.up)/(20*time.Millisecond)) + 1
 				for d, k := range [2]*agentv1.FlowKey{{Src: c.a, Dst: c.b}, {Src: c.b, Dst: c.a}} {
+					if d == 1 && c.oneWay {
+						continue
+					}
 					b.FlowSnapshots = append(b.FlowSnapshots, &agentv1.FlowSnapshot{
 						Key: k, CallId: c.id, Stats: &agentv1.RtpStats{
 							Packets: packets, Bytes: packets * 172, FirstAtNs: c.up.UnixNano(), LastAtNs: now.UnixNano(), Ssrc: uint32(2*i + d + 1),
@@ -643,7 +668,7 @@ func sustain(ctx context.Context, env *SystemEnv, clients followers) ([]Measurem
 	// same clock. With the monotonic one, a host whose wall clock is being
 	// corrected would show the correction as live delay.
 	shape := loadShape{Start: time.Now().Add(5 * time.Second).Round(0), Hold: hold, Ramp: benchRamp}
-	calls, err := benchLoad(total, hold, shape, float64(r.CollectorNewCPS))
+	calls, err := benchLoad(total, hold, shape, float64(r.CollectorNewCPS), r.OneWay)
 	if err != nil {
 		return nil, err
 	}
@@ -704,6 +729,12 @@ func sustain(ctx context.Context, env *SystemEnv, clients followers) ([]Measurem
 		}
 	}
 	measured := time.Now()
+	const live = `when="live"`
+	began, err := c.metrics()
+	if err != nil {
+		return nil, err
+	}
+	var series float64 // memory of the streams over time
 	var runErr error
 	u, err := MeasureWindow(ctx, proc, window, time.Second, func(ctx context.Context) bool {
 		select {
@@ -718,6 +749,7 @@ func sustain(ctx context.Context, env *SystemEnv, clients followers) ([]Measurem
 		}
 		if m, err := c.metrics(); err == nil {
 			lowest = min(lowest, m.sum("collector_active_calls"))
+			series = max(series, m.sum("collector_series_bytes"))
 			fullest = max(fullest, 100*m.sum("collector_write_queue_bytes")/float64(config.Defaults().WriteQ.MaxBytes))
 		}
 		return true
@@ -725,6 +757,12 @@ func sustain(ctx context.Context, env *SystemEnv, clients followers) ([]Measurem
 	if err = cmp.Or(runErr, err); err != nil {
 		return nil, err
 	}
+	ended, err := c.metrics()
+	if err != nil {
+		return nil, err
+	}
+	const spent = "collector_analysis_seconds_sum"
+	share := 100 * (ended.sum(spent, live) - began.sum(spent, live)) / time.Since(measured).Seconds()
 	c.cmd.Process.Signal(syscall.SIGUSR2)
 	if clients != nil {
 		clients.measure(false)
@@ -771,6 +809,8 @@ func sustain(ctx context.Context, env *SystemEnv, clients followers) ([]Measurem
 	}
 	fmt.Fprintf(os.Stderr, "bench: collector-sustain: %v window, at least %.0f active calls, %.0f items, CPU %.0f %% of one core, peak memory %d MiB, %d live events (p50 %.0f, p95 %.0f, p99 %.0f ms, %d lost by the subscriber), %d sessions for %d agents%s\n",
 		window, lowest, m.sum("collector_ingest_items_total"), cpu, peak>>20, lr.Events, lr.P50, lr.P95, lr.P99, lr.Gaps, sessions.Load(), benchAgents, lr.Clock)
+	fmt.Fprintf(os.Stderr, "bench: collector-sustain: %d trunks, %.1f %% of the calls with media in one direction; evaluating the calls in progress took %.2f %% of one core, %.0f findings stored, series at most %.1f MiB, %.0f streams without one\n",
+		r.Trunks, 100*r.OneWay, share, m.sum("collector_findings_total"), series/(1<<20), m.sum("collector_series_refused_total"))
 	// The result counts only when the load was there.
 	switch {
 	case lowest < 0.95*float64(r.CollectorConcurrentCalls):
@@ -781,10 +821,13 @@ func sustain(ctx context.Context, env *SystemEnv, clients followers) ([]Measurem
 		return nil, fmt.Errorf("%d batches still queued at the agents", queued)
 	case lr.Events == 0:
 		return nil, fmt.Errorf("the subscriber saw no live event")
+	case r.OneWay > 0 && window >= time.Minute && m.sum("collector_findings_total") == 0:
+		return nil, fmt.Errorf("no call with media in one direction has a finding")
 	}
 	out := []Measurement{
 		{BudgetID: "collector.sustain_drops", Values: []float64{m.sustainDrops()}},
 		{BudgetID: "live.latency", Values: []float64{lr.P99}},
+		{BudgetID: "analysis.live_share", Values: []float64{share}},
 	}
 	if db != nil {
 		fmt.Fprintf(os.Stderr, "bench: storage: write queue at most %.2f %% full, %.2f MB/s written, %.0f calls stored of %.0f bytes on average before indexes, %d calls in the day before the run\n",

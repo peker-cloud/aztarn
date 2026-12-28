@@ -80,6 +80,112 @@ GET /api/v1/calls/{uuid}
 
 Answer 200: [CallDetail](#calldetail).
 
+### GET /calls/uuid/analysis
+
+The measurements of a call and what the rules gave when it closed. With a profile, what they give now; nothing is stored. Permission: `calls.view`.
+
+```text
+GET /api/v1/calls/{uuid}/analysis
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `uuid` | string | UUID, as a search returns it. |
+| `profile` | string | Name of the profile with which to evaluate the call again. |
+
+Answer 200: [Analysis](#analysis).
+
+### GET /findings
+
+The stored calls with findings, the newest first. A call is in it when one of its findings has the state, the rule and the severity. Permission: `calls.view`. It leaves an access record: `search`.
+
+```text
+GET /api/v1/findings
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `q` | string | The query, in the search language. |
+| `from` | string | Start of the range: a time with its offset, or a local time with tz. |
+| `to` | string | End of the range, which is not included. Now by default. |
+| `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
+| `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
+| `limit` | integer | Rows per page, 1 to 500. 50 by default. |
+| `cursor` | string | The value of next of the page before, with the same query and range. |
+| `state` | string | pending (by default: not suppressed, and nobody acknowledged it), acknowledged, suppressed or all. |
+| `rule` | string | ID of a rule. |
+| `severity` | string | The least severity: info, notice, warning or critical. |
+
+Answer 200: [Findings](#findings).
+
+### PUT /calls/uuid/findings/rule/acknowledgement
+
+Acknowledges the findings of a rule in a stored call, for everybody. The last one counts. Neither the finding nor the statistics change. Permission: `findings.acknowledge`. It leaves an access record: `finding.acknowledge`.
+
+```text
+PUT /api/v1/calls/{uuid}/findings/{rule}/acknowledgement
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `uuid` | string | UUID, as a search returns it. |
+| `rule` | string | ID of a rule. |
+
+Body: [AcknowledgeRequest](#acknowledgerequest).
+
+Answer 200: [Acknowledged](#acknowledged).
+
+### DELETE /calls/uuid/findings/rule/acknowledgement
+
+Takes an acknowledgement back: the findings are pending again. Permission: `findings.acknowledge`. It leaves an access record: `finding.undo`.
+
+```text
+DELETE /api/v1/calls/{uuid}/findings/{rule}/acknowledgement
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `uuid` | string | UUID, as a search returns it. |
+| `rule` | string | ID of a rule. |
+
+Answer 200: [Acknowledged](#acknowledged).
+
+### GET /suppressions
+
+The rules that are suppressed for a time, those that ended in the last 30 days included. Permission: `calls.view`.
+
+```text
+GET /api/v1/suppressions
+```
+
+Answer 200: [Suppressions](#suppressions).
+
+### POST /suppressions
+
+Suppresses a rule for a time: its findings are stored, marked with the suppression, and give a call no severity. It leaves an audit record. Permission: `rules.manage`. Not for a token limited to nodes.
+
+```text
+POST /api/v1/suppressions
+```
+
+Body: [SuppressionRequest](#suppressionrequest).
+
+Answer 201: [Suppression](#suppression).
+
+### POST /suppressions/id/end
+
+Ends a suppression that is planned or active. It leaves an audit record. Permission: `rules.manage`. Not for a token limited to nodes.
+
+```text
+POST /api/v1/suppressions/{id}/end
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [Suppression](#suppression).
+
 ### GET /aggregates/calls
 
 Counts calls by time step. Permission: `calls.view`.
@@ -123,6 +229,74 @@ GET /api/v1/aggregates/outside-calls
 | `method` | string | Only these methods, or classes of answers such as 2xx. Can be repeated. |
 
 Answer 200: [Aggregates](#aggregates).
+
+### GET /quality
+
+Measurements of the calls by time step. Permission: `calls.view`.
+
+```text
+GET /api/v1/quality
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `from` | string | Start of the range: a time with its offset, or a local time with tz. |
+| `to` | string | End of the range, which is not included. Now by default. |
+| `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
+| `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
+| `metric` | string | One of ner, asr, ser, seer, ineffective, attempts, acd, srd_p95, one_way, no_media, loss, jitter_p95, mos_p50. All by default. Can be repeated. |
+| `by` | string | trunk, node or destination. Everything together by default. |
+| `step` | string | Length of a time step: 1m, 15m, 30m, 1h or 1d, with at most 1,500 steps. By the length of the range by default. 1m is kept for 30 days. |
+| `trunk` | string | Only these trunks; none for the calls without one. Not together with destination. Can be repeated. |
+| `node` | string | Only the calls that these nodes observed first. Can be repeated. |
+| `destination` | string | Only these destinations; none for the calls without one. Can be repeated. |
+| `weeks` | integer | Compare with the same local time of up to 8 weeks before. 0 by default. |
+| `cursor` | string | The groups after those of the page that gave it. The other parameters must be the same. |
+
+Answer 200: [Quality](#quality).
+
+### GET /quality/breakdown
+
+Failures by code, findings by rule and times until the answer of a whole range. Permission: `calls.view`.
+
+```text
+GET /api/v1/quality/breakdown
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `from` | string | Start of the range: a time with its offset, or a local time with tz. |
+| `to` | string | End of the range, which is not included. Now by default. |
+| `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
+| `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
+| `trunk` | string | Only this trunk; none for the calls without one. Not together with destination. |
+| `node` | string | Only the calls that this node observed first. |
+| `destination` | string | Only this destination; none for the calls without one. |
+
+Answer 200: [QualityBreakdown](#qualitybreakdown).
+
+### GET /concurrency
+
+Calls in progress by time step. Permission: `calls.view`.
+
+```text
+GET /api/v1/concurrency
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `from` | string | Start of the range: a time with its offset, or a local time with tz. |
+| `to` | string | End of the range, which is not included. Now by default. |
+| `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
+| `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
+| `by` | string | trunk or node. Everything together by default. |
+| `step` | string | Length of a time step: 1m, 15m, 30m, 1h or 1d, with at most 1,500 steps. By the length of the range by default. 1m is kept for 30 days. |
+| `trunk` | string | Only this trunk; none for the calls without one. |
+| `node` | string | Only the calls that this node observed first. |
+| `weeks` | integer | 1 compares with the same local time of the week before. 0 by default. |
+| `cursor` | string | The groups after those of the page that gave it. The other parameters must be the same. |
+
+Answer 200: [Concurrency](#concurrency).
 
 ### GET /transactions
 
@@ -365,6 +539,90 @@ POST /api/v1/nodes/{id}/revoke
 
 Answer 200: [RevokedNode](#revokednode).
 
+### GET /rules
+
+The analysis rules and the thresholds of the quality views, with the values in use and their origin. Permission: `calls.view`.
+
+```text
+GET /api/v1/rules
+```
+
+Answer 200: [Rules](#rules).
+
+### GET /definitions
+
+What an administrator defined: trunks, numbers, rules and thresholds. The ETag of the answer is its version. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. Not for a token limited to nodes.
+
+```text
+GET /api/v1/definitions
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `effective` | boolean | true to add the values in use with their origin. |
+
+Answer 200: [Definitions](#definitions).
+
+### PUT /definitions
+
+Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, and the rest rules.manage. It leaves an audit record with the values before and after. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. Not for a token limited to nodes.
+
+```text
+PUT /api/v1/definitions
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `dry_run` | boolean | true to look whether they are valid and change nothing. |
+
+Body: [Document](#document).
+
+Answer 200: [Definitions](#definitions).
+
+### POST /definitions/confirm
+
+Confirms the thresholds in use of a rule, of a metric or of all, so that what crosses them has the color of its severity. It leaves an audit record. Permission: `rules.manage`. Not for a token limited to nodes.
+
+```text
+POST /api/v1/definitions/confirm
+```
+
+Body: [ConfirmRequest](#confirmrequest).
+
+Answer 200: [Definitions](#definitions).
+
+### GET /trunks
+
+The trunks with their calls in progress. Permission: `calls.view`.
+
+```text
+GET /api/v1/trunks
+```
+
+Answer 200: [Trunks](#trunks).
+
+### GET /trunks/candidates
+
+Addresses with many calls that are in no trunk. Nothing becomes a trunk by itself. Permission: `settings.manage`. Not for a token limited to nodes.
+
+```text
+GET /api/v1/trunks/candidates
+```
+
+Answer 200: [TrunkCandidates](#trunkcandidates).
+
+### POST /definitions/preview
+
+What trunks and rules for numbers would do with recent calls, without changing anything. The samples of numbers need calls.view too, and leave an access record. Permission: `settings.manage`. Not for a token limited to nodes. It leaves an access record: `search`.
+
+```text
+POST /api/v1/definitions/preview
+```
+
+Body: [PreviewRequest](#previewrequest).
+
+Answer 200: [Preview](#preview).
+
 ### GET /collector/status
 
 The state of the collector, as aztarn collector status --json shows it. Permission: `settings.manage`. Not for a token limited to nodes.
@@ -416,6 +674,33 @@ The API part of the status view.
 | `streams` | integer | Of live calls, open now. |
 | `deep_searches` | object with values of type integer | Counts them by state; a state without any is absent. |
 
+### AcknowledgeRequest
+
+The body of PUT /calls/{uuid}/findings/{rule}/acknowledgement.
+
+| Field | Type | Description |
+|---|---|---|
+| `note` | string | At most 500 characters. Can be absent. |
+
+### Acknowledged
+
+The state of the findings of a rule in a call.
+
+| Field | Type | Description |
+|---|---|---|
+| `rule` | string |  |
+| `acknowledgement` | [Acknowledgement](#acknowledgement) or null | Null while they are pending. |
+
+### Acknowledgement
+
+Says who reviewed the findings of a rule in a call.
+
+| Field | Type | Description |
+|---|---|---|
+| `by` | string | Name of the token. |
+| `at` | string (RFC 3339) |  |
+| `note` | string or null |  |
+
 ### AddressMismatch
 
 An address that is not the one that the SDP announced.
@@ -454,6 +739,61 @@ The answer of GET /aggregates/….
 | `took_ms` | integer |  |
 | `points` | list of [Point](#point) | By time and group; what has no count is absent. |
 
+### Analysis
+
+The answer of GET /calls/{uuid}/analysis. The measurements are made from the stored detail; without it their lists are empty.
+
+| Field | Type | Description |
+|---|---|---|
+| `call_uuid` | string |  |
+| `state` | string | `live`, `closing` or `stored`. |
+| `detail_state` | string | As in GET /calls/{uuid}. |
+| `analyzed` | boolean | The rules were evaluated; false for a call in progress, or stored by a version without rules. |
+| `stored` | boolean | The outcomes and findings are those of the close of the call; false when they were evaluated now. |
+| `profile` | string or null | With which the rules were evaluated. |
+| `version` | integer or null | Of the definitions with which they were evaluated. |
+| `late_messages` | integer | Messages that arrived after the analysis, which it does not count. |
+| `media_class` | string or null | `both`, `one_way` or `no_media`; null when it could not be observed, or nobody answered. |
+| `session` | [SessionTimes](#sessiontimes) |  |
+| `scores` | list of [Score](#score) | What each side heard. |
+| `streams` | list of [MeasuredStream](#measuredstream) |  |
+| `reports` | list of [EndReport](#endreport) | What the ends reported in RTCP, by source and node. |
+| `segments` | list of [Segment](#segment) |  |
+| `series` | list of [Series](#series) |  |
+| `outcomes` | list of [RuleOutcome](#ruleoutcome) | Of every rule; empty when the detail has expired. |
+| `findings` | list of [Finding](#finding) | The most severe first. |
+| `provisional` | list of [LiveFinding](#livefinding) | Findings so far of a call in progress; empty once it ended. |
+
+### AnalysisStatus
+
+The analysis part of the status view.
+
+| Field | Type | Description |
+|---|---|---|
+| `profile` | string |  |
+| `definitions_version` | integer | 0 while nobody changed the defaults. |
+| `definitions_unreadable` | string | Why the saved definitions cannot be read. The defaults are in use then. Can be absent. |
+
+### Assistance
+
+How much the screens say beside the measurements.
+
+| Field | Type | Description |
+|---|---|---|
+| `default` | string | Can be absent. |
+| `maximum` | string | Can be absent. |
+| `suggestions` | boolean | Can be absent. |
+
+### AssistanceLevels
+
+How much the screens say beside the measurements: `off`, `metrics`, `findings` or `suggestions`.
+
+| Field | Type | Description |
+|---|---|---|
+| `default` | string |  |
+| `maximum` | string |  |
+| `suggestions` | boolean | Whether they are offered. |
+
 ### Call
 
 The row of a call. What is not known is null.
@@ -490,6 +830,16 @@ The row of a call. What is not known is null.
 | `retransmissions` | integer |  |
 | `flows` | integer | How many media flows. |
 | `overflow` | object with values of type integer | Messages beyond the limits of a call, by method. |
+| `trunk_in` | string or null |  |
+| `trunk_out` | string or null |  |
+| `mos` | number or null | The lowest of both directions. |
+| `mos_estimated` | boolean or null | False when the receiver reported it. |
+| `media_class` | string or null | `both`, `one_way` or `no_media`; null when it could not be observed, or nobody answered. |
+| `destination` | string or null | Group of the called number when the call was stored. |
+| `count_node` | string or null | The node that observed it first, under which statistics count it. |
+| `findings` | list of string or null | Rules with a finding, suppressed ones included; null when it was not analyzed. |
+| `finding_severity` | string or null | The highest that is not suppressed: `info`, `notice`, `warning` or `critical`. |
+| `analysis_ref` | string or null | Profile and version of the definitions of the analysis; null when it was not analyzed. |
 
 ### CallCounts
 
@@ -519,6 +869,55 @@ The answer of GET /calls/{uuid}.
 | `rtcp` | list of [RTCP](#rtcp) |  |
 | `messages` | list of [Message](#message) | In causal order. |
 
+### CallFindings
+
+A call with all its findings.
+
+| Field | Type | Description |
+|---|---|---|
+| `call_uuid` | string | Identifies the call in Aztarn. |
+| `call_id` | string | Call-ID of its first dialog. |
+| `partial` | boolean | Seen from the middle on. |
+| `close_reason` | string or null | `bye`, `cancel`, `failure_response`, `no_media`, `session_timer`, `max_duration`, `unanswered`, `evicted` or `collector_shutdown`; null while it goes on. |
+| `first_at` | string (RFC 3339) | First message. |
+| `answered_at` | string (RFC 3339) or null | First 2xx to the INVITE. |
+| `ended_at` | string (RFC 3339) or null | Last message or packet; null while it goes on. |
+| `caller` | string or null | User part of the From header. |
+| `callee` | string or null | User part of the To header. |
+| `from_uri` | string or null |  |
+| `to_uri` | string or null |  |
+| `src` | string or null | First sender, as address:port. |
+| `dst` | string or null | Last receiver, as address:port. |
+| `node_ids` | list of string | Every node that observed it. |
+| `outcome` | string or null | `answered`, or the final status. |
+| `final_status` | integer or null | Final response to the INVITE. |
+| `released_by` | string or null | `caller`, `callee` or `network`. |
+| `release_status` | integer or null | The final status, from 300 on. |
+| `release_reason` | string or null | Reason header, as captured. |
+| `q850_cause` | integer or null | Q.850 cause in the Reason header. |
+| `srd_ms` | integer or null | Milliseconds from the INVITE to 180, 183 or 200. |
+| `duration_ms` | integer or null | Milliseconds from the answer to the end. |
+| `user_agents` | list of string | At most 8. |
+| `codecs` | list of string | The negotiated ones. |
+| `rtp_from_caller` | [RTPTotals](#rtptotals) or null |  |
+| `rtp_from_callee` | [RTPTotals](#rtptotals) or null |  |
+| `messages` | integer | How many messages, retransmissions included. |
+| `retransmissions` | integer |  |
+| `flows` | integer | How many media flows. |
+| `overflow` | object with values of type integer | Messages beyond the limits of a call, by method. |
+| `trunk_in` | string or null |  |
+| `trunk_out` | string or null |  |
+| `mos` | number or null | The lowest of both directions. |
+| `mos_estimated` | boolean or null | False when the receiver reported it. |
+| `media_class` | string or null | `both`, `one_way` or `no_media`; null when it could not be observed, or nobody answered. |
+| `destination` | string or null | Group of the called number when the call was stored. |
+| `count_node` | string or null | The node that observed it first, under which statistics count it. |
+| `finding_severity` | string or null | The highest that is not suppressed: `info`, `notice`, `warning` or `critical`. |
+| `analysis_ref` | string or null | Profile and version of the definitions of the analysis; null when it was not analyzed. |
+| `detail` | string | `stored`, or `expired` when only this row is left. |
+| `rehydrated` | boolean | Brought back from the archive. |
+| `findings` | list of [ListedFinding](#listedfinding) | GET /calls/{uuid}/analysis has their evidence. |
+
 ### Calls
 
 The answer of GET /calls.
@@ -534,6 +933,61 @@ The answer of GET /calls.
 | `not_measured` | list of string | Fields of the query that this version does not measure. |
 | `next` | string or null | Cursor of the next page; null after the last one. |
 | `took_ms` | integer |  |
+
+### Concurrency
+
+The answer of GET /concurrency.
+
+| Field | Type | Description |
+|---|---|---|
+| `range` | [Range](#range) | In whole steps. |
+| `step` | string | `1m`, `15m`, `30m`, `1h` or `1d`. |
+| `by` | string or null | As in the request. |
+| `counted_by` | string | `first_node` counts a call once, under the node that observed it first; `every_trunk` counts it under the trunk that it came from and the one that it went to. |
+| `sum_exceeds_total` | boolean | A call can count in more than one group. |
+| `groups` | list of [QualityGroup](#qualitygroup) |  |
+| `weeks` | integer | That it is compared with. |
+| `partial` | boolean | The comparison did not end in time. |
+| `next` | string or null | Cursor of the groups that follow. |
+| `points` | list of [ConcurrencyPoint](#concurrencypoint) | One for each step and group, by time. |
+
+### ConcurrencyPoint
+
+Has the calls in progress of a group during one step.
+
+| Field | Type | Description |
+|---|---|---|
+| `at` | string (RFC 3339) | Start of the step. |
+| `group` | integer | Position in groups, from 0. |
+| `max` | integer or null | Most calls at once. |
+| `max_at_most` | boolean | The maxima of several nodes were added, so there could have been fewer calls at once. |
+| `mean` | number or null |  |
+| `observed_seconds` | number | How long the collector was running. |
+| `max_at` | string (RFC 3339) or null | The start of the minute with the maximum, or of the quarter of an hour with a step of 15 minutes or more. Null without calls. |
+| `finding_max` | integer or null | Most calls at once with a finding so far. |
+| `base` | [ConcurrencyValues](#concurrencyvalues) or null | The same local time a week before; null without weeks. |
+
+### ConcurrencyValues
+
+The calls in progress during a time. They are null when the collector was not running.
+
+| Field | Type | Description |
+|---|---|---|
+| `max` | integer or null | Most calls at once. |
+| `max_at_most` | boolean | The maxima of several nodes were added, so there could have been fewer calls at once. |
+| `mean` | number or null |  |
+| `observed_seconds` | number | How long the collector was running. |
+
+### ConfirmRequest
+
+The body of POST /definitions/confirm. It has a rule, a metric, or all.
+
+| Field | Type | Description |
+|---|---|---|
+| `version` | integer | That was read. Can be absent. |
+| `rule` | string | Can be absent. |
+| `metric` | string | Can be absent. |
+| `all` | boolean | Can be absent. |
 
 ### Correction
 
@@ -567,7 +1021,7 @@ A deep search and how far it is.
 | `slow` | boolean | The text has no part that can be tested quickly: every message is read whole. |
 | `not_measured` | list of string | Fields of the query that this installation does not measure. |
 | `state` | string | `queued`, `running` or `paused`, and at the end `finished`, `stopped` (by a limit), `failed`, `cancelled` or `interrupted` (the collector stopped). |
-| `reason` | string or null | Of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, `token_revoked` or `token_expired`. |
+| `reason` | string or null | Of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, `token_revoked`, `token_expired` or `token_permissions_changed`. |
 | `position` | integer or null | In the queue, from 1; null when it does not wait. |
 | `progress` | [DeepSearchProgress](#deepsearchprogress) |  |
 | `matches` | integer | Found until now. |
@@ -661,6 +1115,96 @@ The answer of GET /deep-searches.
 |---|---|---|
 | `deep_searches` | list of [DeepSearch](#deepsearch) | The newest first. |
 
+### Definitions
+
+The answer of GET /definitions: what an administrator defined. A value that nobody set or confirmed is absent.
+
+| Field | Type | Description |
+|---|---|---|
+| `format` | integer |  |
+| `version` | integer |  |
+| `changed_at` | string (RFC 3339) | Can be absent. |
+| `changed_by` | string | Can be absent. |
+| `trunks` | list of [Trunk](#trunk) | Can be absent. |
+| `destinations` | list of [Destination](#destination) | Can be absent. |
+| `numbers` | list of [NumberRule](#numberrule) | Can be absent. |
+| `profile` | string | Can be absent. |
+| `profiles` | list of [Profile](#profile) | Can be absent. |
+| `rules` | object with values of type [RuleChange](#rulechange) | Can be absent. |
+| `overrides` | list of [Override](#override) | Can be absent. |
+| `metrics` | [Metrics](#metrics) | Can be absent. |
+| `assistance` | [Assistance](#assistance) | Can be absent. |
+| `effective` | list of [EffectiveRule](#effectiverule) | With `effective=true`: the values in use of every rule, and of those that a node or trunk changes, with their origin. Can be absent. |
+
+### Destination
+
+Groups called numbers by how they begin.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `prefixes` | list of string |  |
+
+### Document
+
+What an administrator defined. A value that nobody set or confirmed is absent.
+
+| Field | Type | Description |
+|---|---|---|
+| `format` | integer | Can be absent. |
+| `version` | integer | Can be absent. |
+| `changed_at` | string (RFC 3339) | Can be absent. |
+| `changed_by` | string | Can be absent. |
+| `trunks` | list of [Trunk](#trunk) | Can be absent. |
+| `destinations` | list of [Destination](#destination) | Can be absent. |
+| `numbers` | list of [NumberRule](#numberrule) | Can be absent. |
+| `profile` | string | Can be absent. |
+| `profiles` | list of [Profile](#profile) | Can be absent. |
+| `rules` | object with values of type [RuleChange](#rulechange) | Can be absent. |
+| `overrides` | list of [Override](#override) | Can be absent. |
+| `metrics` | [Metrics](#metrics) | Can be absent. |
+| `assistance` | [Assistance](#assistance) | Can be absent. |
+
+### EffectiveRule
+
+A rule with the values in use and where they come from, for the whole installation or a scope.
+
+| Field | Type | Description |
+|---|---|---|
+| `rule` | string |  |
+| `scope` | [Scope](#scope) | Nil: the whole installation. Can be absent. |
+| `enabled` | [EffectiveValue](#effectivevalue) |  |
+| `severity` | [EffectiveValue](#effectivevalue) |  |
+| `parameters` | object with values of type [EffectiveValue](#effectivevalue) |  |
+
+### EffectiveValue
+
+Has where a value comes from.
+
+| Field | Type | Description |
+|---|---|---|
+| `value` | any |  |
+| `origin` | [Origin](#origin) |  |
+
+### EndReport
+
+What the ends reported about a source, as one node captured it. Null is "not reported".
+
+| Field | Type | Description |
+|---|---|---|
+| `node` | string |  |
+| `ssrc` | integer |  |
+| `direction` | string or null |  |
+| `at` | string (RFC 3339) or null | Of the newest one. |
+| `packets_sent` | integer or null | That the sender says it sent. |
+| `reports` | integer | Of the receiver. |
+| `lost` | integer or null | Negative when there were duplicates. |
+| `loss_percent` | number or null |  |
+| `jitter_ms` | number or null | In the newest one. |
+| `jitter_mean_ms` | number or null |  |
+| `jitter_max_ms` | number or null |  |
+| `voip` | [VoIPMetrics](#voipmetrics) or null | Of RTCP-XR. |
+
 ### EnrollmentRequest
 
 The body of POST /enrollment-tokens.
@@ -701,6 +1245,7 @@ Says what happened.
 | `message` | string | In English. |
 | `request_id` | string | Also in X-Request-Id and in the log. |
 | `details` | [ErrorDetails](#errordetails) | Can be absent. |
+| `values` | list of [ValueError](#valueerror) | Of definitions that are not valid: all that are not accepted. Can be absent. |
 
 ### ErrorDetails
 
@@ -712,13 +1257,26 @@ Point at the part of a query that is not valid.
 | `length` | integer | In bytes. |
 | `accepted` | list of string | What would be valid there. Can be absent. |
 
+### Estimate
+
+A MOS from 1 to 5.
+
+| Field | Type | Description |
+|---|---|---|
+| `mos` | number or null |  |
+| `r` | number or null | Factor. |
+| `estimated` | boolean | With the E-model; false when an end reported it. |
+| `delay_ms` | number or null | One-way delay used in the estimate. |
+| `delay` | string or null | Where it comes from: `measured`, `partial` (to one end only) or `assumed`. |
+| `reason` | string or null | Why there is no value. |
+
 ### Event
 
 Something that the collector measured: the value is shown next to its threshold.
 
 | Field | Type | Description |
 |---|---|---|
-| `type` | string | Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`. |
+| `type` | string | Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`. |
 | `subject` | string | What it is about, such as a node or a day. |
 | `value` | number |  |
 | `threshold` | number |  |
@@ -758,6 +1316,44 @@ The answer of GET /fields.
 | Field | Type | Description |
 |---|---|---|
 | `fields` | list of [Field](#field) |  |
+
+### Finding
+
+A condition of a rule that the call met.
+
+| Field | Type | Description |
+|---|---|---|
+| `rule` | string |  |
+| `version` | integer |  |
+| `severity` | string | `info`, `notice`, `warning` or `critical`. |
+| `measured` | [Quantity](#quantity) or null |  |
+| `threshold` | [Quantity](#quantity) or null |  |
+| `parameters` | object with values of type any | Of the rule, as they were. |
+| `direction` | string or null | `from_caller` or `from_callee`. |
+| `node` | string or null | Null when there are several. |
+| `from` | string (RFC 3339) or null |  |
+| `to` | string (RFC 3339) or null |  |
+| `confidence` | number or null | From 0 to 1. |
+| `suppressed_by` | string or null | ID of the suppression that it falls under. |
+| `acknowledgement` | [Acknowledgement](#acknowledgement) or null | Null while nobody acknowledged it. |
+| `evidence` | list of string | `message:SEQ`, `stream:NODE:FLOW`, `report:POSITION` and `range:FROM:TO`, with the positions of GET /calls/{uuid}. |
+| `evidence_cut` | boolean | There was more than what is kept. |
+
+### Findings
+
+The answer of GET /findings.
+
+| Field | Type | Description |
+|---|---|---|
+| `calls` | list of [CallFindings](#callfindings) |  |
+| `range` | [Range](#range) |  |
+| `partial` | boolean | The search ended before it covered the range. |
+| `reason` | string or null | Of a partial page: `timeout` or `day_dropped`. |
+| `complete_from` | string (RFC 3339) | Every match from here on was returned. |
+| `oldest_stored` | string (RFC 3339) or null | Start of the oldest stored day, when the range starts before it. |
+| `not_measured` | list of string | Fields of the query that this version does not measure. |
+| `next` | string or null | Cursor of the next page; null after the last one. |
+| `took_ms` | integer |  |
 
 ### Flow
 
@@ -827,6 +1423,16 @@ A call of a search.
 | `retransmissions` | integer |  |
 | `flows` | integer | How many media flows. |
 | `overflow` | object with values of type integer | Messages beyond the limits of a call, by method. |
+| `trunk_in` | string or null |  |
+| `trunk_out` | string or null |  |
+| `mos` | number or null | The lowest of both directions. |
+| `mos_estimated` | boolean or null | False when the receiver reported it. |
+| `media_class` | string or null | `both`, `one_way` or `no_media`; null when it could not be observed, or nobody answered. |
+| `destination` | string or null | Group of the called number when the call was stored. |
+| `count_node` | string or null | The node that observed it first, under which statistics count it. |
+| `findings` | list of string or null | Rules with a finding, suppressed ones included; null when it was not analyzed. |
+| `finding_severity` | string or null | The highest that is not suppressed: `info`, `notice`, `warning` or `critical`. |
+| `analysis_ref` | string or null | Profile and version of the definitions of the analysis; null when it was not analyzed. |
 | `detail` | string | `stored`, or `expired` when only this row is left. |
 | `rehydrated` | boolean | Brought back from the archive. |
 
@@ -839,6 +1445,36 @@ One HEP node in the status view.
 | `name` | string |  |
 | `auth` | string | Known values: `certificate`, `hep_key`, `none`. |
 | `state` | string | Known values: `connected`, `disconnected`, `revoked`, `receiving`, `idle`. |
+
+### HeaderMatch
+
+Looks at a header of the INVITE, for the exact value or for how it begins.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `equals` | string | Can be absent. |
+| `prefix` | string | Can be absent. |
+
+### ListedFinding
+
+A finding without its evidence.
+
+| Field | Type | Description |
+|---|---|---|
+| `rule` | string |  |
+| `version` | integer |  |
+| `severity` | string | `info`, `notice`, `warning` or `critical`. |
+| `measured` | [Quantity](#quantity) or null |  |
+| `threshold` | [Quantity](#quantity) or null |  |
+| `parameters` | object with values of type any | Of the rule, as they were. |
+| `direction` | string or null | `from_caller` or `from_callee`. |
+| `node` | string or null | Null when there are several. |
+| `from` | string (RFC 3339) or null |  |
+| `to` | string (RFC 3339) or null |  |
+| `confidence` | number or null | From 0 to 1. |
+| `suppressed_by` | string or null | ID of the suppression that it falls under. |
+| `acknowledgement` | [Acknowledgement](#acknowledgement) or null | Null while nobody acknowledged it. |
 
 ### LiveBeat
 
@@ -869,6 +1505,9 @@ A call in progress. What is not known is null.
 | `flows` | integer | How many media flows. |
 | `rtp_from_caller` | [LiveTotals](#livetotals) or null | Null while the direction is not known. |
 | `rtp_from_callee` | [LiveTotals](#livetotals) or null | Null while the direction is not known. |
+| `trunk_in` | string or null | Where the call comes from; null without a trunk. |
+| `trunk_out` | string or null | Where it goes. |
+| `provisional` | list of [LiveFinding](#livefinding) | Findings so far; those of the end of the call replace them. |
 
 ### LiveCalls
 
@@ -914,7 +1553,21 @@ The last event of a stream.
 
 | Field | Type | Description |
 |---|---|---|
-| `reason` | string | `expired`, `revoked` or `renewed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`. |
+| `reason` | string | `expired`, `revoked`, `renewed` or `permissions_changed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`. |
+
+### LiveFinding
+
+A finding of a call in progress. Only the rules about absent media are evaluated before the end.
+
+| Field | Type | Description |
+|---|---|---|
+| `rule` | string |  |
+| `severity` | string | `info`, `notice`, `warning` or `critical`. |
+| `direction` | string or null | Of the media that is missing, `from_caller` or `from_callee`; null for both. |
+| `since` | string (RFC 3339) |  |
+| `until` | string (RFC 3339) or null | Null while it lasts. |
+| `threshold` | [Quantity](#quantity) | The minimum duration that applied. |
+| `suppressed_by` | string or null | ID of the suppression that it falls under; then it gives the call no severity. |
 
 ### LiveGap
 
@@ -979,6 +1632,38 @@ The last maintenance: failed when a step of the last day did not succeed in its 
 | `at` | string (RFC 3339) |  |
 | `result` | string | `ok` or `failed`. |
 
+### Match
+
+One way to know a trunk; every part that is present must agree.
+
+| Field | Type | Description |
+|---|---|---|
+| `network` | string |  |
+| `ports` | list of string | Can be absent. |
+| `nodes` | list of string | Can be absent. |
+| `header` | [HeaderMatch](#headermatch) | Can be absent. |
+
+### MeasuredStream
+
+A stream as one node measured it.
+
+| Field | Type | Description |
+|---|---|---|
+| `flow` | integer | Position in the flows of the call, from 0. |
+| `node` | string |  |
+| `direction` | string or null | `from_caller` or `from_callee`; null when no session description tells. |
+| `src` | string or null |  |
+| `dst` | string or null |  |
+| `media_index` | integer |  |
+| `ssrc` | integer |  |
+| `kind` | string | `audio`, `video` or `image`. |
+| `codec` | string or null |  |
+| `total` | [Phase](#phase) |  |
+| `early` | [Phase](#phase) or null | Before the answer. |
+| `answered` | [Phase](#phase) or null | After it. |
+| `mos` | [Estimate](#estimate) | At this point. |
+| `thresholds` | list of [Threshold](#threshold) |  |
+
 ### Message
 
 A SIP message, once for every node that captured it.
@@ -993,6 +1678,40 @@ A SIP message, once for every node that captured it.
 | `retransmission` | boolean |  |
 | `late` | boolean | It arrived after the call was stored. |
 | `observations` | list of [Observation](#observation) |  |
+
+### MetricChange
+
+Has the thresholds that were set or confirmed.
+
+| Field | Type | Description |
+|---|---|---|
+| `warning` | number | Can be absent. |
+| `critical` | number | Can be absent. |
+| `minimum_calls` | integer | Can be absent. |
+
+### MetricRule
+
+Has the thresholds of a metric of the quality views.
+
+| Field | Type | Description |
+|---|---|---|
+| `metric` | string |  |
+| `unit` | string or null |  |
+| `under` | boolean | A value under the threshold crosses it; otherwise one over it. |
+| `warning` | number or null |  |
+| `warning_origin` | [Origin](#origin) |  |
+| `critical` | number or null |  |
+| `critical_origin` | [Origin](#origin) |  |
+| `minimum_calls` | integer | With fewer it is not compared. |
+
+### Metrics
+
+The thresholds of the views, by metric.
+
+| Field | Type | Description |
+|---|---|---|
+| `all` | object with values of type [MetricChange](#metricchange) | Can be absent. |
+| `trunks` | object with values of type object with values of type [MetricChange](#metricchange) | Can be absent. |
 
 ### Node
 
@@ -1020,6 +1739,19 @@ The answer of GET /nodes.
 |---|---|---|
 | `nodes` | list of [Node](#node) |  |
 
+### NumberRule
+
+Writes the digits of a number in another form.
+
+| Field | Type | Description |
+|---|---|---|
+| `side` | string |  |
+| `prefix` | string | Can be absent. |
+| `min_length` | integer | Can be absent. |
+| `max_length` | integer | Can be absent. |
+| `remove` | integer | Can be absent. |
+| `add` | string | Can be absent. |
+
 ### Observation
 
 A message as one node captured it.
@@ -1035,6 +1767,46 @@ A message as one node captured it.
 | `raw` | string or null | The message as captured. |
 | `raw_encoding` | string or null | `utf8` or `base64`. |
 
+### Origin
+
+Says where a value comes from.
+
+| Field | Type | Description |
+|---|---|---|
+| `kind` | string | `default`, `profile` (one that was cloned), `installation`, `node` or `trunk`; a value of `default` was not set or confirmed. |
+| `name` | string | Of the profile, node or trunk. Can be absent. |
+
+### Override
+
+Changes rules for a scope.
+
+| Field | Type | Description |
+|---|---|---|
+| `scope` | [Scope](#scope) |  |
+| `rules` | object with values of type [RuleChange](#rulechange) |  |
+
+### Phase
+
+Has what a node counted in a part of the call. What cannot be told for a part is null.
+
+| Field | Type | Description |
+|---|---|---|
+| `from` | string (RFC 3339) or null |  |
+| `to` | string (RFC 3339) or null |  |
+| `packets` | integer |  |
+| `bytes` | integer |  |
+| `lost` | integer |  |
+| `loss_percent` | number or null |  |
+| `max_burst_loss` | integer or null | The most packets lost in a row. |
+| `duplicates` | integer |  |
+| `out_of_order` | integer |  |
+| `jitter_ms` | number or null | At the end, as RFC 3550 defines it. |
+| `jitter_mean_ms` | number or null | Over the steps of the series. |
+| `jitter_max_ms` | number or null |  |
+| `silences` | integer |  |
+| `silence_total_ms` | number |  |
+| `silence_longest_ms` | number or null |  |
+
 ### Point
 
 A count of a group in a time step.
@@ -1044,6 +1816,221 @@ A count of a group in a time step.
 | `at` | string (RFC 3339) | Start of the time step. |
 | `group` | integer or null | Position in groups, from 0; null for the groups that are not listed. |
 | `count` | integer |  |
+
+### Preview
+
+What definitions would do with recent calls. Nothing changed.
+
+| Field | Type | Description |
+|---|---|---|
+| `range` | [Range](#range) |  |
+| `calls` | integer | That were looked at. |
+| `stored` | integer | Of them, stored: the newest 1,000 of the range at most. |
+| `live` | integer | Of them, in progress. |
+| `more` | boolean | The range has more stored calls. |
+| `details` | integer | Whose messages were read to compare a header, at most 200. |
+| `not_read` | integer | Whose header could not be compared: beyond that limit, or without messages. |
+| `withheld` | boolean | The samples are absent, because they need the permission calls.view. |
+| `trunks` | list of [PreviewTrunk](#previewtrunk) | Every one that is enabled, in the order of the definitions. |
+| `without` | [PreviewTrunk](#previewtrunk) | Calls without a trunk. |
+| `overlaps` | list of [PreviewOverlap](#previewoverlap) | With most calls first. |
+| `destinations` | list of [PreviewDestination](#previewdestination) | Every group. |
+
+### PreviewDestination
+
+A group of called numbers.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `calls` | integer |  |
+
+### PreviewNumber
+
+A number that would be written in another form.
+
+| Field | Type | Description |
+|---|---|---|
+| `side` | string | `caller` or `callee`. |
+| `captured` | string | As the message had it. |
+| `before` | string |  |
+| `after` | string |  |
+
+### PreviewOverlap
+
+Calls that more than one trunk matches on the same side.
+
+| Field | Type | Description |
+|---|---|---|
+| `side` | string | `in` or `out`. |
+| `trunks` | list of string | The one that gets the calls first. |
+| `calls` | integer |  |
+
+### PreviewRequest
+
+The body of POST /definitions/preview.
+
+| Field | Type | Description |
+|---|---|---|
+| `definitions` | [Document](#document) | That would be saved. Can be absent. |
+| `last` | string | Length of the range that ends now, at most 24h, which is the default. Can be absent. |
+
+### PreviewTrunk
+
+What a trunk would have. A call with two trunks counts in both.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | Empty for the calls without a trunk. |
+| `calls` | integer |  |
+| `share` | number | Percentage of the calls. |
+| `before` | integer | How many of the calls have it now. |
+| `changed` | integer | Numbers that would be written in another form. |
+| `samples` | list of [PreviewNumber](#previewnumber) | Some of them, all different. |
+
+### Profile
+
+One that an administrator cloned.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `base` | string |  |
+| `rules` | object with values of type [RuleChange](#rulechange) | Can be absent. |
+
+### Quality
+
+The answer of GET /quality.
+
+| Field | Type | Description |
+|---|---|---|
+| `range` | [Range](#range) | In whole steps. |
+| `step` | string | `1m`, `15m`, `30m`, `1h` or `1d`. |
+| `by` | string or null | As in the request. |
+| `counted_by` | string | `first_node` counts a call once, under the node that observed it first; `every_trunk` counts it under the trunk that it came from and the one that it went to. |
+| `sum_exceeds_total` | boolean | A call can count in more than one group. |
+| `groups` | list of [QualityGroup](#qualitygroup) |  |
+| `weeks` | integer | That it is compared with. |
+| `partial` | boolean | The comparison did not end in time. |
+| `next` | string or null | Cursor of the groups that follow. |
+| `cells` | list of [QualityCell](#qualitycell) | One for each step and group, by time. |
+
+### QualityBase
+
+The same local time in the weeks before.
+
+| Field | Type | Description |
+|---|---|---|
+| `value` | number or null |  |
+| `of` | integer |  |
+| `weeks` | integer | How many had data. |
+
+### QualityBreakdown
+
+The answer of GET /quality/breakdown.
+
+| Field | Type | Description |
+|---|---|---|
+| `range` | [Range](#range) | In whole minutes, or quarters of an hour for an older one. |
+| `calls` | integer |  |
+| `codes` | list of [QualityCode](#qualitycode) | Of the attempts that were not answered. |
+| `findings` | list of [QualityFinding](#qualityfinding) | By rule. |
+| `setup_time` | [QualitySetup](#qualitysetup) |  |
+
+### QualityCell
+
+Has the values of a group in one step.
+
+| Field | Type | Description |
+|---|---|---|
+| `at` | string (RFC 3339) | Start of the step. |
+| `group` | integer | Position in groups, from 0. |
+| `calls` | integer |  |
+| `observed` | string | `full`, `part` or `none`: how much of the step the collector was running. |
+| `values` | object with values of type [QualityValue](#qualityvalue) | By metric; empty when nothing was observed. |
+
+### QualityCode
+
+Counts the calls that ended with a status.
+
+| Field | Type | Description |
+|---|---|---|
+| `code` | integer or null | Null when they ended without an answer. |
+| `class` | string | `3xx` to `6xx`, or `none`. |
+| `calls` | integer |  |
+
+### QualityFinding
+
+Counts the calls with a finding.
+
+| Field | Type | Description |
+|---|---|---|
+| `rule` | string |  |
+| `severity` | string |  |
+| `suppressed` | boolean |  |
+| `calls` | integer |  |
+
+### QualityGroup
+
+A trunk, a node or a destination: the one in by. Without by there is one group without any.
+
+| Field | Type | Description |
+|---|---|---|
+| `trunk` | string or null | `none`: calls without a trunk; `other`: those over the limit. |
+| `node` | string or null |  |
+| `destination` | string or null |  |
+| `label` | string or null | Of a trunk that has one. |
+
+### QualityRange
+
+Counts the calls with a time between two others.
+
+| Field | Type | Description |
+|---|---|---|
+| `from_ms` | number |  |
+| `to_ms` | number |  |
+| `calls` | integer |  |
+
+### QualitySetup
+
+How long the calls took to be answered, or to fail.
+
+| Field | Type | Description |
+|---|---|---|
+| `successful` | list of [QualityRange](#qualityrange) |  |
+| `failed` | list of [QualityRange](#qualityrange) |  |
+
+### QualityThreshold
+
+A threshold of the views.
+
+| Field | Type | Description |
+|---|---|---|
+| `level` | string | `warning` or `critical`. |
+| `value` | number |  |
+| `origin` | string | `default`, or `set` once an administrator set or confirmed it. |
+
+### QualityValue
+
+A metric of a cell.
+
+| Field | Type | Description |
+|---|---|---|
+| `value` | number or null | Null when no call has it. |
+| `of` | integer | Calls that it is a share of, or that it was measured in. |
+| `few` | boolean | Too few calls to compare it with a threshold. |
+| `threshold` | [QualityThreshold](#qualitythreshold) or null | The highest one that the value crosses. |
+| `base` | [QualityBase](#qualitybase) or null | Null without weeks. |
+
+### Quantity
+
+A value with its unit.
+
+| Field | Type | Description |
+|---|---|---|
+| `value` | number |  |
+| `unit` | string |  |
+| `origin` | string or null | Of a threshold: `default`, or `set` once an administrator set or confirmed it. |
 
 ### RTCP
 
@@ -1144,6 +2131,84 @@ The answer of POST /nodes/{id}/revoke.
 | `node` | string |  |
 | `revoked_at` | string (RFC 3339) |  |
 
+### Rule
+
+A rule with the values in use.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `version` | integer |  |
+| `name` | string | In English. |
+| `description` | string | The condition. |
+| `needs` | string | What must have been observed to evaluate it. |
+| `enabled` | boolean |  |
+| `enabled_origin` | [Origin](#origin) |  |
+| `severity` | string | `info`, `notice`, `warning` or `critical`. |
+| `severity_origin` | [Origin](#origin) |  |
+| `parameters` | list of [RuleParameter](#ruleparameter) | The first one is the threshold. |
+| `overrides` | list of [RuleOverride](#ruleoverride) | For a node or trunk. |
+
+### RuleChange
+
+What differs from the values below it, or was confirmed. A parameter is a number, a text or a bool, as its Param says.
+
+| Field | Type | Description |
+|---|---|---|
+| `enabled` | boolean | Can be absent. |
+| `severity` | string | Can be absent. |
+| `parameters` | object with values of type any | Can be absent. |
+
+### RuleOutcome
+
+What one rule gave.
+
+| Field | Type | Description |
+|---|---|---|
+| `rule` | string |  |
+| `version` | integer |  |
+| `result` | string | `finding`, `not_met` or `not_evaluated`. |
+| `reasons` | list of string | Why it was not evaluated. |
+
+### RuleOverride
+
+What a rule has of its own for a node or a trunk.
+
+| Field | Type | Description |
+|---|---|---|
+| `node` | string or null |  |
+| `trunk` | string or null |  |
+| `enabled` | boolean or null |  |
+| `severity` | string or null |  |
+| `parameters` | object with values of type any |  |
+
+### RuleParameter
+
+A parameter of a rule.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `unit` | string or null |  |
+| `min` | number |  |
+| `max` | number |  |
+| `options` | list of string | When it is one of these; empty for a number, or true or false. |
+| `value` | any |  |
+| `origin` | [Origin](#origin) |  |
+
+### Rules
+
+The answer of GET /rules: the rules and thresholds in use.
+
+| Field | Type | Description |
+|---|---|---|
+| `version` | integer | Of the definitions. |
+| `profile` | string | In use. |
+| `profiles` | list of string |  |
+| `assistance` | [AssistanceLevels](#assistancelevels) |  |
+| `rules` | list of [Rule](#rule) |  |
+| `metrics` | list of [MetricRule](#metricrule) | Thresholds of the quality views. |
+
 ### SSRC
 
 A source of a flow.
@@ -1238,6 +2303,75 @@ The answer of GET /saved-searches.
 |---|---|---|
 | `saved_searches` | list of [SavedSearch](#savedsearch) | By name. |
 
+### Scope
+
+A node or a trunk.
+
+| Field | Type | Description |
+|---|---|---|
+| `node` | string | Can be absent. |
+| `trunk` | string | Can be absent. |
+
+### Score
+
+The MOS of what one side heard.
+
+| Field | Type | Description |
+|---|---|---|
+| `direction` | string | Of the media: `from_caller` or `from_callee`. |
+| `value` | [Estimate](#estimate) | The reported one when there is one, and otherwise the estimate. |
+| `own` | [Estimate](#estimate) | The estimate of this program. |
+| `reported` | [Estimate](#estimate) or null | By the receiver, in RTCP-XR. |
+| `flow` | integer | To which it belongs, by its position in the flows of the call. |
+
+### Segment
+
+The first part of the path of a stream where a measurement crosses its threshold. A direction with several nodes that cannot be ordered has a reason instead.
+
+| Field | Type | Description |
+|---|---|---|
+| `direction` | string |  |
+| `media_index` | integer |  |
+| `metric` | string or null | `loss` or `jitter`. |
+| `after` | string or null | Node; null: from the sender. |
+| `before` | string or null | Node; null: up to the receiver, which reported it. |
+| `after_flow` | integer or null | Position in the flows of the call. |
+| `before_flow` | integer or null | Position in the flows of the call. |
+| `previous` | number or null | Measured where the segment begins. |
+| `measured` | number or null | Measured where it ends. |
+| `unit` | string or null |  |
+| `threshold` | number or null |  |
+| `origin` | string or null | Of the threshold: `default` or `set`. |
+| `reason` | string or null | Why no segment is indicated. |
+
+### Series
+
+A stream over time, in columns of the same length.
+
+| Field | Type | Description |
+|---|---|---|
+| `flow` | integer | Position in the flows of the call. |
+| `start_at` | string (RFC 3339) | By the clock of the collector. |
+| `step_ms` | integer |  |
+| `packets` | list of integer |  |
+| `bytes` | list of integer |  |
+| `lost` | list of integer | Negative when packets that were missing arrived later. |
+| `jitter_ms` | list of number or null | The largest of each step. |
+| `gaps` | list of integer | Positions, from 0, whose values cover a jump of the counters. |
+
+### SessionTimes
+
+The times of the signaling. Those that need a message that nobody captured are null.
+
+| Field | Type | Description |
+|---|---|---|
+| `ring_ms` | integer or null | From the INVITE to the first ringing. |
+| `answer_ms` | integer or null | From the INVITE to the answer. |
+| `srd_ms` | integer or null | Session request delay of RFC 6076. |
+| `srd_failed` | boolean | It is that of a call that nobody answered. |
+| `sdd_ms` | integer or null | Session disconnect delay of RFC 6076. |
+| `duration_ms` | integer or null | From the answer to the end. |
+
 ### Status
 
 The status view of `aztarn collector status`. JSON field names are stable and never translated.
@@ -1256,6 +2390,7 @@ The status view of `aztarn collector status`. JSON field names are stable and ne
 | `storage` | [StorageStatus](#storagestatus) or null | Null without a database. |
 | `api` | [APIStatus](#apistatus) | Absent while the API is turned off. Can be absent. |
 | `ui` | [UIStatus](#uistatus) | Absent while the API is turned off. Can be absent. |
+| `analysis` | [AnalysisStatus](#analysisstatus) | What calls are analyzed with. |
 | `events` | list of [Event](#event) | The latest ones. |
 
 ### StorageStatus
@@ -1275,6 +2410,59 @@ The storage part of the status view. What was not measured is absent.
 | `prepared_until` | string | The last day with its tables or files prepared. Can be absent. |
 | `waiting_archive` | integer | Counts the expired days kept until their upload is confirmed. |
 | `last_maintenance` | [MaintenanceDone](#maintenancedone) | Can be absent. |
+
+### Suppression
+
+Marks the findings of a rule in a scope and for a time, because they are expected. Without a node and a trunk it is for the whole installation.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `rule` | string |  |
+| `node` | string or null |  |
+| `trunk` | string or null |  |
+| `state` | string | `planned`, `active`, `expired` or `ended`. |
+| `from` | string (RFC 3339) |  |
+| `until` | string (RFC 3339) |  |
+| `reason` | string or null |  |
+| `by` | string | Name of the token. |
+| `created_at` | string (RFC 3339) |  |
+| `ended_at` | string (RFC 3339) or null | When somebody ended it. |
+
+### SuppressionRequest
+
+The body of POST /suppressions.
+
+| Field | Type | Description |
+|---|---|---|
+| `rule` | string | Can be absent. |
+| `node` | string | Can be absent. |
+| `trunk` | string | Instead of a node. Can be absent. |
+| `from` | string (RFC 3339) or null | Now by default, and when it is in the past. Can be absent. |
+| `until` | string (RFC 3339) | At most one year after it begins. Can be absent. |
+| `reason` | string | At most 500 characters. Can be absent. |
+
+### Suppressions
+
+The answer of GET /suppressions.
+
+| Field | Type | Description |
+|---|---|---|
+| `suppressions` | list of [Suppression](#suppression) | The newest first; one leaves 30 days after its end. |
+
+### Threshold
+
+The one in use for a measurement of a stream.
+
+| Field | Type | Description |
+|---|---|---|
+| `metric` | string | `loss`, `jitter` or `mos`. |
+| `rule` | string | That has it. |
+| `value` | number |  |
+| `unit` | string |  |
+| `origin` | string | `default`, or `set` once an administrator set or confirmed it. |
+| `active` | boolean | The rule is enabled. |
+| `severity` | string | Of the findings of the rule. |
 
 ### Transaction
 
@@ -1322,6 +2510,62 @@ The answer of GET /transactions.
 | `next` | string or null | Cursor of the next page; null after the last one. |
 | `took_ms` | integer |  |
 
+### Trunk
+
+A carrier or customer connection, known by its addresses.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `label` | string | Can be absent. |
+| `priority` | integer | Can be absent. |
+| `enabled` | boolean | Can be absent. |
+| `matches` | list of [Match](#match) |  |
+| `numbers` | list of [NumberRule](#numberrule) | Can be absent. |
+| `early_media_expected` | boolean | Can be absent. |
+
+### TrunkCandidate
+
+An address with calls that is in no network of a trunk.
+
+| Field | Type | Description |
+|---|---|---|
+| `address` | string |  |
+| `from` | integer | Calls that came from it in the last 24 hours. |
+| `to` | integer | Of the newest 1,000 calls of the last hour, those that went to it. |
+
+### TrunkCandidates
+
+The answer of GET /trunks/candidates.
+
+| Field | Type | Description |
+|---|---|---|
+| `candidates` | list of [TrunkCandidate](#trunkcandidate) | With most calls first. |
+
+### TrunkInUse
+
+A trunk with its calls in progress.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `label` | string | The name when it has none. |
+| `enabled` | boolean |  |
+| `priority` | integer |  |
+| `incoming` | integer | Calls in progress that come from it. |
+| `outgoing` | integer | Calls in progress that go to it. |
+| `calls` | integer | In progress; one with it on both sides counts once. |
+
+### Trunks
+
+The answer of GET /trunks.
+
+| Field | Type | Description |
+|---|---|---|
+| `version` | integer | Of the definitions. |
+| `trunks` | list of [TrunkInUse](#trunkinuse) | In the order of the definitions. |
+| `without` | integer | Calls in progress without a trunk. |
+
 ### UIStatus
 
 The web interface in the status view.
@@ -1330,6 +2574,15 @@ The web interface in the status view.
 |---|---|---|
 | `enabled` | boolean |  |
 | `sessions` | object with values of type integer | Counts the open ones by kind, `normal` and `monitoring`. |
+
+### ValueError
+
+A value that is not accepted.
+
+| Field | Type | Description |
+|---|---|---|
+| `path` | string | Such as `rules.media.loss.severity`; empty for the whole document. |
+| `message` | string | In English. |
 
 ### Version
 
@@ -1341,6 +2594,20 @@ The answer of GET /version. The license requires the address of the source code.
 | `commit` | string or null | Of the source code that was built. |
 | `license` | string |  |
 | `source_url` | string |  |
+
+### VoIPMetrics
+
+Those of RFC 3611 in the units that a person reads.
+
+| Field | Type | Description |
+|---|---|---|
+| `loss_percent` | number or null |  |
+| `discard_percent` | number or null |  |
+| `round_trip_ms` | integer or null |  |
+| `end_system_ms` | integer or null |  |
+| `r` | number or null |  |
+| `mos_lq` | number or null |  |
+| `mos_cq` | number or null |  |
 
 ### WriteQueue
 
@@ -1369,6 +2636,7 @@ The fields of the search language, which `GET /fields` also lists. Those marked 
 | `ip` | address | `equal`, `block`, `none` | `calls`, `live`, `transactions`, `deep_search` | - | Address of the first sender or the last receiver. |
 | `port` | integer | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `live`, `transactions`, `deep_search` | - | Port of the first sender or the last receiver. |
 | `node` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `live`, `transactions`, `deep_search` | - | A node that observed the call. |
+| `node.first` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `deep_search` | - | The node that observed the call first, under which statistics count it. |
 | `code` | integer | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `transactions`, `deep_search` | - | Final status of the INVITE, or of the transaction. |
 | `method` | enum | `equal`, `none` | `transactions` | - | Method of the transaction. Known values: `ACK`, `BYE`, `CANCEL`, `INFO`, `INVITE`, `MESSAGE`, `NOTIFY`, `OPTIONS`, `PRACK`, `PUBLISH`, `REFER`, `REGISTER`, `SUBSCRIBE`, `UPDATE`. |
 | `ua` | text | `contains`, `prefix`, `suffix`, `none` | `calls`, `deep_search` | - | Any User-Agent of the call. Without wildcards, a part of it is enough. |
@@ -1380,10 +2648,14 @@ The fields of the search language, which `GET /fields` also lists. Those marked 
 | `jitter` | duration | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `deep_search` | s | Jitter in either direction. |
 | `partial` | enum | `equal`, `none` | `calls`, `live`, `deep_search` | - | Whether the start of the call was not observed. Known values: `yes`, `no`. |
 | `state` | enum | `equal`, `none` | `live` | - | State of a call in progress. Known values: `trying`, `early`, `confirmed`, `terminating`, `failed`. |
-| `trunk` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `deep_search` | - | Trunk. Not measured by this version. |
-| `mos` | decimal | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `deep_search` | - | Estimated MOS. Not measured by this version. |
-| `finding` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `deep_search` | - | Rule ID of a finding. Not measured by this version. |
-| `severity` | enum | `equal`, `none` | `calls`, `deep_search` | - | Highest severity of the findings. Not measured by this version. Known values: `info`, `notice`, `warning`, `critical`. |
+| `trunk` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `live`, `deep_search` | - | Trunk on either side of the call. none: without a trunk. |
+| `trunk.in` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `live`, `deep_search` | - | Trunk where the call comes from. |
+| `trunk.out` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `live`, `deep_search` | - | Trunk where the call goes: the one that answered, or the last one tried. |
+| `destination` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `deep_search` | - | Group of the called number, as it was when the call was stored. |
+| `media` | enum | `equal`, `none` | `calls`, `deep_search` | - | What was observed of the media of an answered call. none: it could not be observed. Known values: `both`, `one_way`, `no_media`. |
+| `mos` | decimal | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `deep_search` | - | MOS, reported by the receiver or estimated. The lowest of both directions. |
+| `finding` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `live`, `deep_search` | - | Rule ID of a finding, suppressed ones included. none: analyzed and without findings. |
+| `severity` | enum | `equal`, `none` | `calls`, `live`, `deep_search` | - | At least this severity, without the suppressed findings. Known values: `info`, `notice`, `warning`, `critical`. |
 | `group` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `deep_search` | - | Correlation group. Not measured by this version. |
 | `tenant` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `deep_search` | - | Tenant. Not measured by this version. |
 | `header` | text | `exists`, `contains` | `deep_search` | - | Header of a SIP message: its presence, or a text that it contains. |

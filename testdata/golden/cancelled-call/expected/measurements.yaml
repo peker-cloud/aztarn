@@ -1,0 +1,14 @@
+calls:
+  - call_key: c1
+    session:
+      ring_us: 100000
+      answer_us: null
+      srd_us: 100000
+      sdd_us: null
+      duration_us: null
+      released_by: caller
+      final_status: 487
+    media_class: null
+    scores: []
+    streams: []
+    reports: []

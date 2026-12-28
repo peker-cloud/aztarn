@@ -4,7 +4,7 @@ title: Referencia de métricas
 section: 5
 status: complete
 generated: docgen:metrics
-source_sha256: 67ed8a8724e5df005ccb373d0b30a95e54533c3b85636f2fea957f29f780baa3
+source_sha256: 7bb7fba1f39d67c325901f2ade0e24ce67572618437b572225cd96fd377f100a
 ---
 
 # Referencia de métricas
@@ -53,6 +53,10 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_agent_handshake_refused_total` | counter | `reason` | Sesiones de agentes rechazadas en el inicio, por motivo. |
 | `collector_agent_ignored_frames_total` | counter | `kind` | Tramas de agentes contadas e ignoradas: tramas desconocidas, y resultados de instrucciones y fragmentos de medios mientras no existe un manejador de instrucciones, por tipo. |
 | `collector_agents_connected` | gauge | - | Agentes con una sesión abierta. |
+| `collector_analysis_live_paused` | gauge | - | 1 mientras no se analizan las llamadas en curso porque el colector está bajo presión. |
+| `collector_analysis_not_evaluated_total` | counter | `reason` | Reglas que no se pudieron evaluar, por razón. |
+| `collector_analysis_outcomes_total` | counter | `rule`, `result` | Reglas evaluadas, por regla y resultado. |
+| `collector_analysis_seconds` | histogram | `when` | Tiempo para analizar una llamada: al terminar, o en curso. |
 | `collector_api_certificate_expiry_timestamp_seconds` | gauge | - | Fin de validez del certificado de la API. |
 | `collector_api_connections` | gauge | - | Conexiones abiertas de la API. |
 | `collector_api_refused_total` | counter | `reason` | Solicitudes de la API rechazadas, por razón. |
@@ -63,15 +67,19 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_archive_bytes_total` | counter | - | Bytes subidos al archivo. |
 | `collector_archive_pending_age_seconds` | gauge | - | Antigüedad del día completo más antiguo sin archivar; 0 cuando ninguno espera o el archivado está desactivado. |
 | `collector_calls_closed_total` | counter | `reason` | Llamadas cerradas, por motivo de cierre. |
+| `collector_coverage_entries` | gauge | - | Pares de direcciones que se vio observar a un nodo. |
+| `collector_coverage_evicted_total` | counter | - | Pares de direcciones olvidados porque la tabla estaba llena. |
 | `collector_deep_search_busy_seconds_total` | counter | - | Tiempo que las búsquedas profundas estuvieron ocupadas. |
 | `collector_deep_search_calls_total` | counter | `result` | Llamadas que las búsquedas profundas leyeron u omitieron. |
 | `collector_deep_search_ended_total` | counter | `state` | Búsquedas profundas terminadas, por estado final. |
 | `collector_deep_search_jobs` | gauge | `state` | Búsquedas profundas por estado. |
 | `collector_deep_search_read_bytes_total` | counter | - | Bytes de detalle de llamadas que leyeron las búsquedas profundas. |
+| `collector_definitions_version` | gauge | - | Versión de las definiciones en uso; 0 mientras se usan los valores predeterminados. |
 | `collector_drops_total` | counter | `reason` | Elementos, saltos o registros descartados por el colector, por motivo. |
 | `collector_enrollments_total` | counter | `result` | Intentos de enrolamiento, por resultado. |
 | `collector_events_total` | counter | `type` | Eventos del colector, por tipo. |
 | `collector_evicted_total` | counter | `stored` | Llamadas desalojadas al alcanzar el límite de llamadas activas; stored indica si la llamada se escribió. |
+| `collector_findings_total` | counter | `rule`, `severity`, `suppressed` | Hallazgos, por regla y gravedad, con los suprimidos aparte. |
 | `collector_go_heap_bytes` | gauge | - | Bytes asignados en el montón de Go. |
 | `collector_hep_refused_total` | counter | `reason` | Paquetes HEP rechazados, por motivo. |
 | `collector_ingest_items_total` | counter | `kind`, `source` | Elementos de entrada enviados a las particiones de ensamblado, por tipo y origen. |
@@ -79,13 +87,18 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_live_subscribers` | gauge | - | Suscriptores de eventos en vivo. |
 | `collector_node_clock_confidence` | gauge | `node` | Confianza, de 0 a 1, de los desfases estimados de los nodos. |
 | `collector_node_clock_offset_seconds` | gauge | `node`, `source` | Desfase de reloj de cada nodo respecto del reloj del colector, por origen de la corrección. |
+| `collector_node_drop_intervals_joined_total` | counter | - | Períodos en que un nodo perdió datos y que se unieron con otros, porque la lista estaba llena. |
 | `collector_process_cpu_seconds_total` | counter | - | Tiempo de CPU usado por el proceso del colector. |
 | `collector_process_resident_bytes` | gauge | - | Memoria residente del proceso del colector. |
+| `collector_quality_folded_total` | counter | - | Combinaciones contadas en other, porque se alcanzó limits.quality_keys. |
+| `collector_quality_keys` | gauge | - | Combinaciones de nodo, troncal y destino del minuto actual. |
 | `collector_search_active` | gauge | - | Búsquedas en curso. |
 | `collector_search_seconds` | histogram | `kind` | Tiempo de una búsqueda; indexed cuando la guía un índice. |
 | `collector_search_steps` | histogram | - | Pasos de tiempo que leyó una búsqueda. |
 | `collector_search_steps_cut_total` | counter | - | Pasos de tiempo que tardaron demasiado y se repitieron más cortos. |
 | `collector_search_total` | counter | `result` | Búsquedas por resultado. |
+| `collector_series_bytes` | gauge | - | Memoria de los puntos de los flujos en curso. |
+| `collector_series_refused_total` | counter | - | Flujos sin puntos, porque se alcanzó analysis.series_max_bytes. |
 | `collector_shard_inbox_items` | gauge | `shard` | Elementos en espera en la bandeja de entrada de cada partición. |
 | `collector_storage_bytes` | gauge | `type` | Tamaño de los datos guardados con sus índices, por tipo de dato. |
 | `collector_storage_bytes_per_call` | gauge | - | Tamaño codificado de la fila y del bloque de detalle de una llamada, promedio de las últimas 10.000 llamadas. |

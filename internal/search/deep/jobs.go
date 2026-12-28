@@ -90,6 +90,7 @@ const (
 	ReasonRequest      = "request" // cancelled
 	ReasonTokenRevoked = reasonToken + string(access.TokenRevoked)
 	ReasonTokenExpired = reasonToken + string(access.TokenExpired)
+	ReasonTokenChanged = reasonToken + string(access.TokenChanged)
 
 	reasonToken = "token_" // with the state of the token
 )
@@ -190,6 +191,7 @@ type Options struct {
 	Clock        clock.Clock
 	Metrics      *metrics.Registry
 	Log          *slog.Logger
+	Forms        query.Forms // of the numbers; nil without other ones
 }
 
 // Manager keeps the jobs and runs them.
@@ -339,6 +341,7 @@ func (m *Manager) prepare(who *access.Identity, r *Request, now time.Time) (*job
 	if err != nil {
 		return nil, err
 	}
+	q = q.WithForms(m.o.Forms)
 	rng, err := r.Range.Parse(now, m.o.DefaultRange())
 	if err != nil {
 		return nil, err
@@ -557,7 +560,7 @@ func (m *Manager) Cancel(who *access.Identity, id string) (Job, error) {
 // EndToken cancels the jobs of a token that ended, and returns how many
 // there were (access.Tokens OnEnd). Those of a renewed one go on.
 func (m *Manager) EndToken(id string, why access.TokenState) int {
-	if why != access.TokenRevoked && why != access.TokenExpired {
+	if why != access.TokenRevoked && why != access.TokenExpired && why != access.TokenChanged {
 		return 0
 	}
 	m.mu.Lock()

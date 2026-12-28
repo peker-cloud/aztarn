@@ -2,7 +2,7 @@
 title: Base de datos
 section: 4
 status: complete
-source_sha256: c2dd726a0fb56d3c5ee996d0280101e974c4e652e37ec4b532c81b7ca7ac4c1b
+source_sha256: eb761a80cebae34982d3c9fb18ed4d561e23a777d6efa4a77514300bf5adbfcc
 ---
 
 # Base de datos
@@ -134,11 +134,13 @@ GRANT USAGE ON SCHEMA calls, ops TO aztarn_writer, aztarn_reader;
 REVOKE CREATE ON SCHEMA calls, ops FROM PUBLIC, aztarn_writer, aztarn_reader;
 REVOKE ALL ON ALL TABLES IN SCHEMA calls, ops FROM PUBLIC, aztarn_writer, aztarn_reader;
 GRANT INSERT ON calls.call, calls.call_detail, calls.call_addition, calls.minute_aggregate,
-  calls.non_invite_aggregate, calls.non_invite_tx TO aztarn_writer;
+  calls.non_invite_aggregate, calls.non_invite_tx, calls.quality_minute, calls.quality_quarter,
+  calls.finding_ack TO aztarn_writer;
 GRANT SELECT ON ops.schema_version, ops.storage_day, ops.storage_job TO aztarn_writer;
 GRANT UPDATE (min_start, max_start) ON ops.storage_day TO aztarn_writer;
 GRANT SELECT ON calls.call, calls.call_detail, calls.call_addition, calls.minute_aggregate,
-  calls.non_invite_aggregate, calls.non_invite_tx TO aztarn_reader;
+  calls.non_invite_aggregate, calls.non_invite_tx, calls.quality_minute, calls.quality_quarter,
+  calls.finding_ack TO aztarn_reader;
 GRANT SELECT ON ops.schema_version, ops.storage_day, ops.storage_job TO aztarn_reader;
 ```
 

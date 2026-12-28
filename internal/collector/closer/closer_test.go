@@ -32,10 +32,10 @@ var (
 
 type countAnalyzer struct{ n map[assembly.UUID]int }
 
-func (a *countAnalyzer) Analyze(c *assembly.Call) *string {
-	a.n[c.UUID]++
-	ref := "analysis-" + c.UUID.String()
-	return &ref
+func (a *countAnalyzer) Analyze(r *writeq.CallRecord, d *callv1.CallDetail) {
+	a.n[assembly.UUID(r.UUID)]++
+	r.AnalysisRef = new("analysis-" + r.UUID.String())
+	d.Outcomes = append(d.Outcomes, &callv1.RuleOutcome{Rule: "a.rule"})
 }
 
 type countCorrelator struct{ close map[string]int }
@@ -76,7 +76,7 @@ func newEnv(t *testing.T, lateTotal int) *env {
 		ActiveCalls: 10, HopsPerCall: 100, RawBytesPerCall: 1 << 20, FlowsPerCall: 4, RTCPPerCall: 4, DialogsPerCall: 4,
 	}}, assembly.Deps{
 		Clock: e.clk, Corrector: clockcorr.New(clockcorr.Config{}, nil, e.reg), Flows: ingest.NewFlowIndex(10),
-		Index: live.NewIndex(1), Metrics: e.reg, Correlator: e.corr, Late: e.late, Closed: cl.Closed,
+		Index: live.NewIndex(1), Metrics: e.reg, Correlator: e.corr, Late: e.late, Closed: func(c *assembly.Call) { cl.Closed(c) },
 	})
 	return e
 }
@@ -184,6 +184,9 @@ func TestRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(d.GetOutcomes()) != 1 {
+		t.Error("the detail was encoded before the analysis")
+	}
 	if !bytes.Equal(d.GetCallUuid(), r.UUID[:]) || len(d.GetHops()) != 7 || d.GetPartial() {
 		t.Fatalf("detail %v", d)
 	}
@@ -217,11 +220,6 @@ func TestRecordFailed(t *testing.T) {
 	if r.Outcome == nil || *r.Outcome != "486" || r.ReleaseStatus == nil || *r.ReleaseStatus != 486 ||
 		r.ReleaseReason != nil || r.Q850Cause != nil || r.Overflow != nil {
 		t.Errorf("summary %+v", r)
-	}
-	// Without an analyzer the reference is unknown.
-	cl, _ := New(func(writeq.Record) {}, nil, metrics.New())
-	if cl.analyzer.Analyze(nil) != nil {
-		t.Error("default analyzer returned a reference")
 	}
 }
 

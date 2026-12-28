@@ -1,0 +1,38 @@
+calls:
+  - call_key: c1
+    findings:
+      - rule: session.srd
+        rule_version: 1
+        severity: notice
+        direction: ""
+        node: node-a
+        measured: 9.002 s
+        threshold: 8 s
+        from_us: 0
+        to_us: 9002000
+        evidence:
+          - message:1
+          - message:3
+        confidence: null
+    segments: []
+    not_evaluated:
+      - rule: media.one-way
+        reasons:
+          - short
+      - rule: media.none
+        reasons:
+          - short
+      - rule: media.loss
+        reasons:
+          - short
+          - no_rtcp
+      - rule: media.jitter
+        reasons:
+          - short
+          - no_rtcp
+      - rule: media.mos
+        reasons:
+          - short
+      - rule: media.early-missing
+        reasons:
+          - disabled

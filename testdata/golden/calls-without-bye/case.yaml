@@ -3,6 +3,6 @@ description: "An answered call whose capture ends without a BYE: the dialog stay
 tags: []
 origin: synthetic
 requirements: [001/FR-010]
-profiles: []
+profiles: [conservative, standard, strict]
 reviewed: true
 reviewed_by: "Benjamin Peker"

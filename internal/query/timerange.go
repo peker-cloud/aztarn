@@ -146,7 +146,7 @@ func moment(s string, loc *time.Location) (time.Time, *Error) {
 			return time.Time{}, bad
 		}
 		var found bool
-		if t, found = clockTime(wall, loc); !found {
+		if t, found = ClockTime(wall, loc); !found {
 			return time.Time{}, badRange(say(i18n.Key("query.range.skipped"), s, loc.String()))
 		}
 	}
@@ -157,8 +157,8 @@ func moment(s string, loc *time.Location) (time.Time, *Error) {
 	return t, nil
 }
 
-// clockTime finds the first moment at which a clock in loc shows wall.
-func clockTime(wall time.Time, loc *time.Location) (first time.Time, found bool) {
+// ClockTime finds the first moment at which a clock in loc shows wall.
+func ClockTime(wall time.Time, loc *time.Location) (first time.Time, found bool) {
 	const face = "2006-01-02 15:04:05.999999999"
 	for _, near := range []time.Duration{-24 * time.Hour, 0, 24 * time.Hour} {
 		_, offset := wall.Add(near).In(loc).Zone()

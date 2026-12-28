@@ -96,7 +96,7 @@ func TestStorageCheckCommand(t *testing.T) {
 		}
 		return text, c
 	}
-	if text, c := check(CollectorExitRuntime); !strings.Contains(text, "Migrations not applied yet: 2") || c.Roles[0].Schema != 0 {
+	if text, c := check(CollectorExitRuntime); !strings.Contains(text, fmt.Sprintf("Migrations not applied yet: %d", postgres.KnownSchema())) || c.Roles[0].Schema != 0 {
 		t.Errorf("empty database:\n%s", text)
 	}
 	// It takes no lock: a collector may be running.
@@ -246,12 +246,12 @@ func TestStorageMaintainCommand(t *testing.T) {
 	}
 
 	code, out, errOut = run(t, "en", "storage", "days", "--config", cfg)
-	if code != ExitOK || !strings.Contains(out, old.String()+"  call           frozen") || !strings.Contains(out, today.String()+"  detail         open") || !strings.Contains(out, "by type: 6") {
+	if code != ExitOK || !strings.Contains(out, old.String()+"  call           frozen") || !strings.Contains(out, today.String()+"  detail         open") || !strings.Contains(out, "by type: 8") {
 		t.Errorf("days: exit %d\n%s%s", code, out, errOut)
 	}
 	_, out, _ = run(t, "en", "storage", "days", "--json", "--config", cfg)
 	var days []StorageDayView
-	if err := json.Unmarshal([]byte(out), &days); err != nil || len(days) != 50 || days[0].Day != gone.String() {
+	if err := json.Unmarshal([]byte(out), &days); err != nil || len(days) != 10*len(storage.DayTypes) || days[0].Day != gone.String() {
 		t.Fatalf("%v: %d days\n%s", err, len(days), out)
 	}
 	for _, d := range days {

@@ -31,10 +31,13 @@ var (
 		"rtp_fwd_packets", "rtp_fwd_bytes", "rtp_fwd_lost", "rtp_fwd_jitter_us",
 		"rtp_rev_packets", "rtp_rev_bytes", "rtp_rev_lost", "rtp_rev_jitter_us",
 		"hops", "retransmissions", "flows", "corrections", "overflow", "analysis_ref",
+		"trunk", "trunk_out", "mos_x100", "mos_estimated", "media_class", "count_node", "destination",
+		"finding_rules", "finding_severity", "findings",
 	}
 	DetailColumns    = []string{"day", "call_uuid", "schema", "dict_id", "block"}
 	AdditionColumns  = []string{"day", "addition_uuid", "call_uuid", "schema", "dict_id", "block"}
 	AggregateColumns = []string{"day", "row_id", "minute", "node_id", "source_addr", "name", "count", "correction"}
+	QualityColumns   = []string{"day", "row_id", "at", "scope", "node_id", "trunk", "destination", "correction", "values"}
 	TxColumns        = []string{
 		"day", "tx_uuid", "start_at", "end_at", "node_id", "method", "final_status",
 		"src_ip", "src_port", "dst_ip", "dst_port", "from_uri", "to_uri", "messages", "dict_id", "block",

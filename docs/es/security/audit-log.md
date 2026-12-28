@@ -2,7 +2,7 @@
 title: Registro de auditoría
 section: 9
 status: complete
-source_sha256: 58a69b723dcabbefafa228948496a2f610f883b8869b36e87af15698f5394609
+source_sha256: b0c3e942d842571e25591e0e5a66cb12b5f808b817cde06b3698e164ff3dc21d
 ---
 
 # Registro de auditoría
@@ -19,6 +19,10 @@ El colector escribe un registro de cada acción que cambia quién puede conectar
 | `storage_rehydrate` | Se trajo un día de vuelta del archivo | El día |
 | `storage_restore` | Se restauró un respaldo | El almacenamiento y la hora del respaldo |
 | `api_token.create`, `api_token.renew`, `api_token.revoke` | Se creó, se renovó o se revocó un token de la API. `api_token` tiene su nombre, permisos, nodos y vencimiento | El ID del token, nunca su secreto |
+| `api_token.permissions` | Se cambiaron los permisos de un token de API. `api_token` los tiene antes y después | El ID del token |
+| `definitions.change`, `definitions.confirm`, `definitions.reset` | Se cambiaron, confirmaron o devolvieron a sus valores predeterminados troncales, números, reglas o umbrales. `changes` lista cada valor antes y después | La versión nueva |
+| `suppression.create`, `suppression.end` | Se suprimió una regla por un tiempo, o alguien la terminó antes. `changes` tiene la regla, el alcance, las horas y el motivo | El ID de la supresión |
+| `statistics.recompute` | Se contaron de nuevo las estadísticas de un día | El día |
 
 **El registro va primero.** Si no puede escribirse, la acción no se realiza (AZ-1152) y el comando lo indica.
 
@@ -79,6 +83,7 @@ sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @t
 | `call.read_raw` | Se abrió una llamada con su SIP sin procesar |
 | `live.subscribe`, `live.end` | Empezó y terminó una transmisión en vivo |
 | `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches` | Búsquedas profundas |
+| `finding.acknowledge`, `finding.undo` | Alguien [reconoció](../user-guide/findings.md) los hallazgos de una regla en una llamada, o los dejó pendientes otra vez |
 | `session.begin`, `session.end` | Alguien inició sesión en la interfaz web, y la sesión terminó. `object` tiene su tipo y el motivo del fin: `sign_out`, `idle`, `max`, `token` (vencido, revocado o renovado) o `limit` |
 | `access.denied` | Un inicio de sesión que no se aceptó (AZ-1400), una solicitud sin un token válido, o sin el permiso. La primera de una dirección en un minuto tiene su propio registro; las otras son un solo registro con `count` y `until` |
 
@@ -87,7 +92,7 @@ sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @t
 | `at`, `id` | Hora, UTC, e ID de la solicitud, que también está en la respuesta |
 | `who` | Tipo, ID y nombre del token. Un token que no es válido nunca se escribe, ni en parte |
 | `from` | Dirección del cliente |
-| `object` | La consulta con su rango, la búsqueda guardada, el texto de una búsqueda profunda, o la llamada |
+| `object` | La consulta con su rango, la búsqueda guardada, el texto de una búsqueda profunda, o la llamada. De la lista de hallazgos, también el estado, la regla y la severidad; de un reconocimiento, la llamada y la regla, no la nota |
 | `result`, `code`, `calls` | `ok`, `partial`, `refused` o `error`, con el código AZ, y cuántas llamadas se devolvieron |
 | `prev_sha256` | SHA-256 del registro anterior |
 

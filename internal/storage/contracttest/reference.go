@@ -104,10 +104,13 @@ func holds(n *query.Node, r *writeq.CallRecord) answer {
 	}
 	values, test := field(n.Cond, r)
 	if n.Cond.Op == query.OpNone {
-		if len(values) == 0 {
-			return yes
+		switch {
+		case len(values) > 0:
+			return no
+		case r.AnalysisRef == nil && strings.Contains(" finding severity ", " "+n.Cond.Field.Name+" "):
+			return absent // nobody looked for findings
 		}
-		return no
+		return yes
 	}
 	if len(values) == 0 {
 		return absent
@@ -177,6 +180,26 @@ func field(c *query.Condition, r *writeq.CallRecord) (values []string, test func
 		values = r.UserAgents
 	case "codec":
 		values = r.Codecs
+	case "node.first":
+		text(r.CountNode)
+	case "trunk":
+		text(r.Trunk, r.TrunkOut)
+	case "trunk.in":
+		text(r.Trunk)
+	case "trunk.out":
+		text(r.TrunkOut)
+	case "destination":
+		text(r.Destination)
+	case "media":
+		text(r.MediaClass)
+	case "mos":
+		if r.MOSx100 != nil {
+			values = []string{big.NewRat(int64(*r.MOSx100), 100).String()}
+		}
+	case "finding":
+		values = r.FindingRules
+	case "severity":
+		number(wide((*int)(r.FindingSeverity)))
 	case "code":
 		number(wide(r.FinalStatus))
 	case "duration":
@@ -233,6 +256,9 @@ func tester(c *query.Condition) func(string) bool {
 			if c.Field.Type == query.TypeDecimal && near(x, limit(0)) {
 				low = 0
 			}
+			if c.Field.Type == query.TypeDecimal && near(x, limit(1)) {
+				high = 0
+			}
 			switch c.Op {
 			case query.OpGreater:
 				return low > 0
@@ -250,6 +276,11 @@ func tester(c *query.Condition) func(string) bool {
 	}
 	if c.Field.Name == "release" && c.Text == "" {
 		return func(v string) bool { return v == big.NewInt(c.Int[0]).String() }
+	}
+	if c.Field.Name == "severity" {
+		return func(v string) bool {
+			return v >= map[string]string{"info": "1", "notice": "2", "warning": "3", "critical": "4"}[c.Text]
+		}
 	}
 	want, form := c.Text, func(v string) string { return v }
 	switch {

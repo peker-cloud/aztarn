@@ -9,6 +9,8 @@
 | `update` | `rows` that changed (whole rows), `order` (IDs) only when it changed, `gone` (IDs of calls that ended or do not match any more), `total`, `active` |
 | `counts` | `as_of`, `today_from` (when today began), `today`, `minutes`: `from` and 60 values of `answered`, `cancelled`, `failed`, `other` and `in_progress`; `last_week` with 60 values, or `null`; `reason`. What needs the storage is `null`, with the code in `reason`, while it does not answer. Once per minute |
 | `nodes` | Status, active calls and clock offset of each node, when they change, at most every 5 s |
+| `quality` | With `counts`, once per minute. `by`: `trunk`, or `node` while no trunk is defined; `bounds`: the begin of each of the last 12 hours, and the end; `all`: NER, ASR and one-way media of every call of the last hour; `rows` (at most 50, and `more`): `name`, `label`, `calls` (the search that finds them, or `null`), `hour` with the same three, `cells` with the NER, `calls` and `observed` of each step, and `expired` when only the statistics remain. A figure has `value`, `of`, `few` and `crossed` (`warning`, `critical`, or `default` for a threshold that nobody confirmed). `reason`: the code why there are no values, or `null`. One read serves every panel with the same scope and zone |
+| `trunks` | Calls in progress by trunk, `none` included, with `nodes` |
 | `pace` | `every_ms`: 250, or 5000 while the collector is under pressure. When it changes |
 | `beat` | Nothing (`{}`). Every 2 s, so that the page notices a connection that went silent without being closed |
 | `end` | `expired`, `revoked`, `renewed`, `sign_out`, `idle`, `max`, `limit`, `max_duration`, `shutdown` |
@@ -23,3 +25,5 @@
 The live index row and `LiveCall` of the API get `rtp_from_caller` and `rtp_from_callee`, with `packets` and `lost`, `null` while not known. They follow the rule of a stored call: totals of the node that saw most of that direction. `counters` of an event does not change.
 
 `GET /live/events` sends `beat` as well, but only to a request with a session, in place of the comment line every 15 s that a token gets: a script in a page does not see comments. The page of a call in progress uses it.
+
+> **Added by 006**: `trunk_in`, `trunk_out` and `provisional` in each row, values and strip by trunk, and the filters `finding:` and `trunk:` ([contract](../../006-quality-analytics/contracts/pages.md#what-each-screen-says)).

@@ -26,6 +26,11 @@ func (s *suite) sevenCalls() []*writeq.CallRecord {
 		cause                  int
 		fwd, rev               *writeq.RTPTotals
 		partial                bool
+		mos                    int      // 0 is absent
+		media, first           string   // of the media and the node that counts it
+		found                  []string // nil: not analyzed
+		severity               int      // 0: no finding, or all are suppressed
+		in, out, group         string   // trunks and destination group
 	}
 	jitter := func(packets, lost uint64, us int64) *writeq.RTPTotals {
 		return &writeq.RTPTotals{Packets: packets, Lost: lost, JitterUS: &us}
@@ -34,25 +39,29 @@ func (s *suite) sevenCalls() []*writeq.CallRecord {
 		{
 			id: "a-1@example.com", from: "+1-555-0001", to: "5550002", src: "192.0.2.10:5060", dst: "198.51.100.20:5060", nodes: []string{"edge-a"},
 			uas: []string{"Phone/1.0"}, codecs: []string{"PCMA"}, code: 200, duration: 60_000, srd: 1500, by: "caller", cause: 16, fwd: jitter(1000, 0, 1000),
+			mos: 410, media: "both", first: "edge-a", found: []string{}, in: "carrier-a", out: "carrier-b", group: "mobile",
 		},
 		{
 			id: "b-1@example.com", from: "5551234", to: "15551234", src: "192.0.2.77:5080", dst: "203.0.113.7:5060", nodes: []string{"edge-a", "edge-b"},
 			uas: []string{"Phone/2.0", "Example PBX"}, code: 486, duration: -1, srd: 250, by: "callee", cause: 17,
+			first: "edge-b", found: []string{}, in: "carrier-b",
 		},
 		{
 			id: "C-1@example.net", from: "alice", to: "5550002", src: "198.51.100.20:5060", dst: "192.0.2.10:5061", nodes: []string{"edge-b"},
-			uas: []string{"Example PBX"}, code: 503, duration: -1, srd: -1, by: "network", cause: 34,
+			uas: []string{"Example PBX"}, code: 503, duration: -1, srd: -1, by: "network", cause: 34, out: "carrier-b",
 		},
 		{
 			id: "d-2@example.com", from: "Alice", to: "bob", src: "[2001:db8::20]:5060", dst: "[2001:db8:1::1]:5060", nodes: []string{"core"},
 			uas: []string{"phone"}, codecs: []string{"PCMU", "opus"}, code: 200, duration: 2500, srd: 0, by: "callee",
 			fwd: &writeq.RTPTotals{Packets: 995, Lost: 5}, rev: jitter(990, 10, 20_000),
+			mos: 300, media: "both", first: "core", found: []string{"media.loss", "media.mos"}, severity: 3, in: "carrier-a", out: "carrier-a", group: "national",
 		},
 		{id: "e@example.org", duration: -1, srd: -1, partial: true},
-		{id: "f-2@example.net", to: "5550002", dst: "192.0.2.200:5060", nodes: []string{"edge-a"}, code: 500, duration: -1, srd: -1, cause: 16, partial: true},
+		{id: "f-2@example.net", to: "5550002", dst: "192.0.2.200:5060", nodes: []string{"edge-a"}, code: 500, duration: -1, srd: -1, cause: 16, partial: true, first: "edge-a", found: []string{"session.srd"}},
 		{
 			id: "g-1@example.com", from: "(1) 555.0001", to: "15551234", src: "203.0.113.7:65535", dst: "192.0.2.10:5060", nodes: []string{"edge-b", "core"},
 			uas: []string{`Phone "x" (y)`}, codecs: []string{"pcma"}, code: 487, duration: 0, srd: 4000, by: "caller", fwd: jitter(0, 0, 1250), rev: &writeq.RTPTotals{Packets: 1, Lost: 2},
+			mos: 441, media: "one_way", first: "edge-b", found: []string{"media.one-way"}, severity: 2,
 		},
 	}
 	set := func(v string) *string {
@@ -87,6 +96,11 @@ func (s *suite) sevenCalls() []*writeq.CallRecord {
 		r.Callee, r.CalleeDigits, r.CalleeRev = party(c.to)
 		r.Src, r.Dst, r.FinalStatus, r.Q850Cause, r.ReleasedBy = addr(c.src), addr(c.dst), number(c.code), number(c.cause), set(c.by)
 		r.DurationMS, r.SetupMS, r.RTPFwd, r.RTPRev = count(c.duration), count(c.srd), c.fwd, c.rev
+		r.MOSx100, r.MediaClass, r.CountNode, r.FindingRules, r.FindingSeverity = number(c.mos), set(c.media), set(c.first), c.found, (*writeq.Severity)(number(c.severity))
+		r.Trunk, r.TrunkOut, r.Destination = set(c.in), set(c.out), set(c.group)
+		if c.found != nil {
+			r.AnalysisRef = ptr("conservative@0")
+		}
 		out = append(out, r)
 	}
 	return out
@@ -252,27 +266,61 @@ partial:yes = e f
 partial:no = a b c d g
 partial:none =
 -partial:yes = a b c d g
+trunk:carrier-a = a d
+trunk:Carrier-B = a b c
+trunk:carrier* = a b c d
+trunk:*b = a b c
+trunk:*rrier* = a b c d
 trunk:a =
-trunk:a* =
-trunk:*a =
-trunk:*a* =
-trunk:none = a b c d e f g
--trunk:a =
-mos:3 =
-mos:>3 =
-mos:>=3 =
+trunk:none = e f g
+-trunk:carrier-a = b c
+trunk.in:carrier-a = a d
+trunk.in:carrier* = a b d
+trunk.in:*b = b
+trunk.in:*ier-a* = a d
+trunk.in:none = c e f g
+trunk.out:carrier-a = d
+trunk.out:carrier* = a c d
+trunk.out:*b = a c
+trunk.out:*ier-a* = d
+trunk.out:none = b e f g
+destination:mobile = a
+destination:nat* = d
+destination:*al = d
+destination:*o* = a d
+destination:none = b c e f g
+-destination:mobile = d
+mos:3 = d
+mos:>3 = a g
+mos:>=3 = a d g
 mos:<3 =
-mos:<=3 =
-mos:1..5 =
-mos:none = a b c d e f g
-finding:a =
-finding:a* =
-finding:*a =
-finding:*a* =
-finding:none = a b c d e f g
-severity:info =
-severity:none = a b c d e f g
--severity:none =
+mos:<=3 = d
+mos:4.05..4.1 = a
+mos:none = b c e f
+-mos:>4 = d
+media:both = a d
+media:one_way = g
+media:none = b c e f
+-media:both = g
+finding:media.loss = d
+finding:media.* = d g
+finding:*srd = f
+finding:*MO* = d
+finding:none = a b
+-finding:none = d f g
+-finding:media.loss = f g
+severity:info = d g
+severity:warning = d
+severity:critical =
+severity:none = a b f
+-severity:none = d g
+-severity:warning = g
+node.first:edge-a = a f
+node.first:EDGE* = a b f g
+node.first:*b = b g
+node.first:*dg* = a b f g
+node.first:none = c e
+-node.first:edge-a = b d g
 group:a =
 group:a* =
 group:*a =

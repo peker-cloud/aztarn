@@ -13,9 +13,9 @@ status: complete
 | Content | Included |
 |---|---|
 | The configuration file | Always |
-| The state directory: internal authority, enrolled nodes, tokens, audit files, access record, saved searches, preferences | Always. Without it every agent has to enroll again |
+| The state directory: internal authority, enrolled nodes, tokens, audit files, access record, saved searches, preferences, and the trunks, numbers, rules and suppressions | Always. Without it every agent has to enroll again |
 | Operational data in the database | Always |
-| Stored calls | With `--with-calls` |
+| Stored calls with their findings and acknowledgements, and the statistics of quality and concurrent calls | With `--with-calls` |
 | Credential files that the configuration names | With `--with-secrets`; without it, the command lists them |
 
 Everything stored is from one moment, also while calls are being written. Deep searches and their matches are not included, and neither are the sessions of the web interface.

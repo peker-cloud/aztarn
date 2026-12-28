@@ -1,0 +1,10 @@
+id: node-drops-data
+description: "The media of the callee stops while the node drops data: what is missing can be on the node, so it is not one-way media."
+tags: []
+origin: synthetic
+requirements: [006/FR-025]
+profiles: [conservative, standard, strict]
+node_drops:
+  node-a: [{from_us: 5000000, to_us: 13000000}]
+reviewed: true
+reviewed_by: "Benjamin Peker"

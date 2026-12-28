@@ -26,6 +26,8 @@ type reference struct {
 	mu       sync.Mutex
 	recs     map[string]writeq.Record // by key
 	rows     map[string]writeq.AggregateRow
+	quality  map[writeq.UUID]writeq.QualityRow
+	acks     []storage.Acknowledgement
 	days     map[storage.DayType]map[storage.Date]*storage.Day
 	failAt   int // -1: never
 	slow     time.Duration
@@ -34,7 +36,7 @@ type reference struct {
 }
 
 func newReference(*testing.T) *Backend {
-	r := &reference{recs: map[string]writeq.Record{}, rows: map[string]writeq.AggregateRow{}, days: map[storage.DayType]map[storage.Date]*storage.Day{}, failAt: -1}
+	r := &reference{recs: map[string]writeq.Record{}, rows: map[string]writeq.AggregateRow{}, quality: map[writeq.UUID]writeq.QualityRow{}, days: map[storage.DayType]map[storage.Date]*storage.Day{}, failAt: -1}
 	return &Backend{
 		Writer: r, Reader: r, Background: r, Maintainer: r,
 		FailAfter:       func(n int) { r.failAt = n },
@@ -50,6 +52,42 @@ func TestContractOnReference(t *testing.T) { Run(t, newReference) }
 
 func (r *reference) Ready(context.Context) error { return nil }
 
+func (r *reference) Acknowledge(_ context.Context, a storage.Acknowledgement) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.isPaused {
+		return storage.ErrPaused
+	}
+	if !r.stored(storage.TypeFindingAck, a.Call.Day) {
+		return storage.ErrDayDropped
+	}
+	r.acks = append(r.acks, a)
+	return nil
+}
+
+func (r *reference) Acknowledgements(_ context.Context, calls []storage.CallRef, _ time.Duration) (map[writeq.UUID][]storage.Acknowledgement, error) {
+	if len(calls) > storage.MaxList {
+		return nil, storage.ErrInvalid
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[writeq.UUID][]storage.Acknowledgement{}
+	for _, c := range calls {
+		last := map[string]storage.Acknowledgement{}
+		for _, a := range r.acks {
+			if a.Call == c && r.stored(storage.TypeFindingAck, c.Day) {
+				last[a.Rule] = a
+			}
+		}
+		for _, rule := range slices.Sorted(maps.Keys(last)) {
+			if last[rule].State == storage.FindingAcknowledged {
+				out[c.UUID] = append(out[c.UUID], last[rule])
+			}
+		}
+	}
+	return out, nil
+}
+
 func (r *reference) stored(t storage.DayType, d storage.Date) bool {
 	day := r.days[t][d]
 	return day != nil && day.State != storage.DayDropped
@@ -61,7 +99,7 @@ func (r *reference) Write(_ context.Context, batch []writeq.Record) error {
 	if r.isPaused {
 		return storage.ErrPaused
 	}
-	recs, rows := maps.Clone(r.recs), maps.Clone(r.rows)
+	recs, rows, quality := maps.Clone(r.recs), maps.Clone(r.rows), maps.Clone(r.quality)
 	for i := range len(batch) + 1 {
 		if i == r.failAt {
 			r.failAt = -1
@@ -78,11 +116,19 @@ func (r *reference) Write(_ context.Context, batch []writeq.Record) error {
 			}
 			continue
 		}
+		if q, ok := batch[i].(*writeq.QualityRows); ok {
+			for _, row := range q.Rows {
+				if _, dup := quality[row.ID]; !dup {
+					quality[row.ID] = row
+				}
+			}
+			continue
+		}
 		if k := batch[i].Keys()[0]; recs[k] == nil {
 			recs[k] = batch[i]
 		}
 	}
-	r.recs, r.rows = recs, rows
+	r.recs, r.rows, r.quality = recs, rows, quality
 	for _, rec := range recs {
 		if c, ok := rec.(*writeq.CallRecord); ok {
 			if d := r.days[storage.TypeCall][c.Day]; d.MinStart == nil || c.FirstAt.Before(*d.MinStart) {
@@ -101,6 +147,40 @@ func (r *reference) wait(ctx context.Context) error {
 	defer cancel()
 	<-ctx.Done()
 	return storage.ErrTimeout
+}
+
+func (r *reference) ReadQuality(ctx context.Context, q storage.QualityRange, fn func(*writeq.QualityRow) error) error {
+	if err := q.Validate(); err != nil {
+		return err
+	}
+	if err := r.wait(ctx); err != nil {
+		return err
+	}
+	filters, ok := q.Filters()
+	if !ok {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, x := range r.quality {
+		hidden := slices.ContainsFunc(filters, func(f storage.QualityFilter) bool { return !slices.Contains(f.Values, column(&x, f.Column)) })
+		if hidden || x.Quarter != q.Quarters || x.At.Before(q.From) || !x.At.Before(q.To) || !r.stored(q.Type(), storage.DateOf(x.At)) {
+			continue
+		}
+		if err := fn(&x); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *reference) QualityNames(ctx context.Context, q storage.QualityRange) ([]string, error) {
+	if q.Column() == "" {
+		return nil, storage.ErrInvalid
+	}
+	names := map[string]bool{}
+	err := r.ReadQuality(ctx, q, func(x *writeq.QualityRow) error { names[column(x, q.Column())] = true; return nil })
+	return slices.Sorted(maps.Keys(names)), err
 }
 
 func row(c *writeq.CallRecord) storage.CallRow {
@@ -346,8 +426,13 @@ func (r *reference) Days(context.Context) ([]storage.Day, error) {
 
 func (r *reference) Version(context.Context) (int, int, error) { return 1, 1, nil }
 func (r *reference) Migrate(context.Context) (int, error)      { return 0, nil }
-func (r *reference) Freeze(context.Context, storage.DayType, storage.Date) (storage.DaySize, error) {
-	return storage.DaySize{}, nil
+func (r *reference) Freeze(_ context.Context, typ storage.DayType, day storage.Date) (storage.DaySize, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if d := r.days[typ][day]; d != nil {
+		d.State = storage.DayFrozen
+	}
+	return storage.DaySize{Rows: new(int64(0))}, nil // only days without rows are frozen here
 }
 
 func (r *reference) MarkArchived(context.Context, storage.DayType, storage.Date, [32]byte, []byte) error {

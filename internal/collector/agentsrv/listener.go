@@ -61,6 +61,8 @@ type Deps struct {
 	Tokens    *state.Tokens
 	Store     *state.NodeStore
 	Nodes     *nodes.Registry
+	// Drops keeps when a node lost data; nil does not.
+	Drops     *nodes.DropLog
 	Corrector *clockcorr.Corrector
 	Router    Router
 	// NonInvite receives non-INVITE summary rows (the aggregates); nil

@@ -1,0 +1,14 @@
+calls:
+  - call_key: c1
+    session:
+      ring_us: null
+      answer_us: null
+      srd_us: 400000
+      sdd_us: null
+      duration_us: null
+      released_by: callee
+      final_status: 486
+    media_class: null
+    scores: []
+    streams: []
+    reports: []

@@ -58,6 +58,8 @@ sections:
       - user-guide/search.md
       - user-guide/deep-search.md
       - user-guide/call-detail.md
+      - user-guide/findings.md
+      - user-guide/quality.md
       - user-guide/exports.md
       - user-guide/capture-and-audio.md
   - id: 7
@@ -67,6 +69,7 @@ sections:
       - administration/users-and-roles.md
       - administration/sso-and-tokens.md
       - administration/nodes.md
+      - administration/analysis-rules.md
       - administration/trunks.md
       - administration/correlation-settings.md
       - administration/retention.md

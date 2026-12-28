@@ -207,6 +207,7 @@ var deepReasons = map[string]string{
 	deep.ReasonRequest:      i18n.Key("ui.deep.reason.request"),
 	deep.ReasonTokenRevoked: i18n.Key("ui.deep.reason.token_revoked"),
 	deep.ReasonTokenExpired: i18n.Key("ui.deep.reason.token_expired"),
+	deep.ReasonTokenChanged: i18n.Key("ui.deep.reason.token_permissions_changed"),
 }
 
 var deepSkipped = map[string]string{

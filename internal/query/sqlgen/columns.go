@@ -24,6 +24,9 @@ var (
 	transactions = map[Dialect]map[string]column{PostgreSQL: txColumns(PostgreSQL), SQLite: txColumns(SQLite)}
 )
 
+// analyzed is when the findings of a call are known.
+const analyzed sql = "(analysis_ref IS NOT NULL)"
+
 func callColumns(d Dialect) map[string]column {
 	real := newDialect(d, nil).real
 	caller := place{value: "caller", digits: "caller_digits", rev: "caller_rev"}
@@ -35,32 +38,37 @@ func callColumns(d Dialect) map[string]column {
 			" || '-' || substr(hex(correlation_group), 17, 4) || '-' || substr(hex(correlation_group), 21)) END)"
 	}
 	return map[string]column{
-		"from":     {inNumber, []place{caller}},
-		"to":       {inNumber, []place{callee}},
-		"number":   {inNumber, []place{caller, callee}},
-		"from.raw": {inText, []place{caller}},
-		"to.raw":   {inText, []place{callee}},
-		"callid":   {inText, []place{{value: "call_id"}}},
-		"src":      {inBlock, []place{{value: "src_ip"}}},
-		"dst":      {inBlock, []place{{value: "dst_ip"}}},
-		"ip":       {inBlock, []place{{value: "src_ip"}, {value: "dst_ip"}}},
-		"port":     {inInteger, []place{{value: "src_port"}, {value: "dst_port"}}},
-		"node":     {inList, []place{{value: "nodes"}}},
-		"code":     {inInteger, []place{{value: "final_status"}}},
-		"ua":       {inList, []place{{value: "user_agents"}}},
-		"codec":    {inList, []place{{value: "codecs"}}},
-		"duration": {inMillis, []place{{value: "duration_ms"}}},
-		"srd":      {inMillis, []place{{value: "setup_ms"}}},
-		"release":  {inRelease, []place{{value: "q850_cause"}, {value: "released_by"}}},
-		"loss":     {inReal, []place{{value: lossOf(real, "rtp_fwd_lost", "rtp_fwd_packets")}, {value: lossOf(real, "rtp_rev_lost", "rtp_rev_packets")}}},
-		"jitter":   {inMicros, []place{{value: "rtp_fwd_jitter_us"}, {value: "rtp_rev_jitter_us"}}},
-		"partial":  {inFlag, []place{{value: "partial"}}},
-		"trunk":    {inText, []place{{value: "trunk"}}},
-		"mos":      {inReal, []place{{value: "(" + real("mos_x100") + " / 100)"}}},
-		"finding":  {inList, []place{{value: "finding_rules"}}},
-		"severity": {inRank, []place{{value: "finding_severity"}}},
-		"group":    {inText, []place{{value: group}}},
-		"tenant":   {inText, []place{{value: "tenant"}}},
+		"from":        {kind: inNumber, of: []place{caller}},
+		"to":          {kind: inNumber, of: []place{callee}},
+		"number":      {kind: inNumber, of: []place{caller, callee}},
+		"from.raw":    {kind: inText, of: []place{caller}},
+		"to.raw":      {kind: inText, of: []place{callee}},
+		"callid":      {kind: inText, of: []place{{value: "call_id"}}},
+		"src":         {kind: inBlock, of: []place{{value: "src_ip"}}},
+		"dst":         {kind: inBlock, of: []place{{value: "dst_ip"}}},
+		"ip":          {kind: inBlock, of: []place{{value: "src_ip"}, {value: "dst_ip"}}},
+		"port":        {kind: inInteger, of: []place{{value: "src_port"}, {value: "dst_port"}}},
+		"node":        {kind: inList, of: []place{{value: "nodes"}}},
+		"node.first":  {kind: inText, of: []place{{value: "count_node"}}},
+		"media":       {kind: inText, of: []place{{value: "media_class"}}},
+		"code":        {kind: inInteger, of: []place{{value: "final_status"}}},
+		"ua":          {kind: inList, of: []place{{value: "user_agents"}}},
+		"codec":       {kind: inList, of: []place{{value: "codecs"}}},
+		"duration":    {kind: inMillis, of: []place{{value: "duration_ms"}}},
+		"srd":         {kind: inMillis, of: []place{{value: "setup_ms"}}},
+		"release":     {kind: inRelease, of: []place{{value: "q850_cause"}, {value: "released_by"}}},
+		"loss":        {kind: inReal, of: []place{{value: lossOf(real, "rtp_fwd_lost", "rtp_fwd_packets")}, {value: lossOf(real, "rtp_rev_lost", "rtp_rev_packets")}}},
+		"jitter":      {kind: inMicros, of: []place{{value: "rtp_fwd_jitter_us"}, {value: "rtp_rev_jitter_us"}}},
+		"partial":     {kind: inFlag, of: []place{{value: "partial"}}},
+		"trunk":       {kind: inText, of: []place{{value: "trunk"}, {value: "trunk_out"}}},
+		"trunk.in":    {kind: inText, of: []place{{value: "trunk"}}},
+		"trunk.out":   {kind: inText, of: []place{{value: "trunk_out"}}},
+		"destination": {kind: inText, of: []place{{value: "destination"}}},
+		"mos":         {kind: inReal, of: []place{{value: "(" + real("mos_x100") + " / 100)"}}},
+		"finding":     {kind: inList, of: []place{{value: "finding_rules"}}, known: analyzed},
+		"severity":    {kind: inRank, of: []place{{value: "finding_severity"}}, known: analyzed},
+		"group":       {kind: inText, of: []place{{value: group}}},
+		"tenant":      {kind: inText, of: []place{{value: "tenant"}}},
 	}
 }
 
@@ -73,18 +81,18 @@ func txColumns(d Dialect) map[string]column {
 	}
 	from, to := party("from_uri"), party("to_uri")
 	return map[string]column{
-		"from":     {inDigits, []place{from}},
-		"to":       {inDigits, []place{to}},
-		"number":   {inDigits, []place{from, to}},
-		"from.raw": {inText, []place{from}},
-		"to.raw":   {inText, []place{to}},
-		"src":      {inBlock, []place{{value: "src_ip"}}},
-		"dst":      {inBlock, []place{{value: "dst_ip"}}},
-		"ip":       {inBlock, []place{{value: "src_ip"}, {value: "dst_ip"}}},
-		"port":     {inInteger, []place{{value: "src_port"}, {value: "dst_port"}}},
-		"node":     {inText, []place{{value: "node_id"}}},
-		"code":     {inInteger, []place{{value: "final_status"}}},
-		"method":   {inText, []place{{value: "method"}}},
+		"from":     {kind: inDigits, of: []place{from}},
+		"to":       {kind: inDigits, of: []place{to}},
+		"number":   {kind: inDigits, of: []place{from, to}},
+		"from.raw": {kind: inText, of: []place{from}},
+		"to.raw":   {kind: inText, of: []place{to}},
+		"src":      {kind: inBlock, of: []place{{value: "src_ip"}}},
+		"dst":      {kind: inBlock, of: []place{{value: "dst_ip"}}},
+		"ip":       {kind: inBlock, of: []place{{value: "src_ip"}, {value: "dst_ip"}}},
+		"port":     {kind: inInteger, of: []place{{value: "src_port"}, {value: "dst_port"}}},
+		"node":     {kind: inText, of: []place{{value: "node_id"}}},
+		"code":     {kind: inInteger, of: []place{{value: "final_status"}}},
+		"method":   {kind: inText, of: []place{{value: "method"}}},
 	}
 }
 

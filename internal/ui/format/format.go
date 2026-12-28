@@ -143,6 +143,12 @@ func (f *Format) Date(t time.Time) string {
 	return f.day(t) + " " + strconv.Itoa(t.Year())
 }
 
+// Clock writes 15:04, and Day 5 Mar, for a list whose heading has the zone.
+func (f *Format) Clock(t time.Time) string { return t.In(f.zone).Format("15:04") }
+
+// Day writes the day of a moment without its year.
+func (f *Format) Day(t time.Time) string { return f.day(t.In(f.zone)) }
+
 // Time writes a moment with its date and zone.
 func (f *Format) Time(t time.Time) string {
 	if t.IsZero() {

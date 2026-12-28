@@ -1,0 +1,127 @@
+calls:
+  - call_key: c1
+    call_ids:
+      - "sigo@example.com"
+    state: terminating
+    hops:
+      - seq: 1
+        t_us: 0
+        node: hep-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKasigo1INVITE
+        uncorrected: true
+      - seq: 2
+        t_us: 2000
+        node: hep-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKasigop1INVITE
+        uncorrected: true
+      - seq: 3
+        t_us: 100000
+        node: hep-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bKasigop1INVITE
+        uncorrected: true
+      - seq: 4
+        t_us: 102000
+        node: hep-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bKasigo1INVITE
+        uncorrected: true
+      - seq: 5
+        t_us: 1000000
+        node: hep-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKasigop1INVITE
+        uncorrected: true
+      - seq: 6
+        t_us: 1002000
+        node: hep-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKasigo1INVITE
+        uncorrected: true
+      - seq: 7
+        t_us: 1030000
+        node: hep-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKasigo1ACK
+        uncorrected: true
+      - seq: 8
+        t_us: 1032000
+        node: hep-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKasigop1ACK
+        uncorrected: true
+      - seq: 9
+        t_us: 16040000
+        node: hep-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "BYE sip:bob@example.com"
+        cseq: 2 BYE
+        branch: z9hG4bKasigo2BYE
+        uncorrected: true
+      - seq: 10
+        t_us: 16042000
+        node: hep-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "BYE sip:bob@example.com"
+        cseq: 2 BYE
+        branch: z9hG4bKasigop2BYE
+        uncorrected: true
+      - seq: 11
+        t_us: 16070000
+        node: hep-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKasigop2BYE
+        uncorrected: true
+      - seq: 12
+        t_us: 16072000
+        node: hep-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKasigo2BYE
+        uncorrected: true
+corrections: []

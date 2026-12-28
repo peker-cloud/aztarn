@@ -46,6 +46,21 @@ sudo systemctl start aztarn-maintain.service
 sudo systemctl start aztarn-collector
 ```
 
+## After the upgrade that adds the analysis of calls
+
+Calls that end after the upgrade are analyzed, with default thresholds and without configuring anything. Calls stored before it have no findings; open one and use **Evaluate again** to look at it.
+
+No token gets a new permission by itself. Give `rules.manage` and `findings.acknowledge` to those who need them:
+
+```bash
+sudo aztarn collector api-token list
+sudo aztarn collector api-token set-permissions TOKEN_ID --permission calls.view --permission rules.manage
+```
+
+The list replaces the one that the token had: write also the permissions that it keeps. See [SSO and tokens](../administration/sso-and-tokens.md#change-the-permissions-of-a-token).
+
+Agents do not have to be upgraded for this.
+
 ## Go back to the previous version
 
 Migrations only go forward. An older binary does not start on a newer schema (AZ-1202), and changes nothing:

@@ -85,7 +85,7 @@ func (c *Caller) current() bool {
 		return true
 	}
 	now, ok := c.s.o.Token(c.who.ID)
-	return ok && now.Generation == c.who.Generation && (c.session == "" || c.s.o.Sessions.Open(c.session))
+	return ok && now.Generation == c.who.Generation && now.Can(access.ViewCalls) && (c.session == "" || c.s.o.Sessions.Open(c.session))
 }
 
 // record writes what the request did, before its answer. Without the
@@ -138,21 +138,25 @@ func (c *Caller) searcher() (Searcher, error) {
 
 // Search finds stored calls.
 func (c *Caller) Search(r SearchRequest) (*Calls, error) {
-	p, err := c.search(accesslog.Search, "/calls", r, func(s Searcher, r search.Request) (*search.Page, error) { return s.Calls(c.ctx, r) })
+	p, err := c.search(accesslog.Search, "/calls", r, accesslog.Object{}, func(s Searcher, r search.Request) (*search.Page, error) { return s.Calls(c.ctx, r) })
 	if err != nil {
 		return nil, err
 	}
 	out := Calls{Calls: make([]FoundCall, len(p.Calls)), PageInfo: pageInfo(p)}
 	for i := range p.Calls {
-		r := &p.Calls[i]
-		f := FoundCall{Call: callRow(r, false), Detail: "expired"}
-		var stored bool
-		if stored, f.Rehydrated = p.Detail(r.Day); stored {
-			f.Detail = "stored"
-		}
-		out.Calls[i] = f
+		out.Calls[i] = foundCall(p, i)
 	}
 	return &out, nil
+}
+
+func foundCall(p *search.Page, i int) FoundCall {
+	r := &p.Calls[i]
+	f := FoundCall{Call: callRow(r, false), Detail: "expired"}
+	var stored bool
+	if stored, f.Rehydrated = p.Detail(r.Day); stored {
+		f.Detail = "stored"
+	}
+	return f
 }
 
 // SearchRanges returns the range of a search that has none, and the longest
@@ -174,7 +178,7 @@ func (c *Caller) Counts(r search.CountRequest) (*search.Counts, error) {
 
 // SearchTransactions finds requests outside calls.
 func (c *Caller) SearchTransactions(r SearchRequest) (*Transactions, error) {
-	p, err := c.search(accesslog.TransactionsSearch, "/transactions", r, func(s Searcher, r search.Request) (*search.Page, error) { return s.Transactions(c.ctx, r) })
+	p, err := c.search(accesslog.TransactionsSearch, "/transactions", r, accesslog.Object{}, func(s Searcher, r search.Request) (*search.Page, error) { return s.Transactions(c.ctx, r) })
 	if err != nil {
 		return nil, err
 	}
@@ -186,8 +190,9 @@ func (c *Caller) SearchTransactions(r SearchRequest) (*Transactions, error) {
 }
 
 // search runs a search and records its first page: every other page needs
-// the cursor that the first one gave. A cursor belongs to its endpoint.
-func (c *Caller) search(action accesslog.Action, endpoint string, in SearchRequest, run func(Searcher, search.Request) (*search.Page, error)) (*search.Page, error) {
+// the cursor that the first one gave. A cursor belongs to its endpoint. object
+// has what else was asked for.
+func (c *Caller) search(action accesslog.Action, endpoint string, in SearchRequest, object accesslog.Object, run func(Searcher, search.Request) (*search.Page, error)) (*search.Page, error) {
 	s, err := c.searcher()
 	if err != nil {
 		return nil, err
@@ -208,7 +213,8 @@ func (c *Caller) search(action accesslog.Action, endpoint string, in SearchReque
 	if r.Cursor != "" {
 		return p, err
 	}
-	rec := accesslog.Record{Action: action, Object: &accesslog.Object{Query: &r.Query, Saved: clip(id)}}
+	object.Query, object.Saved = &r.Query, clip(id)
+	rec := accesslog.Record{Action: action, Object: &object}
 	if err == nil {
 		n := len(p.Calls) + len(p.Transactions)
 		rec.Object.From, rec.Object.To, rec.Calls = &p.Range.From, &p.Range.To, &n
@@ -227,6 +233,8 @@ type Opened struct {
 	CallHead
 	Count    int // of Messages
 	Messages iter.Seq[Message]
+
+	found *search.OpenedCall
 }
 
 // OpenCall opens a call, wherever it is. With raw, and the permission for
@@ -284,7 +292,7 @@ func (c *Caller) open(uuid string, raw bool, read reading) (*Opened, error) {
 		return nil, errcode.New(errcode.APINotFound)
 	}
 	d := found.Detail
-	out := &Opened{CallHead: CallHead{
+	out := &Opened{found: found, CallHead: CallHead{
 		State: found.Where, Call: callRow(&found.Row, found.Where == search.CallLive), DetailState: string(found.State), Archived: found.Archived, Rehydrated: found.Rehydrated,
 		OrderConflict: d.GetOrderConflict(), Overflow: counts(d.GetOverflow()), RawWithheld: withheld,
 		Corrections: corrections(d.GetCorrections()), Flows: flows(d.GetFlows()), RTCP: rtcp(d.GetRtcp()),
@@ -353,10 +361,19 @@ func (c *Caller) LiveCalls(text string) (*LiveCalls, error) {
 	return &out, nil
 }
 
+// liveQuery reads a query over the calls in progress.
+func (c *Caller) liveQuery(text string) (*query.Query, error) {
+	q, err := query.Parse(text, query.Live)
+	if err != nil {
+		return nil, err
+	}
+	return q.WithForms(c.s.o.Forms), nil
+}
+
 // LookLive lets look read the calls in progress that match a query within
 // what the caller may see, and records how many it says that it read.
 func (c *Caller) LookLive(text string, look func(*query.Query, access.Scope) int) error {
-	q, err := query.Parse(text, query.Live)
+	q, err := c.liveQuery(text)
 	rec := accesslog.Record{Action: accesslog.LiveSearch, Object: &accesslog.Object{Query: &text}}
 	if err == nil {
 		rec.Calls = new(look(q, c.scope))
@@ -512,9 +529,14 @@ func (c *Caller) CreateDeepSearch(in DeepSearchRequest) (*DeepSearch, error) {
 	}
 	// A token that ended before there was a job did not cancel it.
 	if c.who.Kind == access.KindToken {
-		if _, valid := c.s.o.Token(c.who.ID); !valid {
+		now, valid := c.s.o.Token(c.who.ID)
+		if !valid {
 			m.EndToken(c.who.ID, access.TokenRevoked)
 			return nil, errcode.New(errcode.APIUnauthenticated)
+		}
+		if missing := access.Missing(now.Permissions, access.DeepSearch); len(missing) > 0 {
+			m.EndToken(c.who.ID, access.TokenChanged)
+			return nil, errcode.New(errcode.APIPermissionMissing, string(missing[0]))
 		}
 	}
 	return new(deepSearch(&j)), nil

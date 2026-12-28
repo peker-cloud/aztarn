@@ -17,6 +17,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/order"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
@@ -35,6 +36,17 @@ type Config struct {
 	DedupWindow time.Duration
 	Limits      Limits
 	Timeouts    Timeouts // close rules; zero values take the defaults
+	// SeriesStep is the first step of the series of a stream that begins; 0
+	// takes the default.
+	SeriesStep time.Duration
+}
+
+func (c Config) withDefaults() Config {
+	c.Timeouts = c.Timeouts.withDefaults()
+	if c.SeriesStep <= 0 {
+		c.SeriesStep = DefaultSeriesStep
+	}
+	return c
 }
 
 // Late takes messages for calls that already closed (research R-14):
@@ -72,6 +84,50 @@ type Deps struct {
 	Events func(observe.Event)
 	// Late indexes closed calls and takes their late messages. May be nil.
 	Late Late
+	// Series bounds the memory of the series, and Coverage knows what each
+	// node sees; the shards share both. Nil has its own with the defaults.
+	Series   *SeriesBudget
+	Coverage *Coverage
+	// Drops returns when a node lost data between two times. May be nil.
+	Drops func(node string, from, to int64) []nodes.Drop
+	// Heard returns up to when what a node saw has arrived, and false for one
+	// of which that is not known. May be nil.
+	Heard func(node string) (int64, bool)
+	// Looks evaluates the calls in progress. May be nil.
+	Looks Looker
+	// Names gives the calls their trunks and numbers. May be nil.
+	Names *Names
+	// Moved is told when a call in progress begins (before is nil), ends
+	// (after is nil) or counts elsewhere. May be nil.
+	Moved func(before, after *Presence)
+}
+
+// Presence says where a call in progress counts (006 R-16).
+type Presence struct {
+	Node              string // that observed it first
+	TrunkIn, TrunkOut string
+	Finding           bool // it has a finding so far that lasts and is not suppressed
+}
+
+// present tells where a call in progress counts now, when that is new.
+func (s *Shard) present(c *Call) {
+	if s.d.Moved == nil {
+		return
+	}
+	n := c.Named()
+	now := Presence{TrunkIn: n.TrunkIn, TrunkOut: n.TrunkOut, Finding: slices.ContainsFunc(c.look.found, live.Provisional.Active)}
+	if len(c.Hops) > 0 {
+		now.Node = c.Hops[0].First().Node
+	}
+	switch {
+	case c.presence == nil:
+		s.d.Moved(nil, &now)
+	case *c.presence != now:
+		s.d.Moved(c.presence, &now)
+	default:
+		return
+	}
+	c.presence = &now
 }
 
 // Shard owns the calls of one shard. Only its goroutine touches them.
@@ -93,6 +149,7 @@ type Shard struct {
 	drops   map[string]*metrics.Counter
 	active  *metrics.Gauge
 	timers  *timers
+	looks   *timers
 	evict   evictor
 
 	capEvent time.Time // last cap_reached event
@@ -106,13 +163,19 @@ func NewShard(id int, cfg Config, d Deps) *Shard {
 	if d.Metrics == nil {
 		d.Metrics = metrics.New()
 	}
+	if d.Series == nil {
+		d.Series = NewSeriesBudget(DefaultSeriesBytes, d.Metrics)
+	}
+	if d.Coverage == nil {
+		d.Coverage = NewCoverage(CoverageEntries, d.Metrics)
+	}
 	s := &Shard{
 		id: id, cfg: cfg, d: d, part: d.Index.Part(id),
 		calls: map[string]*Call{}, media: map[netip.AddrPort]*Call{}, dirty: map[*Call]struct{}{},
 		cfgCh: make(chan Config, 1), copies: make(chan copyRequest, maxCopies), stopped: make(chan struct{}), drops: map[string]*metrics.Counter{},
-		active: d.Metrics.Gauge("collector_active_calls"), timers: newTimers(),
+		active: d.Metrics.Gauge("collector_active_calls"), timers: newTimers(timerClose), looks: newTimers(timerLook),
 	}
-	s.cfg.Timeouts = s.cfg.Timeouts.withDefaults()
+	s.cfg = s.cfg.withDefaults()
 	return s
 }
 
@@ -185,7 +248,7 @@ func (s *Shard) Run(ctx context.Context, inbox <-chan ingest.Item) {
 // apply puts a new configuration in effect: a lowered active-call cap
 // evicts, and open calls get the deadlines of the new timeouts.
 func (s *Shard) apply(c Config) {
-	c.Timeouts = c.Timeouts.withDefaults()
+	c = c.withDefaults()
 	changed := c.Timeouts != s.cfg.Timeouts
 	s.cfg = c
 	s.shrink(s.d.Clock.Now())
@@ -269,6 +332,8 @@ func (s *Shard) sip(it *ingest.Item) {
 		s.evict.update(c)
 		s.schedule(c)
 		s.order(c)
+		s.name(c)
+		s.present(c)
 		row := c.Row()
 		s.part.Put(row)
 		s.publish(&live.Event{Type: live.CallStarted, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: row, CaptureNS: corrected})
@@ -412,6 +477,7 @@ func (s *Shard) sdp(c *Call, m *ingest.SIP) bool {
 		ep := netip.AddrPortFrom(md.Addr.Unmap(), md.Port)
 		if !slices.Contains(eps, ep) {
 			eps = append(eps, ep)
+			c.noteAddr(ep.Addr())
 		}
 	}
 	tag := m.FromTag
@@ -496,17 +562,21 @@ func (s *Shard) flow(it *ingest.Item) {
 }
 
 func (s *Shard) attachFlow(c *Call, node string, k ingest.FlowKey, snap *agentv1.FlowSnapshot) {
-	c.mediaAt = s.d.Clock.Now().UnixNano()
-	if last := snap.GetStats().GetLastAtNs(); last > 0 {
+	now, last := s.d.Clock.Now().UnixNano(), snap.GetStats().GetLastAtNs()
+	c.mediaAt = now
+	early := c.AnsweredNS == 0
+	if last > 0 {
 		// The newest media of the snapshot dates the counters event
 		// (collector_live_event_delay_seconds); call times stay SIP times.
 		corrected, _ := s.d.Corrector.Correct(node, last)
 		c.newestNS = max(c.newestNS, corrected)
+		early = corrected <= c.AnsweredNS // another node saw the answer first
 	}
 	for _, f := range c.Flows {
 		if f.Node == node && f.Key == k {
 			if snap != nil {
 				f.Snapshot = snap
+				s.measure(c, f, early, now)
 			}
 			c.countersNew = true
 			s.markDirty(c)
@@ -515,13 +585,47 @@ func (s *Shard) attachFlow(c *Call, node string, k ingest.FlowKey, snap *agentv1
 	}
 	if len(c.Flows) >= s.cfg.Limits.FlowsPerCall {
 		s.drop(ReasonFlowsCap)
+		c.FlowsCut = true
 		return
 	}
 	f := &Flow{Node: node, Key: k, Snapshot: snap}
 	c.Flows = append(c.Flows, f)
 	c.addNode(node)
+	c.noteAddr(k.Src.Addr())
+	c.noteAddr(k.Dst.Addr())
+	s.measure(c, f, early, now)
 	c.media, c.countersNew = true, true
 	s.markDirty(c)
+}
+
+// measure takes what a new snapshot of a flow tells about it over time:
+// its series, the media before the answer, and that the node sees RTP
+// between these two addresses.
+func (s *Shard) measure(c *Call, f *Flow, early bool, now int64) {
+	st := f.Snapshot.GetStats()
+	if st.GetPackets() == 0 {
+		return
+	}
+	if f.coveredAt == 0 { // its first packets
+		f.Series = s.d.Series.newSeries(s.cfg.SeriesStep)
+	}
+	f.Series.add(st)
+	if early && c.AnsweredNS != 0 {
+		f.AtAnswer = st
+	}
+	if f.coveredAt == 0 || now-f.coveredAt >= coverageEvery {
+		f.coveredAt = now
+		s.d.Coverage.Seen(f.Node, f.Key.Src.Addr(), f.Key.Dst.Addr(), now)
+	}
+}
+
+// answered keeps what each flow counted before the answer.
+func (c *Call) answered() {
+	for _, f := range c.Flows {
+		if st := f.Snapshot.GetStats(); st.GetPackets() > 0 && f.AtAnswer == nil {
+			f.AtAnswer = st
+		}
+	}
 }
 
 func (s *Shard) rtcp(it *ingest.Item) {
@@ -588,6 +692,7 @@ func (s *Shard) markDirty(c *Call) {
 func (s *Shard) schedule(c *Call) {
 	at, _ := c.deadline(s.cfg.Timeouts)
 	s.timers.schedule(c, at)
+	s.beginLooks(c)
 }
 
 // expire closes the calls whose deadline passed (R-08).
@@ -654,6 +759,7 @@ func (s *Shard) order(c *Call) {
 // Tick emits coalesced events: at most one per dirty call per EmitEvery.
 func (s *Shard) Tick(now time.Time) {
 	s.expire(now)
+	s.look(now)
 	nowNS := now.UnixNano()
 	for c := range s.dirty {
 		if nowNS-c.lastEmitNS < int64(EmitEvery) {
@@ -702,6 +808,8 @@ func (s *Shard) emit(c *Call, now time.Time) {
 	c.dirty = false
 	c.lastEmitNS = now.UnixNano()
 	s.order(c)
+	s.name(c)
+	s.present(c)
 	row := c.Row()
 	prev := s.part.Put(row)
 	e := &live.Event{Type: live.HopAdded, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: row, Prev: prev, At: now, CaptureNS: c.newestNS}
@@ -744,6 +852,7 @@ func counters(c *Call) *live.Counters {
 
 func (s *Shard) publish(e *live.Event) {
 	if s.d.Hub != nil {
+		e.Trunk = e.Row.TrunkIn
 		s.d.Hub.Publish(e)
 	}
 }
@@ -754,6 +863,7 @@ func (s *Shard) publish(e *live.Event) {
 // only after Closed has it, so that a reader always finds it (004 R-10).
 func (s *Shard) CloseCall(c *Call, reason string, now time.Time) {
 	s.release(c, reason, now)
+	s.observed(c, now)
 	s.d.Metrics.Counter("collector_calls_closed_total", reason).Inc()
 	if s.d.Late != nil {
 		s.d.Late.Closed(c, now)

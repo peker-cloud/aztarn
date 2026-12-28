@@ -66,6 +66,7 @@ type Storage struct {
 		Calls               Duration `yaml:"calls" default:"30d" reload:"sighup" doc:"cfg.collector.storage.retention.calls"`
 		Details             Duration `yaml:"details" default:"15d" reload:"sighup" doc:"cfg.collector.storage.retention.details"`
 		MinuteAggregates    Duration `yaml:"minute_aggregates" default:"396d" reload:"sighup" doc:"cfg.collector.storage.retention.minute_aggregates"`
+		QualityMinute       Duration `yaml:"quality_minute" default:"30d" reload:"sighup" doc:"cfg.collector.storage.retention.quality_minute"`
 		NonInviteAggregates Duration `yaml:"non_invite_aggregates" default:"7d" reload:"sighup" doc:"cfg.collector.storage.retention.non_invite_aggregates"`
 		NonInviteTx         Duration `yaml:"non_invite_tx" default:"3d" reload:"sighup" doc:"cfg.collector.storage.retention.non_invite_tx"`
 		Audit               Duration `yaml:"audit" default:"365d" reload:"sighup" doc:"cfg.collector.storage.retention.audit"`
@@ -252,6 +253,7 @@ func validateStorage(c *Config, bad func(string, string, ...any), rng func(strin
 		{"calls", t.Calls, day},
 		{"details", t.Details, day},
 		{"minute_aggregates", t.MinuteAggregates, day},
+		{"quality_minute", t.QualityMinute, day},
 		{"non_invite_aggregates", t.NonInviteAggregates, day},
 		{"non_invite_tx", t.NonInviteTx, day},
 		{"audit", t.Audit, minAudit},
@@ -421,6 +423,7 @@ func RetentionChanges(old, next *Config) []string {
 		{"calls", a.Calls, b.Calls},
 		{"details", a.Details, b.Details},
 		{"minute_aggregates", a.MinuteAggregates, b.MinuteAggregates},
+		{"quality_minute", a.QualityMinute, b.QualityMinute},
 		{"non_invite_aggregates", a.NonInviteAggregates, b.NonInviteAggregates},
 		{"non_invite_tx", a.NonInviteTx, b.NonInviteTx},
 		{"audit", a.Audit, b.Audit},

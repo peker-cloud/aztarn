@@ -1,0 +1,27 @@
+calls:
+  - call_key: c1
+    findings:
+      - rule: media.jitter
+        rule_version: 1
+        severity: notice
+        direction: from_caller
+        node: node-b
+        measured: 31.605 ms
+        threshold: 30 ms
+        from_us: 1220000
+        to_us: 13020900
+        evidence:
+          - stream:node-b:1
+        confidence: null
+    segments:
+      - direction: from_caller
+        metric: jitter
+        after: ""
+        before: node-b
+        previous: null
+        measured: 31.605
+        threshold: 30.000
+    not_evaluated:
+      - rule: media.early-missing
+        reasons:
+          - disabled

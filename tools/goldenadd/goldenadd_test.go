@@ -46,7 +46,7 @@ func TestGoldenAddWritesExpectedAndResetsReview(t *testing.T) {
 	stale := filepath.Join(dir, "expected", "removed-stage.yaml")
 	os.WriteFile(stale, []byte("x: 1\n"), 0o644)
 	var out, errb bytes.Buffer
-	if code := Run(repo, dir, &out, &errb); code != 0 {
+	if code := Run(repo, dir, nil, &out, &errb); code != 0 {
 		t.Fatalf("exit %d: %s", code, errb.String())
 	}
 	got, err := os.ReadFile(filepath.Join(dir, "expected", "packets.yaml"))
@@ -93,11 +93,36 @@ func TestGoldenAddRejectsInvalidCases(t *testing.T) {
 		dir := copyCase(t)
 		breakIt(dir)
 		var out, errb bytes.Buffer
-		if code := Run(repo, dir, &out, &errb); code != 1 || errb.Len() == 0 {
+		if code := Run(repo, dir, nil, &out, &errb); code != 1 || errb.Len() == 0 {
 			t.Errorf("%s: exit %d, stderr %q", name, code, errb.String())
 		}
 		if _, err := os.Stat(filepath.Join(dir, "expected", "packets.yaml")); err == nil {
 			t.Errorf("%s: expected files written for an invalid case", name)
 		}
+	}
+}
+
+// With stages, the expected files of the others stay as they are.
+//
+// Requirements: 012/FR-002
+func TestGoldenAddOfSomeStages(t *testing.T) {
+	dir := copyCase(t)
+	os.MkdirAll(filepath.Join(dir, "expected"), 0o755)
+	kept := filepath.Join(dir, "expected", "packets.yaml")
+	os.WriteFile(kept, []byte("x: 1\n"), 0o644)
+	var out, errb bytes.Buffer
+	if code := Run(repo, dir, []string{"measurements", "findings"}, &out, &errb); code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	if b, _ := os.ReadFile(kept); string(b) != "x: 1\n" {
+		t.Error("the file of another stage changed")
+	}
+	for _, f := range []string{"measurements.yaml", "findings.conservative.yaml", "findings.strict.yaml"} {
+		if _, err := os.Stat(filepath.Join(dir, "expected", f)); err != nil {
+			t.Error(err)
+		}
+	}
+	if code := Run(repo, dir, []string{"no-such-stage"}, &out, &errb); code != 1 {
+		t.Errorf("exit %d with a stage that does not exist", code)
 	}
 }

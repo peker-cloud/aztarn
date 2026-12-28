@@ -111,6 +111,12 @@ export class Format {
     return p ? `${p.clock}.${p.ms}` : absent;
   }
 
+  /** clock writes 15:04, for a list whose heading has the zone. */
+  clock(when) {
+    const p = this.#at(when);
+    return p ? p.clock.slice(0, 5) : absent;
+  }
+
   zone(when) {
     const p = this.#at(when);
     if (!p) return absent;

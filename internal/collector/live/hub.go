@@ -5,6 +5,7 @@ package live
 
 import (
 	"fmt"
+	"iter"
 	"net/netip"
 	"slices"
 	"sync"
@@ -76,6 +77,15 @@ type IndexRow struct {
 	Flows    int            `json:"flows"`
 	Media    Media          `json:"media"`
 
+	TrunkIn  string `json:"trunk_in"` // empty without one
+	TrunkOut string `json:"trunk_out"`
+
+	Provisional []Provisional `json:"provisional"` // findings so far
+
+	// The digits of both sides as the definitions write them, when they do.
+	CallerDigits string `json:"-"`
+	CalleeDigits string `json:"-"`
+
 	// Rev counts the rows of the index: the later of two rows of a call
 	// has the higher one.
 	Rev uint64 `json:"-"`
@@ -111,11 +121,32 @@ func (r *IndexRow) Values() *query.Values {
 		return v
 	}
 	v := &query.Values{From: query.NewParty(r.Caller), To: query.NewParty(r.Callee), CallID: &r.CallID, Nodes: r.NodeIDs, Partial: &r.Partial, State: new(string(r.State))}
+	if r.CallerDigits != "" {
+		v.From.Digits = &r.CallerDigits
+	}
+	if r.CalleeDigits != "" {
+		v.To.Digits = &r.CalleeDigits
+	}
+	if r.TrunkIn != "" {
+		v.TrunkIn = &r.TrunkIn
+	}
+	if r.TrunkOut != "" {
+		v.TrunkOut = &r.TrunkOut
+	}
 	if r.Src.IsValid() {
 		v.Src = &r.Src
 	}
 	if r.Dst.IsValid() {
 		v.Dst = &r.Dst
+	}
+	for i := range r.Provisional {
+		p := &r.Provisional[i]
+		if !slices.Contains(v.Findings, p.Rule) {
+			v.Findings = append(v.Findings, p.Rule)
+		}
+		if n := slices.Index(query.Severities, p.Severity) + 1; n > 0 && p.SuppressedBy == "" && (v.Severity == nil || n > *v.Severity) {
+			v.Severity = &n
+		}
 	}
 	r.values.Store(v)
 	return v
@@ -125,7 +156,9 @@ func (r *IndexRow) Values() *query.Values {
 // of a call.
 func (r *IndexRow) Same(o *IndexRow) bool {
 	return r.State == o.State && r.Partial == o.Partial && r.Caller == o.Caller && r.Callee == o.Callee && r.FromURI == o.FromURI && r.ToURI == o.ToURI &&
-		r.Src == o.Src && r.Dst == o.Dst && r.FirstAt.Equal(o.FirstAt) && r.Hops == o.Hops && r.Flows == o.Flows && r.Media.Same(o.Media) && slices.Equal(r.NodeIDs, o.NodeIDs)
+		r.Src == o.Src && r.Dst == o.Dst && r.FirstAt.Equal(o.FirstAt) && r.Hops == o.Hops && r.Flows == o.Flows && r.Media.Same(o.Media) && slices.Equal(r.NodeIDs, o.NodeIDs) &&
+		r.TrunkIn == o.TrunkIn && r.TrunkOut == o.TrunkOut && r.CallerDigits == o.CallerDigits && r.CalleeDigits == o.CalleeDigits &&
+		slices.EqualFunc(r.Provisional, o.Provisional, Provisional.Same)
 }
 
 // matches tells whether somebody who asked q within a scope sees the row.
@@ -157,7 +190,7 @@ type Event struct {
 	Type     EventType    `json:"type"`
 	CallUUID string       `json:"call_uuid,omitempty"`
 	NodeIDs  []string     `json:"node_ids,omitempty"`
-	Trunk    string       `json:"trunk"` // filled by 006/008 mapping; empty in 002
+	Trunk    string       `json:"trunk"` // the incoming one; empty without it
 	Row      *IndexRow    `json:"row,omitempty"`
 	Hops     []HopSummary `json:"hops,omitempty"`
 	Counters *Counters    `json:"counters,omitempty"`
@@ -341,6 +374,9 @@ func (s *Subscription) Lost() uint64 {
 func (h *Hub) Query(q *query.Query, s access.Scope, limit int) ([]*IndexRow, bool) {
 	return h.index.Query(q, s, limit)
 }
+
+// Rows is Index.Rows.
+func (h *Hub) Rows(s access.Scope) iter.Seq[*IndexRow] { return h.index.Rows(s) }
 
 // Current returns every active call that matches, the newest first.
 func (h *Hub) Current(q *query.Query, s access.Scope) []*IndexRow { return h.index.current(q, s) }

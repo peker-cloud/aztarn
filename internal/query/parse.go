@@ -285,6 +285,9 @@ func (x *parser) condition() (*Node, *Error) {
 		return nil, err
 	}
 	c.Position, c.Length = start, x.i-start
+	if f.name {
+		c.Text = lower(c.Text)
+	}
 	c.fold = c.Text
 	if !f.exact {
 		c.fold = lower(c.Text)

@@ -85,6 +85,15 @@ If one host is captured twice, by an agent and by HEP, it counts as two nodes an
 - `agent_listener`: the agent port is not open.
 - `storage_paused`: the free space of `storage.disk.path` is below `storage.disk.min_free_pct`, or the stored data reached `storage.disk.max_bytes` (AZ-1210). Closed calls wait in the write queue and live events still arrive. Free space, or shorten a retention and reload: writes resume within a minute. With `storage.disk.early_drop`, the oldest days are dropped instead, down to `storage.disk.early_drop_min_days`, each with an event (AZ-1214). The reason `not_measured` means that no limit can be measured: check that the collector can see the path.
 
+## Findings and trunks
+
+- **AZ-1510**: `definitions.json` cannot be read. The collector works with the default rules and without trunks, leaves the file as it is and refuses changes (AZ-1507). Restore the file from a backup and restart, or begin again with `aztarn collector definitions reset`.
+- **AZ-1511**: a minute had more combinations of node, trunk and destination than `limits.quality_keys`. The rest is counted under `other`, and the totals are complete.
+- **AZ-1512**: a rule failed on a call. The call is stored with its other findings, and that rule appears as not evaluated.
+- **AZ-1513**: the write queue is filling, so calls are stored without evaluating the rules. Open one of them and use **Evaluate again** once the storage is up to date.
+- **A call has no trunk**: its address is in no network of a trunk that is enabled. [Trunks](../administration/trunks.md) lists the addresses with many calls and no trunk. Calls that ended before the trunk existed keep what they had.
+- **A rule is never evaluated**: open **Not evaluated** in the diagnostics of a call. It says what was missing, for example media that no node captured.
+
 ## Collecting a diagnostic bundle
 
 ```bash

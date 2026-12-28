@@ -32,9 +32,20 @@ const (
 	ActionStorageRehydrate = "storage_rehydrate"
 	ActionStorageRestore   = "storage_restore"
 	// API tokens (004 contracts/cli.md).
-	ActionAPITokenCreate = "api_token.create"
-	ActionAPITokenRevoke = "api_token.revoke"
-	ActionAPITokenRenew  = "api_token.renew" // 005 contracts/cli.md
+	ActionAPITokenCreate      = "api_token.create"
+	ActionAPITokenRevoke      = "api_token.revoke"
+	ActionAPITokenRenew       = "api_token.renew"       // 005 contracts/cli.md
+	ActionAPITokenPermissions = "api_token.permissions" // 006 contracts/configuration.md
+
+	// Definitions of trunks and rules (006 contracts/configuration.md).
+	ActionDefinitionsChange  = "definitions.change"
+	ActionDefinitionsConfirm = "definitions.confirm"
+	ActionDefinitionsReset   = "definitions.reset"
+	ActionSuppressionCreate  = "suppression.create"
+	ActionSuppressionEnd     = "suppression.end"
+
+	// Statistics of calls (006 contracts/configuration.md).
+	ActionStatisticsRecompute = "statistics.recompute"
 
 	ResultOK      = "ok"
 	ResultRefused = "refused"
@@ -64,7 +75,7 @@ type Record struct {
 	Result string      `json:"result"`
 	Code   string      `json:"code,omitempty"` // with ResultRefused
 	// Changes are the settings that a reload changed and that decide which
-	// data is kept, as "key: old -> new".
+	// data is kept, or the definitions that changed, as "key: old -> new".
 	Changes []string `json:"changes,omitempty"`
 	// APIToken is what an API token allows.
 	APIToken *AuditedToken `json:"api_token,omitempty"`
@@ -75,7 +86,8 @@ type Record struct {
 type AuditedToken struct {
 	Name        string              `json:"name"`
 	Permissions []access.Permission `json:"permissions"`
-	Nodes       []string            `json:"nodes"` // empty: every node
+	Before      []access.Permission `json:"permissions_before,omitempty"` // of a change
+	Nodes       []string            `json:"nodes"`                        // empty: every node
 	ExpiresAt   time.Time           `json:"expires_at"`
 }
 

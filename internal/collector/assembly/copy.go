@@ -50,7 +50,10 @@ func (s *Shard) copyCall(r copyRequest) {
 		return
 	}
 	s.order(c)
-	r.reply <- c.clone()
+	s.name(c)
+	n := c.clone()
+	s.observed(n, s.d.Clock.Now())
+	r.reply <- n
 }
 
 // clone copies what the shard changes in place. Messages, snapshots and
@@ -69,11 +72,12 @@ func (c *Call) clone() *Call {
 	n.Flows = make([]*Flow, len(c.Flows))
 	for i, f := range c.Flows {
 		n.Flows[i] = new(*f)
+		n.Flows[i].Series = f.Series.clone()
 	}
 	n.Media, n.RTCP, n.Nodes = slices.Clone(c.Media), slices.Clone(c.RTCP), slices.Clone(c.Nodes)
 	n.Closes, n.Fingerprints = slices.Clone(c.Closes), slices.Clone(c.Fingerprints)
 	n.Overflow = maps.Clone(c.Overflow)
 	n.announced, n.byKey = nil, nil
-	n.timerIdx, n.evictIdx = 0, 0
+	n.timers, n.evictIdx, n.look = [timerKinds]timer{}, 0, looked{found: c.look.found}
 	return &n
 }

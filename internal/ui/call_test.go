@@ -133,15 +133,15 @@ func TestCallIsThatOfTheAPI(t *testing.T) {
 			}
 			for _, fl := range d.Flows {
 				if !slices.ContainsFunc(media, func(r []string) bool {
-					return r[1] == fmt.Sprintf("0x%08X", fl.SSRC) && r[2] == fl.Node && r[3] == value(fl.Src, same) && r[4] == value(fl.Dst, same) && r[6] == f.Number(int64(fl.Packets)) &&
-						r[9] == value(fl.JitterMS, func(v float64) string { return f.Decimal(v, 1) + " ms" }) && strings.Contains(r[5], "Announced") == (fl.AddressMismatch != nil)
+					return strings.Contains(r[0], fmt.Sprintf("SSRC 0x%08X", fl.SSRC)) && r[1] == fl.Node && strings.HasPrefix(r[2], value(fl.Src, same)+"→ "+value(fl.Dst, same)) && r[3] == f.Number(int64(fl.Packets)) &&
+						strings.Contains(r[5], value(fl.JitterMS, func(v float64) string { return f.Decimal(v, 1) + " ms" })) && strings.Contains(r[2], "SDP: announced ") == (fl.AddressMismatch != nil)
 				}) {
 					t.Errorf("%s: no row for %+v in %q", name, fl, media)
 				}
 			}
 			if len(d.RTCP) == 0 {
 				for _, r := range media {
-					if !slices.Equal(r[11:], []string{"–", "–", "–", "–"}) {
+					if !slices.Equal(r[8:], slices.Repeat([]string{"not reported"}, 4)) {
 						t.Errorf("%s: reports that do not exist: %q", name, r)
 					}
 				}
@@ -152,7 +152,7 @@ func TestCallIsThatOfTheAPI(t *testing.T) {
 			// The script of a call in progress gets the same texts.
 			var st struct {
 				Values map[string]*string
-				Media  [][]*string
+				Media  []struct{ Cells []struct{ Value *string } }
 			}
 			if err := json.Unmarshal([]byte(s.see("/calls/"+id.String()+"/state", cookie).text()), &st); err != nil {
 				t.Fatal(err)

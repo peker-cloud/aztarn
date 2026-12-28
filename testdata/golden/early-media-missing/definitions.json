@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "trunks": [
+    {"name": "carrier-b", "matches": [{"network": "198.51.100.0/24"}], "early_media_expected": true}
+  ]
+}

@@ -65,7 +65,8 @@ type Queue struct {
 	items     []entry           // seq grows by one from entry to entry
 	calls     map[UUID]uint64   // seq of the record of each waiting call
 	late      map[UUID][]uint64 // seqs of its waiting late additions
-	indexed   int               // most calls indexed since the maps were made
+	quality   map[*QualityRows]struct{}
+	indexed   int // most calls indexed since the maps were made
 	bytes     int64
 	max       int64
 	batch     int
@@ -87,7 +88,7 @@ func New(sink CallSink, o Options) *Queue {
 	if o.Metrics == nil {
 		o.Metrics = metrics.New()
 	}
-	q := &Queue{clk: o.Clock, reg: o.Metrics, evs: o.Events, wake: make(chan struct{}, 1), calls: map[UUID]uint64{}, late: map[UUID][]uint64{}}
+	q := &Queue{clk: o.Clock, reg: o.Metrics, evs: o.Events, wake: make(chan struct{}, 1), calls: map[UUID]uint64{}, late: map[UUID][]uint64{}, quality: map[*QualityRows]struct{}{}}
 	q.SetSink(sink)
 	q.gauge = q.reg.Gauge("collector_write_queue_bytes")
 	q.SetLimits(o.MaxBytes, o.Batch)
@@ -126,6 +127,8 @@ func (q *Queue) Push(r Record) {
 		q.calls[r.UUID] = q.seq
 	case *LateAddition:
 		q.late[r.CallUUID] = append(q.late[r.CallUUID], q.seq)
+	case *QualityRows:
+		q.quality[r] = struct{}{}
 	}
 	q.bytes += size
 	q.indexed = max(q.indexed, len(q.calls))
@@ -162,6 +165,8 @@ func (q *Queue) removeHead() {
 		} else {
 			delete(q.late, r.CallUUID)
 		}
+	case *QualityRows:
+		delete(q.quality, r)
 	}
 	q.bytes -= e.size
 	q.items[0] = entry{}
@@ -185,6 +190,15 @@ func (q *Queue) Find(id UUID) (*CallRecord, []*LateAddition) {
 		late = append(late, at(seq).(*LateAddition))
 	}
 	return c, late
+}
+
+// Waits reports whether rows are in the queue. They leave it only after they
+// were committed, or when they are dropped.
+func (q *Queue) Waits(r *QualityRows) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	_, ok := q.quality[r]
+	return ok
 }
 
 // Len returns the number of queued records.

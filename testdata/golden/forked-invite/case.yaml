@@ -3,6 +3,6 @@ description: "A proxy forks an INVITE to two contacts; both ring, the second ans
 tags: [forked]
 origin: synthetic
 requirements: [002/FR-005, 002/FR-008]
-profiles: []
+profiles: [conservative, standard, strict]
 reviewed: true
 reviewed_by: "Benjamin Peker"

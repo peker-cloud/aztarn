@@ -45,30 +45,36 @@ var systemStorage = map[string]string{
 }
 
 var systemDays = map[string]string{
-	string(storage.TypeCall):        i18n.Key("ui.system.days.call"),
-	string(storage.TypeDetail):      i18n.Key("ui.system.days.detail"),
-	string(storage.TypeMinute):      i18n.Key("ui.system.days.minute"),
-	string(storage.TypeNonInvite):   i18n.Key("ui.system.days.non_invite"),
-	string(storage.TypeNonInviteTx): i18n.Key("ui.system.days.non_invite_tx"),
+	string(storage.TypeCall):          i18n.Key("ui.system.days.call"),
+	string(storage.TypeDetail):        i18n.Key("ui.system.days.detail"),
+	string(storage.TypeMinute):        i18n.Key("ui.system.days.minute"),
+	string(storage.TypeNonInvite):     i18n.Key("ui.system.days.non_invite"),
+	string(storage.TypeNonInviteTx):   i18n.Key("ui.system.days.non_invite_tx"),
+	string(storage.TypeQualityMinute): i18n.Key("ui.system.days.quality_minute"),
+	string(storage.TypeFindingAck):    i18n.Key("ui.system.days.finding_ack"),
 }
 
 var systemEvents = map[string]string{
-	string(observe.EventClockOffset):         i18n.Key("ui.system.event.clock_offset"),
-	string(observe.EventClockStep):           i18n.Key("ui.system.event.clock_step"),
-	string(observe.EventWriteQueueFull):      i18n.Key("ui.system.event.write_queue_full"),
-	string(observe.EventCapReached):          i18n.Key("ui.system.event.cap_reached"),
-	string(observe.EventNodeReplaced):        i18n.Key("ui.system.event.node_replaced"),
-	string(observe.EventSinkFailing):         i18n.Key("ui.system.event.sink_failing"),
-	string(observe.EventDaysNotPrepared):     i18n.Key("ui.system.event.days_not_prepared"),
-	string(observe.EventStorageStepFailed):   i18n.Key("ui.system.event.step_failed"),
-	string(observe.EventDropUnarchived):      i18n.Key("ui.system.event.dropped_unarchived"),
-	string(observe.EventStoragePaused):       i18n.Key("ui.system.event.paused"),
-	string(observe.EventEarlyDrop):           i18n.Key("ui.system.event.early_drop"),
-	string(observe.EventMaintenanceOverdue):  i18n.Key("ui.system.event.maintenance_overdue"),
-	string(observe.EventArchiveFailed):       i18n.Key("ui.system.event.archive_failed"),
-	string(observe.EventCertificateUnusable): i18n.Key("ui.system.event.certificate_unusable"),
-	string(observe.EventCertificateExpiring): i18n.Key("ui.system.event.certificate_expiring"),
-	string(observe.EventAccessLogDeleted):    i18n.Key("ui.system.event.access_log_deleted"),
+	string(observe.EventClockOffset):          i18n.Key("ui.system.event.clock_offset"),
+	string(observe.EventClockStep):            i18n.Key("ui.system.event.clock_step"),
+	string(observe.EventWriteQueueFull):       i18n.Key("ui.system.event.write_queue_full"),
+	string(observe.EventCapReached):           i18n.Key("ui.system.event.cap_reached"),
+	string(observe.EventNodeReplaced):         i18n.Key("ui.system.event.node_replaced"),
+	string(observe.EventSinkFailing):          i18n.Key("ui.system.event.sink_failing"),
+	string(observe.EventDaysNotPrepared):      i18n.Key("ui.system.event.days_not_prepared"),
+	string(observe.EventStorageStepFailed):    i18n.Key("ui.system.event.step_failed"),
+	string(observe.EventDropUnarchived):       i18n.Key("ui.system.event.dropped_unarchived"),
+	string(observe.EventStoragePaused):        i18n.Key("ui.system.event.paused"),
+	string(observe.EventEarlyDrop):            i18n.Key("ui.system.event.early_drop"),
+	string(observe.EventMaintenanceOverdue):   i18n.Key("ui.system.event.maintenance_overdue"),
+	string(observe.EventArchiveFailed):        i18n.Key("ui.system.event.archive_failed"),
+	string(observe.EventCertificateUnusable):  i18n.Key("ui.system.event.certificate_unusable"),
+	string(observe.EventCertificateExpiring):  i18n.Key("ui.system.event.certificate_expiring"),
+	string(observe.EventAccessLogDeleted):     i18n.Key("ui.system.event.access_log_deleted"),
+	string(observe.EventDefinitionsDefaulted): i18n.Key("ui.system.event.definitions_defaulted"),
+	string(observe.EventRuleFailed):           i18n.Key("ui.system.event.rule_failed"),
+	string(observe.EventQualityFolded):        i18n.Key("ui.system.event.quality_folded"),
+	string(observe.EventRulesSkipped):         i18n.Key("ui.system.event.rules_skipped"),
 }
 
 func systemPage(q *request) error {
@@ -113,6 +119,11 @@ func (q *request) collectorFacts(s *statusview.Status) []fact {
 		{"calls", html.T("ui.system.calls"), q.of(number(s.Calls.Active), number(s.Calls.Cap))},
 		{"write_queue", html.T("ui.system.write_queue"), q.of(f.Bytes(s.WriteQ.Bytes), f.Bytes(s.WriteQ.MaxBytes))},
 	}
+	analysis := html.T("ui.system.analysis.profile", s.Analysis.Profile, s.Analysis.Version)
+	if s.Analysis.Unreadable != "" {
+		analysis = html.T("ui.system.analysis.unreadable", s.Analysis.Unreadable)
+	}
+	out = append(out, fact{"analysis", html.T("ui.system.analysis"), q.say(analysis)})
 	if a := s.API; a != nil {
 		how := html.T("ui.system.api.plain", a.Listen)
 		if a.Encrypted {

@@ -16,19 +16,30 @@ import (
 // Status is the status view of `aztarn collector status`. JSON field
 // names are stable and never translated.
 type Status struct {
-	V       int             `json:"v"` // version of this structure
-	Version string          `json:"version"`
-	UptimeS int64           `json:"uptime_s"` // seconds since the start
-	Ready   bool            `json:"ready"`
-	Failing []string        `json:"failing,omitempty"` // conditions that are not met; see `/readyz`
-	Agents  AgentCounts     `json:"agents"`
-	HEP     []HEPSource     `json:"hep_sources"`
-	Calls   CallCounts      `json:"calls"`
-	WriteQ  WriteQueue      `json:"write_queue"`
-	Storage *StorageStatus  `json:"storage"`       // null without a database
-	API     *APIStatus      `json:"api,omitempty"` // absent while the API is turned off
-	UI      *UIStatus       `json:"ui,omitempty"`  // absent while the API is turned off
-	Events  []observe.Event `json:"events"`        // the latest ones
+	V       int            `json:"v"` // version of this structure
+	Version string         `json:"version"`
+	UptimeS int64          `json:"uptime_s"` // seconds since the start
+	Ready   bool           `json:"ready"`
+	Failing []string       `json:"failing,omitempty"` // conditions that are not met; see `/readyz`
+	Agents  AgentCounts    `json:"agents"`
+	HEP     []HEPSource    `json:"hep_sources"`
+	Calls   CallCounts     `json:"calls"`
+	WriteQ  WriteQueue     `json:"write_queue"`
+	Storage *StorageStatus `json:"storage"`       // null without a database
+	API     *APIStatus     `json:"api,omitempty"` // absent while the API is turned off
+	UI      *UIStatus      `json:"ui,omitempty"`  // absent while the API is turned off
+	// Analysis is what calls are analyzed with.
+	Analysis AnalysisStatus  `json:"analysis"`
+	Events   []observe.Event `json:"events"` // the latest ones
+}
+
+// AnalysisStatus is the analysis part of the status view.
+type AnalysisStatus struct {
+	Profile string `json:"profile"`
+	Version int64  `json:"definitions_version"` // 0 while nobody changed the defaults
+	// Unreadable is why the saved definitions cannot be read. The defaults
+	// are in use then.
+	Unreadable string `json:"definitions_unreadable,omitempty"`
 }
 
 // AgentCounts counts enrolled agents by state.

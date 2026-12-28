@@ -1,0 +1,8 @@
+id: loss-in-one-minute
+description: "A call of three minutes that loses one packet in eight for thirty seconds of its second minute, and none in the rest."
+tags: []
+origin: synthetic
+requirements: [006/FR-001, 006/FR-004]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

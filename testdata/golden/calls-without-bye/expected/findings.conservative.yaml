@@ -1,0 +1,25 @@
+calls:
+  - call_key: c1
+    findings: []
+    segments: []
+    not_evaluated:
+      - rule: media.one-way
+        reasons:
+          - partial_call
+      - rule: media.none
+        reasons:
+          - partial_call
+      - rule: media.loss
+        reasons:
+          - short
+          - no_rtcp
+      - rule: media.jitter
+        reasons:
+          - short
+          - no_rtcp
+      - rule: media.mos
+        reasons:
+          - short
+      - rule: media.early-missing
+        reasons:
+          - disabled

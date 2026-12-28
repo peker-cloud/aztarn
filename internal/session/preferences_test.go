@@ -67,7 +67,7 @@ func (r *chosenRig) read() string {
 	return string(b)
 }
 
-var full = Choice{Language: "es", Zone: "America/Buenos_Aires", Theme: "dark", PageSize: 200}
+var full = Choice{Language: "es", Zone: "America/Buenos_Aires", Theme: "dark", PageSize: 200, Assistance: "metrics"}
 
 // Requirements: 005/FR-028
 func TestPreferences(t *testing.T) {
@@ -84,7 +84,7 @@ func TestPreferences(t *testing.T) {
 	for name, change := range map[string]func(*Choice){
 		"language": func(c *Choice) { c.Language = "fr" }, "theme": func(c *Choice) { c.Theme = "blue" }, "page size": func(c *Choice) { c.PageSize = 10 },
 		"zone": func(c *Choice) { c.Zone = "Mars/Base" }, "a path": func(c *Choice) { c.Zone = "../../etc/passwd" }, "local": func(c *Choice) { c.Zone = "Local" },
-		"a zone of files only": func(c *Choice) { c.Zone = "right/UTC" }, "a long zone": func(c *Choice) { c.Zone = strings.Repeat("a", 500) },
+		"a zone of files only": func(c *Choice) { c.Zone = "right/UTC" }, "assistance": func(c *Choice) { c.Assistance = "expert" }, "a long zone": func(c *Choice) { c.Zone = strings.Repeat("a", 500) },
 	} {
 		c := full
 		change(&c)

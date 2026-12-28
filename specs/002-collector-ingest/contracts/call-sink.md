@@ -34,6 +34,8 @@ type CallSink interface {
 | `LateAddition` | `uuid` (new per addition) | `call_uuid`, `detail` of the added observations |
 | `AggregateRows` | `row_id` = hash(minute, node, source, kind, name, flush sequence) | rows of [Per-minute aggregate](../data-model.md#per-minute-aggregate) |
 
+> **Added by 006**: `QualityRows`, written together or not at all. Each row has `id` (new per row), the start of its minute or quarter, scope and names, whether it is a difference, and the encoded values ([data model](../../006-quality-analytics/data-model.md)).
+
 Unknown values are absent (null), never 0.
 
 ## Detail block

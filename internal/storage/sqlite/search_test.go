@@ -62,6 +62,14 @@ func TestSearchLeads(t *testing.T) {
 		slices.Reverse(b)
 		r.Caller, r.CallerDigits, r.CallerRev, r.CallID = &n, &n, new(string(b)), n
 		r.FinalStatus = new(200)
+		switch i {
+		case 7:
+			r.Trunk = new("rare-in")
+		case 9:
+			r.TrunkOut = new("rare-out")
+		default:
+			r.Trunk = new("common")
+		}
 		batch = append(batch, r)
 	}
 	if err := s.Write(t.Context(), batch); err != nil {
@@ -73,6 +81,11 @@ func TestSearchLeads(t *testing.T) {
 		"number:5551234":                      "call_callee_digits",
 		"callid:5551234":                      "call_call_id",
 		"code:486":                            "call_final_status", // none: found at once
+		"trunk.in:rare-in":                    "call_trunk",
+		"trunk.out:rare-out":                  "call_trunk_out",
+		"trunk:rare-out":                      "call_trunk_out",
+		"trunk:common":                        "call_start",
+		"trunk.in:common":                     "call_start",
 		"code:200":                            "call_start",
 		"from:555*":                           "call_start",
 		"code:200 from:*1234":                 "call_caller_rev",

@@ -38,6 +38,7 @@ type script struct {
 
 	storage.Summer
 	storage.TransactionReader
+	storage.AcknowledgementReader
 }
 
 func (s *script) Days(context.Context) ([]storage.Day, error) {
@@ -234,7 +235,7 @@ func TestDefaultsAndLimits(t *testing.T) {
 	if len(p.Calls) != DefaultLimit || !p.DefaultRange || p.Range.To.Sub(p.Range.From) != time.Hour || p.Next == "" || p.Partial {
 		t.Errorf("%d calls, default range %t, %+v", len(p.Calls), p.DefaultRange, p.Range)
 	}
-	if p = b.page(t, ask("mos:<3", "1h", 1)); p.DefaultRange || !slices.Equal(p.NotMeasured, []string{"mos"}) {
+	if p = b.page(t, ask("tenant:a", "1h", 1)); p.DefaultRange || !slices.Equal(p.NotMeasured, []string{"tenant"}) {
 		t.Errorf("default range %t, not measured %v", p.DefaultRange, p.NotMeasured)
 	}
 	for name, c := range map[string]struct {

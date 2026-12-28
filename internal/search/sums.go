@@ -16,7 +16,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
-const day = 24 * time.Hour
+const day = query.Day
 
 // CountSteps are the lengths of time that counts can be added by. A step of
 // a day is a day of the calendar in the time zone of the request.
@@ -119,60 +119,21 @@ func countStep(rng query.Range, step time.Duration) (time.Duration, error) {
 	return step, nil
 }
 
-// timeSteps returns where the steps of a range begin, and its end. Steps
-// are counted from the start of each day of the time zone.
+// timeSteps returns where the steps of a range begin, and its end. The ends
+// of the range can cut the first and the last one.
 func timeSteps(rng query.Range, step time.Duration, zone string) []time.Time {
 	loc := time.UTC
 	if l, err := time.LoadLocation(zone); err == nil && zone != "" { // the range was read with it
 		loc = l
 	}
-	var out []time.Time
-	y, m, d := rng.From.In(loc).Date()
-	for begin := startOfDay(y, m, d, loc); begin.Before(rng.To); {
-		y, m, d = time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC).Date()
-		next := startOfDay(y, m, d, loc)
-		for t := begin; t.Before(next) && t.Before(rng.To); t = t.Add(step) {
-			end := t.Add(step)
-			if step == day || end.After(next) {
-				end = next
-			}
-			if end.After(rng.From) {
-				if t.Before(rng.From) {
-					t = rng.From
-				}
-				out = append(out, t.UTC())
-			}
-			if t = end.Add(-step); step == day {
-				break
-			}
-		}
-		begin = next
+	out := query.Steps(rng, step, loc)
+	if out[0].Before(rng.From) {
+		out[0] = rng.From
 	}
-	return append(out, rng.To)
-}
-
-// StartOfDay returns when the day that has a moment began in a time zone.
-func StartOfDay(t time.Time, zone *time.Location) time.Time {
-	y, m, d := t.In(zone).Date()
-	return startOfDay(y, m, d, zone)
-}
-
-// startOfDay returns the first moment of a day. A clock that is changed at
-// midnight can show midnight twice, or never.
-func startOfDay(y int, m time.Month, d int, loc *time.Location) time.Time {
-	t := time.Date(y, m, d, 0, 0, 0, 0, loc)
-	for range 3 * 60 { // midnight is skipped: the day begins later
-		if t.Day() == d {
-			break
-		}
-		t = t.Add(time.Minute)
+	if last := &out[len(out)-1]; last.After(rng.To) {
+		*last = rng.To
 	}
-	for _, back := range []time.Duration{time.Hour, 30 * time.Minute} {
-		if e := t.Add(-back); e.Day() == d {
-			return e
-		}
-	}
-	return t
+	return out
 }
 
 // adding is a CountRequest in progress.

@@ -43,6 +43,25 @@ curl -s http://127.0.0.1:9062/metrics | grep collector_ui_
 
 `aztarn collector status` also shows the open sessions. The screen **System** has the state of the collector for whoever may see it: see [Nodes and enrollment](../administration/nodes.md#the-state-of-the-system).
 
+## The analysis of calls
+
+```bash
+curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(analysis|findings|series|quality|definitions)_'
+```
+
+| Metric | What it tells |
+|---|---|
+| `collector_analysis_seconds` | Time to analyze one call. `when="close"` is at its end, and `live` while it is in progress |
+| `collector_analysis_outcomes_total` | Rules by result: a finding, nothing found, or not evaluated |
+| `collector_analysis_not_evaluated_total` | Why rules were not evaluated, for example because no media was captured. Many with the same reason tell what the nodes do not see |
+| `collector_findings_total` | Stored findings, by rule and severity |
+| `collector_analysis_live_paused` | 1 while calls in progress are not analyzed, because the write queue is filling. They are analyzed when they end |
+| `collector_series_bytes`, `collector_series_refused_total` | Memory of the loss and jitter over time of the streams in progress, and the streams without it because `analysis.series_max_bytes` was reached |
+| `collector_quality_keys`, `collector_quality_folded_total` | Combinations of node, trunk and destination in the current minute, and how many were joined under `other` because of `limits.quality_keys` |
+| `collector_definitions_version` | Version of the trunks and rules in use. 0 are the defaults |
+
+No metric has a number, a name or a Call-ID. Trunks are not labels either; their values are in [Quality](../user-guide/quality.md) and in the [API](../integrations/api-guide.md#quality-and-findings).
+
 ## Counts by node
 
 The counts per minute of `/aggregates/calls` count each call once, under the node that observed it **first**. A search by node finds every call that the node observed. With two nodes on the path of the same calls, the second one therefore shows fewer calls in the counts than in a search. The answer says so with `counted_by`. Compare the counts of one node over time, and use a search to know what a node observed.

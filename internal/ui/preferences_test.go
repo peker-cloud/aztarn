@@ -15,6 +15,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/session"
 )
 
@@ -47,13 +48,13 @@ func TestPreferencesPage(t *testing.T) {
 	if page.status != http.StatusOK || page.root("lang") != "en" || page.root("data-theme") != "" || page.root("data-shortcuts") != "" || page.chosen("page_size") != "50" || !strings.Contains(page.one("preferences"), "ana") {
 		t.Errorf("%d %q %s", page.status, page.root("lang"), page.one("preferences"))
 	}
-	form := url.Values{"language": {"es"}, "zone": {" America/Buenos_Aires "}, "theme": {"dark"}, "page_size": {"25"}}
+	form := url.Values{"language": {"es"}, "zone": {" America/Buenos_Aires "}, "theme": {"dark"}, "page_size": {"25"}, "assistance": {"metrics"}}
 	if x, to := s.send("/preferences", cookie, form); x.status != http.StatusSeeOther || to != "/preferences?saved=1" {
 		t.Fatalf("%d to %q", x.status, to)
 	}
 	page = s.see("/preferences?saved=1", cookie)
 	if page.root("lang") != "es" || page.root("data-theme") != "dark" || page.root("data-shortcuts") != "off" || page.value("zone") != "America/Buenos_Aires" ||
-		page.chosen("language") != "es" || page.chosen("theme") != "dark" || page.chosen("page_size") != "25" {
+		page.chosen("language") != "es" || page.chosen("theme") != "dark" || page.chosen("page_size") != "25" || page.chosen("assistance") != "metrics" {
 		t.Errorf("%s", page.body)
 	}
 	if !strings.Contains(page.one("kept"), "Se guardaron") || !strings.Contains(page.one("example"), "12.345,6") || !strings.Contains(page.one("example"), "UTC-03:00") {
@@ -73,7 +74,7 @@ func TestPreferencesPage(t *testing.T) {
 	}
 
 	// What is refused comes back with what was typed, and changes nothing.
-	for field, bad := range map[string]string{"zone": "Mars/Base", "language": "fr", "theme": "blue", "page_size": "7"} {
+	for field, bad := range map[string]string{"zone": "Mars/Base", "language": "fr", "theme": "blue", "page_size": "7", "assistance": "expert"} {
 		v := url.Values{"language": {"en"}, "zone": {"UTC"}, "theme": {"light"}, "page_size": {"100"}, "shortcuts": {"on"}}
 		v.Set(field, bad)
 		x, _ := s.send("/preferences", cookie, v)
@@ -84,7 +85,7 @@ func TestPreferencesPage(t *testing.T) {
 			t.Errorf("came back as %q", x.value("zone"))
 		}
 	}
-	if got := s.Preferences.Get(&access.Identity{Kind: access.KindToken, ID: id}); got != (session.Choice{Language: "es", Zone: "America/Buenos_Aires", Theme: "dark", PageSize: 25}) {
+	if got := s.Preferences.Get(&access.Identity{Kind: access.KindToken, ID: id}); got != (session.Choice{Language: "es", Zone: "America/Buenos_Aires", Theme: "dark", PageSize: 25, Assistance: "metrics"}) {
 		t.Errorf("%+v", got)
 	}
 
@@ -92,6 +93,56 @@ func TestPreferencesPage(t *testing.T) {
 	_, ended, err := s.APITokens.Revoke(id, state.Actor{User: "root"}, nil)
 	if err != nil || ended[access.EndedPreferences] != 1 {
 		t.Errorf("%v %v", ended, err)
+	}
+}
+
+// The administrator says how much the screens may say. Who chose more sees the
+// most that is allowed, and has the choice back when the limit goes.
+//
+// Requirements: 006/FR-012
+func TestAssistanceWithinTheMaximum(t *testing.T) {
+	s := open(t)
+	_, secret := s.Token("ana", nil)
+	cookie := s.signIn(secret, false)
+	level := func(maximum string) {
+		t.Helper()
+		doc := *s.Definitions.Current().Document()
+		doc.Assistance.Maximum = maximum
+		if _, err := s.Definitions.Change(s.Definitions.Current().Document().Version, "root", &doc, func(_, _ *definitions.Document) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	offered := func() (out []string) {
+		for n := range all(s.see("/preferences", cookie).Node, "id", "assistance")[0].Descendants() {
+			if v, ok := attr(n, "value"); ok {
+				out = append(out, v)
+			}
+		}
+		return out
+	}
+	if got := offered(); !slices.Equal(got, []string{"", "off", "metrics", "findings", "suggestions"}) {
+		t.Errorf("without a limit: %q", got)
+	}
+	choose := func(l string) int {
+		x, _ := s.send("/preferences", cookie, url.Values{"assistance": {l}})
+		return x.status
+	}
+	if got := choose("suggestions"); got != http.StatusSeeOther {
+		t.Fatal(got)
+	}
+	level("metrics")
+	if got := offered(); !slices.Equal(got, []string{"", "off", "metrics"}) {
+		t.Errorf("over the maximum: %q", got)
+	}
+	if got := s.see("/preferences", cookie).chosen("assistance"); got != "metrics" {
+		t.Errorf("shown as %q", got)
+	}
+	if got := choose("findings"); got != http.StatusBadRequest {
+		t.Errorf("over the maximum: %d", got)
+	}
+	level("")
+	if got := s.see("/preferences", cookie).chosen("assistance"); got != "suggestions" {
+		t.Errorf("after the limit: %q", got)
 	}
 }
 

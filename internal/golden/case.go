@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/pcapio"
 	"go.yaml.in/yaml/v3"
 )
@@ -75,14 +77,23 @@ func (c *Case) OffsetAt(node string, tUS int64) int64 {
 	return pts[len(pts)-1].OffsetUS
 }
 
+// DropSpan is a time in which a node dropped data.
+type DropSpan struct {
+	FromUS int64 `yaml:"from_us"`
+	ToUS   int64 `yaml:"to_us"`
+}
+
 // Case is one golden case: case.yaml plus its directory.
 type Case struct {
-	ID           string                  `yaml:"id"`
-	Description  string                  `yaml:"description"`
-	Tags         []string                `yaml:"tags"`
-	Origin       string                  `yaml:"origin"`
-	Anonymized   *Anonymized             `yaml:"anonymized"`
-	Requirements []string                `yaml:"requirements"`
+	ID           string      `yaml:"id"`
+	Description  string      `yaml:"description"`
+	Tags         []string    `yaml:"tags"`
+	Origin       string      `yaml:"origin"`
+	Anonymized   *Anonymized `yaml:"anonymized"`
+	Requirements []string    `yaml:"requirements"`
+	// NodeDrops are the times in which a node dropped data, from the first
+	// packet of the case.
+	NodeDrops    map[string][]DropSpan   `yaml:"node_drops"`
 	Profiles     []string                `yaml:"profiles"`
 	ClockSkews   map[string]int64        `yaml:"clock_skews"`
 	ClockOffsets map[string][]ClockPoint `yaml:"clock_offsets"`
@@ -230,6 +241,9 @@ func (c *Case) Validate(opts ValidateOptions) []error {
 	if c.Reviewed && strings.TrimSpace(c.ReviewedBy) == "" {
 		bad("reviewed: true needs reviewed_by")
 	}
+	if _, err := c.Definitions(); err != nil {
+		errs = append(errs, fmt.Errorf("golden: case %s: %w", filepath.Base(c.Dir), err))
+	}
 	errs = append(errs, c.validateCapture()...)
 	files, err := c.ExpectedFiles()
 	if err != nil {
@@ -249,6 +263,25 @@ func (c *Case) Validate(opts ValidateOptions) []error {
 		}
 	}
 	return errs
+}
+
+// Definitions returns those of definitions.json, or nil without the file.
+func (c *Case) Definitions() (*definitions.Document, error) {
+	b, err := os.ReadFile(filepath.Join(c.Dir, "definitions.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	d, err := definitions.Parse(b)
+	if err == nil {
+		err = definitions.Validate(d)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("definitions.json: %w", err)
+	}
+	return d, nil
 }
 
 func (c *Case) validateCapture() []error {

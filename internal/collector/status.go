@@ -28,6 +28,7 @@ type (
 	UIStatus        = statusview.UIStatus
 	StorageStatus   = statusview.StorageStatus
 	MaintenanceDone = statusview.MaintenanceDone
+	AnalysisStatus  = statusview.AnalysisStatus
 )
 
 // StatusEvents is the number of recent events in the status view.
@@ -57,6 +58,11 @@ func (rt *Runtime) StatusView() Status {
 		V: StatusVersion, Version: cli.Version(), UptimeS: int64(rt.Clock.Now().Sub(rt.Started).Seconds()),
 		HEP: []HEPSource{}, Events: rt.Events.Recent(StatusEvents),
 		Calls: CallCounts{Active: int(math.Round(rt.Metrics.Gauge("collector_active_calls").Value())), Cap: cfg.Limits.ActiveCalls},
+	}
+	set := rt.Definitions.Current()
+	s.Analysis = AnalysisStatus{Profile: set.Profile(), Version: set.Document().Version}
+	if err := rt.Definitions.Unreadable(); err != nil {
+		s.Analysis.Unreadable = err.Error()
 	}
 	s.Failing = rt.failing()
 	s.Ready = len(s.Failing) == 0

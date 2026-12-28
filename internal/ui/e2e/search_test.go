@@ -68,10 +68,10 @@ func TestSearch(t *testing.T) {
 		dark                                          bool
 		calls, none, notMeasured, longest, meant, add string
 	}{
-		{"en", false, "calls", "No stored call", "does not measure: mos", "400d", "Did you mean", "Add a filter"},
-		{"en", true, "calls", "No stored call", "does not measure: mos", "400d", "Did you mean", "Add a filter"},
-		{"es", false, "llamadas", "Ninguna llamada", "no mide: mos", "400d", "Quizás quiso decir", "Agregar un filtro"},
-		{"es", true, "llamadas", "Ninguna llamada", "no mide: mos", "400d", "Quizás quiso decir", "Agregar un filtro"},
+		{"en", false, "calls", "No stored call", "does not measure: tenant", "400d", "Did you mean", "Add a filter"},
+		{"en", true, "calls", "No stored call", "does not measure: tenant", "400d", "Did you mean", "Add a filter"},
+		{"es", false, "llamadas", "Ninguna llamada", "no mide: tenant", "400d", "Quizás quiso decir", "Agregar un filtro"},
+		{"es", true, "llamadas", "Ninguna llamada", "no mide: tenant", "400d", "Quizás quiso decir", "Agregar un filtro"},
 	} {
 		name := fmt.Sprintf("%s-%s", x.lang, map[bool]string{false: "light", true: "dark"}[x.dark])
 		t.Run(name, func(t *testing.T) {
@@ -136,7 +136,7 @@ func TestSearch(t *testing.T) {
 			shot(p, "search-counts-"+name)
 
 			// 5: what is not measured.
-			p.Go(everything(r, "mos:>4"))
+			p.Go(everything(r, "tenant:a"))
 			if !strings.Contains(p.Text("main .notice"), x.notMeasured) {
 				t.Errorf("%q", p.Text("main .notice"))
 			}

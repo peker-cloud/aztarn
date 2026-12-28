@@ -61,5 +61,10 @@ func QueryValues(r *CallRow) *query.Values {
 			v.Jitter[i], v.Loss[i] = t.JitterUS, query.Loss(t.Packets, t.Lost)
 		}
 	}
+	v.FirstNode, v.Media, v.Analyzed, v.Findings, v.Severity = r.CountNode, r.MediaClass, r.AnalysisRef != nil, r.FindingRules, (*int)(r.FindingSeverity)
+	v.TrunkIn, v.TrunkOut, v.Destination = r.Trunk, r.TrunkOut, r.Destination
+	if r.MOSx100 != nil {
+		v.MOS = new(float64(*r.MOSx100) / 100)
+	}
 	return v
 }

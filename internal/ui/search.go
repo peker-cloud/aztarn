@@ -97,10 +97,7 @@ func (q *request) searchView(status int, text string, rng query.RangeText, x *ap
 }
 
 // ranges are the common choices.
-var ranges = []struct {
-	last time.Duration
-	key  string
-}{
+var ranges = []recentRange{
 	{15 * time.Minute, i18n.Key("ui.search.last.15m")},
 	{time.Hour, i18n.Key("ui.search.last.1h")},
 	{6 * time.Hour, i18n.Key("ui.search.last.6h")},
@@ -162,6 +159,16 @@ func (q *request) searchForm(text string, rng query.RangeText, x *api.Refusal) h
 }
 
 func (q *request) lastChoice(rng query.RangeText, without, most time.Duration) html.Node {
+	return lastOf(ranges, rng, without, most)
+}
+
+// recentRange is a common choice.
+type recentRange struct {
+	last time.Duration
+	key  string
+}
+
+func lastOf(ranges []recentRange, rng query.RangeText, without, most time.Duration) html.Node {
 	absolute := rng.From != "" || rng.To != ""
 	chosen := without
 	if d, ok := query.Last(rng.Last); ok {
@@ -333,34 +340,8 @@ func (q *request) results(text string, c *api.Calls) []html.Part {
 	if c.Next != nil {
 		next = q.searched(text, from, to).With("cursor", *c.Next)
 	}
-	var out []html.Part
-	if len(c.NotMeasured) > 0 {
-		out = append(out, notice("warning", "warning", html.P(html.T("ui.search.not_measured", strings.Join(c.NotMeasured, ", ")))))
-	}
-	if c.Partial {
-		why := html.T("ui.search.partial.timeout")
-		if c.Reason != nil && *c.Reason == search.ReasonDayDropped {
-			why = html.T("ui.search.partial.day_dropped")
-		}
-		out = append(out, notice("warning", "warning",
-			html.P(html.B(why)), html.P(html.T("ui.search.partial.covered", q.format.Time(c.CompleteFrom), q.format.Time(to))),
-			html.If(c.Next != nil, html.P(html.A(html.ID("continue"), html.Href(next), html.T("ui.search.continue"))))))
-	}
-	if c.OldestStored != nil {
-		out = append(out, notice("", "about", html.P(html.T("ui.search.oldest", q.format.Time(*c.OldestStored)))))
-	}
-	// The total is known only when this is everything.
-	n := q.format.Number(int64(len(c.Calls)))
-	count := html.T("ui.search.count.more", n)
-	switch {
-	case c.Next != nil:
-	case first && !c.Partial && len(c.Calls) == 1:
-		count = html.T("ui.search.count.one")
-	case first && !c.Partial:
-		count = html.T("ui.search.count.all", n)
-	default:
-		count = html.T("ui.search.count.last", n)
-	}
+	out := q.gaps(&c.PageInfo, next)
+	count := q.countOf(len(c.Calls), first, &c.PageInfo)
 	head := html.Header(
 		html.H2(html.ID("count"), count),
 		html.Span(html.Class("caption"), html.T("ui.search.covers", q.format.Time(from), q.format.Time(to))),
@@ -381,6 +362,40 @@ func (q *request) results(text string, c *api.Calls) []html.Part {
 		out = append(out, html.Form(html.ID("compare"), html.Hidden, html.Method("get"), html.Action(q.to("/compare"))))
 	}
 	return append(out, html.Div(html.Class("card"), head, body, html.If(!first || c.Next != nil && !c.Partial, foot)))
+}
+
+// gaps says what a page of calls does not have.
+func (q *request) gaps(c *api.PageInfo, next html.Address) (out []html.Part) {
+	if len(c.NotMeasured) > 0 {
+		out = append(out, notice("warning", "warning", html.P(html.T("ui.search.not_measured", strings.Join(c.NotMeasured, ", ")))))
+	}
+	if c.Partial {
+		why := html.T("ui.search.partial.timeout")
+		if c.Reason != nil && *c.Reason == search.ReasonDayDropped {
+			why = html.T("ui.search.partial.day_dropped")
+		}
+		out = append(out, notice("warning", "warning",
+			html.P(html.B(why)), html.P(html.T("ui.search.partial.covered", q.format.Time(c.CompleteFrom), q.format.Time(c.Range.To))),
+			html.If(c.Next != nil, html.P(html.A(html.ID("continue"), html.Href(next), html.T("ui.search.continue"))))))
+	}
+	if c.OldestStored != nil {
+		out = append(out, notice("", "about", html.P(html.T("ui.search.oldest", q.format.Time(*c.OldestStored)))))
+	}
+	return out
+}
+
+func (q *request) countOf(calls int, first bool, c *api.PageInfo) html.Text {
+	// The total is known only when this is everything.
+	n := q.format.Number(int64(calls))
+	switch {
+	case c.Next != nil:
+		return html.T("ui.search.count.more", n)
+	case first && !c.Partial && calls == 1:
+		return html.T("ui.search.count.one")
+	case first && !c.Partial:
+		return html.T("ui.search.count.all", n)
+	}
+	return html.T("ui.search.count.last", n)
 }
 
 // column is one of a table of calls.
@@ -429,6 +444,9 @@ func (q *request) callTable(c *api.Calls) html.Node {
 		{html.T("ui.call.dst"), false, func(c *api.FoundCall) html.Node { return or(c.Dst) }},
 		{html.T("ui.call.nodes"), false, func(c *api.FoundCall) html.Node { return list(c.NodeIDs) }},
 		{html.T("ui.call.codecs"), false, func(c *api.FoundCall) html.Node { return list(c.Codecs) }},
+	}
+	if q.hasTrunks() || slices.ContainsFunc(c.Calls, func(c api.FoundCall) bool { return c.TrunkIn != nil || c.TrunkOut != nil }) {
+		columns = append(columns, column{html.T("ui.call.trunks"), false, func(c *api.FoundCall) html.Node { return or(new(q.trunksOf(deref(c.TrunkIn), deref(c.TrunkOut)))) }})
 	}
 	if slices.ContainsFunc(c.Calls, func(c api.FoundCall) bool { return len(marks(&c)) > 0 }) {
 		columns = append(columns, column{html.T("ui.call.marks"), false, func(c *api.FoundCall) html.Node {

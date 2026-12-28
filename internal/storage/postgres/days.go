@@ -19,11 +19,13 @@ import (
 
 // dayTables are the tables of each data type, all partitioned by day.
 var dayTables = map[storage.DayType][]string{
-	storage.TypeCall:        {"call"},
-	storage.TypeDetail:      {"call_detail", "call_addition"},
-	storage.TypeMinute:      {"minute_aggregate"},
-	storage.TypeNonInvite:   {"non_invite_aggregate"},
-	storage.TypeNonInviteTx: {"non_invite_tx"},
+	storage.TypeCall:          {"call"},
+	storage.TypeDetail:        {"call_detail", "call_addition"},
+	storage.TypeMinute:        {"minute_aggregate", "quality_quarter"},
+	storage.TypeNonInvite:     {"non_invite_aggregate"},
+	storage.TypeNonInviteTx:   {"non_invite_tx"},
+	storage.TypeQualityMinute: {"quality_minute"},
+	storage.TypeFindingAck:    {"finding_ack"},
 }
 
 // partition is the table of one day. Its name needs no quotes.
@@ -109,6 +111,7 @@ func (m *Maintenance) Freeze(ctx context.Context, t storage.DayType, d storage.D
 		return s, nil
 	}
 	s.Rows = new(int64)
+	whole := storage.TablesOf(t) == nil
 	for _, table := range dayTables[t] {
 		p := partition(table, d)
 		if _, err := m.conn.Exec(ctx, "VACUUM (FREEZE, ANALYZE) "+p); err != nil {
@@ -118,7 +121,10 @@ func (m *Maintenance) Freeze(ctx context.Context, t storage.DayType, d storage.D
 		if err := m.conn.QueryRow(ctx, "SELECT count(*), pg_total_relation_size($1::text::regclass) FROM "+p, p).Scan(&n, &b); err != nil {
 			return s, classify(err)
 		}
-		*s.Rows, s.Bytes = *s.Rows+n, s.Bytes+b
+		if whole || storage.InArchive(table) { // the archive compares the rows that it reads
+			*s.Rows += n
+		}
+		s.Bytes += b
 	}
 	_, err = m.conn.Exec(ctx, "UPDATE ops.storage_day SET state = 'frozen', rows = $3, bytes = $4, frozen_at = $5 WHERE type = $1 AND day = $2 AND state = 'prepared'",
 		string(t), pgDate(d), *s.Rows, s.Bytes, m.o.Clock.Now())

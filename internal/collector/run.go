@@ -41,7 +41,9 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/pki"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/quality"
 	"github.com/peker-cloud/aztarn/internal/ratelog"
 	"github.com/peker-cloud/aztarn/internal/search/deep"
 	"github.com/peker-cloud/aztarn/internal/session"
@@ -70,6 +72,9 @@ type Runtime struct {
 	Corrector *clockcorr.Corrector
 	Index     *live.Index
 	Hub       *live.Hub
+	Series    *assembly.SeriesBudget
+	Coverage  *assembly.Coverage
+	Drops     *nodes.DropLog // when each agent lost data
 	Shards    []*assembly.Shard
 
 	// Agents: the internal CA, tokens, persisted nodes, the agent
@@ -79,8 +84,12 @@ type Runtime struct {
 	APITokens *access.Tokens
 	NodeStore *state.NodeStore
 	Audit     *admin.FileSink
-	Agents    *agentsrv.Server
-	Admin     *admin.Server
+	// Definitions are the trunks and rules that calls are analyzed with.
+	Definitions *definitions.Store
+	// Suppressions of rules.
+	Suppressions *definitions.Suppressions
+	Agents       *agentsrv.Server
+	Admin        *admin.Server
 
 	// API is the REST API, which Serve opens unless api.enabled is false,
 	// and AccessLog its record.
@@ -111,7 +120,9 @@ type Runtime struct {
 	transactions []*noninvite.Tracker // one per shard
 	Queue        *writeq.Queue
 	Closer       *closer.Closer
+	Names        *assembly.Names
 	Aggregates   *aggregate.Aggregator
+	Quality      *quality.Collector
 	lateLimits   *closer.LateLimits
 
 	cfg     atomic.Pointer[config.Config]
@@ -167,6 +178,7 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
 	}
 	rt.loadNodes()
+	rt.loadDefinitions(st)
 	rt.Router = ingest.NewRouter(ingest.LocalOwner{N: cfg.Assembly.Shards}, cfg.Assembly.Shards, cfg.Assembly.Inbox, FlowCap(cfg))
 	rt.Corrector = clockcorr.New(ClockConfig(cfg), rt.Events.Add, rt.Metrics)
 	var sink writeq.CallSink = closedStore{}
@@ -180,14 +192,20 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 		return nil, errcode.New(errcode.StorageUnreachable, "storage.backend "+cfg.Storage.Backend+" is not known")
 	}
 	rt.Queue = writeq.New(sink, writeq.Options{MaxBytes: int64(cfg.WriteQ.MaxBytes), Batch: cfg.WriteQ.Batch, Clock: clk, Metrics: rt.Metrics, Events: rt.Events.Add})
-	if rt.Closer, err = closer.New(rt.Queue.Push, nil, rt.Metrics); err != nil {
+	looks, names := rt.newAnalysis(), assembly.NewNames(rt.Definitions.Current)
+	rt.Names = names
+	if rt.Closer, err = closer.New(rt.Queue.Push, looks, rt.Metrics); err != nil {
 		return nil, err
 	}
 	rt.Closer.SetDayRule(DayRule(cfg))
 	rt.Aggregates = aggregate.New(rt.Queue.Push, cfg.Limits.AggregateKeys, clk, rt.Metrics)
+	rt.Quality = rt.newQuality(cfg.Limits.QualityKeys)
 	rt.lateLimits = closer.NewLateLimits(cfg.Assembly.LateWindow.D(), cfg.Limits.LateIndex, cfg.Assembly.Shards)
 	rt.Index = live.NewIndex(cfg.Assembly.Shards)
 	rt.Hub = live.NewHub(cfg.Live.MaxSubscribers, cfg.Live.Ring, rt.Index, rt.Metrics, clk.Now)
+	rt.Series = assembly.NewSeriesBudget(int64(cfg.Analysis.SeriesMaxBytes), rt.Metrics)
+	rt.Coverage = assembly.NewCoverage(assembly.CoverageEntries, rt.Metrics)
+	rt.Drops = nodes.NewDropLog(rt.Metrics)
 	quota := noninvite.NewQuota(func() int { return rt.Config().Storage.NonInviteTx.MaxPerDay }, clk)
 	for i := range cfg.Assembly.Shards {
 		tx := noninvite.New(func() bool { return rt.Config().NonInvite.StoreFull }, quota, rt.transaction, clk, rt.Metrics)
@@ -197,11 +215,15 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 			Late: rt.Closer.NewLate(rt.lateLimits, rt.Metrics), Closed: rt.closed,
 			NonInvite: func(it ingest.Item) { rt.Aggregates.Item(it); tx.Item(it) },
 			Evicted:   rt.Aggregates.Call, Dropped: rt.Aggregates.Dropped, Events: rt.Events.Add,
+			Series: rt.Series, Coverage: rt.Coverage, Drops: rt.Drops.Between, Heard: rt.Drops.Heard, Looks: looks, Names: names,
+			Moved: func(before, after *assembly.Presence) {
+				rt.Quality.Moved((*quality.Presence)(before), (*quality.Presence)(after))
+			},
 		}))
 	}
 	rt.Shard = assemblyShard
 	rt.Agents = agentsrv.New(agentsrv.Deps{
-		Authority: rt.Authority, Tokens: rt.Tokens, Store: rt.NodeStore, Nodes: rt.Nodes, Corrector: rt.Corrector,
+		Authority: rt.Authority, Tokens: rt.Tokens, Store: rt.NodeStore, Nodes: rt.Nodes, Drops: rt.Drops, Corrector: rt.Corrector,
 		Router: rt.Router, Metrics: rt.Metrics, Log: rt.Log, Clock: clk, Events: rt.Events.Add, NonInvite: rt.Aggregates.Item,
 	}, cfg.Agents.MaxConnections)
 	if rt.HEP, err = hepsrv.New(hepsrv.Deps{Router: rt.Router, Nodes: rt.Nodes, Metrics: rt.Metrics, Log: rt.Log, Clock: clk}, cfg.HEP.Sources, cfg.HEP.Queue); err != nil {
@@ -209,8 +231,8 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	}
 	rt.Admin = admin.New(admin.Deps{
 		Status: func() any { return rt.StatusView() }, Diag: func() any { return rt.DiagView() },
-		Tokens: rt.Tokens, APITokens: rt.APITokens, Store: rt.NodeStore, Nodes: rt.Nodes, Disconnect: rt.Agents.Disconnect, Pin: rt.Authority.Pin,
-		TokenDefaults: rt.tokenDefaults, Audit: rt.Audit, Clock: clk, Log: rt.Log,
+		Tokens: rt.Tokens, APITokens: rt.APITokens, Definitions: rt.Definitions, Store: rt.NodeStore, Nodes: rt.Nodes, Disconnect: rt.Agents.Disconnect, Pin: rt.Authority.Pin,
+		Recompute: rt.recompute, TokenDefaults: rt.tokenDefaults, Audit: rt.Audit, Clock: clk, Log: rt.Log,
 	})
 	return rt, nil
 }
@@ -220,7 +242,7 @@ const MemSinkRecords = 10000
 
 // closed queues a closed call's record and counts its outcome.
 func (rt *Runtime) closed(c *assembly.Call) {
-	rt.Closer.Closed(c)
+	rt.Quality.Call(rt.Closer.Closed(c))
 	rt.Aggregates.Call(c)
 }
 
@@ -257,6 +279,22 @@ func (rt *Runtime) tokenDefaults() (time.Duration, string) {
 	return cfg.Agents.TokenTTL.D(), net.JoinHostPort(host, port)
 }
 
+// loadDefinitions reads the trunks and rules. A collector works without them:
+// a file that cannot be read is reported and left as it is.
+func (rt *Runtime) loadDefinitions(st state.State) {
+	rt.Definitions = definitions.Open(st, rt.Clock)
+	rt.Definitions.Watch(func(s *definitions.Set) {
+		rt.Metrics.Gauge("collector_definitions_version").Set(float64(s.Document().Version))
+	})
+	if err := rt.Definitions.Unreadable(); err != nil {
+		rt.Events.Add(observe.Event{Type: observe.EventDefinitionsDefaulted, Subject: state.FileDefinitions, Value: 1, Unit: "items", Detail: err.Error()})
+	}
+	rt.Suppressions = definitions.OpenSuppressions(st, rt.Clock)
+	if err := rt.Suppressions.Unreadable(); err != nil {
+		rt.Events.Add(observe.Event{Type: observe.EventDefinitionsDefaulted, Subject: state.FileSuppressions, Value: 1, Unit: "items", Detail: err.Error()})
+	}
+}
+
 // ClockConfig is the clock correction part of the configuration.
 func ClockConfig(cfg *config.Config) clockcorr.Config {
 	return clockcorr.Config{OffsetThreshold: cfg.Clock.OffsetThreshold.D(), StepThreshold: cfg.Clock.StepThreshold.D(), MinConfidence: cfg.Clock.MinConfidence}
@@ -275,7 +313,7 @@ func AssemblyConfig(cfg *config.Config) assembly.Config {
 	}, Timeouts: assembly.Timeouts{
 		CloseGrace: t.CloseGrace.D(), NoMedia: t.NoMedia.D(), SessionTimerExtra: t.SessionTimerExtra.D(),
 		MaxDuration: t.MaxDuration.D(), Unanswered: t.Unanswered.D(),
-	}}
+	}, SeriesStep: cfg.Analysis.SeriesStep.D()}
 }
 
 // assemblyShard runs shard i's assembly loop.
@@ -339,6 +377,8 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	aggCtx, stopAggregates := context.WithCancel(context.Background())
 	defer stopAggregates()
 	flush.Go(func() { rt.Aggregates.Run(aggCtx) })
+	rt.Quality.Begin()
+	flush.Go(func() { rt.runQuality(ctx, aggCtx) })
 
 	var shards sync.WaitGroup
 	for i := range rt.Router.Shards() {

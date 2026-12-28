@@ -2,7 +2,7 @@
 title: Retención y archivo
 section: 7
 status: complete
-source_sha256: 53d527c20ff6e30c7f2de729deb1b04ac9fa5297ae7d23daca3f9db5709eb3aa
+source_sha256: b2ad803f5230fe29cc2c17fcb383e98f3c44bf5a148f4c155d9cd3e1d8afe8e9
 ---
 
 # Retención y archivo
@@ -16,6 +16,8 @@ Aztarn conserva cada tipo de dato durante su propio tiempo y después elimina d�
 | Resúmenes de llamadas: una fila por llamada, lo que usa una búsqueda | `calls` | 30 d | 7 d |
 | Detalles de llamadas: mensajes SIP, mediciones RTP y RTCP | `details` | 15 d | 7 d |
 | Cantidades de llamadas por minuto | `minute_aggregates` | 396 d | 90 d |
+| Calidad y llamadas en curso, por minuto | `quality_minute` | 30 d | 30 d |
+| Lo mismo por cuarto de hora | `minute_aggregates` | 396 d | 90 d |
 | Cantidades de mensajes fuera de llamadas | `non_invite_aggregates` | 7 d | 7 d |
 | Transacciones fuera de llamadas, guardadas completas | `non_invite_tx` | 3 d | 3 d |
 | Días traídos de vuelta del archivo | `rehydrated` | 7 d | 7 d |

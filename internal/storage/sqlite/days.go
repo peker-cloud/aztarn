@@ -19,11 +19,13 @@ import (
 
 // tables of each data type; both of a detail file are measured together.
 var dayTables = map[storage.DayType][]string{
-	storage.TypeCall:        {"call"},
-	storage.TypeDetail:      {"call_detail", "call_addition"},
-	storage.TypeMinute:      {"minute_aggregate"},
-	storage.TypeNonInvite:   {"non_invite_aggregate"},
-	storage.TypeNonInviteTx: {"non_invite_tx"},
+	storage.TypeCall:          {"call"},
+	storage.TypeDetail:        {"call_detail", "call_addition"},
+	storage.TypeMinute:        {"minute_aggregate", "quality_quarter"},
+	storage.TypeNonInvite:     {"non_invite_aggregate"},
+	storage.TypeNonInviteTx:   {"non_invite_tx"},
+	storage.TypeQualityMinute: {"quality_minute"},
+	storage.TypeFindingAck:    {"finding_ack"},
 }
 
 var dayColumns = strings.Join([]string{
@@ -187,7 +189,9 @@ func (m *Maintenance) Freeze(ctx context.Context, t storage.DayType, d storage.D
 				if err := f.write.QueryRowContext(ctx, "SELECT count(*) FROM "+table).Scan(&n); err != nil {
 					return classify(err)
 				}
-				*s.Rows += n
+				if storage.TablesOf(t) == nil || storage.InArchive(table) { // the archive compares the rows that it reads
+					*s.Rows += n
+				}
 			}
 			// The file gets its final size; a read in progress leaves the
 			// rest to the last connection that closes.

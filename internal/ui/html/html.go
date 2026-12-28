@@ -424,6 +424,9 @@ func Max(v float64) Attr { return Attr{name: "max", value: Data(number(v))} }
 // MaxLength is the longest text of a field.
 func MaxLength(n int) Attr { return Attr{name: "maxlength", value: Data(strconv.Itoa(n))} }
 
+// Rows is how many lines a TextArea shows.
+func Rows(n int) Attr { return Attr{name: "rows", value: Data(strconv.Itoa(n))} }
+
 // List is the ID of the DataList of a field.
 func List(s string) Attr { return Attr{name: "list", value: Data(s)} }
 

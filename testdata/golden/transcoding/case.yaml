@@ -1,0 +1,8 @@
+id: transcoding
+description: "A server has G.711 every 20 ms on one side and G.729 every 40 ms on the other: half of the packets is what is expected there, not loss."
+tags: []
+origin: synthetic
+requirements: [006/FR-001, 006/FR-003]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

@@ -194,6 +194,7 @@ The collector starts only when its storage can be used, before it opens any port
 - **Limits**: `limits.*` and the queue sizes are described in [Collector limits](../operations/collector-limits.md).
 - **Clocks**: `clock.offset_threshold` and `clock.step_threshold` set when an event is recorded. They do not change how times are corrected.
 - **Storage**: retentions, the disk limit and the hour of maintenance are described in [Retention and archive](../administration/retention.md), and the upload of old days in [Archive in S3](../administration/archive.md).
+- **Analysis**: nothing has to be configured. `analysis.series_step` and `analysis.series_max_bytes` are the detail and the memory of the loss and jitter over time, `limits.quality_keys` the combinations counted per minute, and `storage.retention.quality_minute` how long the values per minute stay. Trunks and rules are not in this file: administrators change them in the web interface or the API, without a restart. See [Trunks](../administration/trunks.md) and [Analysis rules](../administration/analysis-rules.md).
 - **SIP outside calls**: these messages are counted per minute. With `non_invite.store_full`, requests of HEP sources are also stored in full with their responses, up to `storage.non_invite_tx.max_per_day`. Agents send these requests as counts only.
 
 ## Reloading

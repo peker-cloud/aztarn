@@ -1,0 +1,8 @@
+id: direct-media-known-phone
+description: "A phone first calls through the server, which relays its media, and then has a call whose media goes directly: that the phone is known does not make the second path known."
+tags: []
+origin: synthetic
+requirements: [006/FR-025]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

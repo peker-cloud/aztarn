@@ -342,10 +342,13 @@ func TestDigits(t *testing.T) {
 		"":                      {"nil", "nil"},
 		strings.Repeat("5", 65): {"nil", "nil"},
 	} {
-		form, rev := digits(in)
+		form, rev := digits(in, "")
 		if show(form) != want[0] || show(rev) != want[1] {
 			t.Errorf("%q: %s %s", in, show(form), show(rev))
 		}
+	}
+	if form, rev := digits("5550001", "15550001"); show(form) != "15550001" || show(rev) != "10005551" {
+		t.Errorf("in the form of the definitions: %s %s", show(form), show(rev))
 	}
 }
 

@@ -1,0 +1,118 @@
+calls:
+  - call_key: c1
+    call_ids:
+      - "emms@example.com"
+    state: terminating
+    hops:
+      - seq: 1
+        t_us: 0
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKaemms1INVITE
+      - seq: 2
+        t_us: 2000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKaemmsp1INVITE
+      - seq: 3
+        t_us: 104000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 183 Session Progress
+        cseq: 1 INVITE
+        branch: z9hG4bKaemmsp1INVITE
+      - seq: 4
+        t_us: 106000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 183 Session Progress
+        cseq: 1 INVITE
+        branch: z9hG4bKaemms1INVITE
+      - seq: 5
+        t_us: 5104000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaemmsp1INVITE
+      - seq: 6
+        t_us: 5106000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaemms1INVITE
+      - seq: 7
+        t_us: 5130000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKaemms1ACK
+      - seq: 8
+        t_us: 5132000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKaemmsp1ACK
+      - seq: 9
+        t_us: 8140000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: "BYE sip:bob@example.com"
+        cseq: 2 BYE
+        branch: z9hG4bKaemms2BYE
+      - seq: 10
+        t_us: 8142000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "BYE sip:bob@example.com"
+        cseq: 2 BYE
+        branch: z9hG4bKaemmsp2BYE
+      - seq: 11
+        t_us: 8170000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 203.0.113.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKaemmsp2BYE
+      - seq: 12
+        t_us: 8172000
+        node: node-a
+        src: 203.0.113.10:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKaemms2BYE
+corrections:
+  - node: node-a
+    offset_us: 0
+    source: measured

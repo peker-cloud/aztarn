@@ -18,6 +18,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/quality"
 	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/search/deep"
 	"github.com/peker-cloud/aztarn/internal/search/saved"
@@ -53,13 +54,19 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 		Authenticate: rt.APITokens.Authenticate, AccessLog: log, Clock: rt.Clock, Metrics: rt.Metrics, Event: rt.Events.Add, Log: rt.Log,
 		Opener: &search.Opener{Index: rt.Index, Shards: rt.Shards, Closer: rt.Closer, Queue: rt.Queue, Clock: rt.Clock},
 		Nodes:  rt.Nodes, Admin: rt.Admin, Collector: rt, Live: rt.Hub, Token: rt.APITokens.Identity,
+		Definitions: rt.Definitions, Suppressions: rt.Suppressions, Forms: rt.Names.Forms,
 	}
 	if rt.store != nil {
-		o.Searcher = search.New(search.Options{Storage: rt.store, Key: key, Config: func() config.Search { return rt.Config().Search }, Clock: rt.Clock, Metrics: rt.Metrics})
-		o.Opener.Storage, o.Transactions = rt.store, rt.store
+		searcher := search.New(search.Options{Storage: rt.store, Key: key, Config: func() config.Search { return rt.Config().Search }, Clock: rt.Clock, Metrics: rt.Metrics, Forms: rt.Names.Forms})
+		o.Searcher = searcher
+		o.Opener.Storage, o.Transactions, o.Acknowledged = rt.store, rt.store, rt.store
+		o.Quality = quality.NewViews(quality.ViewOptions{
+			Storage: rt.store, Pending: rt.Quality.Pending, Read: rt.Quality.Read, Definitions: rt.Definitions.Current, Limited: searcher.Limited, Clock: rt.Clock,
+			DefaultRange: func() time.Duration { return rt.Config().Search.DefaultRange.D() }, Minutes: func() time.Duration { return rt.Config().Storage.Retention.QualityMinute.D() },
+		})
 		if o.Deep, err = deep.Open(deep.Options{
 			StateDir: cfg.State.Dir, Storage: rt.store.Background(), Config: func() config.DeepSearch { return rt.Config().DeepSearch },
-			DefaultRange: func() time.Duration { return rt.Config().Search.DefaultRange.D() }, Key: key, Pressure: rt.pressure,
+			DefaultRange: func() time.Duration { return rt.Config().Search.DefaultRange.D() }, Key: key, Pressure: rt.pressure, Forms: rt.Names.Forms,
 			Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log,
 		}); err != nil {
 			return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
@@ -104,6 +111,8 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 		}
 		if o.Searcher != nil {
 			p.Counts = o.Searcher.Counts
+			p.Quality = o.Quality.View
+			p.Trunks = func() bool { return len(rt.Definitions.Current().Document().Trunks) > 0 }
 		}
 		rt.Panels = panel.New(p)
 		pages, err := ui.New(ui.Options{API: s, Panels: rt.Panels, Preferences: rt.Preferences, SourceURL: cfg.Server.SourceURL, Build: build.Read(), Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log})

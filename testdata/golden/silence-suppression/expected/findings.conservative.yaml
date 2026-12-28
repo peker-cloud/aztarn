@@ -1,0 +1,8 @@
+calls:
+  - call_key: c1
+    findings: []
+    segments: []
+    not_evaluated:
+      - rule: media.early-missing
+        reasons:
+          - disabled

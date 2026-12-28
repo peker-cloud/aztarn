@@ -1,0 +1,8 @@
+id: high-jitter
+description: "The packets of the caller arrive in groups of ten, as through a busy wireless network: jitter without loss."
+tags: []
+origin: synthetic
+requirements: [006/FR-001, 006/FR-008]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

@@ -1,6 +1,6 @@
 # Contract: Archive Layout (version 1)
 
-Public format: external engines may rely on it. A change that breaks readers gets a new version directory.
+Public format: external engines may rely on it. A change that breaks readers gets a new version directory. A new column that can be null does not: it goes after the others, and files written before it do not have it.
 
 ```text
 <prefix>/v1/calls/day=2026-12-20/part-0000.parquet
@@ -28,7 +28,7 @@ Public format: external engines may rely on it. A change that breaks readers get
    "files": [{"key": "v1/calls/day=2026-12-20/part-0000.parquet", "bytes": 734003200, "rows": 2400000, "sha256": "…"}]}}}
 ```
 
-- `content_sha256` is computed over the rows in primary key order: for each column in the order of the data model, a length (4 bytes, big endian; `ffffffff` for null) and the value in its canonical form: 16 bytes for a UUID; 8 bytes, big endian, for an integer or a time in microseconds; 1 byte for a boolean; UTF-8 for text, addresses and JSON; the uncompressed message for `detail`; for a list, each element as length and text. It is equal before the archive and after rehydration.
+- `content_sha256` is computed over the rows in primary key order: for each column in the order of the data model, a length (4 bytes, big endian; `ffffffff` for null) and the value in its canonical form: 16 bytes for a UUID; 8 bytes, big endian, for an integer or a time in microseconds; 1 byte for a boolean; UTF-8 for text, addresses and JSON; the uncompressed message for `detail`; for a list, each element as length and text. It is equal before the archive and after rehydration. The checksum of files without the newer columns does not cover them. Since 006, `calls` has `trunk_out`, `mos_estimated`, `media_class`, `count_node`, `destination` and `findings`.
 - `key` is relative to the prefix. A reader refuses keys outside `v1/`, more than 4 MiB of manifest, unknown versions, and files whose size or checksum differ.
 
 ## Rights

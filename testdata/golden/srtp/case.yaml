@@ -3,6 +3,6 @@ description: "An SDES-SRTP call (RTP/SAVP with a=crypto): headers are measured, 
 tags: []
 origin: synthetic
 requirements: [001/FR-011, 001/FR-013]
-profiles: []
+profiles: [conservative, standard, strict]
 reviewed: true
 reviewed_by: "Benjamin Peker"

@@ -168,6 +168,24 @@ func TestTableIsTheContract(t *testing.T) {
 			declared[m[1]] = row{strings.Trim(cells[1], "`"), cells[2], cells[3], cells[4], strings.Join(records, " ")}
 		}
 	}
+	// Those of 006 have no column for the monitoring screens: none is for them.
+	quality, err := os.ReadFile("../../specs/006-quality-analytics/contracts/pages.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(quality)) {
+		cells := strings.Split(strings.TrimSpace(line), " | ")
+		if len(cells) != 5 || !strings.HasPrefix(line, "| `GET ") && !strings.HasPrefix(line, "| `POST ") {
+			continue
+		}
+		var records []string
+		for _, m := range code.FindAllStringSubmatch(cells[3], -1) {
+			records = append(records, m[1])
+		}
+		for _, m := range code.FindAllStringSubmatch(cells[0], -1) {
+			declared[m[1]] = row{strings.Trim(cells[1], "`"), cells[2], "no", "no", strings.Join(records, " ")}
+		}
+	}
 	if len(declared) < 25 {
 		t.Fatalf("only %d rows read", len(declared))
 	}

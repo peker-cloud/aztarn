@@ -181,14 +181,21 @@ func manifestOf(d storage.Date) string { return "v1/manifest/day=" + d.String() 
 // Requirements: 003/FR-015, 003/FR-017, 003/FR-018, 003/FR-019, 003/FR-024
 func TestArchiveDay(t *testing.T) {
 	eachEngine(t, func(t *testing.T, e engine) {
-		d, empty := today()-3, today()-2
+		// Not the day before yesterday: it is not complete in the first hour of a day (UTC).
+		d, empty := today()-3, today()-4
 		s := newSite(t, e, allTypes, d, empty, today())
 		s.fill(t, d, 5)
 		s.fill(t, today(), 1) // not complete: it is not uploaded
-		if got := s.maintain(t); !slices.Equal(got, []string{d.String() + " ok", empty.String() + " ok"}) {
+		if got := s.maintain(t); !slices.Equal(got, []string{empty.String() + " ok", d.String() + " ok"}) {
 			t.Fatalf("uploads %q", got)
 		}
 		for typ, x := range s.days(t, d) {
+			if typ == storage.TypeQualityMinute || typ == storage.TypeFindingAck {
+				if x.State == storage.DayArchived || x.ArchivedAt != nil || x.Entry != nil {
+					t.Errorf("%s has nothing in the archive: %+v", typ, x)
+				}
+				continue
+			}
 			if x.State != storage.DayArchived || x.ArchivedAt == nil || len(x.Checksum) != 32 || len(x.Entry) == 0 {
 				t.Errorf("%s: %+v", typ, x)
 			}
@@ -296,7 +303,7 @@ func TestFailedUpload(t *testing.T) {
 				t.Errorf("%s: events %+v", name, s.events)
 			}
 			for typ, x := range s.days(t, d) {
-				if x.State != storage.DayFrozen || x.ArchivedAt != nil {
+				if x.State != storage.DayFrozen && typ != storage.TypeFindingAck || x.ArchivedAt != nil {
 					t.Errorf("%s: %s is %s", name, typ, x.State)
 				}
 			}

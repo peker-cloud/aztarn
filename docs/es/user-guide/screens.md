@@ -2,7 +2,7 @@
 title: Pantallas
 section: 6
 status: complete
-source_sha256: 495ca93813b2d32437d737eb0b3aa9fe2195dae104bc57d5dd21bfafe8c82719
+source_sha256: 4baadb726b145dba98f6cdfe8eb18e401b217f3659471a95e2f864a92a24f013
 ---
 
 # Pantallas
@@ -40,8 +40,12 @@ Presione `?`, o seleccione **Atajos de teclado**, para ver las teclas que su tok
 | `/` | Va al campo de búsqueda |
 | `g` y después `l` | Abre el panel en vivo |
 | `g` y después `s` | Abre la búsqueda |
+| `g` y después `f` | Abre los hallazgos |
+| `g` y después `q` | Abre la calidad |
 | `g` y después `d` | Abre la búsqueda profunda |
 | `g` y después `n` | Abre los nodos |
+| `g` y después `t` | Abre las troncales |
+| `g` y después `r` | Abre las reglas |
 | `j`, `k` o las flechas abajo y arriba | La fila siguiente y la anterior de una lista, o el mensaje de una llamada |
 | `Inicio`, `Fin` | La primera fila y la última |
 | `Intro` | Abre la fila |
@@ -77,11 +81,13 @@ La primera pantalla: lo que pasa ahora. Cambia sola, sin volver a cargar la pág
 ![El panel en vivo con llamadas en curso y las llamadas por minuto](../images/live.png)
 
 - **Llamadas en curso** y **Llamadas de hoy** cuentan todas las llamadas que puede ver. Hoy comienza a la medianoche en su zona horaria, e incluye las llamadas que siguen en curso.
+- **NER, ASR y media unidireccional** son los de la última hora, y **Calidad por troncal** tiene lo mismo de cada troncal, con sus llamadas en curso y las últimas 12 horas. Sin troncales es por nodo. [Calidad en el tiempo](quality.md) explica los valores y las marcas.
 - **Llamadas por minuto, última hora** pone cada llamada en el minuto en que inició, según cómo terminó. La línea discontinua es la misma hora de una semana antes. Cuando ese día no está guardado, la pantalla lo dice y no hay línea. Seleccione un tramo para buscar sus llamadas, o abra **Tabla** para ver los números, que también son enlaces. Estos recuentos se leen una vez por minuto.
 - **La lista** tiene las llamadas en curso más nuevas, 50 si sus preferencias no indican otro número. Las barras son los paquetes RTP de cada lado, dibujados contra el mayor de la llamada: una barra casi vacía junto a una llena es audio en una sola dirección. Un guion significa que no se observó audio de ese lado.
+- **Hallazgos hasta ahora**, en la lista, es el hallazgo de mayor severidad de una llamada que no terminó: media unidireccional o sin media, unos diez segundos después de que comienza. Si los medios volvieron, dice cuándo terminó. Las demás reglas se evalúan cuando termina la llamada.
 - **Nodos**, en la barra lateral, tienen su conexión, sus llamadas en curso y cuánto se aparta su reloj del reloj del recolector.
 
-El filtro es solo para la lista. Acepta el [lenguaje de búsqueda](search.md) con los campos que tiene una llamada en curso, por ejemplo `state:confirmed` o `node:edge-1`. La dirección de la página tiene el filtro, así que puede guardarla como marcador.
+El filtro es solo para la lista. Acepta el [lenguaje de búsqueda](search.md) con los campos que tiene una llamada en curso, por ejemplo `state:confirmed`, `node:edge-1` o `finding:media.one-way`. La dirección de la página tiene el filtro, así que puede guardarla como marcador.
 
 **Las filas conservan su lugar** mientras el puntero se mueve sobre ellas o una tiene el foco. Las llamadas que terminan mientras tanto dicen *Finalizada*, y un botón muestra cuántas hay nuevas. La lista continúa cuando la deja, o un minuto después de que el puntero se detiene.
 

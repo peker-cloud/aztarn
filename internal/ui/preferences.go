@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
 	"github.com/peker-cloud/aztarn/internal/session"
@@ -29,7 +30,7 @@ const (
 )
 
 var (
-	preferenceFields = []string{"language", "zone", "theme", "page_size", "shortcuts"}
+	preferenceFields = []string{"language", "zone", "theme", "page_size", "shortcuts", "assistance"}
 	displayFields    = []string{"language", "theme", "next"}
 )
 
@@ -95,6 +96,25 @@ func selectTheme(now string, fallback html.Text) html.Node {
 	}))
 }
 
+var levelNames = map[string]string{
+	definitions.LevelOff: i18n.Key("ui.assistance.off"), definitions.LevelMetrics: i18n.Key("ui.assistance.metrics"),
+	definitions.LevelFindings: i18n.Key("ui.assistance.findings"), definitions.LevelSuggestions: i18n.Key("ui.assistance.suggestions"),
+}
+
+// assistance is the level at which this person reads the calls.
+func (q *request) assistance() string { return q.Assistance().Level(q.choice.Assistance) }
+
+func (q *request) selectAssistance(now string) html.Node {
+	a := q.Assistance()
+	without := html.T("ui.preferences.assistance.default", html.T(levelNames[a.Level("")]).In(q.loc))
+	return html.Select(
+		html.ID("assistance"), html.Name("assistance"), html.Aria("describedby", "assistance-about"), html.Option(html.Value(""), without),
+		html.Each(a.Allowed(), func(l string) html.Node {
+			return html.Option(html.Value(l), html.If(l == now, html.Selected), html.T(levelNames[l]))
+		}),
+	)
+}
+
 // displayForm is the choice before signing in. It is a form of its own: a
 // token that somebody types does not travel with it.
 func (q *request) displayForm(next string) html.Node {
@@ -127,7 +147,10 @@ func chooseDisplay(q *request) error {
 
 func preferencesPage(q *request) error {
 	c := q.choice
-	v := url.Values{"language": {c.Language}, "zone": {c.Zone}, "theme": {c.Theme}, "page_size": {strconv.Itoa(c.PageSize)}}
+	v := url.Values{"language": {c.Language}, "zone": {c.Zone}, "theme": {c.Theme}, "page_size": {strconv.Itoa(c.PageSize)}, "assistance": {c.Assistance}}
+	if c.Assistance != "" {
+		v.Set("assistance", q.assistance()) // the maximum can be lower now
+	}
 	if c.Shortcuts {
 		v.Set("shortcuts", "on")
 	}
@@ -143,9 +166,15 @@ func savePreferences(q *request) error {
 	if err != nil {
 		size = 0 // which is not accepted
 	}
-	err = q.s.o.Preferences.Set(q.Who, session.Choice{
-		Language: q.form.Get("language"), Zone: strings.TrimSpace(q.form.Get("zone")), Theme: q.form.Get("theme"), PageSize: size, Shortcuts: q.form.Get("shortcuts") != "",
-	})
+	level := q.form.Get("assistance")
+	if level != "" && !slices.Contains(q.Assistance().Allowed(), level) {
+		err = errcode.New(errcode.PreferenceInvalid, errcode.Say(i18n.Key("preferences.error.assistance")))
+	} else {
+		err = q.s.o.Preferences.Set(q.Who, session.Choice{
+			Language: q.form.Get("language"), Zone: strings.TrimSpace(q.form.Get("zone")), Theme: q.form.Get("theme"), PageSize: size, Shortcuts: q.form.Get("shortcuts") != "",
+			Assistance: level,
+		})
+	}
 	if errcode.Is(err, errcode.PreferenceInvalid) {
 		x := q.refusal(err)
 		return q.preferencesView(x.Status, q.form, html.Div(html.ID("why"), html.Role("alert"), q.why(&x)))
@@ -181,6 +210,10 @@ func (q *request) preferencesView(status int, v url.Values, said html.Part) erro
 				about("zone", html.T("ui.preferences.zone.about", q.Session.Zone)),
 			),
 			html.Div(html.Class("field about"), html.Label(html.For("page_size"), html.T("ui.preferences.page_size")), html.Select(sizes...), about("page_size", html.T("ui.preferences.page_size.about"))),
+		),
+		html.Div(
+			html.Class("field about"), html.Label(html.For("assistance"), html.T("ui.preferences.assistance")), q.selectAssistance(v.Get("assistance")),
+			about("assistance", html.T("ui.preferences.assistance.about")),
 		),
 		html.Label(html.Class("check"), html.Input(html.Type("checkbox"), html.Name("shortcuts"), html.Value("on"), html.If(v.Get("shortcuts") != "", html.Checked)), html.T("ui.preferences.shortcuts")),
 		html.P(html.ID("example"), html.Class("caption"), html.T("ui.preferences.example", q.format.Time(now), q.format.Decimal(12345.6, 1))),

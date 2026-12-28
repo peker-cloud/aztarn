@@ -1,0 +1,172 @@
+calls:
+  - call_key: c1
+    call_ids:
+      - "auth@example.com"
+    state: failed
+    hops:
+      - seq: 1
+        t_us: 0
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKaauthagain1INVITE
+      - seq: 2
+        t_us: 18000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 407 Proxy Authentication Required
+        cseq: 1 INVITE
+        branch: z9hG4bKaauthagain1INVITE
+      - seq: 3
+        t_us: 40000
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKaauthagain1ACK
+      - seq: 4
+        t_us: 100000
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 2 INVITE
+        branch: z9hG4bKaauthagain2INVITE
+      - seq: 5
+        t_us: 118000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 407 Proxy Authentication Required
+        cseq: 2 INVITE
+        branch: z9hG4bKaauthagain2INVITE
+      - seq: 6
+        t_us: 140000
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 2 ACK
+        branch: z9hG4bKaauthagain2ACK
+      - seq: 7
+        t_us: 200000
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 3 INVITE
+        branch: z9hG4bKaauthagain3INVITE
+      - seq: 8
+        t_us: 218000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 407 Proxy Authentication Required
+        cseq: 3 INVITE
+        branch: z9hG4bKaauthagain3INVITE
+      - seq: 9
+        t_us: 240000
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 3 ACK
+        branch: z9hG4bKaauthagain3ACK
+      - seq: 10
+        t_us: 300000
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 4 INVITE
+        branch: z9hG4bKaauthagain4INVITE
+      - seq: 11
+        t_us: 318000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 407 Proxy Authentication Required
+        cseq: 4 INVITE
+        branch: z9hG4bKaauthagain4INVITE
+      - seq: 12
+        t_us: 340000
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 4 ACK
+        branch: z9hG4bKaauthagain4ACK
+      - seq: 13
+        t_us: 400000
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 5 INVITE
+        branch: z9hG4bKaauthagain5INVITE
+      - seq: 14
+        t_us: 418000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 407 Proxy Authentication Required
+        cseq: 5 INVITE
+        branch: z9hG4bKaauthagain5INVITE
+      - seq: 15
+        t_us: 440000
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 5 ACK
+        branch: z9hG4bKaauthagain5ACK
+      - seq: 16
+        t_us: 500000
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 6 INVITE
+        branch: z9hG4bKaauthagain6INVITE
+      - seq: 17
+        t_us: 518000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 403 Forbidden
+        cseq: 6 INVITE
+        branch: z9hG4bKaauthagain6INVITE
+      - seq: 18
+        t_us: 540000
+        node: node-b
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 6 ACK
+        branch: z9hG4bKaauthagain6ACK
+corrections:
+  - node: node-b
+    offset_us: 0
+    source: measured

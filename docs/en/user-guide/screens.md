@@ -39,8 +39,12 @@ Press `?`, or select **Keyboard shortcuts**, to see the keys that your token can
 | `/` | Goes to the search field |
 | `g` then `l` | Opens the live panel |
 | `g` then `s` | Opens the search |
+| `g` then `f` | Opens the findings |
+| `g` then `q` | Opens the quality |
 | `g` then `d` | Opens the deep search |
 | `g` then `n` | Opens the nodes |
+| `g` then `t` | Opens the trunks |
+| `g` then `r` | Opens the rules |
 | `j`, `k` or the arrows down and up | The next and the previous row of a list, or message of a call |
 | `Home`, `End` | The first and the last row |
 | `Enter` | Opens the row |
@@ -76,11 +80,13 @@ The first screen: what happens now. It changes by itself, without loading the pa
 ![The live panel with calls in progress and the calls per minute](../images/live.png)
 
 - **Calls in progress** and **Calls today** count every call that you may see. Today begins at midnight in your time zone, and includes the calls that are still in progress.
+- **NER, ASR and one-way media** are those of the last hour, and **Quality by trunk** has the same for each trunk, with its calls in progress and the last 12 hours. Without trunks it is by node. [Quality over time](quality.md) explains the values and marks.
 - **Calls per minute, last hour** puts each call in the minute in which it began, by how it ended. The dashed line is the same hour one week before. When that day is not stored, the screen says so and there is no line. Select a step to search its calls, or open **Table** for the numbers, which are links too. These counts are read once per minute.
 - **The list** has the newest calls in progress, 50 unless your preferences say another number. The bars are the RTP packets from each side, drawn against the larger one of the call: an almost empty bar beside a full one is media in one direction. A dash means that no media of that side was observed.
+- **Findings so far**, in the list, is the finding with the highest severity of a call that has not ended: one-way media or no media, about ten seconds after it begins. It says when it ended if the media came back. The other rules are evaluated when the call ends.
 - **Nodes**, in the sidebar, have their connection, their calls in progress, and how far their clock is from that of the collector.
 
-The filter is for the list only. It takes the [search language](search.md) with the fields that a call in progress has, for example `state:confirmed` or `node:edge-1`. The address of the page has the filter, so you can keep it as a bookmark.
+The filter is for the list only. It takes the [search language](search.md) with the fields that a call in progress has, for example `state:confirmed`, `node:edge-1` or `finding:media.one-way`. The address of the page has the filter, so you can keep it as a bookmark.
 
 **The rows keep their place** while the pointer moves over them or one has the focus. Calls that end meanwhile say *Ended*, and a button shows how many are new. The list continues when you leave it, or one minute after the pointer stops.
 

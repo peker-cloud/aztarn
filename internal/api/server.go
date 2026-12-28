@@ -5,6 +5,7 @@ package api
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"crypto/rand"
@@ -36,8 +37,11 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/statusview"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
+	"github.com/peker-cloud/aztarn/internal/quality"
+	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/search"
 	"github.com/peker-cloud/aztarn/internal/search/deep"
 	"github.com/peker-cloud/aztarn/internal/search/saved"
@@ -87,7 +91,12 @@ type Options struct {
 	Live         *live.Hub
 	Deep         *deep.Manager // nil without a database
 	Saved        *saved.Store
-	Sessions     *session.Store // nil without the web interface
+	Definitions  *definitions.Store // trunks and rules
+	Suppressions *definitions.Suppressions
+	Acknowledged Acknowledgements // nil without a database
+	Quality      *quality.Views   // nil without a database
+	Forms        query.Forms      // of the numbers; nil without other ones
+	Sessions     *session.Store   // nil without the web interface
 	// Token returns who a token is now: false once it is not valid.
 	Token func(id string) (*access.Identity, bool)
 }
@@ -103,6 +112,7 @@ type Server struct {
 
 	perIdentity, perAddress, failures *rate
 	streams                           streams
+	evaluating                        chan struct{} // one place for each call that is evaluated again
 
 	answerWithin, sendWithin time.Duration
 }
@@ -115,7 +125,7 @@ func newServer(o Options, table []endpoint) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{o: o, routes: r, answerWithin: 30 * time.Second, sendWithin: 2 * time.Minute, streams: streams{open: map[*liveStream]struct{}{}}}
+	s := &Server{o: o, routes: r, answerWithin: 30 * time.Second, sendWithin: 2 * time.Minute, streams: streams{open: map[*liveStream]struct{}{}}, evaluating: make(chan struct{}, evaluations)}
 	perSecond := func(value func(config.API) int) func() (float64, float64) {
 		return func() (float64, float64) {
 			n := float64(value(o.Config()))
@@ -336,8 +346,8 @@ func (c *call) run() (err error) {
 	if c.params, err = ep.query(c.r.URL.RawQuery); err != nil {
 		return err
 	}
-	if c.r.ContentLength > maxBody {
-		return tooLarge()
+	if c.r.ContentLength > c.ep.largest() {
+		return tooLarge(c.ep.largest())
 	}
 	if ep.body == nil && c.r.ContentLength != 0 {
 		return invalid("no body is accepted here")
@@ -389,8 +399,11 @@ func (s *Server) take(r *rate, key string) error {
 	return nil
 }
 
-func tooLarge() error {
-	return statusError{invalid("the body is larger than 64 KiB"), http.StatusRequestEntityTooLarge}
+// largest is the largest body that is read.
+func (e *endpoint) largest() int64 { return cmp.Or(e.most, maxBody) }
+
+func tooLarge(most int64) error {
+	return statusError{invalid("the body is larger than " + strconv.FormatInt(most>>10, 10) + " KiB"), http.StatusRequestEntityTooLarge}
 }
 
 // refuse answers with an error.
@@ -406,15 +419,38 @@ func (c *call) refuse(err error) {
 	}
 	c.status = 0
 	c.timer.Stop()
-	_ = c.write(x.Status, &Error{ErrorBody{Code: x.Error.Code.ID(), Message: strings.TrimPrefix(x.Error.Localized(l), x.Error.Code.ID()+": "), RequestID: c.id, Details: x.Details}})
+	_ = c.write(x.Status, &Error{ErrorBody{Code: x.Error.Code.ID(), Message: strings.TrimPrefix(x.Error.Localized(l), x.Error.Code.ID()+": "), RequestID: c.id, Details: x.Details, Values: valueErrors(err, l)}})
+}
+
+func (c *call) isJSON() error {
+	if t, _, err := mime.ParseMediaType(c.r.Header.Get("Content-Type")); err != nil || t != "application/json" {
+		return invalid("the body must be application/json")
+	}
+	return nil
+}
+
+// bytes reads the body as it is.
+func (c *call) bytes() ([]byte, error) {
+	if err := c.isJSON(); err != nil {
+		return nil, err
+	}
+	b, err := io.ReadAll(http.MaxBytesReader(c.w, c.r.Body, c.ep.largest()))
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		return nil, tooLarge(c.ep.largest())
+	}
+	if err != nil {
+		return nil, invalid("the body did not arrive whole")
+	}
+	_ = http.NewResponseController(c.w).SetReadDeadline(time.Time{})
+	return b, nil
 }
 
 // body reads the JSON object of the request into v.
 func (c *call) body(v any) error {
-	if t, _, err := mime.ParseMediaType(c.r.Header.Get("Content-Type")); err != nil || t != "application/json" {
-		return invalid("the body must be application/json")
+	if err := c.isJSON(); err != nil {
+		return err
 	}
-	d := json.NewDecoder(http.MaxBytesReader(c.w, c.r.Body, maxBody))
+	d := json.NewDecoder(http.MaxBytesReader(c.w, c.r.Body, c.ep.largest()))
 	d.DisallowUnknownFields()
 	err := d.Decode(v)
 	if err == nil {
@@ -427,10 +463,13 @@ func (c *call) body(v any) error {
 		}
 	}
 	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-		return tooLarge()
+		return tooLarge(c.ep.largest())
 	}
 	if name, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
 		return invalid("unknown field " + clip(name))
+	}
+	if t, ok := errors.AsType[*time.ParseError](err); ok {
+		return invalid(clip(t.Value) + " is not a time such as 2006-01-02T15:04:05Z")
 	}
 	if t, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
 		return invalid("the field " + clip(t.Field) + " has a value of another type")

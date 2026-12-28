@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/query/sqlgen"
@@ -156,6 +157,9 @@ func chooseLead(ctx context.Context, db *sql.DB, leads []sqlgen.Lead) (*sqlgen.L
 		rows := leads[i].Rows(2)
 		var n int
 		if err := db.QueryRowContext(ctx, "SELECT count(*) FROM ("+rows.SQL+" LIMIT ?1)", append([]any{least}, rows.Args...)...).Scan(&n); err != nil {
+			if strings.Contains(err.Error(), "no such index") {
+				continue // a file from before its column: the start times lead
+			}
 			return nil, err
 		}
 		if n < least {

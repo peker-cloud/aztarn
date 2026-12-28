@@ -1,0 +1,23 @@
+calls:
+  - call_key: c1
+    findings: []
+    segments: []
+    not_evaluated:
+      - rule: media.none
+        reasons:
+          - short
+          - not_voice
+      - rule: media.loss
+        reasons:
+          - short
+          - no_rtcp
+      - rule: media.jitter
+        reasons:
+          - short
+          - no_rtcp
+      - rule: media.mos
+        reasons:
+          - short
+      - rule: media.early-missing
+        reasons:
+          - disabled

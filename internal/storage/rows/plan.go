@@ -18,6 +18,7 @@ type Values struct {
 	Call, Detail func(*writeq.CallRecord, storage.Date) []any
 	Addition     func(*writeq.LateAddition, storage.Date) []any
 	Aggregate    func(*writeq.AggregateRow, storage.Date) []any
+	Quality      func(*writeq.QualityRow, storage.Date) []any
 	Tx           func(*writeq.NonInviteTx, storage.Date) []any
 	// PerDay makes a Table for each day; otherwise one holds every day.
 	PerDay bool
@@ -61,6 +62,10 @@ func Days(batch []writeq.Record, today storage.Date) []storage.Date {
 		case *writeq.AggregateRows:
 			for i := range r.Rows {
 				add(storage.DateOf(r.Rows[i].Minute))
+			}
+		case *writeq.QualityRows:
+			for i := range r.Rows {
+				add(storage.DateOf(r.Rows[i].At))
 			}
 		}
 	}
@@ -129,6 +134,17 @@ func NewPlan(batch []writeq.Record, today storage.Date, open map[storage.TypeDay
 				d := dayFor(storage.DateOf(a.Minute), t)
 				p.start(t, d, a.Minute)
 				add(name, t, d, AggregateColumns, v.Aggregate(a, d))
+			}
+		case *writeq.QualityRows:
+			for i := range r.Rows {
+				q := &r.Rows[i]
+				name, t := "quality_minute", storage.TypeQualityMinute
+				if q.Quarter {
+					name, t = "quality_quarter", storage.TypeMinute
+				}
+				d := dayFor(storage.DateOf(q.At), t)
+				p.start(t, d, q.At)
+				add(name, t, d, QualityColumns, v.Quality(q, d))
 			}
 		case *writeq.NonInviteTx:
 			d := dayFor(r.Day, storage.TypeNonInviteTx)

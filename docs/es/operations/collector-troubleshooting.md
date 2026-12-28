@@ -2,7 +2,7 @@
 title: Diagnóstico del colector
 section: 8
 status: complete
-source_sha256: 764d828dfecea1f77d69c70a7076698c2fc8498a0306703e3efdbe3c0fe86831
+source_sha256: 475bbbb8da312a08c4bbb1366f023260c643570c0d72b9efe8804734066c445c
 ---
 
 # Diagnóstico del colector
@@ -85,6 +85,15 @@ Si un host se captura dos veces, con un agente y con HEP, cuenta como dos nodos 
 - `write_queue`: la cola supera `observe.ready_queue_pct`. Cuando se llena, se descartan los registros más antiguos (AZ-1161).
 - `agent_listener`: el puerto de agentes no está abierto.
 - `storage_paused`: el espacio libre de `storage.disk.path` está por debajo de `storage.disk.min_free_pct`, o los datos guardados llegaron a `storage.disk.max_bytes` (AZ-1210). Las llamadas cerradas esperan en la cola de escritura y los eventos en vivo siguen llegando. Libere espacio, o acorte una retención y recargue: la escritura se reanuda en menos de un minuto. Con `storage.disk.early_drop` se eliminan en cambio los días más antiguos, hasta `storage.disk.early_drop_min_days`, cada uno con un evento (AZ-1214). El motivo `not_measured` significa que no se puede medir ningún límite: revise que el colector vea la ruta.
+
+## Hallazgos y troncales
+
+- **AZ-1510**: no se puede leer `definitions.json`. El colector trabaja con las reglas por defecto y sin troncales, deja el archivo como está y rechaza cambios (AZ-1507). Restaure el archivo desde un respaldo y reinicie, o empiece de nuevo con `aztarn collector definitions reset`.
+- **AZ-1511**: un minuto tuvo más combinaciones de nodo, troncal y destino que `limits.quality_keys`. El resto se cuenta en `other`, y los totales están completos.
+- **AZ-1512**: una regla falló en una llamada. La llamada se guarda con sus otros hallazgos, y esa regla figura como no evaluada.
+- **AZ-1513**: la cola de escritura se está llenando, así que las llamadas se guardan sin evaluar las reglas. Abra una de ellas y use **Evaluar de nuevo** cuando el almacenamiento esté al día.
+- **Una llamada no tiene troncal**: su dirección no está en ninguna red de una troncal habilitada. [Troncales](../administration/trunks.md) lista las direcciones con muchas llamadas y sin troncal. Las llamadas que terminaron antes de que la troncal existiera conservan lo que tenían.
+- **Una regla nunca se evalúa**: abra **No evaluadas** en el diagnóstico de una llamada. Dice qué faltó, por ejemplo audio que ningún nodo capturó.
 
 ## Obtener un paquete de diagnóstico
 

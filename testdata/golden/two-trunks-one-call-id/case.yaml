@@ -1,0 +1,8 @@
+id: two-trunks-one-call-id
+description: "A call that comes from one trunk and goes to another through a server that keeps its Call-ID: it belongs to both. The rules of the outgoing trunk write the called number, and the general ones the calling number."
+tags: []
+origin: synthetic
+requirements: [006/FR-022, 006/FR-023, 006/FR-030]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

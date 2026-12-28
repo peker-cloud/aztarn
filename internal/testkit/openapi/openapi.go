@@ -194,6 +194,8 @@ func (d *Document) value(s object, v any, at string) error {
 		return nil
 	}
 	switch s["type"] {
+	case nil: // a value of any type
+		return nil
 	case "string":
 		text, ok := v.(string)
 		switch s["format"] {

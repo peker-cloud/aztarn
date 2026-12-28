@@ -60,6 +60,8 @@ const (
 	AccessDenied       Action = "access.denied"
 	SessionBegin       Action = "session.begin"
 	SessionEnd         Action = "session.end"
+	FindingAcknowledge Action = "finding.acknowledge"
+	FindingUndo        Action = "finding.undo"
 )
 
 // Result is how it ended.
@@ -98,7 +100,11 @@ type Object struct {
 	Text   string `json:"text,omitempty"`
 	Header string `json:"header,omitempty"`
 	Call   string `json:"call,omitempty"`
-	Job    string `json:"job,omitempty"`
+	// Rule of a finding, and what else the list of findings was asked for (006).
+	Rule     string `json:"rule,omitempty"`
+	State    string `json:"state,omitempty"`
+	Severity string `json:"severity,omitempty"`
+	Job      string `json:"job,omitempty"`
 	// Transaction is the UUID of a request outside calls.
 	Transaction string `json:"transaction,omitempty"`
 	// Session is the kind of a session, and Reason why it ended (005).

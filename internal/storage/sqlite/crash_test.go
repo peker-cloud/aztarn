@@ -107,6 +107,9 @@ func batches(t *testing.T, s *Store, today storage.Date) map[string][2]int {
 				t.Errorf("%s of %s: %s %v", typ, d, ok, err)
 			}
 			for _, table := range tables {
+				if strings.HasPrefix(table, "quality_") {
+					continue // the batch has none
+				}
 				c := out[table]
 				for i := range c {
 					var n int

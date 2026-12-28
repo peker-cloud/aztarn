@@ -579,7 +579,7 @@ func TestRestoreTokensAndAccessRecord(t *testing.T) {
 // A backup has no sessions, and a restore ends those that there are. It
 // names the tokens that need something.
 //
-// Requirements: 005/FR-023, 005/FR-031, 005/FR-032
+// Requirements: 005/FR-023, 005/FR-031, 005/FR-032, 006/FR-041
 func TestRestoreSessionsAndRenewedTokens(t *testing.T) {
 	t.Parallel()
 	h, other := newHost(t, engines["sqlite"]), newHost(t, engines["sqlite"])
@@ -589,6 +589,10 @@ func TestRestoreSessionsAndRenewedTokens(t *testing.T) {
 	h.put(t, "state/"+state.FileSessions, `[{"id":"session-of-somebody"}]`)
 	chosen := `[{"identity":{"kind":"token","id":"` + kept + `"},"theme":"dark"}]`
 	h.put(t, "state/"+state.FilePreferences, chosen)
+	kepts := map[string]string{state.FileDefinitions: `{"format": 1, "version": 7, "profile": "strict"}`, state.FileSuppressions: `[]`}
+	for name, text := range kepts {
+		h.put(t, "state/"+name, text)
+	}
 	b, _ := h.backup(t, nil)
 	a, err := Verify(t.Context(), bytes.NewReader(b), nil)
 	if err != nil || len(hashes(a, "state/"+state.FileAPITokens)) != 1 || len(hashes(a, "state/"+state.FileSessions)) != 0 {
@@ -626,6 +630,11 @@ func TestRestoreSessionsAndRenewedTokens(t *testing.T) {
 	}
 	if got := other.get(t, "state/"+state.FilePreferences); got != chosen {
 		t.Errorf("the preferences on a new server: %s", got)
+	}
+	for name, text := range kepts {
+		if got := other.get(t, "state/"+name); got != text {
+			t.Errorf("%s on a new server: %s", name, got)
+		}
 	}
 	tokens = other.tokens(t)
 	if _, ok := tokens.Authenticate(keptText); ok {

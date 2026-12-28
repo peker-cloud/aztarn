@@ -24,6 +24,7 @@ func init() {
 		return admin.Query(ctx, socket, admin.Request{
 			Cmd: req.Cmd, Node: req.Node, TTL: req.TTL, Address: req.Address,
 			ID: req.ID, Name: req.Name, Permissions: req.Permissions, Nodes: req.Nodes, All: req.All,
+			Version: req.Version, Document: req.Document, Effective: req.Effective,
 		})
 	}
 	cli.CollectorPrint = printReply
@@ -78,6 +79,11 @@ func printReply(env *cli.Env, cmd string, reply []byte) int {
 		var r admin.APITokenRenewReply
 		if err = json.Unmarshal(reply, &r); err == nil {
 			out = RenderAPITokenRenewed(env.Loc, &r)
+		}
+	case admin.CmdAPITokenPermissions:
+		var r admin.APITokenPermissionsReply
+		if err = json.Unmarshal(reply, &r); err == nil {
+			out = RenderAPITokenPermissions(env.Loc, &r)
 		}
 	default:
 		out = string(reply) + "\n"
@@ -159,6 +165,10 @@ func RenderStatus(loc i18n.Localizer, s *Status) string {
 	if u := s.UI; u != nil {
 		line("status.ui", yesNo(loc, u.Enabled), u.Sessions["normal"], u.Sessions["monitoring"])
 	}
+	line("status.analysis", s.Analysis.Profile, s.Analysis.Version)
+	if s.Analysis.Unreadable != "" {
+		line("status.analysis_defaulted", s.Analysis.Unreadable)
+	}
 	if len(s.HEP) > 0 {
 		line("status.hep")
 		for _, h := range s.HEP {
@@ -235,6 +245,19 @@ func RenderAPITokenRenewed(loc i18n.Localizer, r *admin.APITokenRenewReply) stri
 	writeAPIToken(&b, loc, r.Token, &r.APIToken)
 	b.WriteString("\n" + loc.T(view+"api_token.previous", r.Ended[access.EndedSessions], r.Ended[access.EndedStreams]) + "\n")
 	return b.String()
+}
+
+// RenderAPITokenPermissions shows what a token may do now and could before,
+// and what ended with the permissions that are gone.
+func RenderAPITokenPermissions(loc i18n.Localizer, r *admin.APITokenPermissionsReply) string {
+	was := make([]string, len(r.Before))
+	for i, p := range r.Before {
+		was[i] = string(p)
+	}
+	return loc.T(view+"api_token.changed", r.ID, r.Name) + "\n" +
+		loc.T(view+"api_token.permissions.before", strings.Join(was, ", ")) + "\n" +
+		loc.T(view+"api_token.permissions.now", apiTokenPermissions(&r.APIToken)) + "\n" +
+		loc.T(view+"api_token.changed.ended", r.Ended[access.EndedStreams], r.Ended[access.EndedDeepSearches]) + "\n"
 }
 
 // RenderAPIToken shows a new API token once, with what it allows.

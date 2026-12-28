@@ -135,7 +135,7 @@ func TestMeant(t *testing.T) {
 		"-a@example.com node:": {"-callid:a@example.com node:"},
 		"to:*0142 cod:486":     {"to:*0142 code:486", "to:*0142 codec:486", "to:*0142 node:486"},
 		"zzzzzzzzz:1":          nil,
-		"too:*0142":            {"to:*0142"}, // mos is not measured
+		"too:*0142":            {"to:*0142"}, // mos takes only numbers
 	} {
 		if got := query.Meant(in, query.Calls); !slices.Equal(got, want) {
 			t.Errorf("%q: %q, want %q", in, got, want)

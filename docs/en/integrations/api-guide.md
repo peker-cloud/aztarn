@@ -122,6 +122,40 @@ api -G http://127.0.0.1:9063/api/v1/aggregates/outside-calls -d last=24h -d by=m
 api -G http://127.0.0.1:9063/api/v1/transactions -d last=24h --data-urlencode 'q=method:REGISTER'
 ```
 
+## Quality and findings
+
+The measurements of the calls by trunk, node or destination, one cell for each step:
+
+```bash
+api -G http://127.0.0.1:9063/api/v1/quality -d last=24h -d step=1h -d by=node -d metric=ner -d metric=asr
+```
+
+```json
+{
+  "step": "1h", "by": "node", "groups": [{"node": "edge-a"}], "counted_by": "first_node",
+  "cells": [{"at": "2026-12-26T15:00:00Z", "group": 0, "calls": 212, "observed": "full", "values": {"ner": {"value": 87.3, "of": 212, "few": false, "threshold": null}}}]
+}
+```
+
+`value` is `null` when no call has that measurement, and `of` is the number of calls behind it. A cell with `observed` `none` has no values: the collector was not running. The metrics are in [How quality is measured](../concepts/quality.md).
+
+The failures by code and the findings by rule of a whole range, and the calls in progress over time:
+
+```bash
+api -G http://127.0.0.1:9063/api/v1/quality/breakdown -d last=24h
+api -G http://127.0.0.1:9063/api/v1/concurrency -d last=6h -d by=node
+```
+
+Calls with [findings](../concepts/analysis.md), the ones that nobody acknowledged yet, and the analysis of one call. `outcomes` says for each rule whether it has a finding, found nothing or was not evaluated, and why:
+
+```bash
+api -G http://127.0.0.1:9063/api/v1/findings -d last=24h -d state=pending
+api http://127.0.0.1:9063/api/v1/calls/CALL_UUID/analysis
+api http://127.0.0.1:9063/api/v1/trunks
+```
+
+A finding is an observation with the threshold that it crossed. The collector starts nothing because of it; what to do is up to your program.
+
 ## Follow live calls
 
 Calls in progress answer the same language, with the fields that a call has while it goes on and with `state`: `trying`, `early`, `confirmed`, `terminating` or `failed`. A field that is known only at the end, such as `duration`, is refused.

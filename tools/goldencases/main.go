@@ -76,10 +76,12 @@ type dialog struct {
 	callID, fromTag, toTag string
 	a, b                   netip.AddrPort // signalling
 	transport              string
+	hop                    string // sets the branch of a hop between servers apart
+	alice, bob             string // user parts
 }
 
 func newDialog(id string) *dialog {
-	return &dialog{callID: id + "@example.com", fromTag: "a" + id[:4], toTag: "b" + id[:4], a: sigA, b: sigB, transport: "UDP"}
+	return &dialog{callID: id + "@example.com", fromTag: "a" + id[:4], toTag: "b" + id[:4], a: sigA, b: sigB, transport: "UDP", alice: "alice", bob: "bob"}
 }
 
 // msg builds a SIP message. fromCaller is the direction of the request
@@ -91,14 +93,14 @@ func (d *dialog) msg(start, method string, cseq int, fromCaller, withTo bool, ex
 	if !fromCaller {
 		via = d.b
 	}
-	fmt.Fprintf(&sb, "Via: SIP/2.0/%s %s;branch=z9hG4bK%s%d%s\r\n", d.transport, via, d.fromTag, cseq, method)
-	from, to := "<sip:alice@example.org>;tag="+d.fromTag, "<sip:bob@example.com>"
+	fmt.Fprintf(&sb, "Via: SIP/2.0/%s %s;branch=z9hG4bK%s%s%d%s\r\n", d.transport, via, d.fromTag, d.hop, cseq, method)
+	from, to := "<sip:"+d.alice+"@example.org>;tag="+d.fromTag, "<sip:"+d.bob+"@example.com>"
 	if withTo {
 		to += ";tag=" + d.toTag
 	}
 	if !fromCaller && !strings.HasPrefix(start, "SIP/") {
 		// A request from the callee: the tags are swapped.
-		from, to = "<sip:bob@example.com>;tag="+d.toTag, "<sip:alice@example.org>;tag="+d.fromTag
+		from, to = "<sip:"+d.bob+"@example.com>;tag="+d.toTag, "<sip:"+d.alice+"@example.org>;tag="+d.fromTag
 	}
 	fmt.Fprintf(&sb, "From: %s\r\nTo: %s\r\nCall-ID: %s\r\nCSeq: %d %s\r\n", from, to, d.callID, cseq, method)
 	fmt.Fprintf(&sb, "Contact: <sip:%s>\r\nMax-Forwards: 70\r\n", via)
@@ -125,6 +127,12 @@ func sdp(ep netip.AddrPort, version int, proto string, pts []int, attrs ...strin
 			s += "a=rtpmap:0 PCMU/8000\r\n"
 		case 8:
 			s += "a=rtpmap:8 PCMA/8000\r\n"
+		case 9:
+			s += "a=rtpmap:9 G722/8000\r\n"
+		case 13:
+			s += "a=rtpmap:13 CN/8000\r\n"
+		case 18:
+			s += "a=rtpmap:18 G729/8000\r\n"
 		case 101:
 			s += "a=rtpmap:101 telephone-event/8000\r\n"
 		}
@@ -504,7 +512,7 @@ func main() {
 			fail(err)
 		}
 		f.Close()
-		yaml := fmt.Sprintf("id: %s\ndescription: %q\ntags: []\norigin: synthetic\nrequirements: [%s]\nprofiles: []\nreviewed: false\nreviewed_by: \"\"\n",
+		yaml := fmt.Sprintf("id: %s\ndescription: %q\ntags: []\norigin: synthetic\nrequirements: [%s]\nprofiles: [conservative, standard, strict]\nreviewed: false\nreviewed_by: \"\"\n",
 			c.id, c.desc, strings.Join(c.reqs, ", "))
 		if _, err := os.Stat(filepath.Join(dir, "case.yaml")); os.IsNotExist(err) {
 			if err := os.WriteFile(filepath.Join(dir, "case.yaml"), []byte(yaml), 0o644); err != nil {
@@ -513,7 +521,8 @@ func main() {
 		}
 		fmt.Printf("goldencases: %s: %d frames\n", c.id, len(s.frames))
 	}
-	writeMultiNode(root)
+	writeMultiNode(root, mnCases)
+	writeMultiNode(root, qualityCases)
 }
 
 func fail(err error) {

@@ -2,7 +2,7 @@
 title: SSO y tokens
 section: 7
 status: complete
-source_sha256: 96eae30f9915cc19c215617021c621e0ff0071eaaca3d4e0a34fb92e1c9b9882
+source_sha256: ae76a19e06c8c1a656f3482930b75bba64b092cd505e3e682449911895357898
 ---
 
 # SSO y tokens
@@ -24,7 +24,9 @@ El token se muestra una sola vez y no se puede recuperar: el colector guarda sol
 | `calls.view_raw` | Ver el texto de los mensajes SIP. Necesita `calls.view` |
 | `deep_search` | Buscar dentro de los mensajes. Necesita los dos anteriores |
 | `nodes.manage` | Crear tokens de enrolamiento y revocar nodos |
-| `settings.manage` | Leer el estado, los eventos y el almacenamiento del colector |
+| `settings.manage` | Leer el estado, los eventos y el almacenamiento del colector. Definir [troncales, números y destinos](trunks.md) |
+| `rules.manage` | Cambiar las [reglas de análisis](analysis-rules.md), sus umbrales y perfiles. Necesita `calls.view` |
+| `findings.acknowledge` | Marcar hallazgos como vistos. Necesita `calls.view` |
 
 Sin `--ttl`, un token es válido por 90 días. Puede ser desde 1 hora hasta 365 días. Hay como máximo 200 válidos a la vez (`api.max_tokens`).
 
@@ -45,6 +47,7 @@ Una persona inicia sesión en la interfaz web con su propio token. Sus permisos 
 | Busca dentro de los mensajes | Los dos anteriores y `deep_search` |
 | Enrola y revoca nodos | `nodes.manage`, y los de las llamadas si los necesita |
 | Mira el estado del colector | `settings.manage` |
+| Cambia los umbrales de las reglas | `calls.view`, `rules.manage` |
 
 ```bash
 sudo aztarn collector api-token create --name maria --permission calls.view --permission calls.view_raw --ttl 180d
@@ -56,6 +59,18 @@ Después abre la dirección del colector, que es la de la API sin `/api/v1` (`ht
 - **Pantalla de monitoreo**: esta opción del formulario es para una pantalla de pared. No tiene límite de tiempo y abre solo el panel en vivo. Termina con su token, así que dele uno propio con `calls.view`.
 - Una persona puede tener 20 sesiones. Una más termina la que se usó hace más tiempo.
 - `ui.enabled: false` apaga la interfaz web y deja la API.
+
+## Cambiar los permisos de un token
+
+```bash
+sudo aztarn collector api-token set-permissions TOKEN_ID --permission calls.view --permission calls.view_raw --permission rules.manage
+```
+
+La lista reemplaza a la que tenía el token, así que escriba todos. El token, su nombre, sus nodos y su vencimiento quedan, y la persona no tiene que volver a entrar.
+
+Lo que permitía un permiso quitado termina en el momento: se cierran las transmisiones en vivo que lo necesitaban, y se cancelan las búsquedas profundas en curso. Los permisos de un token vencido o revocado no se pueden cambiar (AZ-1404).
+
+El cambio queda en la auditoría con los permisos de antes y de después.
 
 ## Renovar un token
 
@@ -82,7 +97,7 @@ La lista tiene los permisos, el vencimiento y el último uso de cada token, pero
 sudo aztarn collector api-token revoke TOKEN_ID
 ```
 
-Tiene efecto inmediato: la próxima solicitud se rechaza, y terminan las sesiones y transmisiones en vivo. Crear, renovar y revocar dejan un registro en la [auditoría](../security/audit-log.md); si el registro no se puede escribir, no se hace nada.
+Tiene efecto inmediato: la próxima solicitud se rechaza, y terminan las sesiones y transmisiones en vivo. Crear, renovar, cambiar y revocar dejan un registro en la [auditoría](../security/audit-log.md); si el registro no se puede escribir, no se hace nada.
 
 Sus [búsquedas guardadas](../user-guide/search.md#guardar-una-búsqueda) privadas se borran con él, y también sus preferencias: comparta las búsquedas que quiere conservar. Si un programa no puede detenerse mientras cambia su token, no lo renueve: cree un segundo token, cambie el programa, y revoque el primero cuando la lista muestre que ya no se usa. Después de restaurar un respaldo en un equipo nuevo, renueve los tokens que se siguen usando, que vuelven vencidos: vea [Respaldo y restauración](../operations/backup-and-restore.md).
 

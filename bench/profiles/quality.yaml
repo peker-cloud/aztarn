@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Statistics of quality (spec 006 SC-007, SC-009): 30 days by quarter of an
+# hour and one day by minute, with 50 trunks, 10 nodes and 20 groups of
+# destinations at 50 calls per second, in PostgreSQL and in SQLite (about
+# 1 GB each).
+schema: 1
+name: quality
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+dataset: {days: 30, calls_target_day: 4320000}
+systems: [quality]

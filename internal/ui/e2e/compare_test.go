@@ -42,6 +42,7 @@ func TestCompare(t *testing.T) {
 		name := fmt.Sprintf("%s-%s", x.lang, map[bool]string{false: "light", true: "dark"}[x.dark])
 		t.Run(name, func(t *testing.T) {
 			p := searching(t, r, browser.Options{Lang: x.lang, Dark: x.dark})
+			prefer(p, r, map[string]string{"page_size": "200"}) // every call in one page
 
 			// 1: two calls of the list, and never a third one.
 			p.Go(everything(r, ""))

@@ -3,6 +3,6 @@ description: SIP over TLS on the SIP port is counted and not parsed; the same di
 tags: []
 origin: synthetic
 requirements: [001/FR-006]
-profiles: []
+profiles: [conservative, standard, strict]
 reviewed: true
 reviewed_by: "Benjamin Peker"

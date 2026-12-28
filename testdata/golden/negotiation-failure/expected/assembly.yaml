@@ -1,0 +1,46 @@
+calls:
+  - call_key: c1
+    call_ids:
+      - "nego@example.com"
+    state: failed
+    hops:
+      - seq: 1
+        t_us: 0
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKanego1INVITE
+      - seq: 2
+        t_us: 22000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 100 Trying
+        cseq: 1 INVITE
+        branch: z9hG4bKanego1INVITE
+      - seq: 3
+        t_us: 62000
+        node: node-a
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 488 Not Acceptable Here
+        cseq: 1 INVITE
+        branch: z9hG4bKanego1INVITE
+      - seq: 4
+        t_us: 80000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKanego1ACK
+corrections:
+  - node: node-a
+    offset_us: 0
+    source: measured

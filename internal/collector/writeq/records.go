@@ -13,7 +13,7 @@ import (
 )
 
 // Record is one unit handed to storage: *CallRecord, *LateAddition,
-// *AggregateRows or *NonInviteTx (contracts/call-sink.md).
+// *AggregateRows, *QualityRows or *NonInviteTx (contracts/call-sink.md).
 type Record interface {
 	// Keys are the idempotency keys of the record: a sink skips a key it
 	// already stored.
@@ -100,7 +100,21 @@ type CallRecord struct {
 	Flows           int               `json:"flows"`
 	Overflow        map[string]uint64 `json:"overflow,omitempty"`
 	Corrections     []Correction      `json:"corrections"`
-	AnalysisRef     *string           `json:"analysis_ref"` // 006
+
+	// Fields of spec 006. AnalysisRef is PROFILE@VERSION of the definitions
+	// that evaluated the call; without it the call was not analyzed, which
+	// is not the same as a call without findings.
+	Trunk           *string   `json:"trunk"` // incoming
+	TrunkOut        *string   `json:"trunk_out"`
+	MOSx100         *int      `json:"mos_x100"` // the lowest of both directions
+	MOSEstimated    *bool     `json:"mos_estimated"`
+	MediaClass      *string   `json:"media_class"`
+	CountNode       *string   `json:"count_node"` // under which statistics count the call
+	Destination     *string   `json:"destination"`
+	FindingRules    []string  `json:"finding_rules"` // suppressed ones included
+	FindingSeverity *Severity `json:"finding_severity"`
+	Findings        []Finding `json:"findings"`
+	AnalysisRef     *string   `json:"analysis_ref"`
 
 	// Summary fields of spec 003 R-12.
 	AnswerAt     *time.Time      `json:"answer_at"`
@@ -126,21 +140,25 @@ type CallRecord struct {
 // recordOverhead approximates the summary fields of a record in bytes.
 const recordOverhead = 512
 
+// findingSize approximates a finding.
+const findingSize = 400
+
 // Keys implements Record.
 func (r *CallRecord) Keys() []string { return []string{"call:" + r.UUID.String()} }
 
 // Size implements Record.
 func (r *CallRecord) Size() int {
-	n := recordOverhead + len(r.CallID) + len(r.Detail) + 64*len(r.Corrections)
+	n := recordOverhead + len(r.CallID) + len(r.Detail) + 64*len(r.Corrections) + findingSize*len(r.Findings)
 	for _, s := range [...]*string{
 		r.Caller, r.Callee, r.FromURI, r.ToURI, r.ReleaseReason,
 		r.CallerDigits, r.CalleeDigits, r.CallerRev, r.CalleeRev,
+		r.Trunk, r.TrunkOut, r.CountNode, r.Destination,
 	} {
 		if s != nil {
 			n += len(*s)
 		}
 	}
-	for _, l := range [...][]string{r.Nodes, r.UserAgents, r.Codecs} {
+	for _, l := range [...][]string{r.Nodes, r.UserAgents, r.Codecs, r.FindingRules} {
 		for _, s := range l {
 			n += 16 + len(s)
 		}
@@ -198,6 +216,55 @@ func (r *AggregateRows) Keys() []string {
 }
 func (r *AggregateRows) Size() int { return 128 * len(r.Rows) }
 func (*AggregateRows) isRecord()   {}
+
+// Scopes of a quality row: which of its names it has.
+const (
+	ScopeTotal           = "total"
+	ScopeNode            = "node"
+	ScopeTrunk           = "trunk"
+	ScopeNodeTrunk       = "node_trunk"
+	ScopeDestination     = "destination"
+	ScopeNodeDestination = "node_destination"
+)
+
+// QualityKey is one combination that statistics are kept for.
+type QualityKey struct {
+	Scope, Node, Trunk, Destination string
+}
+
+// QualityRow is one row of the statistics of calls (006 data-model.md
+// Quality rows).
+type QualityRow struct {
+	QualityKey
+	ID         UUID
+	At         time.Time // start of the minute or quarter
+	Quarter    bool      // of an hour; otherwise a minute
+	Correction bool
+	Values     []byte // quality.Values
+}
+
+// QualityRows are written together or not at all.
+type QualityRows struct {
+	Rows []QualityRow
+}
+
+// Keys implements Record.
+func (r *QualityRows) Keys() []string {
+	k := make([]string, len(r.Rows))
+	for i := range r.Rows {
+		k[i] = "quality:" + r.Rows[i].ID.String()
+	}
+	return k
+}
+
+// Size implements Record.
+func (r *QualityRows) Size() (n int) {
+	for i := range r.Rows {
+		n += 160 + len(r.Rows[i].Values)
+	}
+	return n
+}
+func (*QualityRows) isRecord() {}
 
 // NonInviteTx is a non-INVITE request with its responses, stored in full
 // when non_invite.store_full is on (003 FR-026).

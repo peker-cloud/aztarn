@@ -389,3 +389,25 @@ func TestFind(t *testing.T) {
 		t.Errorf("still indexed: %v %v", f.q.calls, f.q.late)
 	}
 }
+
+// Requirements: 006/FR-034
+func TestWaits(t *testing.T) {
+	f := newFixture(t, 1<<30, func(n int) bool { return n == 1 })
+	rows := &QualityRows{Rows: []QualityRow{{}}}
+	if f.q.Waits(rows) {
+		t.Error("rows that were not pushed wait")
+	}
+	f.q.Push(rows)
+	f.run()
+	for f.sink.calls() == 0 || f.q.Len() > 0 {
+		f.settle(t)
+		if f.sink.calls() < 2 && !f.q.Waits(rows) {
+			t.Fatal("rows do not wait, and were not stored")
+		}
+		f.clk.Advance(Linger)
+	}
+	f.stop()
+	if f.q.Waits(rows) {
+		t.Error("rows wait after they were stored")
+	}
+}

@@ -1,0 +1,8 @@
+id: loss-after-last-point
+description: "The only node sees every packet leave, and the receiver reports by RTCP that it lost 8 %: the loss is after the last observation point."
+tags: []
+origin: synthetic
+requirements: [006/FR-002, 006/FR-007]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

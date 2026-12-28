@@ -1,0 +1,8 @@
+id: one-way-returns
+description: "In the middle of the call, twelve seconds of what the callee sends are lost before the node: it is one-way media with an end, and half of the packets."
+tags: []
+origin: synthetic
+requirements: [006/FR-008, 006/FR-025]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

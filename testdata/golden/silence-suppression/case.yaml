@@ -1,0 +1,8 @@
+id: silence-suppression
+description: "Comfort noise was agreed on and the callee is silent for twenty of its thirty-six seconds: it is neither loss nor one-way media."
+tags: []
+origin: synthetic
+requirements: [006/FR-001, 006/FR-025]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

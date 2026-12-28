@@ -55,6 +55,9 @@ func External(raw string) Address {
 // Href is where a link leads.
 func Href(a Address) Attr { return Attr{name: "href", value: Data(a.s)} }
 
+// FormAction is where a button sends its form, instead of its Action.
+func FormAction(a Address) Attr { return Attr{name: "formaction", value: Data(a.s)} }
+
 // Action is where a form is sent.
 func Action(a Address) Attr { return Attr{name: "action", value: Data(a.s)} }
 

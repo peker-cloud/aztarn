@@ -15,6 +15,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
+	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/query"
 )
@@ -156,6 +157,10 @@ type Flow struct {
 	Node     string
 	Key      ingest.FlowKey
 	Snapshot *agentv1.FlowSnapshot
+	AtAnswer *agentv1.RtpStats // last snapshot before the answer; nil without early media
+	Series   *Series           // nil when it was not kept
+
+	coveredAt int64 // when the coverage was last told, collector clock
 }
 
 // RTCP is one RTCP report of a call.
@@ -185,15 +190,24 @@ type Call struct {
 	Nodes         []string
 	Closes        []*agentv1.DialogClose
 	Fingerprints  []*agentv1.Fingerprint
+	FlowsCut      bool // a flow beyond the per-call cap was not kept
 	CloseReason   string
 	Outcome       State     // the state when the call closed
 	ClosedAt      time.Time // when the shard closed it, collector clock
+
+	// What its nodes could have seen (spec 006 R-04), filled when the call
+	// closes or is copied.
+	Coverage    []CoveredPair
+	CoverageCut bool // there was more than Coverage holds
+	Drops       []nodes.Drop
 
 	// Caller and callee as the first INVITE gave them.
 	FromURI, ToURI string
 	Src, Dst       netip.AddrPort
 
+	presence    *Presence                   // where it counts while it is in progress
 	announced   map[string][]netip.AddrPort // SDP endpoints by sender
+	mediaAddrs  []netip.Addr                // announced or seen, also those replaced
 	initialCSeq uint32                      // CSeq of the latest initial INVITE
 	byKey       map[HopKey][]*Hop
 	dirty       bool // changed since the last live emission
@@ -211,17 +225,19 @@ type Call struct {
 	sessionAt      int64 // last 2xx that negotiated a session timer
 	sessionExpires uint32
 	cancelled      bool
-	timerSec       int64  // deadline in Unix seconds
 	seq            uint64 // creation order in the shard
 	evictIdx       int    // position in its eviction heap plus one; 0 when in none
 	evictClass     evictClass
-	timerIdx       int // position in the shard's timers plus one; 0 when not scheduled
+	timers         [timerKinds]timer
+	look           looked
+	named          named
 
 	// FinalStatus is the final response to the initial INVITE (0 when
-	// none); Reason the Reason header of the BYE, CANCEL or final
-	// response that ended the call.
+	// none), which stays when it is a 2xx; Reason the Reason header of the
+	// BYE, CANCEL or final response that ended the call.
 	FinalStatus int
 	Reason      string
+	bye         bool // one was seen
 }
 
 // noteSIP records what the close rules and the summary need from a
@@ -234,23 +250,32 @@ func (c *Call) noteSIP(m *ingest.SIP, nowNS int64) {
 	switch {
 	case m.IsRequest && m.Method == "CANCEL":
 		c.cancelled = true
-		c.setReason(m)
+		if !c.accepted() { // after that, it is for another branch or too late
+			c.setReason(m)
+		}
 	case m.IsRequest && m.Method == "BYE":
+		c.bye = true
 		c.setReason(m)
 	case !m.IsRequest && m.Status >= 200 && (m.CSeqMethod == "INVITE" || m.CSeqMethod == "UPDATE"):
 		if m.SessionExpires > 0 {
 			c.sessionAt, c.sessionExpires = nowNS, m.SessionExpires
 		}
 		// The latest final response to the current initial INVITE: a
-		// challenge followed by a new INVITE is replaced by its answer.
-		if m.CSeqMethod == "INVITE" && (m.CSeq == c.initialCSeq || c.initialCSeq == 0) {
+		// challenge followed by a new INVITE is replaced by its answer. What
+		// another branch of a fork answers after a 2xx changes nothing.
+		if m.CSeqMethod == "INVITE" && (m.CSeq == c.initialCSeq || c.initialCSeq == 0) && !c.accepted() {
 			c.FinalStatus = m.Status
 			if m.Status >= 300 {
 				c.setReason(m)
+			} else if !c.bye {
+				c.Reason = "" // of a branch that failed, or of a CANCEL that came too late
 			}
 		}
 	}
 }
+
+// accepted reports whether a 2xx answered the initial INVITE.
+func (c *Call) accepted() bool { return c.FinalStatus/100 == 2 }
 
 func (c *Call) setReason(m *ingest.SIP) {
 	if len(m.Reason) > 0 && c.Reason == "" {
@@ -329,7 +354,8 @@ func (c *Call) Row() *live.IndexRow {
 		CallUUID: c.UUID.String(), CallID: c.CallID, State: c.State, Partial: c.Partial,
 		Caller: UserPart(c.FromURI), Callee: UserPart(c.ToURI), FromURI: c.FromURI, ToURI: c.ToURI,
 		NodeIDs: slices.Clone(c.Nodes), Src: src, Dst: dst, FirstAt: time.Unix(0, c.FirstNS).UTC(),
-		Hops: len(c.Hops), Flows: len(c.Flows), Media: c.liveMedia(),
+		Hops: len(c.Hops), Flows: len(c.Flows), Media: c.liveMedia(), Provisional: c.look.found,
+		TrunkIn: c.named.TrunkIn, TrunkOut: c.named.TrunkOut, CallerDigits: c.named.Caller, CalleeDigits: c.named.Callee,
 	}
 }
 

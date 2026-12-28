@@ -339,13 +339,16 @@ func openRows(r io.ReaderAt, size int64, t *storage.DayTable) (next func() ([]an
 	if err != nil {
 		return fail(err)
 	}
-	if !parquet.EqualNodes(f.Schema(), schemaOf(t)) {
+	cols := leaves(t)
+	if old := t.Older(); old != nil && parquet.EqualNodes(f.Schema(), schemaOf(old)) {
+		cols = leaves(old) // the others are absent
+	} else if !parquet.EqualNodes(f.Schema(), schemaOf(t)) {
 		return fail(fmt.Errorf("the columns are not those of %s", t.Name))
 	}
 	if err := checkPages(r, size, f.Metadata()); err != nil {
 		return fail(err)
 	}
-	groups, cols := f.RowGroups(), leaves(t)
+	groups := f.RowGroups()
 	var rows parquet.Rows
 	batch := make([]parquet.Row, 16)
 	var have, at int

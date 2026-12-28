@@ -3,6 +3,6 @@ description: "An INVITE cancelled by the caller while ringing: CANCEL, 200 for t
 tags: []
 origin: synthetic
 requirements: [001/FR-009, 001/FR-010]
-profiles: []
+profiles: [conservative, standard, strict]
 reviewed: true
 reviewed_by: "Benjamin Peker"

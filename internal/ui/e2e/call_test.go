@@ -76,10 +76,10 @@ func TestCall(t *testing.T) {
 		dark                                bool
 		estimated, again, announced, noRTCP string
 	}{
-		{"en", false, "estimated (", "Retransmission", "Announced", "Not observed"},
-		{"en", true, "estimated (", "Retransmission", "Announced", "Not observed"},
-		{"es", false, "estimado (", "Retransmisión", "Anunciada", "No se observó"},
-		{"es", true, "estimado (", "Retransmisión", "Anunciada", "No se observó"},
+		{"en", false, "estimated (", "Retransmission", "SDP: announced 203.0.113.5:20000, observed 198.51.100.20:20000", "Not observed"},
+		{"en", true, "estimated (", "Retransmission", "SDP: announced 203.0.113.5:20000, observed 198.51.100.20:20000", "Not observed"},
+		{"es", false, "estimado (", "Retransmisión", "SDP: anunciada 203.0.113.5:20000, observada 198.51.100.20:20000", "No se observó"},
+		{"es", true, "estimado (", "Retransmisión", "SDP: anunciada 203.0.113.5:20000, observada 198.51.100.20:20000", "No se observó"},
 	} {
 		name := fmt.Sprintf("%s-%s", x.lang, map[bool]string{false: "light", true: "dark"}[x.dark])
 		t.Run(name, func(t *testing.T) {

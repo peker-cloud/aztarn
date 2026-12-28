@@ -6,6 +6,7 @@ package assembly
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/peker-cloud/aztarn/internal/access"
@@ -99,6 +100,32 @@ func TestDialogsCap(t *testing.T) {
 	}
 	if c := e.call(); len(c.Dialogs) != 16 || e.drops(ReasonDialogsCap) != 4 {
 		t.Errorf("%d dialogs, %d drops", len(c.Dialogs), e.drops(ReasonDialogsCap))
+	}
+}
+
+// The final status and the reason of an answered call are those of the 2xx
+// and of its BYE, whatever other branches of the fork say before or after.
+//
+// Requirements: 002/FR-005, 003/FR-002
+func TestFinalStatusOfAnAnsweredCall(t *testing.T) {
+	const elsewhere, failed, clearing = "Reason: SIP;cause=200;text=\"Call completed elsewhere\"\r\n", "Reason: Q.850;cause=38\r\n", "Reason: Q.850;cause=16\r\n"
+	branch := func(m msg, id string) msg { m.branch = id; return m }
+	extra := func(m msg, lines string) msg { m.extra = lines; return m }
+	e := newEnv(t)
+	e.send("node-a", 0, alice, proxy, invite)
+	e.send("node-a", 100, proxy, alice, extra(branch(resp(503, "t0"), "b2"), failed))
+	if c := e.call(); c.FinalStatus != 503 || !strings.Contains(c.Reason, "38") {
+		t.Errorf("before the answer: %d %q", c.FinalStatus, c.Reason)
+	}
+	e.send("node-a", 900, proxy, alice, resp(200, "t2"))
+	e.send("node-a", 901, proxy, bob, msg{req: "CANCEL", cseq: 1, branch: "b3", fromTag: "f1", extra: elsewhere})
+	e.send("node-a", 903, bob, proxy, extra(branch(resp(487, "t1"), "b3"), elsewhere))
+	if c := e.call(); c.FinalStatus != 200 || c.Reason != "" || c.State != Confirmed {
+		t.Errorf("answered: %d %q, state %s", c.FinalStatus, c.Reason, c.State)
+	}
+	e.send("node-a", 5000, alice, proxy, msg{req: "BYE", cseq: 2, branch: "b9", fromTag: "f1", toTag: "t2", extra: clearing})
+	if c := e.call(); c.FinalStatus != 200 || !strings.Contains(c.Reason, "16") {
+		t.Errorf("ended: %d %q", c.FinalStatus, c.Reason)
 	}
 }
 

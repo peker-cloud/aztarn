@@ -1,0 +1,8 @@
+id: short-call
+description: "Media in one direction for three seconds: too short to tell."
+tags: []
+origin: synthetic
+requirements: [006/FR-025]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

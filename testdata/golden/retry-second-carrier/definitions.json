@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "trunks": [
+    {"name": "customer", "label": "Customer", "matches": [{"network": "192.0.2.0/24"}]},
+    {"name": "carrier-b", "label": "Carrier B", "matches": [{"network": "198.51.100.20", "ports": ["5060"]}],
+     "numbers": [{"side": "callee", "prefix": "000", "remove": 3, "add": "99"}]},
+    {"name": "carrier-c", "label": "Carrier C", "matches": [{"network": "198.51.100.40"}]},
+    {"name": "everything-else", "priority": 1, "matches": [{"network": "198.51.0.0/16"}]}
+  ],
+  "destinations": [{"name": "abroad", "prefixes": ["00"]}, {"name": "national", "prefixes": ["99", "995"]}],
+  "numbers": [{"side": "both", "prefix": "0", "min_length": 8, "max_length": 8, "remove": 1, "add": "99"}]
+}

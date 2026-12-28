@@ -4,7 +4,7 @@ title: Referencia de configuración
 section: 5
 status: complete
 generated: docgen:config
-source_sha256: ca6f69f804a1548540b1a2ad33e26396331c52c3047c633b4f0e9f0083b14882
+source_sha256: 3501f85ce4536427ce7071c79e9f7c1e6e61c3aca9025bbfa2b993356395ffb3
 ---
 
 # Referencia de configuración
@@ -98,6 +98,7 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `limits.dialogs_per_call` | `AZTARN_COLLECTOR_LIMITS_DIALOGS_PER_CALL` | integer | `16` | `SIGHUP` | Máximo de diálogos (bifurcaciones) por llamada. |
 | `limits.late_index` | `AZTARN_COLLECTOR_LIMITS_LATE_INDEX` | integer | `200000` | `SIGHUP` | Entradas del índice usado para agregar mensajes tardíos a llamadas guardadas. |
 | `limits.aggregate_keys` | `AZTARN_COLLECTOR_LIMITS_AGGREGATE_KEYS` | integer | `100000` | `SIGHUP` | Máximo de claves de agregados por minuto en memoria. |
+| `limits.quality_keys` | `AZTARN_COLLECTOR_LIMITS_QUALITY_KEYS` | integer | `5000` | `SIGHUP` | Combinaciones de nodo, troncal y destino que se cuentan por minuto; las demás se unen. |
 | `clock.offset_threshold` | `AZTARN_COLLECTOR_CLOCK_OFFSET_THRESHOLD` | duration | `50ms` | `SIGHUP` | Desfase de reloj de un nodo por encima del cual se genera un evento clock_offset. |
 | `clock.step_threshold` | `AZTARN_COLLECTOR_CLOCK_STEP_THRESHOLD` | duration | `50ms` | `SIGHUP` | Cambio del desfase de un nodo por encima del cual se genera un evento clock_step. |
 | `clock.min_confidence` | `AZTARN_COLLECTOR_CLOCK_MIN_CONFIDENCE` | number | `0.3` | `SIGHUP` | Confianza mínima, de 0 a 1, para usar un desfase estimado de un nodo HEP. |
@@ -130,6 +131,7 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `storage.retention.calls` | `AZTARN_COLLECTOR_STORAGE_RETENTION_CALLS` | duration | `30d` | `SIGHUP` | Cuánto se conservan los resúmenes de llamadas, en días completos. En modo autónomo el valor predeterminado es 7d. |
 | `storage.retention.details` | `AZTARN_COLLECTOR_STORAGE_RETENTION_DETAILS` | duration | `15d` | `SIGHUP` | Cuánto se conservan los detalles de llamadas (mensajes y mediciones); no más que los resúmenes. En modo autónomo el valor predeterminado es 7d. |
 | `storage.retention.minute_aggregates` | `AZTARN_COLLECTOR_STORAGE_RETENTION_MINUTE_AGGREGATES` | duration | `396d` | `SIGHUP` | Cuánto se conservan los conteos por minuto. En modo autónomo el valor predeterminado es 90d. |
+| `storage.retention.quality_minute` | `AZTARN_COLLECTOR_STORAGE_RETENTION_QUALITY_MINUTE` | duration | `30d` | `SIGHUP` | Cuánto se conservan la calidad y la simultaneidad por minuto. Los cuartos de hora siguen a minute_aggregates. |
 | `storage.retention.non_invite_aggregates` | `AZTARN_COLLECTOR_STORAGE_RETENTION_NON_INVITE_AGGREGATES` | duration | `7d` | `SIGHUP` | Cuánto se conservan los conteos de mensajes fuera de llamadas. |
 | `storage.retention.non_invite_tx` | `AZTARN_COLLECTOR_STORAGE_RETENTION_NON_INVITE_TX` | duration | `3d` | `SIGHUP` | Cuánto se conservan las transacciones fuera de llamadas guardadas completas. |
 | `storage.retention.audit` | `AZTARN_COLLECTOR_STORAGE_RETENTION_AUDIT` | duration | `365d` | `SIGHUP` | Cuánto se conserva el registro de auditoría; al menos 30 días. |
@@ -197,6 +199,8 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `ui.enabled` | `AZTARN_COLLECTOR_UI_ENABLED` | bool | `true` | restart | Si se sirve la interfaz web. Necesita la API. |
 | `ui.session_idle` | `AZTARN_COLLECTOR_UI_SESSION_IDLE` | duration | `12h` | `SIGHUP` | Tiempo sin uso tras el cual se cierra la sesión de una persona. |
 | `ui.session_max` | `AZTARN_COLLECTOR_UI_SESSION_MAX` | duration | `7d` | `SIGHUP` | Tiempo máximo que una persona permanece con la sesión iniciada. |
+| `analysis.series_step` | `AZTARN_COLLECTOR_ANALYSIS_SERIES_STEP` | duration | `5s` | `SIGHUP` | Tiempo entre dos puntos de los paquetes, la pérdida y el jitter de un flujo. Se aplica a los flujos que empiezan después. |
+| `analysis.series_max_bytes` | `AZTARN_COLLECTOR_ANALYSIS_SERIES_MAX_BYTES` | size | `96MiB` | `SIGHUP` | Memoria para los puntos de todos los flujos en curso; 0 no guarda ninguno. |
 | `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Dirección del código fuente de esta versión. El valor predeterminado lleva a la versión o al commit que se ejecuta. Quien sirve una versión modificada debe apuntarla al código modificado. |
 | `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Dirección de /healthz, /readyz y /metrics. |
 | `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Ocupación de la cola de escritura, en porcentaje, por encima de la cual /readyz informa que no está listo. |

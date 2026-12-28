@@ -1,0 +1,7 @@
+calls:
+  - call_key: c1
+    trunk_in: null
+    trunk_out: carrier-b
+    caller_digits: null
+    callee_digits: null
+    destination: null

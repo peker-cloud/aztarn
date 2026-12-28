@@ -97,7 +97,7 @@ func MakePlan(days []Day, p Policy, now time.Time) Plan {
 		if expired {
 			out.Waiting = append(out.Waiting, td)
 		}
-		if d.State == DayPrepared {
+		if d.State == DayPrepared && d.Type != TypeFindingAck { // a call can be acknowledged on any day
 			out.Freeze = append(out.Freeze, td)
 		}
 		if missing {

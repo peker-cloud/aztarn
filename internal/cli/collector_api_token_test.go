@@ -5,6 +5,7 @@ package cli_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -22,8 +23,11 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
+	"github.com/peker-cloud/aztarn/internal/quality"
+	"github.com/peker-cloud/aztarn/internal/storage"
 
 	_ "github.com/peker-cloud/aztarn/internal/collector" // prints the replies
 )
@@ -48,7 +52,15 @@ type tokenEnv struct {
 	audit  *auditSink
 	clk    *clock.Fake
 	log    bytes.Buffer
+	st     state.State
+	defs   *definitions.Store
+	group  string // of the commands: api-token when empty
+	// recompute answers for the statistics.
+	recompute func(ctx context.Context, day storage.Date, part int, dry bool) (quality.Recomputed, error)
 }
+
+// open reads the definitions, as the collector does when it starts.
+func (e *tokenEnv) open() { e.defs = definitions.Open(e.st, e.clk) }
 
 // newTokenEnv answers the commands with a real admin server, without its
 // socket.
@@ -63,7 +75,8 @@ func newTokenEnv(t *testing.T) *tokenEnv {
 		t.Fatal(err)
 	}
 	clk := clock.NewFake(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
-	e.clk = clk
+	e.clk, e.st = clk, st
+	e.open()
 	if e.tokens, err = access.OpenTokens(st, func() int { return 2 }, clk, metrics.New()); err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +89,6 @@ func newTokenEnv(t *testing.T) *tokenEnv {
 	e.audit = &auditSink{FileSink: sink}
 	reg := nodes.New()
 	reg.Update("edge-1", nodes.KindAgent, nodes.AuthCertificate, func(*nodes.Status) {})
-	srv := admin.New(admin.Deps{APITokens: e.tokens, Nodes: reg, Audit: e.audit, Clock: clk, Log: slog.New(slog.NewTextHandler(&e.log, nil))})
 	saved := cli.CollectorAdmin
 	t.Cleanup(func() { cli.CollectorAdmin = saved })
 	cli.CollectorAdmin = func(_ context.Context, _ string, req cli.AdminRequest) ([]byte, error) {
@@ -84,6 +96,9 @@ func newTokenEnv(t *testing.T) *tokenEnv {
 		if err != nil {
 			return nil, err
 		}
+		srv := admin.New(admin.Deps{APITokens: e.tokens, Definitions: e.defs, Recompute: func(ctx context.Context, day storage.Date, part int, dry bool) (quality.Recomputed, error) {
+			return e.recompute(ctx, day, part, dry)
+		}, Nodes: reg, Audit: e.audit, Clock: clk, Log: slog.New(slog.NewTextHandler(&e.log, nil))})
 		reply, err := json.Marshal(srv.Handle(e.peer, line))
 		if err != nil {
 			return nil, err
@@ -99,7 +114,7 @@ func newTokenEnv(t *testing.T) *tokenEnv {
 func (e *tokenEnv) run(locale string, want int, args ...string) (out, errOut string) {
 	e.t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := cli.Main(e.t.Context(), &cli.Env{Stdout: &stdout, Stderr: &stderr, Loc: i18n.For(locale)}, append([]string{"collector", "api-token"}, args...))
+	code := cli.Main(e.t.Context(), &cli.Env{Stdout: &stdout, Stderr: &stderr, Loc: i18n.For(locale)}, append([]string{"collector", cmp.Or(e.group, "api-token")}, args...))
 	if code != want {
 		e.t.Fatalf("%v: exit %d, want %d: %s%s", args, code, want, &stdout, &stderr)
 	}

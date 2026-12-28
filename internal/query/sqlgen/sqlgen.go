@@ -109,6 +109,9 @@ func (b *builder) holds(n *query.Node) sql {
 	}
 	present, match := b.condition(n.Cond)
 	if n.Cond.Op == query.OpNone {
+		if known := b.columns[n.Cond.Field.Name].known; known != "" {
+			return "(" + known + " AND NOT " + present + ")"
+		}
 		return "NOT " + present
 	}
 	return match
@@ -155,7 +158,7 @@ const (
 	inReal
 	inList
 	inFlag
-	inRank // the position of the value in the list of the field
+	inRank // from the position of the value in the list of the field on
 	inRelease
 )
 
@@ -164,6 +167,8 @@ const (
 type column struct {
 	kind kind
 	of   []place
+	// known, when it is not empty, is whether an absent value says something.
+	known sql
 }
 
 // place is one value: an expression, and those of its digits.
@@ -240,7 +245,7 @@ func (b *builder) compare(k kind, p place, c *query.Condition) sql {
 	case inRank:
 		for i, v := range c.Field.Values {
 			if v == c.Text {
-				return p.value + " = " + b.d.arg(int64(i+1))
+				return p.value + " >= " + b.d.arg(int64(i+1))
 			}
 		}
 	}

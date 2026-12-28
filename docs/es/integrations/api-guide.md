@@ -2,7 +2,7 @@
 title: Guía de la API
 section: 10
 status: complete
-source_sha256: f874545f08afc75442f4ae0c147de8f02505ebf49db4f109c67878f207323e54
+source_sha256: df8d53fb2fb9a170df81994c8aa9c1d0662d69509168a5ee4fc8a565f6c665b4
 ---
 
 # Guía de la API
@@ -122,6 +122,40 @@ Los registros SIP y otras solicitudes fuera de llamadas se cuentan aparte. Las d
 api -G http://127.0.0.1:9063/api/v1/aggregates/outside-calls -d last=24h -d by=method
 api -G http://127.0.0.1:9063/api/v1/transactions -d last=24h --data-urlencode 'q=method:REGISTER'
 ```
+
+## Calidad y hallazgos
+
+Las mediciones de las llamadas por troncal, nodo o destino, una celda por intervalo:
+
+```bash
+api -G http://127.0.0.1:9063/api/v1/quality -d last=24h -d step=1h -d by=node -d metric=ner -d metric=asr
+```
+
+```json
+{
+  "step": "1h", "by": "node", "groups": [{"node": "edge-a"}], "counted_by": "first_node",
+  "cells": [{"at": "2026-12-26T15:00:00Z", "group": 0, "calls": 212, "observed": "full", "values": {"ner": {"value": 87.3, "of": 212, "few": false, "threshold": null}}}]
+}
+```
+
+`value` es `null` cuando ninguna llamada tiene esa medición, y `of` es la cantidad de llamadas que hay detrás. Una celda con `observed` `none` no tiene valores: el colector no estaba en ejecución. Las métricas están en [Cómo se mide la calidad](../concepts/quality.md).
+
+Las fallas por código y los hallazgos por regla de un rango completo, y las llamadas en curso a lo largo del tiempo:
+
+```bash
+api -G http://127.0.0.1:9063/api/v1/quality/breakdown -d last=24h
+api -G http://127.0.0.1:9063/api/v1/concurrency -d last=6h -d by=node
+```
+
+Las llamadas con [hallazgos](../concepts/analysis.md) que nadie reconoció todavía, y el análisis de una llamada. `outcomes` dice de cada regla si tiene un hallazgo, no encontró nada o no se evaluó, y por qué:
+
+```bash
+api -G http://127.0.0.1:9063/api/v1/findings -d last=24h -d state=pending
+api http://127.0.0.1:9063/api/v1/calls/CALL_UUID/analysis
+api http://127.0.0.1:9063/api/v1/trunks
+```
+
+Un hallazgo es una observación con el umbral que superó. El colector no inicia nada por él; qué hacer lo decide su programa.
 
 ## Seguir llamadas en vivo
 

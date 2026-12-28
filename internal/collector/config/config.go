@@ -82,6 +82,7 @@ type Config struct {
 		DialogsPerCall  int   `yaml:"dialogs_per_call" default:"16" reload:"sighup" doc:"cfg.collector.limits.dialogs_per_call"`
 		LateIndex       int   `yaml:"late_index" default:"200000" reload:"sighup" doc:"cfg.collector.limits.late_index"`
 		AggregateKeys   int   `yaml:"aggregate_keys" default:"100000" reload:"sighup" doc:"cfg.collector.limits.aggregate_keys"`
+		QualityKeys     int   `yaml:"quality_keys" default:"5000" reload:"sighup" doc:"cfg.collector.limits.quality_keys"`
 	} `yaml:"limits"`
 	Clock struct {
 		OffsetThreshold Duration `yaml:"offset_threshold" default:"50ms" reload:"sighup" doc:"cfg.collector.clock.offset_threshold"`
@@ -123,8 +124,9 @@ type Config struct {
 		Retention Duration `yaml:"retention" default:"90d" reload:"sighup" doc:"cfg.collector.access_log.retention"`
 		MaxBytes  Bytes    `yaml:"max_bytes" default:"256MiB" reload:"sighup" doc:"cfg.collector.access_log.max_bytes"`
 	} `yaml:"access_log"`
-	UI     UI `yaml:"ui"`
-	Server struct {
+	UI       UI       `yaml:"ui"`
+	Analysis Analysis `yaml:"analysis"`
+	Server   struct {
 		SourceURL string `yaml:"source_url" default:"https://github.com/peker-cloud/aztarn" reload:"restart" doc:"cfg.collector.server.source_url"`
 	} `yaml:"server"`
 	Observe struct {

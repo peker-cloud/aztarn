@@ -38,7 +38,7 @@ func splitStem(stem string) (stage, profile string) {
 
 // Run compares every expected file of c with the output of its registered
 // stage. An expected file without a stage is pending; every result of an
-// unreviewed case is unreviewed (a failure).
+// unreviewed case that is equal is unreviewed (a failure too).
 func Run(c *Case) []Result {
 	files, err := c.ExpectedFiles()
 	if err != nil {
@@ -63,7 +63,7 @@ func Run(c *Case) []Result {
 		default:
 			res.Status, res.Detail = compare(c, st, profile, f)
 		}
-		if !c.Reviewed && res.Status != Pending {
+		if !c.Reviewed && res.Status == Passed {
 			res.Status = Unreviewed
 			res.Detail = "golden: unreviewed: set reviewed: true and reviewed_by in case.yaml after reading expected/" + f
 		}
@@ -102,30 +102,43 @@ func Actual(c *Case, st Stage, profile string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if n == nil {
+		return nil, fmt.Errorf("stage %s: nothing to compare in this case", st.Name)
+	}
 	return Marshal(n), nil
 }
 
-// Generate runs every registered stage on c and returns the expected files
+// Generate runs the stages with the given names, or every registered one
+// without names, on c and returns the expected files
 // it produces, by file name. Per-profile stages run once per profile of the
 // case. Used by `make golden-add`.
-func Generate(c *Case) (map[string][]byte, error) {
+func Generate(c *Case, only ...string) (map[string][]byte, error) {
 	out := map[string][]byte{}
-	for _, name := range Stages() {
-		st, _ := Lookup(name)
+	if len(only) == 0 {
+		only = Stages()
+	}
+	for _, name := range only {
+		st, ok := Lookup(name)
+		if !ok {
+			return nil, fmt.Errorf("no stage %q", name)
+		}
 		profiles := []string{""}
 		if st.PerProfile {
 			profiles = c.Profiles
 		}
 		for _, p := range profiles {
-			b, err := Actual(c, st, p)
+			n, err := st.Run(Input{Case: c, Profile: p})
 			if err != nil {
 				return nil, fmt.Errorf("stage %s: %w", name, err)
+			}
+			if n == nil {
+				continue // it has nothing to say of the case
 			}
 			file := name + ".yaml"
 			if p != "" {
 				file = name + "." + p + ".yaml"
 			}
-			out[file] = b
+			out[file] = Marshal(n)
 		}
 	}
 	return out, nil

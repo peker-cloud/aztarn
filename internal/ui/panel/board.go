@@ -18,6 +18,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/quality"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/search"
 )
@@ -44,6 +45,10 @@ type Options struct {
 	// Pending adds the calls that ended and are not stored yet; nil without
 	// them.
 	Pending func(access.Scope, func(minute time.Time, outcome string, n uint64))
+	// Quality reads the statistics of the strip; nil without a storage.
+	Quality func(context.Context, quality.Request) (*quality.View, error)
+	// Trunks tells whether some are defined.
+	Trunks func() bool
 	// Pressed tells whether receiving and storing calls need what the panels
 	// use.
 	Pressed func() bool
@@ -92,6 +97,7 @@ type board struct {
 
 	// Only of a base.
 	active map[string]int // calls by node
+	along  map[string]int // calls by trunk
 	nodes  []byte
 	noded  uint64 // changes with nodes
 }
@@ -221,21 +227,26 @@ func (b *Boards) gauges() {
 func (x *board) load(hub *live.Hub) {
 	x.order = hub.Current(x.query, x.scope)
 	x.rows = make(map[string]*live.IndexRow, len(x.order))
-	x.active = map[string]int{}
+	x.active, x.along = map[string]int{}, map[string]int{}
 	for _, r := range x.order {
 		x.rows[r.CallUUID] = r
 		x.count(r, 1)
 	}
 }
 
-// count keeps the calls by node of a base.
+// count keeps the calls by node and by trunk of a base.
 func (x *board) count(r *live.IndexRow, n int) {
 	if x.base != x && x.base != nil {
 		return
 	}
-	for _, id := range r.NodeIDs {
-		if x.active[id] += n; x.active[id] == 0 {
-			delete(x.active, id)
+	add(x.active, r.NodeIDs, n)
+	add(x.along, trunksOf(r), n)
+}
+
+func add(to map[string]int, names []string, n int) {
+	for _, name := range names {
+		if to[name] += n; to[name] == 0 {
+			delete(to, name)
 		}
 	}
 }
@@ -300,10 +311,14 @@ type row struct {
 	Nodes    []string    `json:"nodes"`
 	Messages int         `json:"messages"`
 	Media    *live.Media `json:"media"` // nil while no media was seen
+
+	Findings []live.Provisional `json:"findings,omitempty"` // so far
+	TrunkIn  string             `json:"trunk_in,omitempty"`
+	TrunkOut string             `json:"trunk_out,omitempty"`
 }
 
 func rowOf(r *live.IndexRow) row {
-	out := row{r.CallUUID, r.State, r.Partial, r.FirstAt.UTC(), r.Caller, r.Callee, r.NodeIDs, r.Hops, nil}
+	out := row{r.CallUUID, r.State, r.Partial, r.FirstAt.UTC(), r.Caller, r.Callee, r.NodeIDs, r.Hops, nil, r.Provisional, r.TrunkIn, r.TrunkOut}
 	if r.Media != (live.Media{}) {
 		out.Media = &r.Media
 	}
@@ -390,7 +405,7 @@ func nodesOf(list []nodes.Status, s access.Scope, active map[string]int) []Node 
 }
 
 func (x *board) prepareNodes(list []nodes.Status) {
-	e := event("nodes", nodesOf(list, x.scope, x.active))
+	e := append(event("nodes", nodesOf(list, x.scope, x.active)), event("trunks", x.along)...)
 	if string(e) != string(x.nodes) {
 		x.nodes = e
 		x.noded++

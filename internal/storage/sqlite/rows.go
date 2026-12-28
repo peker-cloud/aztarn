@@ -17,7 +17,7 @@ import (
 // values are the rows of the day files. They have every column of the
 // shared lists except the day, which is the file. Each value is nil, an
 // int64, a string or bytes: the journal keeps them as they are.
-var values = rows.Values{Call: callValues, Detail: detailValues, Addition: additionValues, Aggregate: aggregateValues, Tx: txValues, PerDay: true}
+var values = rows.Values{Call: callValues, Detail: detailValues, Addition: additionValues, Aggregate: aggregateValues, Quality: qualityValues, Tx: txValues, PerDay: true}
 
 // Times are stored in microseconds.
 func micros(t time.Time) int64 { return t.UnixMicro() }
@@ -57,6 +57,13 @@ func flag(b bool) int64 {
 		return 1
 	}
 	return 0
+}
+
+func optFlag(b *bool) any {
+	if b == nil {
+		return nil
+	}
+	return flag(*b)
 }
 
 func blob(b []byte) any {
@@ -106,6 +113,8 @@ func callValues(r *writeq.CallRecord, _ storage.Date) []any {
 		fwd[0], fwd[1], fwd[2], fwd[3], rev[0], rev[1], rev[2], rev[3],
 		int64(rows.Integer(r.Hops)), int64(rows.Integer(r.Retransmissions)), int64(rows.Integer(r.Flows)),
 		jsonText(r.Corrections, r.Corrections == nil), jsonText(r.Overflow, r.Overflow == nil), optText(r.AnalysisRef),
+		optText(r.Trunk), optText(r.TrunkOut), number(rows.OptInteger(r.MOSx100)), optFlag(r.MOSEstimated), optText(r.MediaClass), optText(r.CountNode), optText(r.Destination),
+		list(r.FindingRules), number(rows.OptInteger((*int)(r.FindingSeverity))), jsonText(r.Findings, r.Findings == nil),
 	}
 }
 
@@ -120,6 +129,10 @@ func additionValues(r *writeq.LateAddition, _ storage.Date) []any {
 func aggregateValues(r *writeq.AggregateRow, _ storage.Date) []any {
 	id := rows.ID(r.RowID)
 	return []any{id[:], micros(r.Minute), rows.Text(r.Node), rows.Text(r.SourceAddr), rows.Text(r.Name), rows.Count(r.Count), flag(r.Correction)}
+}
+
+func qualityValues(r *writeq.QualityRow, _ storage.Date) []any {
+	return []any{r.ID[:], micros(r.At), r.Scope, rows.Text(r.Node), rows.Text(r.Trunk), rows.Text(r.Destination), flag(r.Correction), blob(r.Values)}
 }
 
 func txValues(r *writeq.NonInviteTx, _ storage.Date) []any {
@@ -148,6 +161,8 @@ func scanCall(row scanner, day storage.Date) (*storage.CallRow, error) {
 		fwdP, fwdB, fwdL, fwdJ   *int64
 		revP, revB, revL, revJ   *int64
 		corrections, overflowing *string
+		rules, findings          *string
+		severity                 *int
 	)
 	err := row.Scan(
 		&id, &r.CallID, &start, &end, &answer, &r.SetupMS, &r.DurationMS,
@@ -156,11 +171,14 @@ func scanCall(row scanner, day storage.Date) (*storage.CallRow, error) {
 		&srcIP, &srcPort, &dstIP, &dstPort, &nodes, &agents, &codecs,
 		&fwdP, &fwdB, &fwdL, &fwdJ, &revP, &revB, &revL, &revJ,
 		&r.Hops, &r.Retransmissions, &r.Flows, &corrections, &overflowing, &r.AnalysisRef,
+		&r.Trunk, &r.TrunkOut, &r.MOSx100, &r.MOSEstimated, &r.MediaClass, &r.CountNode, &r.Destination,
+		&rules, &severity, &findings,
 	)
 	if err != nil {
 		return nil, err
 	}
 	copy(r.UUID[:], id)
+	r.FindingSeverity = (*writeq.Severity)(severity)
 	r.FirstAt, r.LastAt, r.AnswerAt = fromMicros(start), fromMicros(end), optTime(answer)
 	if r.Src, err = addrPort(srcIP, srcPort); err != nil {
 		return nil, err
@@ -172,7 +190,7 @@ func scanCall(row scanner, day storage.Date) (*storage.CallRow, error) {
 	for _, j := range []struct {
 		text *string
 		into any
-	}{{&nodes, &r.Nodes}, {agents, &r.UserAgents}, {codecs, &r.Codecs}, {corrections, &r.Corrections}, {overflowing, &r.Overflow}} {
+	}{{&nodes, &r.Nodes}, {agents, &r.UserAgents}, {codecs, &r.Codecs}, {corrections, &r.Corrections}, {overflowing, &r.Overflow}, {rules, &r.FindingRules}, {findings, &r.Findings}} {
 		if j.text == nil {
 			continue
 		}

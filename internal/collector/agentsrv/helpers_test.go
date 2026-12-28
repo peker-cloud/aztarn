@@ -110,7 +110,7 @@ func newDeps(t testing.TB) (Deps, *router, *syncBuffer, *state.Files) {
 	logs := &syncBuffer{}
 	r := &router{}
 	return Deps{
-		Authority: auth, Tokens: state.NewTokens(st, clk.Now), Store: ns, Nodes: nodes.New(),
+		Authority: auth, Tokens: state.NewTokens(st, clk.Now), Store: ns, Nodes: nodes.New(), Drops: nodes.NewDropLog(reg),
 		Corrector: clockcorr.New(clockcorr.Config{OffsetThreshold: 50 * time.Millisecond, StepThreshold: 100 * time.Millisecond}, func(observe.Event) {}, reg),
 		Router:    r, Metrics: reg, Log: slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})), Clock: clk,
 	}, r, logs, st

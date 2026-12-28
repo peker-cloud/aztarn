@@ -22,7 +22,11 @@ import (
 // not exist or does not answer is AZ-1150, one the user may not open is
 // AZ-1151; an error reply becomes its *errcode.Error.
 func Query(ctx context.Context, path string, req Request) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, Timeout)
+	limit := Timeout
+	if req.Cmd == CmdStatisticsRecompute {
+		limit = LongTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "unix", path)

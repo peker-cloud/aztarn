@@ -65,6 +65,10 @@ type Rates struct {
 	CollectorNewCPS          int `yaml:"collector_new_cps"`
 	SteadyWindowS            int `yaml:"steady_window_s"`
 	DurationS                int `yaml:"duration_s"`
+	// Trunks are defined over the called side, and OneWay is the share of the
+	// collector's calls with media in one direction (spec 006).
+	Trunks int     `yaml:"trunks"`
+	OneWay float64 `yaml:"one_way"`
 }
 
 // Dataset sizes the search data set (R-18).

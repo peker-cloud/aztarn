@@ -78,6 +78,11 @@ func Run(t *testing.T, f Factory) {
 		{"8_DetailTooLarge", tooLarge},
 		{"9_Paused", paused},
 		{"InvalidRequests", invalid},
+		{"Analysis_EveryValue", analysis},
+		{"Analysis_Days", analysisDays},
+		{"Findings_Acknowledgements", acknowledgements},
+		{"Quality_Rows", qualityRows},
+		{"Quality_Week", qualityWeek},
 		{"Search_1_7_EveryField", searchFields},
 		{"Search_1_7_Expected", searchExpected},
 		{"Search_1_7_Random", searchRandom},
@@ -233,6 +238,7 @@ func (s *suite) full(n int, day storage.Date, start time.Time) *writeq.CallRecor
 	r.Hops, r.Retransmissions, r.Flows = 7, 1, 2
 	r.Overflow = map[string]uint64{"OPTIONS": 3, "other": 1}
 	r.Corrections = []writeq.Correction{{Node: "edge-a", OffsetNS: -40_000_123, Source: "measured", Confidence: 0.75}}
+	analyzed(r)
 	return r
 }
 
@@ -558,6 +564,9 @@ func timeout(t *testing.T, s *suite) {
 		"call":       func() error { _, err := s.Reader.ReadCall(t.Context(), ref, access.Everything()); return err },
 		"list":       func() error { _, err := s.Reader.ListCalls(t.Context(), calls); return err },
 		"aggregates": func() error { _, err := s.Reader.ReadAggregates(t.Context(), minutes); return err },
+		"quality": func() error {
+			return s.Reader.ReadQuality(t.Context(), storage.QualityRange{From: calls.From, To: calls.To, Access: access.Everything()}, func(*writeq.QualityRow) error { return nil })
+		},
 	} {
 		start := time.Now()
 		if err := read(); !errors.Is(err, storage.ErrTimeout) {

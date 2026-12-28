@@ -131,9 +131,11 @@ As the search and the detail of calls. A row has `transaction_uuid`, `method`, `
 | `ready` | The current calls have been sent; `calls` says how many |
 | `call_closed` | Final row and the reason |
 | `call_left` | The call goes on but no longer matches; `call_uuid` |
-| `end` | `expired`, `revoked`, `max_duration` or `shutdown` |
+| `end` | `expired`, `revoked`, `permissions_changed` (006), `max_duration` or `shutdown` |
 
 At most one `call` event per call and second. A comment line every 15 s keeps the connection open. Events have an `id`; a client that connects again names the last one in `Last-Event-ID`, as browsers do, and gets a `gap` first.
+
+> **Added by 006**: quality, concurrency, findings, rules, trunks and definitions, and new fields of a call ([contract](../../006-quality-analytics/contracts/rest-api.md)).
 
 > **Added by 005**: a request with a session gets the event `beat` every 2 s in place of the comment line ([contract](../../005-web-ui/contracts/live-panel.md)). `rtp_from_caller` and `rtp_from_callee` in a row (`packets`, `lost`; `null` while the direction is not known). The API also accepts the session cookie of the UI ([contract](../../005-web-ui/contracts/pages.md#session-in-the-api)).
 

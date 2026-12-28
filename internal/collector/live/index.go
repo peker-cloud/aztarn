@@ -5,6 +5,8 @@ package live
 
 import (
 	"cmp"
+	"iter"
+	"maps"
 	"slices"
 	"sync"
 
@@ -103,6 +105,23 @@ func (ix *Index) Query(q *query.Query, s access.Scope, limit int) (rows []*Index
 		return rows[:limit], true
 	}
 	return rows, false
+}
+
+// Rows returns every row that a scope allows, in no order.
+func (ix *Index) Rows(s access.Scope) iter.Seq[*IndexRow] {
+	return func(yield func(*IndexRow) bool) {
+		var rows []*IndexRow
+		for _, p := range ix.parts {
+			p.mu.RLock()
+			rows = slices.AppendSeq(rows[:0], maps.Values(p.rows))
+			p.mu.RUnlock()
+			for _, r := range rows {
+				if s.Allows(r.NodeIDs) && !yield(r) {
+					return
+				}
+			}
+		}
+	}
 }
 
 // current looks at the rows after it let the shards go on.

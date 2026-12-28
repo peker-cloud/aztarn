@@ -23,6 +23,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/testkit/browser"
 	"github.com/peker-cloud/aztarn/internal/testkit/webrig"
 	"github.com/peker-cloud/aztarn/internal/ui"
@@ -72,10 +73,11 @@ func clean(t *testing.T, p *browser.Page, what string) {
 	}
 }
 
+// signIn does not type: a browser with several tabs can leave the keys of one
+// that is behind the others waiting.
 func signIn(p *browser.Page, r *webrig.Rig, secret string) {
 	p.Go(r.URL + "/sign-in")
-	p.Type("#token", secret)
-	p.Follow("form button.primary")
+	p.Leave(fmt.Sprintf(`(() => { const x = document.getElementById("token"); x.value = %q; x.form.requestSubmit(); })()`, secret))
 }
 
 // start is a collector where a call ends soon after its BYE.
@@ -231,14 +233,27 @@ func TestParameters(t *testing.T) {
 		t.Fatal(err)
 	}
 	var addresses []string
-	address := strings.NewReplacer("/nodes/{id}", "/nodes/edge-x", "{uuid}", uuid, "{seq}", "1", "/saved-searches/{id}", "/saved-searches/"+saved, "/deep-searches/{id}", "/deep-searches/"+job).Replace
+	address := strings.NewReplacer("/nodes/{id}", "/nodes/edge-x", "{uuid}", uuid, "{seq}", "1", "{rule}", "media.loss", "/saved-searches/{id}", "/saved-searches/"+saved, "/deep-searches/{id}", "/deep-searches/"+job).Replace
 	for _, row := range ui.List() {
 		// The answers of files that do not exist have no body.
 		if row.Method != "GET" || strings.HasPrefix(row.Path, "/assets/") {
 			continue
 		}
-		for _, x := range corpus(t) {
-			for _, name := range row.Params {
+		for i, x := range corpus(t) {
+			// Like a form with many fields: every text in all the parameters
+			// at once, and a third of them in each one alone.
+			many := len(row.Params) > 4
+			if many {
+				all := url.Values{}
+				for _, name := range row.Params {
+					all.Set(name, x)
+				}
+				addresses = append(addresses, address(row.Path)+"?"+all.Encode())
+			}
+			for k, name := range row.Params {
+				if many && (i+k)%3 != 0 {
+					continue
+				}
 				if name == "q" { // also as a condition, where it is valid
 					addresses = append(addresses, address(row.Path)+"?"+url.Values{"q": {`ua:"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(x) + `"`}}.Encode())
 				}
@@ -275,7 +290,8 @@ func TestParameters(t *testing.T) {
 	}
 	// A form that this site sends itself, with what a person can put in it:
 	// every text in all its fields at once, which a refused form shows again,
-	// and a third of them in each field alone, for what is said about it.
+	// and a third of them in each field alone, for what is said about it;
+	// fewer in a form with many fields, where each text is still alone in some.
 	type sending struct {
 		path  string
 		names []string
@@ -289,7 +305,7 @@ func TestParameters(t *testing.T) {
 		for i, x := range corpus(t) {
 			forms = append(forms, sending{address(row.Path), row.Form, x})
 			for k, name := range row.Form {
-				if (i+k)%3 == 0 {
+				if (i+k)%max(3, len(row.Form)/3) == 0 {
 					forms = append(forms, sending{address(row.Path), []string{name}, x})
 				}
 			}
@@ -304,7 +320,7 @@ func TestParameters(t *testing.T) {
 				f := forms[i]
 				text, _ := json.Marshal(f.text)
 				names, _ := json.Marshal(f.names)
-				p.Do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf(`(() => {
+				p.Leave(fmt.Sprintf(`(() => {
   const f = document.createElement("form");
   f.method = "post"; f.action = %q; f.id = "sent";
   for (const name of %s) {
@@ -312,12 +328,9 @@ func TestParameters(t *testing.T) {
     i.name = name; i.value = %s;
     f.append(i);
   }
-  const b = document.createElement("button");
-  b.textContent = "send";
-  f.append(b);
   document.querySelector("main").prepend(f);
-})()`, f.path, names, text)))
-				p.Follow("#sent button")
+  f.requestSubmit();
+})()`, f.path, names, text))
 				if strings.HasPrefix(p.URL(), r.URL+"/sign-in") && !strings.HasPrefix(f.path, "/sign-in") {
 					t.Fatalf("%+v: signed out", f)
 				}
@@ -362,5 +375,85 @@ func TestNames(t *testing.T) {
 	for _, path := range []string{"/search", "/deep-searches"} {
 		p.Go(r.URL + path)
 		clean(t, p, path)
+	}
+}
+
+// Every text as the label of a trunk, which its page, the calls and the panel
+// show, and as the value of a header, which a form writes again.
+//
+// Requirements: 005/FR-004, 006/FR-022
+func TestTrunkNames(t *testing.T) {
+	r, secret := start(t)
+	p := browser.Open(t, browser.Options{})
+	signIn(p, r, secret)
+	for i, x := range corpus(t) {
+		if strings.ContainsFunc(x, unicode.IsControl) || len([]rune(x)) > definitions.MaxLabel || strings.TrimSpace(x) != x {
+			continue // refused, which the forms of TestParameters show
+		}
+		r.Clock.Forward(20 * time.Second)
+		label, _ := json.Marshal(x)
+		p.Go(r.URL + "/trunks/edit")
+		p.Do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf(`document.getElementById("name").value = "one"; document.getElementById("label").value = %[1]s; document.getElementById("addresses").value = "192.0.2.0/24\n203.0.113.0/24 header=X-Text:" + %[1]s; undefined`, label)))
+		p.Follow("#see")
+		clean(t, p, fmt.Sprintf("%q in a preview", x))
+		p.Follow("#save")
+		if !strings.Contains(p.URL(), "saved=1") {
+			t.Errorf("%q: not saved: %s", x, p.Text("main"))
+		}
+		clean(t, p, fmt.Sprintf("%q as a label", x))
+		id := fmt.Sprintf("trunk-%d@example.com", i)
+		p.Go(r.URL + "/live")
+		r.Play(webrig.Message{At: r.Clock.Now(), First: "INVITE sip:5550002@example.com SIP/2.0", CallID: id, CSeq: "1 INVITE"})
+		uuid := r.Live(id, 1)
+		p.Until(fmt.Sprintf(`document.querySelector('#rows tr[data-row="%s"]') !== null`, uuid))
+		clean(t, p, fmt.Sprintf("%q in the panel", x))
+		p.Go(r.URL + "/calls/" + uuid)
+		clean(t, p, fmt.Sprintf("%q in a call", x))
+		p.Go(r.URL + "/trunks/edit?trunk=one")
+		clean(t, p, fmt.Sprintf("%q in the form", x))
+		p.Follow("#remove button")
+	}
+}
+
+// Every text as the note of an acknowledgement and as the reason of a
+// suppression, which the list, the call and the rules show.
+//
+// Requirements: 005/FR-004, 006/FR-015, 006/FR-016
+func TestNotes(t *testing.T) {
+	r := webrig.Start(t, "../../../testdata/golden")
+	_, secret := r.Token("person", nil)
+	uuid := r.Calls["two-points-loss-between"][0].String()
+	p := browser.Open(t, browser.Options{Height: 2000})
+	signIn(p, r, secret)
+	fill := func(id, text string) {
+		b, _ := json.Marshal(text)
+		p.Do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf(`document.getElementById(%q).value = %s; undefined`, id, b)))
+	}
+	for _, x := range corpus(t) {
+		if strings.ContainsFunc(x, unicode.IsControl) || len([]rune(x)) > definitions.MaxReason || strings.TrimSpace(x) != x {
+			continue // refused, which the forms of TestParameters show
+		}
+		r.Clock.Forward(20 * time.Second)
+		p.Go(r.URL + "/calls/" + uuid)
+		p.Click(".acknowledge summary")
+		fill("note-media.loss", x)
+		p.Follow(".acknowledge button")
+		if browser.Eval[int](p, `document.querySelectorAll(".acknowledged").length`) != 1 {
+			t.Errorf("%q: not acknowledged", x)
+		}
+		clean(t, p, fmt.Sprintf("%q as a note", x))
+		p.Go(r.URL + "/findings?last=7d&state=all")
+		clean(t, p, fmt.Sprintf("%q in the list", x))
+		p.Go(r.URL + "/calls/" + uuid)
+		p.Follow("form.acknowledge button")
+		p.Go(r.URL + "/calls/" + uuid)
+		p.Click(".suppress summary")
+		fill("suppress-reason-media.loss", x)
+		p.Follow(".suppress button")
+		if browser.Eval[int](p, `document.querySelectorAll('tr[data-state="active"]').length`) != 1 {
+			t.Errorf("%q: not suppressed: %s", x, p.Text("main"))
+		}
+		clean(t, p, fmt.Sprintf("%q as a reason", x))
+		p.Follow(`tr[data-state="active"] button`)
 	}
 }

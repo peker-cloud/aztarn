@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/analysis/rules"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
@@ -25,6 +26,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/golden"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/storage/sqlite"
@@ -204,7 +206,9 @@ func (r *Rig) store(corpus, dir string) (last time.Time) {
 	if len(errs) > 0 || len(cases) == 0 {
 		r.t.Fatal(len(cases), errs)
 	}
-	cl, err := closer.New(func(writeq.Record) {}, nil, metrics.New())
+	reg := metrics.New()
+	set := definitions.Compile(&definitions.Document{Format: definitions.Format})
+	cl, err := closer.New(func(writeq.Record) {}, closer.NewAnalysis(closer.AnalysisDeps{Set: func() *definitions.Set { return set }, Rules: rules.All, Metrics: reg}), reg)
 	if err != nil {
 		r.t.Fatal(err)
 	}

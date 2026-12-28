@@ -52,10 +52,59 @@ func (c *Condition) Indexed() bool {
 		return false
 	case c.Field.Type == TypeNumber:
 		return c.Digits
-	case c.Field.Name == "callid":
+	case c.Field.Name == "callid", c.Field.name:
 		return c.Op == OpEqual
 	}
 	return true
+}
+
+// Forms returns the other form that the definitions give to the digits of a
+// side, `caller` or `callee`, and false when there is none (006 R-10).
+type Forms func(side, digits string) (string, bool)
+
+// WithForms returns q so that an exact number is looked for as it was written
+// and also in its other form. Without forms it is q.
+func (q *Query) WithForms(form Forms) *Query {
+	if q.Root == nil || form == nil {
+		return q
+	}
+	out := *q
+	out.Root = q.Root.withForms(form)
+	return &out
+}
+
+func (n *Node) withForms(form Forms) *Node {
+	if n.Kind != Test {
+		out := &Node{Kind: n.Kind}
+		for _, k := range n.Nodes {
+			k = k.withForms(form)
+			if k.Kind == Or && n.Kind == Or {
+				out.Nodes = append(out.Nodes, k.Nodes...)
+			} else {
+				out.Nodes = append(out.Nodes, k)
+			}
+		}
+		return out
+	}
+	c := n.Cond
+	if c.Op != OpEqual || !c.Digits {
+		return n
+	}
+	out := &Node{Kind: Or, Nodes: []*Node{n}}
+	for _, x := range [...][2]string{{"from", "caller"}, {"to", "callee"}} {
+		if c.Field.Name != x[0] && c.Field.Name != "number" {
+			continue
+		}
+		if to, ok := form(x[1], c.Text); ok {
+			other := *c
+			other.Field, other.Text, other.fold = Lookup(x[0]), to, to
+			out.Nodes = append(out.Nodes, &Node{Kind: Test, Cond: &other})
+		}
+	}
+	if len(out.Nodes) == 1 {
+		return n
+	}
+	return out
 }
 
 // Conditions calls fn for every condition of q, in order.
@@ -72,6 +121,20 @@ func (q *Query) Conditions(fn func(*Condition)) {
 	if q.Root != nil {
 		walk(q.Root)
 	}
+}
+
+// And returns the calls of q that also meet the other one, which was read for
+// the same place.
+func (q *Query) And(o *Query) *Query {
+	out := *q
+	switch {
+	case o.Root == nil:
+	case q.Root == nil:
+		out.Root = o.Root
+	default:
+		out.Root = join(And, []*Node{q.Root, o.Root})
+	}
+	return &out
 }
 
 // NotMeasured lists the fields of q that this version does not measure.

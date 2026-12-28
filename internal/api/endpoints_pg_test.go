@@ -37,9 +37,9 @@ func openPostgres(t *testing.T, days ...storage.Date) (backend, storage.Maintain
 	return s, m
 }
 
-// Requirements: 004/FR-010, 004/FR-014, 004/FR-020, 004/FR-021, 004/FR-030, 004/FR-035
+// Requirements: 004/FR-010, 004/FR-014, 004/FR-020, 004/FR-021, 004/FR-030, 004/FR-035, 006/FR-015, 006/FR-037
 func TestEndpointsOnPostgres(t *testing.T) {
-	for name, test := range map[string]func(*testing.T, opener){"Search": testCalls, "Open": testOpen, "Transactions": testTransactions, "Aggregates": testAggregates} {
+	for name, test := range map[string]func(*testing.T, opener){"Search": testCalls, "Open": testOpen, "Transactions": testTransactions, "Aggregates": testAggregates, "Analysis": testAnalysis, "Quality": testQuality, "Concurrency": testConcurrency, "Findings": testFindings} {
 		t.Run(name, func(t *testing.T) { t.Parallel(); test(t, openPostgres) })
 	}
 }

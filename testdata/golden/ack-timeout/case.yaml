@@ -1,0 +1,8 @@
+id: ack-timeout
+description: "The callee answers and repeats its 200 for 32 seconds, no ACK arrives, and it ends the call."
+tags: []
+origin: synthetic
+requirements: [006/FR-008]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

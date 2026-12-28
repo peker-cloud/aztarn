@@ -34,8 +34,8 @@ A call needs space for its summary with the indexes, kept for `retention.calls`,
 
 | Per call | Summary and indexes | Detail | Total |
 |---|---|---|---|
-| Typical call: one `INVITE` dialog seen by two nodes, with RTCP. 20,000 calls in one day | 1,064 bytes | 1,393 bytes | 2,457 bytes |
-| Mix of the golden corpus: short and long calls. 20,000 calls in one day | 931 bytes | 1,249 bytes | 2,180 bytes |
+| Typical call: one `INVITE` dialog seen by two nodes, with RTCP. 20,000 calls in one day | 1,130 bytes | 1,709 bytes | 2,839 bytes |
+| Mix of the golden corpus: short and long calls. 20,000 calls in one day | 1,078 bytes | 1,578 bytes | 2,656 bytes |
 | Budget for a typical call | | | 8,192 bytes |
 
 Synthetic calls have few and short headers. Real messages with more headers, more nodes or many retransmissions need more, above all in the detail. Until you know your own value, plan with the budget:
@@ -48,14 +48,15 @@ With the default retention of 30 and 15 days:
 
 | Calls per day | As measured | At the budget of 8 KB per call |
 |---|---|---|
-| 10,000 | 0.5 GB | 1.4 GB |
-| 100,000 | 5 GB | 14 GB |
-| 1,000,000 | 53 GB | 139 GB |
-| 2,400,000 | 127 GB | 333 GB |
+| 10,000 | 0.6 GB | 1.4 GB |
+| 100,000 | 6 GB | 14 GB |
+| 1,000,000 | 60 GB | 139 GB |
+| 2,400,000 | 143 GB | 333 GB |
 
 Add to that:
 
 - 1 GB for the write-ahead log, or your value of `max_wal_size`;
+- the statistics of quality and concurrent calls. With 50 calls per second over 50 trunks, 10 nodes and 20 destination groups, a day takes 463 MiB by minute (30 days are kept) and 42 MiB by quarter of an hour (13 months): 14 GB and 16 GB in full. In standalone mode, a day by minute takes 314 MiB. They depend on the combinations that have calls, not on the number of calls;
 - the free space that `storage.disk.min_free_pct` keeps, 10 % of the volume;
 - room for ten seconds of writes, because free space is measured at that interval: use a volume of 10 GB or more;
 - days that wait for the [archive](../administration/archive.md), if it is enabled and the service does not answer for a time.
@@ -64,7 +65,7 @@ Add to that:
 
 ### What is written
 
-Storing a typical call writes 5,249 bytes to the disk: the row, its indexes and the write-ahead log. At 50 calls per second the server wrote 0.64 MB/s over one hour with 100,000 calls already in the day. The rate grows with the calls in the day, because more index pages are touched. The estimate for a full day of 2.4 million calls is at most 6 MB/s, and is not measured yet. See [Database tuning](database-tuning.md).
+Storing a typical call writes 5,549 bytes to the disk: the row, its indexes and the write-ahead log. At 50 calls per second the server wrote 0.64 MB/s over one hour with 100,000 calls already in the day. The rate grows with the calls in the day, because more index pages are touched. The estimate for a full day of 2.4 million calls is at most 6 MB/s, and is not measured yet. See [Database tuning](database-tuning.md).
 
 ## Time
 
@@ -76,6 +77,17 @@ Storing a typical call writes 5,249 bytes to the disk: the row, its indexes and 
 | Five minutes without the database at 50 calls per second | 16,000 calls | No call lost or repeated, write queue at most 12 % full, empty 30 s after the database was back |
 
 Opening a call reads by its key in one day, so the time depends on the size of a day and on what is in memory, not on the number of days.
+
+## The analysis of calls
+
+| Operation | Data set | Measured |
+|---|---|---|
+| Analyze a call when it ends | The golden corpus | 0.04 ms on average |
+| The same with 1,000 messages | | 2.3 ms on average |
+| Look at the calls in progress | More than 5,000 simultaneous calls, 50 trunks, 2 of 100 calls with media in one direction | 0.1 % of one core, and 0.4 % with other work on the host. The collector used 23 % in total, 311 MiB, and dropped nothing |
+| Open the quality of 12 hours and 50 trunks, compared with four weeks | 30 days of statistics | p95 251 ms with PostgreSQL, 240 ms with SQLite |
+| Open 30 days of one trunk, compared with four weeks | The same | p95 305 ms, 407 ms |
+| Concurrent calls of 50 trunks at once over 30 days | The same | p95 1.8 s, 2.0 s. The first time, with nothing in memory, 6.4 s with SQLite |
 
 ## Searches and the API
 
@@ -103,6 +115,17 @@ What to plan for:
 - **Processor**: half a core for deep searches (`deep_search.cpu_cores`) while one works, and half a core for 100 live streams of the API. Live panels cost little: those with the same filter share one, whoever looks at them.
 - **Connections**: with PostgreSQL the collector uses at most 7 at the same time. One of them is for deep searches and is open only while one works; with `deep_search.cpu_cores` above one there can be 10 in total.
 - **Disk of `state.dir`**: up to 256 MiB for the access record, and the matches of deep searches for 24 hours.
+
+## Size a trunk
+
+The collector keeps the calls in progress of each trunk and node: their maximum and mean per minute for 30 days, and per quarter of an hour for 13 months. [Concurrent calls](../user-guide/quality.md#concurrent-calls) shows them, and `GET /api/v1/concurrency` gives them to other programs.
+
+1. Open the trunk with the last 30 days and note the maximum and its time.
+2. Compare it with the week before: a value that repeats is the usual peak, and one that does not is an event.
+3. Compare the maximum with the channels that the trunk has. The collector does not know that number, and never compares it.
+4. Read the mean of the busiest hour. A maximum far above it lasts seconds, and one close to it lasts the hour.
+
+A trunk without free channels also shows in its failures by code: many answer 503 then. The calls that never reached the trunk are not in its counts.
 
 ## The write queue
 

@@ -133,6 +133,107 @@ func (CorrectionSource) EnumDescriptor() ([]byte, []int) {
 	return file_call_v1_detail_proto_rawDescGZIP(), []int{1}
 }
 
+type CoverageBasis int32
+
+const (
+	CoverageBasis_COVERAGE_BASIS_UNSPECIFIED CoverageBasis = 0
+	CoverageBasis_COVERAGE_BASIS_RTP         CoverageBasis = 1 // RTP counted in both directions, in this call or in the last 24 h
+	CoverageBasis_COVERAGE_BASIS_SIP         CoverageBasis = 2 // SIP to and from one of the addresses, in this call
+)
+
+// Enum value maps for CoverageBasis.
+var (
+	CoverageBasis_name = map[int32]string{
+		0: "COVERAGE_BASIS_UNSPECIFIED",
+		1: "COVERAGE_BASIS_RTP",
+		2: "COVERAGE_BASIS_SIP",
+	}
+	CoverageBasis_value = map[string]int32{
+		"COVERAGE_BASIS_UNSPECIFIED": 0,
+		"COVERAGE_BASIS_RTP":         1,
+		"COVERAGE_BASIS_SIP":         2,
+	}
+)
+
+func (x CoverageBasis) Enum() *CoverageBasis {
+	p := new(CoverageBasis)
+	*p = x
+	return p
+}
+
+func (x CoverageBasis) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CoverageBasis) Descriptor() protoreflect.EnumDescriptor {
+	return file_call_v1_detail_proto_enumTypes[2].Descriptor()
+}
+
+func (CoverageBasis) Type() protoreflect.EnumType {
+	return &file_call_v1_detail_proto_enumTypes[2]
+}
+
+func (x CoverageBasis) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CoverageBasis.Descriptor instead.
+func (CoverageBasis) EnumDescriptor() ([]byte, []int) {
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{2}
+}
+
+type RuleResult int32
+
+const (
+	RuleResult_RULE_RESULT_UNSPECIFIED   RuleResult = 0
+	RuleResult_RULE_RESULT_FINDING       RuleResult = 1
+	RuleResult_RULE_RESULT_NOT_MET       RuleResult = 2
+	RuleResult_RULE_RESULT_NOT_EVALUATED RuleResult = 3
+)
+
+// Enum value maps for RuleResult.
+var (
+	RuleResult_name = map[int32]string{
+		0: "RULE_RESULT_UNSPECIFIED",
+		1: "RULE_RESULT_FINDING",
+		2: "RULE_RESULT_NOT_MET",
+		3: "RULE_RESULT_NOT_EVALUATED",
+	}
+	RuleResult_value = map[string]int32{
+		"RULE_RESULT_UNSPECIFIED":   0,
+		"RULE_RESULT_FINDING":       1,
+		"RULE_RESULT_NOT_MET":       2,
+		"RULE_RESULT_NOT_EVALUATED": 3,
+	}
+)
+
+func (x RuleResult) Enum() *RuleResult {
+	p := new(RuleResult)
+	*p = x
+	return p
+}
+
+func (x RuleResult) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RuleResult) Descriptor() protoreflect.EnumDescriptor {
+	return file_call_v1_detail_proto_enumTypes[3].Descriptor()
+}
+
+func (RuleResult) Type() protoreflect.EnumType {
+	return &file_call_v1_detail_proto_enumTypes[3]
+}
+
+func (x RuleResult) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RuleResult.Descriptor instead.
+func (RuleResult) EnumDescriptor() ([]byte, []int) {
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{3}
+}
+
 type RtcpForm int32
 
 const (
@@ -166,11 +267,11 @@ func (x RtcpForm) String() string {
 }
 
 func (RtcpForm) Descriptor() protoreflect.EnumDescriptor {
-	return file_call_v1_detail_proto_enumTypes[2].Descriptor()
+	return file_call_v1_detail_proto_enumTypes[4].Descriptor()
 }
 
 func (RtcpForm) Type() protoreflect.EnumType {
-	return &file_call_v1_detail_proto_enumTypes[2]
+	return &file_call_v1_detail_proto_enumTypes[4]
 }
 
 func (x RtcpForm) Number() protoreflect.EnumNumber {
@@ -179,7 +280,7 @@ func (x RtcpForm) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RtcpForm.Descriptor instead.
 func (RtcpForm) EnumDescriptor() ([]byte, []int) {
-	return file_call_v1_detail_proto_rawDescGZIP(), []int{2}
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{4}
 }
 
 type CallDetail struct {
@@ -194,6 +295,13 @@ type CallDetail struct {
 	Fingerprints  []*v1.Fingerprint      `protobuf:"bytes,8,rep,name=fingerprints,proto3" json:"fingerprints,omitempty"`
 	Partial       bool                   `protobuf:"varint,9,opt,name=partial,proto3" json:"partial,omitempty"`                                   // created from an in-dialog message
 	OrderConflict bool                   `protobuf:"varint,10,opt,name=order_conflict,json=orderConflict,proto3" json:"order_conflict,omitempty"` // contradictory causal edges were dropped
+	// What the analysis of spec 006 needs to tell something that did not
+	// happen from something that could not be seen (R-04).
+	Coverage      []*Coverage    `protobuf:"bytes,11,rep,name=coverage,proto3" json:"coverage,omitempty"`                           // at most 64
+	NodeDrops     []*NodeDrop    `protobuf:"bytes,12,rep,name=node_drops,json=nodeDrops,proto3" json:"node_drops,omitempty"`        // at most 64, on the collector's clock
+	Outcomes      []*RuleOutcome `protobuf:"bytes,13,rep,name=outcomes,proto3" json:"outcomes,omitempty"`                           // absent: the call was not analyzed
+	CoverageCut   bool           `protobuf:"varint,14,opt,name=coverage_cut,json=coverageCut,proto3" json:"coverage_cut,omitempty"` // there were more than 64 entries of coverage
+	FlowsCut      bool           `protobuf:"varint,15,opt,name=flows_cut,json=flowsCut,proto3" json:"flows_cut,omitempty"`          // a flow beyond the per-call cap was not kept
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -294,6 +402,41 @@ func (x *CallDetail) GetPartial() bool {
 func (x *CallDetail) GetOrderConflict() bool {
 	if x != nil {
 		return x.OrderConflict
+	}
+	return false
+}
+
+func (x *CallDetail) GetCoverage() []*Coverage {
+	if x != nil {
+		return x.Coverage
+	}
+	return nil
+}
+
+func (x *CallDetail) GetNodeDrops() []*NodeDrop {
+	if x != nil {
+		return x.NodeDrops
+	}
+	return nil
+}
+
+func (x *CallDetail) GetOutcomes() []*RuleOutcome {
+	if x != nil {
+		return x.Outcomes
+	}
+	return nil
+}
+
+func (x *CallDetail) GetCoverageCut() bool {
+	if x != nil {
+		return x.CoverageCut
+	}
+	return false
+}
+
+func (x *CallDetail) GetFlowsCut() bool {
+	if x != nil {
+		return x.FlowsCut
 	}
 	return false
 }
@@ -656,6 +799,8 @@ type Flow struct {
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	Snapshot      *v1.FlowSnapshot       `protobuf:"bytes,2,opt,name=snapshot,proto3" json:"snapshot,omitempty"` // last snapshot
 	SsrcHistory   []*v1.SsrcEntry        `protobuf:"bytes,3,rep,name=ssrc_history,json=ssrcHistory,proto3" json:"ssrc_history,omitempty"`
+	AtAnswer      *v1.RtpStats           `protobuf:"bytes,4,opt,name=at_answer,json=atAnswer,proto3,oneof" json:"at_answer,omitempty"` // last snapshot before the answer; absent without early media
+	Series        *StreamSeries          `protobuf:"bytes,5,opt,name=series,proto3,oneof" json:"series,omitempty"`                     // absent when it was not kept
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -711,6 +856,321 @@ func (x *Flow) GetSsrcHistory() []*v1.SsrcEntry {
 	return nil
 }
 
+func (x *Flow) GetAtAnswer() *v1.RtpStats {
+	if x != nil {
+		return x.AtAnswer
+	}
+	return nil
+}
+
+func (x *Flow) GetSeries() *StreamSeries {
+	if x != nil {
+		return x.Series
+	}
+	return nil
+}
+
+// StreamSeries is a stream over time (spec 006 R-02): columns of the same
+// length, at most 240, with what each step added.
+type StreamSeries struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StartNs       int64                  `protobuf:"varint,1,opt,name=start_ns,json=startNs,proto3" json:"start_ns,omitempty"` // node clock
+	StepMs        uint32                 `protobuf:"varint,2,opt,name=step_ms,json=stepMs,proto3" json:"step_ms,omitempty"`
+	Packets       []uint32               `protobuf:"varint,3,rep,packed,name=packets,proto3" json:"packets,omitempty"`
+	Bytes         []uint32               `protobuf:"varint,4,rep,packed,name=bytes,proto3" json:"bytes,omitempty"`
+	Lost          []int32                `protobuf:"zigzag32,5,rep,packed,name=lost,proto3" json:"lost,omitempty"`                         // negative when packets that were missing arrived later
+	JitterUs      []int32                `protobuf:"zigzag32,6,rep,packed,name=jitter_us,json=jitterUs,proto3" json:"jitter_us,omitempty"` // largest value of the step; -1: unknown
+	Gap           []uint32               `protobuf:"varint,7,rep,packed,name=gap,proto3" json:"gap,omitempty"`                             // positions whose difference covers a jump of the counters
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamSeries) Reset() {
+	*x = StreamSeries{}
+	mi := &file_call_v1_detail_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamSeries) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamSeries) ProtoMessage() {}
+
+func (x *StreamSeries) ProtoReflect() protoreflect.Message {
+	mi := &file_call_v1_detail_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamSeries.ProtoReflect.Descriptor instead.
+func (*StreamSeries) Descriptor() ([]byte, []int) {
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *StreamSeries) GetStartNs() int64 {
+	if x != nil {
+		return x.StartNs
+	}
+	return 0
+}
+
+func (x *StreamSeries) GetStepMs() uint32 {
+	if x != nil {
+		return x.StepMs
+	}
+	return 0
+}
+
+func (x *StreamSeries) GetPackets() []uint32 {
+	if x != nil {
+		return x.Packets
+	}
+	return nil
+}
+
+func (x *StreamSeries) GetBytes() []uint32 {
+	if x != nil {
+		return x.Bytes
+	}
+	return nil
+}
+
+func (x *StreamSeries) GetLost() []int32 {
+	if x != nil {
+		return x.Lost
+	}
+	return nil
+}
+
+func (x *StreamSeries) GetJitterUs() []int32 {
+	if x != nil {
+		return x.JitterUs
+	}
+	return nil
+}
+
+func (x *StreamSeries) GetGap() []uint32 {
+	if x != nil {
+		return x.Gap
+	}
+	return nil
+}
+
+// Coverage says that a node sees both directions between two addresses.
+type Coverage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Address       []byte                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"` // 4 or 16 bytes
+	Peer          []byte                 `protobuf:"bytes,3,opt,name=peer,proto3" json:"peer,omitempty"`
+	Basis         CoverageBasis          `protobuf:"varint,4,opt,name=basis,proto3,enum=aztarn.call.v1.CoverageBasis" json:"basis,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Coverage) Reset() {
+	*x = Coverage{}
+	mi := &file_call_v1_detail_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Coverage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Coverage) ProtoMessage() {}
+
+func (x *Coverage) ProtoReflect() protoreflect.Message {
+	mi := &file_call_v1_detail_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Coverage.ProtoReflect.Descriptor instead.
+func (*Coverage) Descriptor() ([]byte, []int) {
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *Coverage) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *Coverage) GetAddress() []byte {
+	if x != nil {
+		return x.Address
+	}
+	return nil
+}
+
+func (x *Coverage) GetPeer() []byte {
+	if x != nil {
+		return x.Peer
+	}
+	return nil
+}
+
+func (x *Coverage) GetBasis() CoverageBasis {
+	if x != nil {
+		return x.Basis
+	}
+	return CoverageBasis_COVERAGE_BASIS_UNSPECIFIED
+}
+
+// NodeDrop is a time when a node lost data during the call.
+type NodeDrop struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	FromNs        int64                  `protobuf:"varint,2,opt,name=from_ns,json=fromNs,proto3" json:"from_ns,omitempty"`
+	ToNs          int64                  `protobuf:"varint,3,opt,name=to_ns,json=toNs,proto3" json:"to_ns,omitempty"`
+	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NodeDrop) Reset() {
+	*x = NodeDrop{}
+	mi := &file_call_v1_detail_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NodeDrop) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NodeDrop) ProtoMessage() {}
+
+func (x *NodeDrop) ProtoReflect() protoreflect.Message {
+	mi := &file_call_v1_detail_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NodeDrop.ProtoReflect.Descriptor instead.
+func (*NodeDrop) Descriptor() ([]byte, []int) {
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *NodeDrop) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *NodeDrop) GetFromNs() int64 {
+	if x != nil {
+		return x.FromNs
+	}
+	return 0
+}
+
+func (x *NodeDrop) GetToNs() int64 {
+	if x != nil {
+		return x.ToNs
+	}
+	return 0
+}
+
+func (x *NodeDrop) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+// RuleOutcome is what one rule gave (spec 006 FR-025).
+type RuleOutcome struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rule          string                 `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	Version       uint32                 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	Result        RuleResult             `protobuf:"varint,3,opt,name=result,proto3,enum=aztarn.call.v1.RuleResult" json:"result,omitempty"`
+	Reasons       []string               `protobuf:"bytes,4,rep,name=reasons,proto3" json:"reasons,omitempty"` // only when it was not evaluated
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RuleOutcome) Reset() {
+	*x = RuleOutcome{}
+	mi := &file_call_v1_detail_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RuleOutcome) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RuleOutcome) ProtoMessage() {}
+
+func (x *RuleOutcome) ProtoReflect() protoreflect.Message {
+	mi := &file_call_v1_detail_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RuleOutcome.ProtoReflect.Descriptor instead.
+func (*RuleOutcome) Descriptor() ([]byte, []int) {
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RuleOutcome) GetRule() string {
+	if x != nil {
+		return x.Rule
+	}
+	return ""
+}
+
+func (x *RuleOutcome) GetVersion() uint32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *RuleOutcome) GetResult() RuleResult {
+	if x != nil {
+		return x.Result
+	}
+	return RuleResult_RULE_RESULT_UNSPECIFIED
+}
+
+func (x *RuleOutcome) GetReasons() []string {
+	if x != nil {
+		return x.Reasons
+	}
+	return nil
+}
+
 type RtcpReport struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
@@ -722,7 +1182,7 @@ type RtcpReport struct {
 
 func (x *RtcpReport) Reset() {
 	*x = RtcpReport{}
-	mi := &file_call_v1_detail_proto_msgTypes[6]
+	mi := &file_call_v1_detail_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -734,7 +1194,7 @@ func (x *RtcpReport) String() string {
 func (*RtcpReport) ProtoMessage() {}
 
 func (x *RtcpReport) ProtoReflect() protoreflect.Message {
-	mi := &file_call_v1_detail_proto_msgTypes[6]
+	mi := &file_call_v1_detail_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -747,7 +1207,7 @@ func (x *RtcpReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RtcpReport.ProtoReflect.Descriptor instead.
 func (*RtcpReport) Descriptor() ([]byte, []int) {
-	return file_call_v1_detail_proto_rawDescGZIP(), []int{6}
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RtcpReport) GetNodeId() string {
@@ -787,7 +1247,7 @@ type LateAddition struct {
 
 func (x *LateAddition) Reset() {
 	*x = LateAddition{}
-	mi := &file_call_v1_detail_proto_msgTypes[7]
+	mi := &file_call_v1_detail_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -799,7 +1259,7 @@ func (x *LateAddition) String() string {
 func (*LateAddition) ProtoMessage() {}
 
 func (x *LateAddition) ProtoReflect() protoreflect.Message {
-	mi := &file_call_v1_detail_proto_msgTypes[7]
+	mi := &file_call_v1_detail_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -812,7 +1272,7 @@ func (x *LateAddition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LateAddition.ProtoReflect.Descriptor instead.
 func (*LateAddition) Descriptor() ([]byte, []int) {
-	return file_call_v1_detail_proto_rawDescGZIP(), []int{7}
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *LateAddition) GetSchema() Schema {
@@ -854,7 +1314,7 @@ var File_call_v1_detail_proto protoreflect.FileDescriptor
 
 const file_call_v1_detail_proto_rawDesc = "" +
 	"\n" +
-	"\x14call/v1/detail.proto\x12\x0eaztarn.call.v1\x1a\x14agent/v1/agent.proto\"\xa7\x04\n" +
+	"\x14call/v1/detail.proto\x12\x0eaztarn.call.v1\x1a\x14agent/v1/agent.proto\"\x8f\x06\n" +
 	"\n" +
 	"CallDetail\x12.\n" +
 	"\x06schema\x18\x01 \x01(\x0e2\x16.aztarn.call.v1.SchemaR\x06schema\x12\x1b\n" +
@@ -867,7 +1327,13 @@ const file_call_v1_detail_proto_rawDesc = "" +
 	"\ffingerprints\x18\b \x03(\v2\x1c.aztarn.agent.v1.FingerprintR\ffingerprints\x12\x18\n" +
 	"\apartial\x18\t \x01(\bR\apartial\x12%\n" +
 	"\x0eorder_conflict\x18\n" +
-	" \x01(\bR\rorderConflict\x1a;\n" +
+	" \x01(\bR\rorderConflict\x124\n" +
+	"\bcoverage\x18\v \x03(\v2\x18.aztarn.call.v1.CoverageR\bcoverage\x127\n" +
+	"\n" +
+	"node_drops\x18\f \x03(\v2\x18.aztarn.call.v1.NodeDropR\tnodeDrops\x127\n" +
+	"\boutcomes\x18\r \x03(\v2\x1b.aztarn.call.v1.RuleOutcomeR\boutcomes\x12!\n" +
+	"\fcoverage_cut\x18\x0e \x01(\bR\vcoverageCut\x12\x1b\n" +
+	"\tflows_cut\x18\x0f \x01(\bR\bflowsCut\x1a;\n" +
 	"\rOverflowEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xe7\x01\n" +
@@ -910,11 +1376,39 @@ const file_call_v1_detail_proto_rawDesc = "" +
 	"confidence\x18\x04 \x01(\x02R\n" +
 	"confidence\x12+\n" +
 	"\x11estimated_against\x18\x05 \x01(\tR\x10estimatedAgainst\x12\x18\n" +
-	"\asamples\x18\x06 \x01(\rR\asamples\"\x99\x01\n" +
+	"\asamples\x18\x06 \x01(\rR\asamples\"\xaa\x02\n" +
 	"\x04Flow\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x129\n" +
 	"\bsnapshot\x18\x02 \x01(\v2\x1d.aztarn.agent.v1.FlowSnapshotR\bsnapshot\x12=\n" +
-	"\fssrc_history\x18\x03 \x03(\v2\x1a.aztarn.agent.v1.SsrcEntryR\vssrcHistory\"\x88\x01\n" +
+	"\fssrc_history\x18\x03 \x03(\v2\x1a.aztarn.agent.v1.SsrcEntryR\vssrcHistory\x12;\n" +
+	"\tat_answer\x18\x04 \x01(\v2\x19.aztarn.agent.v1.RtpStatsH\x00R\batAnswer\x88\x01\x01\x129\n" +
+	"\x06series\x18\x05 \x01(\v2\x1c.aztarn.call.v1.StreamSeriesH\x01R\x06series\x88\x01\x01B\f\n" +
+	"\n" +
+	"_at_answerB\t\n" +
+	"\a_series\"\xb5\x01\n" +
+	"\fStreamSeries\x12\x19\n" +
+	"\bstart_ns\x18\x01 \x01(\x03R\astartNs\x12\x17\n" +
+	"\astep_ms\x18\x02 \x01(\rR\x06stepMs\x12\x18\n" +
+	"\apackets\x18\x03 \x03(\rR\apackets\x12\x14\n" +
+	"\x05bytes\x18\x04 \x03(\rR\x05bytes\x12\x12\n" +
+	"\x04lost\x18\x05 \x03(\x11R\x04lost\x12\x1b\n" +
+	"\tjitter_us\x18\x06 \x03(\x11R\bjitterUs\x12\x10\n" +
+	"\x03gap\x18\a \x03(\rR\x03gap\"\x86\x01\n" +
+	"\bCoverage\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\fR\aaddress\x12\x12\n" +
+	"\x04peer\x18\x03 \x01(\fR\x04peer\x123\n" +
+	"\x05basis\x18\x04 \x01(\x0e2\x1d.aztarn.call.v1.CoverageBasisR\x05basis\"i\n" +
+	"\bNodeDrop\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x17\n" +
+	"\afrom_ns\x18\x02 \x01(\x03R\x06fromNs\x12\x13\n" +
+	"\x05to_ns\x18\x03 \x01(\x03R\x04toNs\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\"\x89\x01\n" +
+	"\vRuleOutcome\x12\x12\n" +
+	"\x04rule\x18\x01 \x01(\tR\x04rule\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\rR\aversion\x122\n" +
+	"\x06result\x18\x03 \x01(\x0e2\x1a.aztarn.call.v1.RuleResultR\x06result\x12\x18\n" +
+	"\areasons\x18\x04 \x03(\tR\areasons\"\x88\x01\n" +
 	"\n" +
 	"RtcpReport\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12,\n" +
@@ -933,7 +1427,17 @@ const file_call_v1_detail_proto_rawDesc = "" +
 	"\x1dCORRECTION_SOURCE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aCORRECTION_SOURCE_MEASURED\x10\x01\x12\x1f\n" +
 	"\x1bCORRECTION_SOURCE_ESTIMATED\x10\x02\x12\x1a\n" +
-	"\x16CORRECTION_SOURCE_NONE\x10\x03*S\n" +
+	"\x16CORRECTION_SOURCE_NONE\x10\x03*_\n" +
+	"\rCoverageBasis\x12\x1e\n" +
+	"\x1aCOVERAGE_BASIS_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12COVERAGE_BASIS_RTP\x10\x01\x12\x16\n" +
+	"\x12COVERAGE_BASIS_SIP\x10\x02*z\n" +
+	"\n" +
+	"RuleResult\x12\x1b\n" +
+	"\x17RULE_RESULT_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13RULE_RESULT_FINDING\x10\x01\x12\x17\n" +
+	"\x13RULE_RESULT_NOT_MET\x10\x02\x12\x1d\n" +
+	"\x19RULE_RESULT_NOT_EVALUATED\x10\x03*S\n" +
 	"\bRtcpForm\x12\x19\n" +
 	"\x15RTCP_FORM_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10RTCP_FORM_BINARY\x10\x01\x12\x16\n" +
@@ -951,55 +1455,69 @@ func file_call_v1_detail_proto_rawDescGZIP() []byte {
 	return file_call_v1_detail_proto_rawDescData
 }
 
-var file_call_v1_detail_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_call_v1_detail_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_call_v1_detail_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_call_v1_detail_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_call_v1_detail_proto_goTypes = []any{
 	(Schema)(0),             // 0: aztarn.call.v1.Schema
 	(CorrectionSource)(0),   // 1: aztarn.call.v1.CorrectionSource
-	(RtcpForm)(0),           // 2: aztarn.call.v1.RtcpForm
-	(*CallDetail)(nil),      // 3: aztarn.call.v1.CallDetail
-	(*HopKey)(nil),          // 4: aztarn.call.v1.HopKey
-	(*Hop)(nil),             // 5: aztarn.call.v1.Hop
-	(*Observation)(nil),     // 6: aztarn.call.v1.Observation
-	(*ClockCorrection)(nil), // 7: aztarn.call.v1.ClockCorrection
-	(*Flow)(nil),            // 8: aztarn.call.v1.Flow
-	(*RtcpReport)(nil),      // 9: aztarn.call.v1.RtcpReport
-	(*LateAddition)(nil),    // 10: aztarn.call.v1.LateAddition
-	nil,                     // 11: aztarn.call.v1.CallDetail.OverflowEntry
-	(*v1.Fingerprint)(nil),  // 12: aztarn.agent.v1.Fingerprint
-	(*v1.Endpoint)(nil),     // 13: aztarn.agent.v1.Endpoint
-	(v1.Transport)(0),       // 14: aztarn.agent.v1.Transport
-	(*v1.FlowSnapshot)(nil), // 15: aztarn.agent.v1.FlowSnapshot
-	(*v1.SsrcEntry)(nil),    // 16: aztarn.agent.v1.SsrcEntry
-	(*v1.RtcpReport)(nil),   // 17: aztarn.agent.v1.RtcpReport
+	(CoverageBasis)(0),      // 2: aztarn.call.v1.CoverageBasis
+	(RuleResult)(0),         // 3: aztarn.call.v1.RuleResult
+	(RtcpForm)(0),           // 4: aztarn.call.v1.RtcpForm
+	(*CallDetail)(nil),      // 5: aztarn.call.v1.CallDetail
+	(*HopKey)(nil),          // 6: aztarn.call.v1.HopKey
+	(*Hop)(nil),             // 7: aztarn.call.v1.Hop
+	(*Observation)(nil),     // 8: aztarn.call.v1.Observation
+	(*ClockCorrection)(nil), // 9: aztarn.call.v1.ClockCorrection
+	(*Flow)(nil),            // 10: aztarn.call.v1.Flow
+	(*StreamSeries)(nil),    // 11: aztarn.call.v1.StreamSeries
+	(*Coverage)(nil),        // 12: aztarn.call.v1.Coverage
+	(*NodeDrop)(nil),        // 13: aztarn.call.v1.NodeDrop
+	(*RuleOutcome)(nil),     // 14: aztarn.call.v1.RuleOutcome
+	(*RtcpReport)(nil),      // 15: aztarn.call.v1.RtcpReport
+	(*LateAddition)(nil),    // 16: aztarn.call.v1.LateAddition
+	nil,                     // 17: aztarn.call.v1.CallDetail.OverflowEntry
+	(*v1.Fingerprint)(nil),  // 18: aztarn.agent.v1.Fingerprint
+	(*v1.Endpoint)(nil),     // 19: aztarn.agent.v1.Endpoint
+	(v1.Transport)(0),       // 20: aztarn.agent.v1.Transport
+	(*v1.FlowSnapshot)(nil), // 21: aztarn.agent.v1.FlowSnapshot
+	(*v1.SsrcEntry)(nil),    // 22: aztarn.agent.v1.SsrcEntry
+	(*v1.RtpStats)(nil),     // 23: aztarn.agent.v1.RtpStats
+	(*v1.RtcpReport)(nil),   // 24: aztarn.agent.v1.RtcpReport
 }
 var file_call_v1_detail_proto_depIdxs = []int32{
 	0,  // 0: aztarn.call.v1.CallDetail.schema:type_name -> aztarn.call.v1.Schema
-	5,  // 1: aztarn.call.v1.CallDetail.hops:type_name -> aztarn.call.v1.Hop
-	8,  // 2: aztarn.call.v1.CallDetail.flows:type_name -> aztarn.call.v1.Flow
-	9,  // 3: aztarn.call.v1.CallDetail.rtcp:type_name -> aztarn.call.v1.RtcpReport
-	7,  // 4: aztarn.call.v1.CallDetail.corrections:type_name -> aztarn.call.v1.ClockCorrection
-	11, // 5: aztarn.call.v1.CallDetail.overflow:type_name -> aztarn.call.v1.CallDetail.OverflowEntry
-	12, // 6: aztarn.call.v1.CallDetail.fingerprints:type_name -> aztarn.agent.v1.Fingerprint
-	4,  // 7: aztarn.call.v1.Hop.key:type_name -> aztarn.call.v1.HopKey
-	6,  // 8: aztarn.call.v1.Hop.observations:type_name -> aztarn.call.v1.Observation
-	7,  // 9: aztarn.call.v1.Observation.correction:type_name -> aztarn.call.v1.ClockCorrection
-	13, // 10: aztarn.call.v1.Observation.src:type_name -> aztarn.agent.v1.Endpoint
-	13, // 11: aztarn.call.v1.Observation.dst:type_name -> aztarn.agent.v1.Endpoint
-	14, // 12: aztarn.call.v1.Observation.transport:type_name -> aztarn.agent.v1.Transport
-	1,  // 13: aztarn.call.v1.ClockCorrection.source:type_name -> aztarn.call.v1.CorrectionSource
-	15, // 14: aztarn.call.v1.Flow.snapshot:type_name -> aztarn.agent.v1.FlowSnapshot
-	16, // 15: aztarn.call.v1.Flow.ssrc_history:type_name -> aztarn.agent.v1.SsrcEntry
-	2,  // 16: aztarn.call.v1.RtcpReport.form:type_name -> aztarn.call.v1.RtcpForm
-	17, // 17: aztarn.call.v1.RtcpReport.report:type_name -> aztarn.agent.v1.RtcpReport
-	0,  // 18: aztarn.call.v1.LateAddition.schema:type_name -> aztarn.call.v1.Schema
-	5,  // 19: aztarn.call.v1.LateAddition.hops:type_name -> aztarn.call.v1.Hop
-	9,  // 20: aztarn.call.v1.LateAddition.rtcp:type_name -> aztarn.call.v1.RtcpReport
-	21, // [21:21] is the sub-list for method output_type
-	21, // [21:21] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	7,  // 1: aztarn.call.v1.CallDetail.hops:type_name -> aztarn.call.v1.Hop
+	10, // 2: aztarn.call.v1.CallDetail.flows:type_name -> aztarn.call.v1.Flow
+	15, // 3: aztarn.call.v1.CallDetail.rtcp:type_name -> aztarn.call.v1.RtcpReport
+	9,  // 4: aztarn.call.v1.CallDetail.corrections:type_name -> aztarn.call.v1.ClockCorrection
+	17, // 5: aztarn.call.v1.CallDetail.overflow:type_name -> aztarn.call.v1.CallDetail.OverflowEntry
+	18, // 6: aztarn.call.v1.CallDetail.fingerprints:type_name -> aztarn.agent.v1.Fingerprint
+	12, // 7: aztarn.call.v1.CallDetail.coverage:type_name -> aztarn.call.v1.Coverage
+	13, // 8: aztarn.call.v1.CallDetail.node_drops:type_name -> aztarn.call.v1.NodeDrop
+	14, // 9: aztarn.call.v1.CallDetail.outcomes:type_name -> aztarn.call.v1.RuleOutcome
+	6,  // 10: aztarn.call.v1.Hop.key:type_name -> aztarn.call.v1.HopKey
+	8,  // 11: aztarn.call.v1.Hop.observations:type_name -> aztarn.call.v1.Observation
+	9,  // 12: aztarn.call.v1.Observation.correction:type_name -> aztarn.call.v1.ClockCorrection
+	19, // 13: aztarn.call.v1.Observation.src:type_name -> aztarn.agent.v1.Endpoint
+	19, // 14: aztarn.call.v1.Observation.dst:type_name -> aztarn.agent.v1.Endpoint
+	20, // 15: aztarn.call.v1.Observation.transport:type_name -> aztarn.agent.v1.Transport
+	1,  // 16: aztarn.call.v1.ClockCorrection.source:type_name -> aztarn.call.v1.CorrectionSource
+	21, // 17: aztarn.call.v1.Flow.snapshot:type_name -> aztarn.agent.v1.FlowSnapshot
+	22, // 18: aztarn.call.v1.Flow.ssrc_history:type_name -> aztarn.agent.v1.SsrcEntry
+	23, // 19: aztarn.call.v1.Flow.at_answer:type_name -> aztarn.agent.v1.RtpStats
+	11, // 20: aztarn.call.v1.Flow.series:type_name -> aztarn.call.v1.StreamSeries
+	2,  // 21: aztarn.call.v1.Coverage.basis:type_name -> aztarn.call.v1.CoverageBasis
+	3,  // 22: aztarn.call.v1.RuleOutcome.result:type_name -> aztarn.call.v1.RuleResult
+	4,  // 23: aztarn.call.v1.RtcpReport.form:type_name -> aztarn.call.v1.RtcpForm
+	24, // 24: aztarn.call.v1.RtcpReport.report:type_name -> aztarn.agent.v1.RtcpReport
+	0,  // 25: aztarn.call.v1.LateAddition.schema:type_name -> aztarn.call.v1.Schema
+	7,  // 26: aztarn.call.v1.LateAddition.hops:type_name -> aztarn.call.v1.Hop
+	15, // 27: aztarn.call.v1.LateAddition.rtcp:type_name -> aztarn.call.v1.RtcpReport
+	28, // [28:28] is the sub-list for method output_type
+	28, // [28:28] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_call_v1_detail_proto_init() }
@@ -1009,13 +1527,14 @@ func file_call_v1_detail_proto_init() {
 	}
 	file_call_v1_detail_proto_msgTypes[1].OneofWrappers = []any{}
 	file_call_v1_detail_proto_msgTypes[3].OneofWrappers = []any{}
+	file_call_v1_detail_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_call_v1_detail_proto_rawDesc), len(file_call_v1_detail_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   9,
+			NumEnums:      5,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

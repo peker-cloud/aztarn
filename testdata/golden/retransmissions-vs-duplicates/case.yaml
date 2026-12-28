@@ -3,6 +3,6 @@ description: "An INVITE retransmitted after 500 ms through two proxies: copies o
 tags: [multi-node]
 origin: synthetic
 requirements: [002/FR-007]
-profiles: []
+profiles: [conservative, standard, strict]
 reviewed: true
 reviewed_by: "Benjamin Peker"

@@ -41,6 +41,9 @@ type Writer interface {
 	// is committed. A record that is already stored is skipped without
 	// error. ErrPaused: the free-space limit was reached; try again later.
 	Write(ctx context.Context, batch []writeq.Record) error
+	// Acknowledge stores an acknowledgement once it returns. ErrDayDropped:
+	// the day of the call keeps none.
+	Acknowledge(ctx context.Context, a Acknowledgement) error
 	Ready(ctx context.Context) error
 }
 
@@ -49,15 +52,14 @@ type Reader interface {
 	Searcher
 	Summer
 	TransactionReader
+	QualityReader
+	AcknowledgementReader
 	// ReadCall reads one row, its detail block and its late additions. A
 	// call that is not stored, or that s does not allow, is a result with
 	// StateNotFound, not an error.
 	ReadCall(ctx context.Context, ref CallRef, s access.Scope) (*StoredCall, error)
-	// ListCalls returns rows ordered by start time and UUID.
-	ListCalls(ctx context.Context, q CallRange) (*CallPage, error)
 	// ReadAggregates returns the values per minute, corrections included.
 	ReadAggregates(ctx context.Context, q AggregateRange) (*AggregatePage, error)
-	Days(ctx context.Context) ([]Day, error)
 }
 
 // Maintainer changes what days are stored. Only internal/storage and the
@@ -205,10 +207,16 @@ const (
 	TypeMinute      DayType = "minute"
 	TypeNonInvite   DayType = "non_invite"
 	TypeNonInviteTx DayType = "non_invite_tx"
+	// TypeQualityMinute are the statistics per minute. Those per quarter of
+	// an hour belong to TypeMinute.
+	TypeQualityMinute DayType = "quality_minute"
+	// TypeFindingAck are the acknowledgements of findings, by the day of
+	// their call. Such a day is never frozen.
+	TypeFindingAck DayType = "finding_ack"
 )
 
 // DayTypes lists every data type.
-var DayTypes = []DayType{TypeCall, TypeDetail, TypeMinute, TypeNonInvite, TypeNonInviteTx}
+var DayTypes = []DayType{TypeCall, TypeDetail, TypeMinute, TypeNonInvite, TypeNonInviteTx, TypeQualityMinute, TypeFindingAck}
 
 // DayState is the state of a stored day.
 type DayState string

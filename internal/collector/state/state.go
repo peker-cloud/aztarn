@@ -41,9 +41,14 @@ const (
 	// FilePreferences has what each person chose for the web interface (005
 	// FR-028).
 	FilePreferences = "preferences.json"
-	fileNodes       = "nodes.json"
-	fileTokens      = "tokens.json"
-	tempPrefix      = ".tmp-"
+	// FileDefinitions has the trunks and the rules that an administrator
+	// defined, and FileSuppressions the rules that are suppressed for a time
+	// (006 R-08).
+	FileDefinitions  = "definitions.json"
+	FileSuppressions = "suppressions.json"
+	fileNodes        = "nodes.json"
+	fileTokens       = "tokens.json"
+	tempPrefix       = ".tmp-"
 )
 
 // ErrDirMode: the directory is missing or readable by others (AZ-1101).

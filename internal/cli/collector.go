@@ -5,6 +5,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -38,6 +39,14 @@ type AdminRequest struct {
 	Permissions []string `json:"permissions,omitempty"`
 	Nodes       []string `json:"nodes,omitempty"`
 	All         bool     `json:"all,omitempty"`
+	// Of the definitions of trunks and rules.
+	Version   *int64          `json:"version,omitempty"`
+	Document  json.RawMessage `json:"definitions,omitempty"`
+	Effective bool            `json:"effective,omitempty"`
+	// Of the statistics.
+	Day    string `json:"day,omitempty"`
+	Part   int    `json:"part,omitempty"`
+	DryRun bool   `json:"dry_run,omitempty"`
 }
 
 // Collector entry points provided by internal/collector, which sets them
@@ -86,6 +95,10 @@ func runCollector(ctx context.Context, env *Env, args []string) int {
 		return ExitUsage
 	case "api-token":
 		return runCollectorAPIToken(ctx, env, args[1:])
+	case "statistics":
+		return runCollectorStatistics(ctx, env, args[1:])
+	case "definitions":
+		return runCollectorDefinitions(ctx, env, args[1:])
 	case "access-record":
 		return runCollectorAccessRecord(ctx, env, args[1:])
 	case "agent":
@@ -199,6 +212,8 @@ func admin(ctx context.Context, env *Env, socket string, req AdminRequest) ([]by
 			exit = CollectorExitUnknown
 		case errcode.CollectorAuditUnwritable.Number:
 			exit = CollectorExitAudit
+		case errcode.DefinitionsChanged.Number:
+			exit = CollectorExitChanged
 		}
 	}
 	return nil, Fail(env, err, exit)

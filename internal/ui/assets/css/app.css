@@ -140,7 +140,7 @@ code, pre { font: 11.5px/1.55 var(--mono); }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,.05), 0 6px 18px rgba(16,24,40,.06); }
 .card > header { flex-wrap: wrap; display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
 .card > header h2 { margin-right: auto; }
-.card > .body, .card.body { padding: 14px 16px; }
+.card > .body, .card.body, .found > .body { padding: 14px 16px; }
 
 /* Controls */
 
@@ -178,6 +178,7 @@ input[type="checkbox"], input[type="radio"] { width: 16px; min-height: 16px; hei
 label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
 
 .field { display: grid; gap: 5px; }
+.lines { font-family: var(--mono); resize: vertical; white-space: pre; overflow-x: auto; }
 .field [aria-invalid="true"] { border-color: var(--sev-critical); }
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -304,7 +305,7 @@ th:last-child, td:last-child { padding-right: 16px; }
 .bars rect + rect { fill: var(--accent); }
 
 /* The live panel. */
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 18px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(168px, 100%), 1fr)); gap: 14px; }
 #live { gap: 18px; }
 #moving { margin-inline-end: 4px; }
 #current { position: sticky; top: 64px; z-index: 1; }
@@ -422,6 +423,104 @@ tr[aria-current] { box-shadow: inset 3px 0 var(--accent); }
 .error .name { fill: var(--sev-critical-text); }
 .more .arrow { stroke: var(--sev-info); }
 .more .head { fill: var(--sev-info); }
+
+/* A value beyond its threshold: the sign says it. It has color only when an
+   administrator set or confirmed that threshold. */
+.crossed { display: inline-block; padding: 0 5px; border: 1px solid var(--text-tertiary); border-radius: 6px; font-weight: 600; }
+.crossed.notice { border-color: var(--sev-notice); background: var(--sev-notice-tint); color: var(--sev-notice-text); }
+.crossed.warning { border-color: var(--sev-warning); background: var(--sev-warning-tint); color: var(--sev-warning-text); }
+.crossed.critical { border-color: var(--sev-critical); background: var(--sev-critical-tint); color: var(--sev-critical-text); }
+.note { display: block; font-size: 11.5px; line-height: 1.35; color: var(--text-tertiary); }
+/* Addresses and the MOS have long notes. */
+.streams th, .streams td:nth-child(3) .note, .streams td:nth-child(8) .note { white-space: normal; }
+.streams th { vertical-align: bottom; }
+.streams td:nth-child(3) .note { max-width: 180px; overflow-wrap: anywhere; }
+.streams td:nth-child(8) .note { max-width: 140px; margin-left: auto; }
+.said-of { display: grid; gap: 4px; color: var(--text-secondary); }
+.said-of:empty { display: none; }
+
+/* The streams over time. */
+.series { display: grid; gap: 6px; }
+.series > svg { display: block; cursor: crosshair; touch-action: pan-y; }
+.series text { fill: var(--text-tertiary); font-size: 11.5px; }
+.series .base { stroke: var(--border); }
+.series .limit { stroke: var(--text-tertiary); stroke-dasharray: 2 4; }
+.series .moment { stroke: var(--text-secondary); }
+.series .message { stroke: var(--text-tertiary); }
+.series .message.error { stroke: var(--sev-critical); }
+.series .marked { fill: var(--accent-tint); }
+.trace { fill: none; stroke: var(--accent); stroke-width: 1.8; }
+.trace.back { stroke: var(--leg-b); }
+.trace.n1 { stroke-dasharray: 7 3; }
+.trace.n2 { stroke-dasharray: 2 3; }
+.trace.n3 { stroke-dasharray: 9 3 2 3; }
+.reading { min-height: 34px; font-variant-numeric: tabular-nums; }
+#series-table h3 { margin: 14px 0 6px; }
+
+/* The quality map: a table, whose names stay in place. */
+.map { max-height: calc(100vh - 190px); overflow: auto; overscroll-behavior-x: contain; border-top: 1px solid var(--border); }
+.map table { width: auto; min-width: 100%; }
+.map td { min-width: 78px; padding: 5px 9px; line-height: 1.35; }
+.map .caption { display: block; font-size: 11.5px; }
+.map thead th { position: sticky; top: 0; z-index: 1; background: var(--card); }
+.strip td { min-width: 56px; padding: 5px; }
+.strip th.fixed .caption { font-weight: 400; }
+.strip th.number { padding: 6px 5px; }
+.strip .crossed { padding: 0 4px; }
+#metric { max-width: 300px; }
+.fixed { position: sticky; left: 0; z-index: 1; background: var(--card); }
+.map thead th.fixed { z-index: 2; }
+tbody th.fixed { border-bottom: 1px solid var(--divider); border-right: 1px solid var(--border); font-size: 13px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+
+/* One chart for each metric. */
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 14px; }
+.chart { display: grid; align-content: start; gap: 6px; padding: 12px 14px; }
+.chart .whole { min-height: 38px; }
+.chart .whole b { font-size: 17px; font-weight: 650; }
+.trend svg { height: 96px; }
+.chart.single .trend svg { height: 260px; }
+.trend .value { fill: none; stroke: var(--accent); stroke-width: 2px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.trend .limit { fill: none; stroke: var(--text-secondary); stroke-width: 1.5px; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
+.trend .mean { fill: color-mix(in srgb, var(--accent) 28%, transparent); stroke: none; }
+.trend .found { fill: none; stroke: var(--text-secondary); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.trend .now { stroke: var(--text-secondary); stroke-width: 1px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.plot.trend rect.unobserved { fill: var(--track); }
+.swatch.value { height: 2px; width: 14px; border-radius: 0; }
+.swatch.limit { width: 14px; height: 0; border-radius: 0; background: none; border-top: 2px dotted var(--text-secondary); }
+.swatch.mean { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.swatch.found { width: 14px; height: 0; border-radius: 0; background: none; border-top: 2px solid var(--text-secondary); }
+.swatch.unobserved { background: var(--track); }
+.bars rect.failed { fill: var(--text-secondary); }
+
+/* What the rules found. */
+.findings { display: grid; border-top: 1px solid var(--divider); }
+.finding { display: grid; gap: 7px; padding: 12px 16px; border-bottom: 1px solid var(--divider); }
+.finding.notice { box-shadow: inset 3px 0 var(--sev-notice); }
+.finding.warning { box-shadow: inset 3px 0 var(--sev-warning); }
+.finding.critical { box-shadow: inset 3px 0 var(--sev-critical); }
+.severity { display: inline-flex; align-items: center; gap: 5px; margin-right: 6px; padding: 0 7px; border: 1px solid var(--text-tertiary); border-radius: 9px; font-size: 11.5px; font-weight: 600; }
+.finding.notice .severity { border-color: var(--sev-notice); background: var(--sev-notice-tint); color: var(--sev-notice-text); }
+.finding.warning .severity { border-color: var(--sev-warning); background: var(--sev-warning-tint); color: var(--sev-warning-text); }
+.finding.critical .severity { border-color: var(--sev-critical); background: var(--sev-critical-tint); color: var(--sev-critical-text); }
+.dot.notice { background: var(--sev-notice); }
+.finding dl.facts { padding-top: 0; }
+.review { display: grid; gap: 8px; justify-items: start; }
+.review > details[open] { width: 100%; }
+.review .form, .suppress .form { margin-top: 10px; }
+.acknowledged { white-space: pre-wrap; overflow-wrap: anywhere; }
+.reviewed td { white-space: normal; vertical-align: top; }
+.reviewed td:last-child { min-width: 320px; overflow-wrap: anywhere; }
+ul.reviewed { display: grid; gap: 6px; }
+ul.reviewed .finding { gap: 2px; padding: 1px 0 1px 10px; border: 0; }
+ul.reviewed .caption { white-space: pre-wrap; }
+.evidence { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.found > .body + .body:not(.suggested) { padding-top: 0; }
+#why { display: grid; gap: 10px; }
+.outcomes { display: grid; gap: 4px; padding: 8px 0 4px 14px; list-style: disc; }
+.suggested { border-top: 1px solid var(--divider); }
+.suggested h3 { margin-top: 12px; }
+#evaluate select { width: auto; }
+.sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 18px; align-items: start; }
 
 .reader { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 12px 16px 16px; border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
 .reader header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

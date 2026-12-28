@@ -28,6 +28,7 @@ type Writer struct {
 
 	mu   sync.Mutex
 	conn *pgx.Conn
+	ids  storage.Sequence // of acknowledgements
 
 	// fault is called in tests before each row and before the commit
 	// (row -1); an error fails the batch there.
@@ -239,7 +240,7 @@ func insertRows(ctx context.Context, tx pgx.Tx, t *rows.Table, fault func() erro
 	for i := range args {
 		args[i] = fmt.Sprintf("$%d", i+1)
 	}
-	sql := fmt.Sprintf("INSERT INTO calls.%s (%s) VALUES (%s) ON CONFLICT DO NOTHING", t.Name, strings.Join(t.Columns, ", "), strings.Join(args, ", "))
+	sql := fmt.Sprintf("INSERT INTO calls.%s (%s) VALUES (%s) ON CONFLICT DO NOTHING", t.Name, `"`+strings.Join(t.Columns, `", "`)+`"`, strings.Join(args, ", "))
 	b := &pgx.Batch{}
 	for _, r := range t.Rows {
 		if err := fault(); err != nil {

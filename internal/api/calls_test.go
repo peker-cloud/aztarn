@@ -128,7 +128,7 @@ func newEndpoints(t *testing.T, open opener) (*rig, backend) {
 	cfg := config.Defaults().Search
 	r.s.o.Searcher = search.New(search.Options{Storage: db, Key: search.Key{1}, Config: func() config.Search { return cfg }, Clock: r.clk, Metrics: r.reg})
 	r.rebuild(func(o *Options) {
-		o.Searcher, o.Transactions = r.s.o.Searcher, db
+		o.Searcher, o.Transactions, o.Acknowledged = r.s.o.Searcher, db, db
 		o.Opener = &search.Opener{Index: live.NewIndex(1), Queue: q, Storage: db, Clock: clock.Real()}
 	})
 	r.who["raw"] = &access.Identity{Kind: access.KindToken, ID: "raw", Permissions: []access.Permission{access.ViewCalls, access.ViewRaw}, Scope: access.Everything()}
@@ -304,6 +304,10 @@ func TestCallEndpoints(t *testing.T) {
 type unavailable struct{ Searcher }
 
 func (unavailable) Calls(context.Context, search.Request) (*search.Page, error) {
+	return nil, storage.ErrUnavailable
+}
+
+func (unavailable) Findings(context.Context, search.Request, search.FindingFilter) (*search.Page, error) {
 	return nil, storage.ErrUnavailable
 }
 

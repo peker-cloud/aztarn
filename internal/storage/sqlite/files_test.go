@@ -498,13 +498,13 @@ func TestMigrateFiles(t *testing.T) {
 	for k, l := range base {
 		next.migrations[k] = slices.Clone(l)
 	}
-	next.migrations[opsFamily] = append(next.migrations[opsFamily], migration{version: 3, name: "empty"})
-	next.migrations["calls"] = append(next.migrations["calls"], migration{version: 2, name: "more", sql: "ALTER TABLE call ADD COLUMN more TEXT; CREATE INDEX call_more ON call (more)"})
+	next.migrations[opsFamily] = append(next.migrations[opsFamily], migration{version: len(base[opsFamily]) + 1, name: "empty"})
+	next.migrations["calls"] = append(next.migrations["calls"], migration{version: len(base["calls"]) + 1, name: "more", sql: "ALTER TABLE call ADD COLUMN more TEXT; CREATE INDEX call_more ON call (more)"})
 	if _, err := OpenReader(t.Context(), next); !errcode.Is(err, errcode.StorageMigrationsPending) {
 		t.Errorf("a command before the collector migrated: %v", err)
 	}
 	s = openStore(t, next)
-	if s.Schema != 3 {
+	if s.Schema != len(next.migrations[opsFamily]) {
 		t.Errorf("schema version %d", s.Schema)
 	}
 	if c := readCall(t, s, call); c.State == storage.StateNotFound {
@@ -514,7 +514,7 @@ func TestMigrateFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, err := userVersion(t.Context(), f.write); err != nil || v != 2 {
+	if v, err := userVersion(t.Context(), f.write); err != nil || v != len(next.migrations["calls"]) {
 		t.Errorf("day file: version %d, %v", v, err)
 	}
 	if err := f.read.QueryRow("SELECT count(more) FROM call").Scan(new(int)); err != nil {
@@ -536,7 +536,7 @@ func TestMigrateFiles(t *testing.T) {
 
 	// A migration that fails changes nothing and is tried again.
 	failing := next
-	failing.migrations = map[string][]migration{opsFamily: append(slices.Clone(next.migrations[opsFamily]), migration{version: 4, name: "fails", sql: "CREATE TABLE left_over (x); SELECT nothing FROM nowhere"})}
+	failing.migrations = map[string][]migration{opsFamily: append(slices.Clone(next.migrations[opsFamily]), migration{version: len(next.migrations[opsFamily]) + 1, name: "fails", sql: "CREATE TABLE left_over (x); SELECT nothing FROM nowhere"})}
 	if _, err := Open(t.Context(), failing, StartOptions{}); !errcode.Is(err, errcode.StorageMigrationFailed) {
 		t.Errorf("migration that fails: %v", err)
 	}
@@ -557,7 +557,7 @@ func TestEmbeddedMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, family := range []string{opsFamily, "calls", "details", "aggregates", "noninvite", "noninvitetx"} {
+	for _, family := range []string{opsFamily, "calls", "details", "aggregates", "noninvite", "noninvitetx", "quality", "acknowledgements"} {
 		if len(m[family]) == 0 {
 			t.Errorf("no migrations of %s", family)
 		}

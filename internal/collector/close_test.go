@@ -127,8 +127,8 @@ func TestStopDrainTimeout(t *testing.T) {
 	if d := time.Since(start); d > 5*time.Second {
 		t.Errorf("stop took %v", d)
 	}
-	// The call record and the aggregate flush.
-	if n := rt.Metrics.Counter("collector_drops_total", writeq.ReasonShutdownTimeout).Value(); n != 2 {
+	// The call record, the aggregate flush and the statistics of quality.
+	if n := rt.Metrics.Counter("collector_drops_total", writeq.ReasonShutdownTimeout).Value(); n != 3 {
 		t.Errorf("%d records counted as not written\n%s", n, logs.String())
 	}
 }

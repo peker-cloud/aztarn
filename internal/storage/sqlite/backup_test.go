@@ -113,7 +113,7 @@ func TestRestoreOlderSchema(t *testing.T) {
 		next.migrations[k] = slices.Clone(l)
 	}
 	next.migrations[opsFamily] = append(next.migrations[opsFamily], migration{version: schema + 1, name: "empty"})
-	next.migrations["calls"] = append(next.migrations["calls"], migration{version: 2, name: "more", sql: "ALTER TABLE call ADD COLUMN more TEXT"})
+	next.migrations["calls"] = append(next.migrations["calls"], migration{version: len(base["calls"]) + 1, name: "more", sql: "ALTER TABLE call ADD COLUMN more TEXT"})
 	if err := p.load(t, next, schema); err != nil {
 		t.Fatal(err)
 	}

@@ -230,7 +230,13 @@ func (r *Rehydration) table(ctx context.Context, t *storage.DayTable, e *Entry, 
 		return err
 	}
 	start := slices.IndexFunc(t.Columns, func(c storage.Column) bool { return c.Name == t.Sort })
-	sum := newContent()
+	// A file of an earlier version lacks the columns that came later, and so
+	// does its checksum.
+	sum, older, had := newContent(), newContent(), len(t.Columns)
+	if old := t.Older(); old != nil {
+		had = len(old.Columns)
+	}
+	added := false
 	err := r.Store.Read(ctx, t, func(row []any) error {
 		if start >= 0 {
 			if us, ok := row[start].(int64); ok {
@@ -246,12 +252,14 @@ func (r *Rehydration) table(ctx context.Context, t *storage.DayTable, e *Entry, 
 				}
 			}
 		}
-		return sum.add(row)
+		added = added || slices.ContainsFunc(row[had:], func(v any) bool { return v != nil })
+		return errors.Join(sum.add(row), older.add(row[:had]))
 	})
 	if err != nil {
 		return err
 	}
-	if got := sum.sum(); sum.rows != e.Rows || hex.EncodeToString(got[:]) != e.Content {
+	is := func(c *content) bool { s := c.sum(); return hex.EncodeToString(s[:]) == e.Content }
+	if sum.rows != e.Rows || !is(sum) && (added || !is(older)) {
 		return errcode.Wrap(errcode.StorageArchiveMismatch, errors.New("the content checksum of the rows differs"), root+t.Name+"/day="+r.Day.String())
 	}
 	return nil

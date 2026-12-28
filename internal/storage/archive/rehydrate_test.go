@@ -41,6 +41,9 @@ func archived(t *testing.T, e engine, d storage.Date, keep ...storage.DayType) *
 	return s
 }
 
+// archivedTypes is how many types of days have files in the archive.
+const archivedTypes = 5
+
 func (s *site) drop(t *testing.T, d storage.Date, keep ...storage.DayType) {
 	t.Helper()
 	for _, typ := range storage.DayTypes {
@@ -141,13 +144,16 @@ func TestRehydrateDay(t *testing.T) {
 		if werr := <-done; werr != nil {
 			t.Errorf("writing meanwhile: %v", werr)
 		}
-		if err != nil || len(res.Types) != len(storage.DayTypes) || res.Bytes == 0 {
+		if err != nil || len(res.Types) != archivedTypes || res.Bytes == 0 {
 			t.Fatalf("%+v, %v", res, err)
 		}
 		if got := s.rows(t, d); !reflect.DeepEqual(got, rows) {
 			t.Errorf("the rows differ:\n%v\n%v", got, rows)
 		}
 		for typ, x := range s.days(t, d) {
+			if typ == storage.TypeQualityMinute || typ == storage.TypeFindingAck {
+				continue // the archive has none
+			}
 			if x.Origin != storage.OriginRehydrated || x.ExpiresAt == nil || !x.ExpiresAt.Equal(res.ExpiresAt) || !bytes.Equal(x.Checksum, sums[typ].Checksum) {
 				t.Errorf("%s: %+v", typ, x)
 			}
@@ -162,7 +168,7 @@ func TestRehydrateDay(t *testing.T) {
 		}
 
 		// A second request loads nothing.
-		if res, err := s.rehydrate(t, d, nil); err != nil || len(res.Types) != 0 || len(res.Stored) != len(storage.DayTypes) {
+		if res, err := s.rehydrate(t, d, nil); err != nil || len(res.Types) != 0 || len(res.Stored) != archivedTypes {
 			t.Errorf("second request: %+v, %v", res, err)
 		}
 
@@ -175,6 +181,9 @@ func TestRehydrateDay(t *testing.T) {
 			t.Fatal(err)
 		}
 		for typ, x := range s.days(t, d) {
+			if typ == storage.TypeQualityMinute || typ == storage.TypeFindingAck {
+				continue // the archive has none
+			}
 			if x.State != storage.DayDropped || x.DropReason != storage.DropExpired {
 				t.Errorf("%s after its time: %+v", typ, x)
 			}
@@ -182,7 +191,7 @@ func TestRehydrateDay(t *testing.T) {
 
 		// The archive still has it.
 		s.clk = clock.Real()
-		if res, err := s.rehydrate(t, d, nil); err != nil || len(res.Types) != len(storage.DayTypes) {
+		if res, err := s.rehydrate(t, d, nil); err != nil || len(res.Types) != archivedTypes {
 			t.Errorf("again: %+v, %v", res, err)
 		}
 	})
@@ -282,7 +291,7 @@ func TestRehydrateRefused(t *testing.T) {
 				srv.Set(k, b)
 			}
 		}
-		if res, err := s.rehydrate(t, d, nil); err != nil || len(res.Types) != len(storage.DayTypes) {
+		if res, err := s.rehydrate(t, d, nil); err != nil || len(res.Types) != archivedTypes {
 			t.Errorf("unchanged again: %+v, %v", res, err)
 		}
 	})

@@ -44,4 +44,8 @@ budgets:
   - {id: ui.live_first,           metric: ui_live_first_data,        comparator: lt, value: 1000, unit: ms,              source: spec 005 SC-001}
   - {id: ui.call_first,           metric: ui_call_first_messages,    comparator: lt, value: 1000, unit: ms,              source: spec 005 SC-003}
   - {id: ui.call_pause,           metric: ui_call_longest_pause,     comparator: le, value: 100,  unit: ms,              source: spec 005 SC-003}
+  - {id: analysis.close_mean,     metric: analysis_close_mean,       comparator: lt, value: 1,    unit: ms,              source: spec 006 SC-004}
+  - {id: analysis.live_share,     metric: analysis_live_share,       comparator: le, value: 3,    unit: percent_of_core, source: spec 006 SC-013}
+  - {id: quality.view_p95,        metric: quality_view_p95,          comparator: lt, value: 1000, unit: ms,              source: spec 006 SC-007}
+  - {id: quality.size,            metric: quality_share_of_calls,    comparator: lt, value: 5,    unit: percent,         source: spec 006 SC-009}
   - {id: deep.drops,              metric: deep_search_drops,         comparator: eq, value: 0,    unit: count,           source: spec 004 SC-003}

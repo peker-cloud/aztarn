@@ -6,10 +6,12 @@
 # nodes, on the reference hardware class (see reference.yaml). The sink is
 # in memory behind a simulated write latency, or PostgreSQL with
 # BENCH_SINK=postgres (spec 003 SC-004).
+# 50 trunks are defined, every rule is on, and 2 calls of 100 have media in one
+# direction (spec 006 SC-008, SC-013).
 # AZTARN_BENCH_COLLECTOR_WINDOW_S changes the measured window.
 schema: 1
 name: collector-sustain
 hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
 collector_limits: {cpus: 2, memory_gb: 4}
-rates: {collector_concurrent_calls: 5000, collector_new_cps: 50, duration_s: 600}
+rates: {collector_concurrent_calls: 5000, collector_new_cps: 50, duration_s: 600, trunks: 50, one_way: 0.02}
 systems: [collector-sustain]

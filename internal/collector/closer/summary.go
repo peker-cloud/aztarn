@@ -5,6 +5,7 @@ package closer
 
 import (
 	"bytes"
+	"cmp"
 	"net/netip"
 	"slices"
 	"strings"
@@ -59,11 +60,14 @@ func text(s string, limit int) *string { return opt(clean(s, limit)) }
 // digits returns the digits form of a user part and its reverse: visual
 // separators (RFC 3966) and one leading + removed. Both are nil when the
 // user part is not a number.
-func digits(user string) (form, rev *string) {
+//
+// named is the form that the definitions give it; empty without definitions.
+func digits(user, named string) (form, rev *string) {
 	f, ok := query.Digits(user)
 	if !ok {
 		return nil, nil
 	}
+	f = cmp.Or(named, f)
 	b := []byte(f)
 	slices.Reverse(b)
 	return &f, new(string(b))
@@ -81,8 +85,10 @@ type parser struct {
 // flows of a closed call. "Caller" is always the side of the From header
 // in the record's caller field.
 func summary(r *writeq.CallRecord, c *assembly.Call) {
-	r.CallerDigits, r.CallerRev = digits(assembly.UserPart(c.FromURI))
-	r.CalleeDigits, r.CalleeRev = digits(assembly.UserPart(c.ToURI))
+	n := c.Named()
+	r.Trunk, r.TrunkOut, r.Destination = opt(n.TrunkIn), opt(n.TrunkOut), opt(n.Destination)
+	r.CallerDigits, r.CallerRev = digits(assembly.UserPart(c.FromURI), n.Caller)
+	r.CalleeDigits, r.CalleeRev = digits(assembly.UserPart(c.ToURI), n.Callee)
 	if c.FinalStatus >= 100 && c.FinalStatus <= 699 {
 		st := c.FinalStatus
 		r.FinalStatus = &st

@@ -1,0 +1,96 @@
+calls:
+  - call_key: c1
+    session:
+      ring_us: 120000
+      answer_us: 1020000
+      srd_us: 120000
+      sdd_us: 50000
+      duration_us: 12090000
+      released_by: caller
+      final_status: 200
+    media_class: both
+    scores:
+      - direction: from_caller
+        mos: 3.940
+        estimated: true
+        delay_us: 60000
+        delay_from: assumed
+      - direction: from_callee
+        mos: 4.409
+        estimated: true
+        delay_us: 60000
+        delay_from: assumed
+    streams:
+      - node: node-b
+        direction: from_callee
+        src: 198.51.100.20:20000
+        dst: 192.0.2.10:10000
+        codec: PCMU
+        answered:
+          packets: 600
+          lost: 0
+          loss_pct: 0.000
+          max_burst: 0
+          jitter_mean_us: 0
+          jitter_max_us: 0
+          out_of_order: 0
+          duplicates: 0
+          silences: 0
+          first_t_us: 1045000
+          last_t_us: 13025000
+        mos: 4.409
+      - node: node-a
+        direction: from_caller
+        src: 192.0.2.10:10000
+        dst: 198.51.100.20:20000
+        codec: PCMU
+        answered:
+          packets: 600
+          lost: 0
+          loss_pct: 0.000
+          max_burst: 0
+          jitter_mean_us: 0
+          jitter_max_us: 0
+          out_of_order: 0
+          duplicates: 0
+          silences: 0
+          first_t_us: 1040000
+          last_t_us: 13020000
+        mos: 4.409
+      - node: node-a
+        direction: from_callee
+        src: 198.51.100.20:20000
+        dst: 192.0.2.10:10000
+        codec: PCMU
+        answered:
+          packets: 600
+          lost: 0
+          loss_pct: 0.000
+          max_burst: 0
+          jitter_mean_us: 0
+          jitter_max_us: 0
+          out_of_order: 0
+          duplicates: 0
+          silences: 0
+          first_t_us: 1065000
+          last_t_us: 13045000
+        mos: 4.409
+      - node: node-b
+        direction: from_caller
+        src: 192.0.2.10:10000
+        dst: 198.51.100.20:20000
+        codec: PCMU
+        answered:
+          packets: 570
+          lost: 29
+          loss_pct: 4.841
+          max_burst: 1
+          jitter_mean_us: 0
+          jitter_max_us: 0
+          out_of_order: 0
+          duplicates: 0
+          silences: 0
+          first_t_us: 1060000
+          last_t_us: 13020000
+        mos: 3.940
+    reports: []

@@ -85,7 +85,7 @@ bench-system: | $(BUILD)
 
 golden-add:
 	@test -n "$(CASE)" || { echo "make: set CASE=<dir>" >&2; exit 1; }
-	$(call tool,goldenadd,$(CASE))
+	$(call tool,goldenadd,$(CASE) $(STAGES))
 
 docs: docs-gen | $(BUILD)
 	$(call tool,docsite,)
