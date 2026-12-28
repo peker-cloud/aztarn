@@ -30,6 +30,11 @@ Related specifications: 001 (payload fingerprints), 002 (published call summarie
 - Q: How does Aztarn get the pairs that another platform knows? → A: The platform sends them to the API. Aztarn does not query databases of others (FR-017, decision D23).
 - Q: Where are the correlation settings changed? → A: In the UI and the API, like the rules of 006. Addresses and credentials stay in the configuration file (FR-023, decision D23, constitution 1.0.6).
 
+### Session 2026-12-28
+
+- Q: When one call has three linked legs, should the live panel and the search show three rows or one? → A: One row per leg, as today, each with a mark that says how many legs there are and opens the whole call (FR-025).
+- Q: When another platform sends a pair of Call-IDs, how long after the calls ended should Aztarn still accept it? → A: Up to 24 hours by default, configurable. Recent calls are linked at once; older ones are searched in the storage at a limited rate (FR-017).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - See the whole call in one place (Priority: P1)
@@ -96,7 +101,7 @@ The PBX, or another platform, knows which legs belong together. An administrator
 **Acceptance Scenarios**:
 
 1. **Given** a connection to an Asterisk with a read-only account, **When** it joins two channels, **Then** their legs are linked with the method "platform", as deterministic.
-2. **Given** a platform that sends a pair of Call-IDs, **When** both legs are known, **Then** they are linked with the method "external"; when one is not known yet, the pair waits for it within the window, and is then counted as unmatched and creates nothing.
+2. **Given** a platform that sends a pair of Call-IDs, **When** both legs are known, **Then** they are linked with the method "external"; when one is not known yet, the pair waits for it, and after the window is counted as unmatched and creates nothing.
 3. **Given** the PBX stops answering or the platform stops sending, **When** calls go on, **Then** the other methods continue, reception and storage are not affected, and the state of the source is visible with the time of its last data.
 
 ---
@@ -121,7 +126,7 @@ An environment without identifiers and with transcoding enables the similarity m
 
 - A leg is linked to two groups that were separate: they become one group. A rejection can divide a group again. Links to a group from before keep working.
 - Conferences and queues that ring many phones: a group has a maximum number of legs; what exceeds it is counted and said on screen.
-- One leg closes hours before the other: legs are compared while one is in progress or closed within the window. A leg outside it is not linked.
+- One leg closes hours before the other: legs are compared while they are in progress or closed within the window (FR-030). A leg outside it is only linked by a pair that another platform sends (FR-017).
 - Transfers during the call (REFER, INVITE with Replaces, re-INVITE to another party): new legs join the group, marked as a transfer when the signaling says so.
 - An identifier chosen by whoever sends the call: a caller from outside can copy a header value. The evidence shows where each value was observed, and an administrator can ignore a header when it comes from given trunks.
 - Clock offsets between nodes: windows take the measured or estimated offset into account. A node without a usable offset widens nothing: its legs are linked only by identifiers.
@@ -145,6 +150,7 @@ Numbers FR-001 to FR-010 are stable; later requirements continue the sequence in
 - **FR-014**: A value shared by more legs than a configurable limit MUST stop linking, MUST be counted, and MUST be shown to the administrator with the name of its header. A header MUST be ignorable per trunk of origin.
 - **FR-015**: A media fingerprint match MUST need payloads that enter a host on one leg and leave it on the other within a time window, and a minimum number of different payloads. Silence, comfort noise and repeated payloads MUST NOT count. Its confidence MUST be derived from the payloads compared and equal, by a documented formula.
 - **FR-011**: When a new stream starts through a host, the agent MUST also fingerprint, for a short time, streams already in progress through that host, so that a caller who listened to a menu or waited in a queue is linked with the second leg. The number of streams, packets and time MUST have fixed limits with safe defaults, on-demand capture and live listening MUST have priority over it, what exceeds the limits MUST be counted and reported under FR-016, and payloads MUST NOT be kept. It MUST be possible to turn it off on each agent. A collector MUST accept agents that do not do it yet.
+- **FR-030**: Except for the pairs of FR-017, legs MUST be compared while they are in progress and for a window after they close, 5 minutes by default and configurable.
 - **FR-003**: Similarity scoring MUST combine, with configurable weights: time between the INVITE that enters a host and the one that leaves it, address continuity (the destination of one leg is the source of the other), normalized numbers with the rules of 006, mirrored events (provisional responses, answer and BYE), relation of media ports at the anchoring host, and alignment of media and silence. A value that was not observed MUST NOT count for or against. It MUST be disabled by default.
 - **FR-005**: A probable link, of either method, MUST only be created when it exceeds its threshold and exceeds the next-best candidate by a configured margin.
 - **FR-016**: When a method that is enabled could not be applied to a leg (encrypted or transcoded media, no media observed, no usable clock, limit reached), the leg MUST say so with the reason. "Not linked" and "could not be evaluated" MUST be distinguishable, on screen and in the API.
@@ -152,7 +158,7 @@ Numbers FR-001 to FR-010 are stable; later requirements continue the sequence in
 **External sources**
 
 - **FR-008**: The connection to an Asterisk platform MUST use a read-only account, be opened by the collector and never by an agent (Principle IV: an agent connects only to its collector), support encryption, ask only for the events it needs, and degrade gracefully when unavailable. More than one platform MUST be supported.
-- **FR-017**: Other platforms MUST be able to send pairs of Call-IDs, one or many in a request, through the API, with a permission that allows nothing else. Pairs MUST be accepted within limits of rate and size, validated as untrusted input, and accepted again without effect when repeated. A pair MUST wait for a leg that is not known yet, within the window. The answer MUST say what was accepted and what was refused, and why. Aztarn does not query databases of others.
+- **FR-017**: Other platforms MUST be able to send pairs of Call-IDs, one or many in a request, through the API, with a permission that allows nothing else. Pairs MUST be accepted within limits of rate and size, validated as untrusted input, and accepted again without effect when repeated. Pairs MUST be accepted for calls that ended up to 24 hours before (configurable): recent calls are linked at once, and older ones are searched in the storage by exact Call-ID, at a limited rate and without delaying the searches of people. A pair MUST wait for a leg that is not known yet, within the window of FR-030. The answer MUST say what was accepted and what was refused, and why. Aztarn does not query databases of others.
 - **FR-018**: Credentials of a source MUST be read from the environment or a file, never shown, logged or included in a diagnostic bundle. The state of each source (connected, last data, unmatched pairs, last error) MUST be visible to those who manage correlation.
 
 **Links and groups**
@@ -176,7 +182,7 @@ Numbers FR-001 to FR-010 are stable; later requirements continue the sequence in
 **Screens, search and API**
 
 - **FR-024**: The call detail MUST list the legs of the group and offer the view of the whole call: one flow with every leg marked, and the media path analysis of each leg side by side, in the order of the route when it is known. The order between messages of different legs comes from corrected time and MUST be stated as such. The raw SIP of each leg follows the same permission and record as when it is opened on its own. A large group MUST load in parts.
-- **FR-025**: The live panel and the search results MUST mark calls with linked legs and their number, and lead to them. The field `group` of the search language (004) MUST become measured, also for calls in progress and for calls linked after they were stored. A call without links has no value.
+- **FR-025**: The live panel and the search results MUST keep one row per leg, so that every row matches the filter and the totals agree with the statistics. A row with linked legs MUST show their number in a mark that opens the whole call. The field `group` of the search language (004) MUST become measured, also for calls in progress and for calls linked after they were stored. A call without links has no value.
 - **FR-026**: The kind of link MUST be told by text and not only by color, and its confidence MUST NOT be colored as if it were an error (005 FR-006).
 - **FR-027**: Everything the screens show or change MUST be available in the API under the rules of 004, with the permission "manage correlation and review links" of 008 FR-007 for reviews and settings. Whoever can view a leg can view its links. A limit to nodes applies to each leg: of the others it is only said that they exist.
 
@@ -202,7 +208,7 @@ Numbers FR-001 to FR-010 are stable; later requirements continue the sequence in
 - **SC-001**: Deterministic methods link 100 % of golden multi-leg calls that carry identifiers, with zero false links.
 - **SC-002**: Media fingerprints link at least 98 % of golden calls through an anchoring B2BUA without transcoding or encryption, with zero false links, including the cases of a wait in a queue, of silence and of the same recording in simultaneous calls.
 - **SC-003**: With similarity enabled at default settings, the false link rate on the labeled set is under 1 %. The share of real pairs it finds is measured and published.
-- **SC-004**: Correlation adds no measurable delay to storing calls. A link is visible at most 5 seconds after its evidence was received, with both legs in progress or closed.
+- **SC-004**: Correlation adds no measurable delay to storing calls. A link is visible at most 5 seconds after its evidence was received, with both legs in progress or closed within the window. Pairs for older calls are linked within 1 minute when no others are waiting.
 - **SC-005**: At the sustained load of 003 SC-007, with the methods that are on by default, no received message is dropped and the collector stays within its budgets, idle ones included.
 - **SC-006**: On a new installation, two legs with the same `X-CID` or `Session-ID` appear linked without a single configuration step.
 - **SC-007**: From any leg, a person reaches the whole call with one action. For a group of 4 legs and 200 messages it opens in under 500 ms at p95.

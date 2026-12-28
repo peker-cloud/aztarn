@@ -39,5 +39,5 @@
   - Silence and shared recordings do not count as a fingerprint, and a constant header value stops linking (FR-014, FR-015).
   - Links appear while calls are in progress (FR-001, SC-004), and a method that could not be applied says why (FR-016).
   - Recalibration only runs when an administrator asks for it (Principle XIV).
-  - Added the view of the whole call as first story, and FR-011 to FR-029: defaults, bounds, search, API, access and backups.
+  - Added the view of the whole call as first story, and FR-011 to FR-030: defaults, bounds, search, API, access and backups.
 - FR-001 to FR-010 and SC-001 to SC-004 keep their numbers.
