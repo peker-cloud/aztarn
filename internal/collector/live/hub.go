@@ -144,7 +144,7 @@ func (r *IndexRow) Values() *query.Values {
 		if !slices.Contains(v.Findings, p.Rule) {
 			v.Findings = append(v.Findings, p.Rule)
 		}
-		if n := slices.Index(query.Severities, p.Severity) + 1; n > 0 && (v.Severity == nil || n > *v.Severity) {
+		if n := slices.Index(query.Severities, p.Severity) + 1; n > 0 && p.SuppressedBy == "" && (v.Severity == nil || n > *v.Severity) {
 			v.Severity = &n
 		}
 	}

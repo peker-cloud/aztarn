@@ -83,7 +83,7 @@ func TestTrunks(t *testing.T) {
 			stored("to:05550002")
 			p.Do(blur())
 			p.Press("gt")
-			p.Until(`location.pathname === "/trunks"`)
+			p.Until(`location.pathname === "/trunks" && document.readyState === "complete"`)
 			if got := p.Text("main"); !strings.Contains(got, x.none) {
 				t.Errorf("without trunks: %q", got)
 			}

@@ -104,7 +104,15 @@ func (q *request) found(c *api.Opened, a *api.Analysis, prefix string) html.Node
 	if len(a.Findings) == 0 {
 		parts = append(parts, html.P(html.Class("body"), html.T("ui.diagnostics.none")))
 	} else {
-		parts = append(parts, html.Ol(html.Class("findings"), html.ID(prefix+"findings"), html.Each(a.Findings, func(f api.Finding) html.Node { return q.finding(c, &f, readable) })))
+		rules := map[string]bool{}
+		parts = append(parts, html.Ol(html.Class("findings"), html.ID(prefix+"findings"), html.Each(a.Findings, func(f api.Finding) html.Node {
+			var more html.Part
+			if prefix == "" { // not where two evaluations are compared
+				more = q.review(c, &f, !rules[f.Rule])
+			}
+			rules[f.Rule] = true
+			return q.finding(c, &f, readable, more)
+		})))
 	}
 	var notMet, not []api.RuleOutcome
 	for _, o := range a.Outcomes {
@@ -116,7 +124,7 @@ func (q *request) found(c *api.Opened, a *api.Analysis, prefix string) html.Node
 		}
 	}
 	section := func(id string, title html.Text, list []api.RuleOutcome) html.Node {
-		return html.Details(html.Class("body"), html.ID(prefix+id), html.If(len(a.Findings) == 0, html.Open), html.Summary(title), html.Ul(html.Class("outcomes"), html.Each(list, func(o api.RuleOutcome) html.Node {
+		return html.Details(html.Class("body"), html.ID(prefix+id), html.Summary(title), html.Ul(html.Class("outcomes"), html.Each(list, func(o api.RuleOutcome) html.Node {
 			return html.Li(ruleName(o.Rule), html.If(len(o.Reasons) > 0, html.Span(html.Class("secondary"), html.Data(": "+q.reasons(o.Reasons)))))
 		})))
 	}
@@ -142,7 +150,7 @@ func (q *request) reasons(names []string) string {
 
 // colorOf is the class of a finding: that of its severity only when an
 // administrator set or confirmed its threshold.
-func colorOf(f *api.Finding) string {
+func colorOf(f *api.ListedFinding) string {
 	if f.Threshold == nil {
 		return "default"
 	}
@@ -185,7 +193,7 @@ func (q *request) thresholdOf(t *api.Quantity, color string) string {
 }
 
 func (q *request) shown(f *api.Finding) shownFinding {
-	color := colorOf(f)
+	color := colorOf(&f.ListedFinding)
 	out := q.shownAs(f.Rule, f.Severity, color)
 	if m := f.Measured; m != nil {
 		out.add(q, html.T("ui.finding.measured"), q.quantity(m.Value, m.Unit))
@@ -214,7 +222,7 @@ func (q *request) shown(f *api.Finding) shownFinding {
 	}
 	out.add(q, html.T("ui.finding.rule"), q.in(html.T("ui.finding.rule.version", f.Rule, strconv.Itoa(f.Version))))
 	if f.SuppressedBy != nil {
-		out.add(q, html.T("ui.finding.suppressed"), *f.SuppressedBy)
+		out.add(q, html.T("ui.finding.suppressed"), q.suppressedBy()(*f.SuppressedBy))
 	}
 	return out
 }
@@ -233,6 +241,9 @@ func (q *request) soFar(f *api.LiveFinding) shownFinding {
 		out.add(q, html.T("ui.media.direction"), q.sideOf(*f.Direction))
 	}
 	out.add(q, html.T("ui.finding.rule"), f.Rule)
+	if f.SuppressedBy != nil {
+		out.add(q, html.T("ui.finding.suppressed"), q.suppressedBy()(*f.SuppressedBy))
+	}
 	return out
 }
 
@@ -254,18 +265,18 @@ func (q *request) listed(a *api.Analysis) []shownFinding {
 func findingItem(f *shownFinding, more ...html.Part) html.Node {
 	return html.Li(append([]html.Part{
 		html.Class("finding " + f.Class), html.DataAttr("rule", f.Rule),
-		html.H3(html.Span(html.Class("severity"), html.If(f.Class == "default", html.Data("▲ ")), html.If(f.Class != "default", html.Span(html.Class("dot "+f.Class))), html.Data(f.Severity)), html.Data(" "), html.Data(f.Name)),
+		html.H3(severityBadge(f.Class, html.Data(f.Severity)), html.Data(" "), html.Data(f.Name)),
 		html.If(f.What != "", html.P(html.Class("secondary"), html.Data(f.What))),
 		html.Dl(html.Class("pairs facts"), html.Each(f.Facts, func(x shownFact) html.Node { return html.Div(html.Dt(html.Data(x.Term)), html.Dd(html.Data(x.Value))) })),
 	}, more...)...)
 }
 
-func (q *request) finding(c *api.Opened, f *api.Finding, readable bool) html.Node {
+func (q *request) finding(c *api.Opened, f *api.Finding, readable bool, more html.Part) html.Node {
 	return findingItem(new(q.shown(f)), html.If(len(f.Evidence) > 0, html.P(
 		html.Class("evidence"), html.T("ui.finding.evidence"), html.Data(" "),
 		html.Each(f.Evidence, func(e string) html.Node { return q.evidence(c, e, readable) }),
 		html.If(f.EvidenceCut, html.Span(html.Class("caption"), html.T("ui.finding.evidence.cut"))),
-	)))
+	)), more)
 }
 
 // otherParameters are those besides the threshold.

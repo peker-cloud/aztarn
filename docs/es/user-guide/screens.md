@@ -2,7 +2,7 @@
 title: Pantallas
 section: 6
 status: complete
-source_sha256: 31974479d52389b8cc2ff6d216c16ddae306ae9c0eb47d435bbeb08e7c46b1d1
+source_sha256: 4baadb726b145dba98f6cdfe8eb18e401b217f3659471a95e2f864a92a24f013
 ---
 
 # Pantallas
@@ -40,6 +40,7 @@ Presione `?`, o seleccione **Atajos de teclado**, para ver las teclas que su tok
 | `/` | Va al campo de búsqueda |
 | `g` y después `l` | Abre el panel en vivo |
 | `g` y después `s` | Abre la búsqueda |
+| `g` y después `f` | Abre los hallazgos |
 | `g` y después `q` | Abre la calidad |
 | `g` y después `d` | Abre la búsqueda profunda |
 | `g` y después `n` | Abre los nodos |

@@ -92,6 +92,7 @@ var statuses = map[errcode.Code]int{
 	errcode.DefinitionsLimit:    http.StatusConflict,
 	errcode.NoDetailToEvaluate:  http.StatusConflict,
 	errcode.NoSuchFinding:       http.StatusConflict,
+	errcode.NotAcknowledged:     http.StatusConflict,
 
 	errcode.APIRateLimit:        http.StatusTooManyRequests,
 	errcode.APITooManyStreams:   http.StatusTooManyRequests,
@@ -141,7 +142,7 @@ func classify(err error, l i18n.Localizer) (e *errcode.Error, status int, detail
 	e, ok := errors.AsType[*errcode.Error](err)
 	if !ok {
 		e = errcode.New(errcode.APIInternal)
-		for _, known := range []error{storage.ErrUnavailable, storage.ErrTimeout, storage.ErrDayDropped, context.DeadlineExceeded} {
+		for _, known := range []error{storage.ErrUnavailable, storage.ErrTimeout, storage.ErrDayDropped, storage.ErrPaused, context.DeadlineExceeded} {
 			if errors.Is(err, known) {
 				e = errcode.New(errcode.APIStorageNotAvailable)
 			}

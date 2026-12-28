@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/definitions"
@@ -99,6 +100,27 @@ func (s *Server) RecordDefinitions(by state.Actor, action string, before, after 
 		return err
 	}
 	s.d.Log.Info("definitions changed", "action", action, "version", after.Version, "changes", len(list), "actor", by.String())
+	return nil
+}
+
+// RecordSuppression writes the audit record of a suppression that begins or
+// ends.
+func (s *Server) RecordSuppression(by state.Actor, action string, x *definitions.Suppression) error {
+	r := Record{At: s.d.Clock.Now(), Actor: by, Action: action, Target: x.ID, Result: ResultOK, Changes: []string{"rule: " + x.Rule}}
+	switch {
+	case x.Scope.Node != "":
+		r.Changes = append(r.Changes, "node: "+x.Scope.Node)
+	case x.Scope.Trunk != "":
+		r.Changes = append(r.Changes, "trunk: "+x.Scope.Trunk)
+	}
+	r.Changes = append(r.Changes, "from: "+x.From.Format(time.RFC3339), "until: "+x.Until.Format(time.RFC3339))
+	if x.Reason != "" {
+		r.Changes = append(r.Changes, "reason: "+x.Reason)
+	}
+	if err := s.d.Audit.Write(r); err != nil {
+		return err
+	}
+	s.d.Log.Info("suppression changed", "action", action, "suppression", x.ID, "rule", x.Rule, "actor", by.String())
 	return nil
 }
 

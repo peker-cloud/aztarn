@@ -54,14 +54,14 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 		Authenticate: rt.APITokens.Authenticate, AccessLog: log, Clock: rt.Clock, Metrics: rt.Metrics, Event: rt.Events.Add, Log: rt.Log,
 		Opener: &search.Opener{Index: rt.Index, Shards: rt.Shards, Closer: rt.Closer, Queue: rt.Queue, Clock: rt.Clock},
 		Nodes:  rt.Nodes, Admin: rt.Admin, Collector: rt, Live: rt.Hub, Token: rt.APITokens.Identity,
-		Definitions: rt.Definitions, Forms: rt.Names.Forms,
+		Definitions: rt.Definitions, Suppressions: rt.Suppressions, Forms: rt.Names.Forms,
 	}
 	if rt.store != nil {
 		searcher := search.New(search.Options{Storage: rt.store, Key: key, Config: func() config.Search { return rt.Config().Search }, Clock: rt.Clock, Metrics: rt.Metrics, Forms: rt.Names.Forms})
 		o.Searcher = searcher
-		o.Opener.Storage, o.Transactions = rt.store, rt.store
+		o.Opener.Storage, o.Transactions, o.Acknowledged = rt.store, rt.store, rt.store
 		o.Quality = quality.NewViews(quality.ViewOptions{
-			Storage: rt.store, Pending: rt.Quality.Pending, Definitions: rt.Definitions.Current, Limited: searcher.Limited, Clock: rt.Clock,
+			Storage: rt.store, Pending: rt.Quality.Pending, Read: rt.Quality.Read, Definitions: rt.Definitions.Current, Limited: searcher.Limited, Clock: rt.Clock,
 			DefaultRange: func() time.Duration { return rt.Config().Search.DefaultRange.D() }, Minutes: func() time.Duration { return rt.Config().Storage.Retention.QualityMinute.D() },
 		})
 		if o.Deep, err = deep.Open(deep.Options{

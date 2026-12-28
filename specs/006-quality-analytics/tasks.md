@@ -241,14 +241,14 @@ description: "Task list for quality metrics, call diagnostics and analytics (006
 
 **Independent Test**: Calls with known findings; list, acknowledgement, suppression, expiry and records through UI and API.
 
-- [ ] T102 [P] [US5] Tests in `internal/storage/contracttest/findings.go` and `internal/api/findings_test.go`: the list equals the search, pages, pending by default, undo, two people at the same time, a note at its limit, dropped with the day of its calls, acknowledged on a frozen day, access record, limited tokens, the finding and the counts unchanged (FR-015, FR-037)
-- [ ] T103 [P] [US5] Suppression tests in `internal/definitions/suppression_test.go`: scopes, planned, active, ended and expired, at most one year and 500, audit first, stored and marked, in use within 5 s (FR-015, FR-016)
-- [ ] T104 [US5] Implement acknowledgements in `internal/storage/{postgres,sqlite}/findings.go` with `data-model.md` `Acknowledgement.id`, `Acknowledgement.call_uuid`, `Acknowledgement.rule`, `Acknowledgement.state`, `Acknowledgement.call_day`, `Acknowledgement.by_id`, `Acknowledgement.by_name`, `Acknowledgement.at` and `Acknowledgement.note`, in the partition of the day of the call (FR-015, FR-041) (depends on T015, T102)
-- [ ] T105 [US5] Implement suppressions in `internal/definitions/suppression.go` with `data-model.md` `Suppression.id`, `Suppression.rule`, `Suppression.scope`, `Suppression.from`, `Suppression.until`, `Suppression.reason`, `Suppression.by_id`, `Suppression.by_name`, `Suppression.created_at` and `Suppression.ended_at`, applied in `internal/analysis/finding.go` and to provisional ones (FR-015, FR-016) (depends on T103)
-- [ ] T106 [US5] Serve `/findings`, the acknowledgement and `/suppressions` in `internal/api/{findings,suppressions}.go`, routes and OpenAPI (FR-037) (depends on T104, T105)
-- [ ] T107 [US5] Build the list in `internal/ui/findings.go`, acknowledging and suppressing from the diagnostics panel, and suppressions in the pages of rules (FR-015, FR-033) (depends on T106)
-- [ ] T108 [US5] Browser and access tests of the three scenarios in `internal/ui/e2e/findings_test.go` and `internal/ui/security/` (FR-015) (depends on T107)
-- [ ] T109 [P] [US5] Write the new `docs/{en,es}/user-guide/findings.md`, and the new records in `security/audit-log.md` (FR-015, FR-016) (depends on T107)
+- [X] T102 [P] [US5] Tests in `internal/storage/contracttest/findings.go` and `internal/api/findings_test.go`: the list equals the search, pages, pending by default, undo, two people at the same time, a note at its limit, dropped with the day of its calls, acknowledged on a frozen day, access record, limited tokens, the finding and the counts unchanged (FR-015, FR-037)
+- [X] T103 [P] [US5] Suppression tests in `internal/definitions/suppression_test.go`: scopes, planned, active, ended and expired, at most one year and 500, audit first, stored and marked, in use within 5 s (FR-015, FR-016)
+- [X] T104 [US5] Implement acknowledgements in `internal/storage/{postgres,sqlite}/findings.go` with `data-model.md` `Acknowledgement.id`, `Acknowledgement.call_uuid`, `Acknowledgement.rule`, `Acknowledgement.state`, `Acknowledgement.call_day`, `Acknowledgement.by_id`, `Acknowledgement.by_name`, `Acknowledgement.at` and `Acknowledgement.note`, in the partition of the day of the call (FR-015, FR-041) (depends on T015, T102)
+- [X] T105 [US5] Implement suppressions in `internal/definitions/suppression.go` with `data-model.md` `Suppression.id`, `Suppression.rule`, `Suppression.scope`, `Suppression.from`, `Suppression.until`, `Suppression.reason`, `Suppression.by_id`, `Suppression.by_name`, `Suppression.created_at` and `Suppression.ended_at`, applied in `internal/analysis/finding.go` and to provisional ones (FR-015, FR-016) (depends on T103)
+- [X] T106 [US5] Serve `/findings`, the acknowledgement and `/suppressions` in `internal/api/{findings,suppressions}.go`, routes and OpenAPI (FR-037) (depends on T104, T105)
+- [X] T107 [US5] Build the list in `internal/ui/findings.go`, acknowledging and suppressing from the diagnostics panel, and suppressions in the pages of rules (FR-015, FR-033) (depends on T106)
+- [X] T108 [US5] Browser and access tests of the three scenarios in `internal/ui/e2e/findings_test.go` and `internal/ui/security/` (FR-015) (depends on T107)
+- [X] T109 [P] [US5] Write the new `docs/{en,es}/user-guide/findings.md`, and the new records in `security/audit-log.md` (FR-015, FR-016) (depends on T107)
 
 ---
 
@@ -258,25 +258,54 @@ description: "Task list for quality metrics, call diagnostics and analytics (006
 
 **Independent Test**: Traffic with a known profile; maximum and mean equal the expected ones at every resolution.
 
-- [ ] T110 [P] [US6] Tests in `internal/api/concurrency_test.go`: the peak and its time at every step, a restart without data, the week before, one and several nodes ("at most") (FR-019, FR-021, FR-037)
-- [ ] T111 [US6] Serve `GET /concurrency` in `internal/api/concurrency.go` and `internal/quality/view.go`, routes and OpenAPI (FR-037) (depends on T093, T110)
-- [ ] T112 [US6] Build the chart in `internal/ui/concurrency.go` and `internal/ui/assets/js/concurrency.js`, with its table and the line of calls with findings so far (FR-033, FR-034) (depends on T111)
-- [ ] T113 [US6] Browser tests of both scenarios in `internal/ui/e2e/concurrency_test.go` (FR-033) (depends on T112)
-- [ ] T114 [P] [US6] Add concurrency to `docs/{en,es}/user-guide/quality.md` and how to size with it to `operations/capacity.md` (FR-033) (depends on T112)
+- [X] T110 [P] [US6] Tests in `internal/api/concurrency_test.go`: the peak and its time at every step, a restart without data, the week before, one and several nodes ("at most") (FR-019, FR-021, FR-037)
+- [X] T111 [US6] Serve `GET /concurrency` in `internal/api/concurrency.go` and `internal/quality/view.go`, routes and OpenAPI (FR-037) (depends on T093, T110)
+- [X] T112 [US6] Build the chart in `internal/ui/concurrency.go` and `internal/ui/assets/js/concurrency.js`, with its table and the line of calls with findings so far (FR-033, FR-034) (depends on T111)
+- [X] T113 [US6] Browser tests of both scenarios in `internal/ui/e2e/concurrency_test.go` (FR-033) (depends on T112)
+- [X] T114 [P] [US6] Add concurrency to `docs/{en,es}/user-guide/quality.md` and how to size with it to `operations/capacity.md` (FR-033) (depends on T112)
 
 ---
 
 ## Phase 12: Polish & Cross-Cutting Concerns
 
-- [ ] T115 [P] Benchmark profile `analysis` in `tools/bench/analysis.go` and `bench/profiles/analysis.yaml`, with budgets in `bench/budgets.yaml`: time per call at close over the golden mix and over calls with 1,000 messages (SC-004)
-- [ ] T116 [P] Benchmark profile `quality` in `tools/bench/quality.go` and `bench/profiles/quality.yaml`: 30 days with 50 trunks, 10 nodes and 20 groups; p95 of both views in both engines; size against the calls of the day (SC-007, SC-009)
-- [ ] T117 Add trunks, rules and media in one direction to `internal/synth` and `bench/profiles/collector-sustain.yaml`, with the processor used by calls in progress and the memory of series; run it, `collector-idle`, `ui-panels` and `storage-size` against their budgets (FR-038; SC-008, SC-013) (depends on T115, T116)
-- [ ] T118 Compare the agent before and after with the profile `reference` in `bench/reports/`, three runs each (FR-039; SC-011)
-- [ ] T119 Test of the whole access matrix in `internal/api/matrix_test.go` and `internal/ui/access_test.go`: every endpoint and page of 006 exists and answers as its contract says, for no identity, no permission, other nodes and another site (FR-037)
-- [ ] T120 Test in `internal/analysis/passive_test.go` and `internal/collector/integration_quality_test.go` that a finding starts nothing, that no number or name reaches logs or metrics, and that server and standalone give the same results (FR-017, FR-040, FR-041)
-- [ ] T121 [P] Update `docs/{en,es}/reference/` with `tools/docgen`, and `operations/{monitoring,capacity,backup-and-restore,collector-troubleshooting}.md`, `installation/collector-configuration.md` and `integrations/api-guide.md` (FR-040, FR-041)
-- [ ] T122 Take the final screenshots with `tools/screenshots`; run every check, suite and fuzz target; walk through [quickstart.md](./quickstart.md) (depends on T117, T118, T119, T120, T121)
-- [ ] T123 Write the state of the success criteria in `specs/006-quality-analytics/tasks.md`, with what stays open: reference hardware, Safari and SC-012 (depends on T122)
+- [X] T115 [P] Benchmark profile `analysis` in `tools/bench/analysis.go` and `bench/profiles/analysis.yaml`, with budgets in `bench/budgets.yaml`: time per call at close over the golden mix and over calls with 1,000 messages (SC-004)
+- [X] T116 [P] Benchmark profile `quality` in `tools/bench/quality.go` and `bench/profiles/quality.yaml`: 30 days with 50 trunks, 10 nodes and 20 groups; p95 of both views in both engines; size against the calls of the day (SC-007, SC-009)
+- [X] T117 Add trunks, rules and media in one direction to `internal/synth` and `bench/profiles/collector-sustain.yaml`, with the processor used by calls in progress and the memory of series; run it, `collector-idle`, `ui-panels` and `storage-size` against their budgets (FR-038; SC-008, SC-013) (depends on T115, T116)
+- [X] T118 Compare the agent before and after with the profile `reference` in `bench/reports/`, three runs each (FR-039; SC-011)
+- [X] T119 Test of the whole access matrix in `internal/api/matrix_test.go` and `internal/ui/access_test.go`: every endpoint and page of 006 exists and answers as its contract says, for no identity, no permission, other nodes and another site (FR-037)
+- [X] T120 Test in `internal/analysis/passive_test.go` and `internal/collector/integration_quality_test.go` that a finding starts nothing, that no number or name reaches logs or metrics, and that server and standalone give the same results (FR-017, FR-040, FR-041)
+- [X] T121 [P] Update `docs/{en,es}/reference/` with `tools/docgen`, and `operations/{monitoring,capacity,backup-and-restore,collector-troubleshooting}.md`, `installation/collector-configuration.md` and `integrations/api-guide.md` (FR-040, FR-041)
+- [X] T122 Take the final screenshots with `tools/screenshots`; run every check, suite and fuzz target; walk through [quickstart.md](./quickstart.md) (depends on T117, T118, T119, T120, T121)
+- [X] T123 Write the state of the success criteria in `specs/006-quality-analytics/tasks.md`, with what stays open: reference hardware, Safari and SC-012 (depends on T122)
+
+### State of the success criteria (2026-12-27)
+
+Measured on the development machine, a virtual machine of 8 cores; the profiles are in `docs/en/testing/benchmarks.md`.
+
+| Criterion | State |
+|---|---|
+| SC-001 | Met by the tests over the corpus: no difference with the expected files. **Open**: a person reviews the cases (T030, T051, T080) |
+| SC-002 | Met: loss, jitter and MOS against the packets and the tables of G.107 |
+| SC-003 | Met in both engines: the views equal a direct sum of the calls |
+| SC-004 | Met here: 0.04 ms per call on average; 2.3 ms with 1,000 messages. **Open**: the reference hardware |
+| SC-005 | Met: a change applies to the next call |
+| SC-006 | Met |
+| SC-007 | Met here: at most 305 ms with PostgreSQL and 407 ms with SQLite at p95, compared with four weeks. **Open**: the reference hardware. Every trunk at once over 30 days of concurrent calls is outside the criterion: 2 s |
+| SC-008 | Met: no drops with 50 trunks and 2 % of the calls with media in one direction; 23 % of a core, 311 MiB, live p99 1.0 s; 22.9 MiB idle |
+| SC-009 | Met: 4.3 % with PostgreSQL, 3.0 % with SQLite |
+| SC-010 | Met: browser test |
+| SC-011 | Processor met. Memory is 0.6 MiB (2 %) above the variation between runs, because the agent is the same program as the collector and its file grew: `bench/reports/006-agent.md`. **Open**: whether the agent becomes a program of its own, to be decided before 011 |
+| SC-012 | **Open**: needs a person who has never used Aztarn |
+| SC-013 | Met: 0.1 to 0.4 % of a core |
+| SC-014 | Met: a new installation reports one-way media without configuration |
+
+Also open: Safari, and the review of the screenshots (T063, T101).
+
+What the benchmarks changed: in SQLite the statistics are kept in the order in which the views read them, and the identifier of a row begins with its time ([data-model.md](./data-model.md)). Before that, 30 days of concurrent calls of 50 trunks did not end within the time limit. A long range is now read in parts of a week, each with its own `storage.read_timeout`.
+
+What the last run of the suites changed: a minute or a quarter was missing from the views between the moment in which it was handed over to be written and that in which the storage had it, which is short, but lasts as long as the storage is not available. It is read from memory now until it is stored (R-11, `TestReading`).
+
+[quickstart.md](./quickstart.md) was walked through by the suites: section 2 to 5 by those of the browser, the commands by those of the CLI and of the storage. Not by hand.
 
 ---
 

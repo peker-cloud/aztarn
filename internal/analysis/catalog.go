@@ -4,6 +4,7 @@
 package analysis
 
 import (
+	"cmp"
 	"fmt"
 	"runtime"
 	"slices"
@@ -127,8 +128,25 @@ func (c *Call) evaluate(o *Options) ([]Outcome, []writeq.Finding) {
 		}
 		outcomes = append(outcomes, x)
 	}
+	c.suppress(findings, o)
 	slices.SortStableFunc(findings, func(a, b writeq.Finding) int { return int(b.Severity - a.Severity) })
 	return outcomes, findings
+}
+
+// suppress marks the findings that are suppressed. One that names no node is
+// of the first one that observed the call.
+func (c *Call) suppress(list []writeq.Finding, o *Options) {
+	if len(o.Suppressing) == 0 {
+		return
+	}
+	at := o.At
+	if at.IsZero() {
+		at = c.Rec.LastAt
+	}
+	for i := range list {
+		f := &list[i]
+		f.SuppressedBy = o.Suppressing.By(f.Rule, cmp.Or(f.Node, c.FirstNode()), text(c.Rec.Trunk), text(c.Rec.TrunkOut), at)
+	}
 }
 
 // Protect runs a function and returns what stopped it, if something did. Only

@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: d238c31eab8ba58acb7368f4d762a072c8ddff13b0ee1126ddb3b557043c2a73
+source_sha256: 829a332399b22e01b311073a7475fc979d7dbe76faa23a31935bf54a85f975c8
 ---
 
 # Benchmarks y hardware de referencia
@@ -50,6 +50,10 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `ui.live_first` | menos de 1000 ms desde abrir el panel en vivo hasta sus primeros datos |
 | `ui.call_first` | menos de 1000 ms desde abrir una llamada de 5.000 mensajes hasta sus primeros mensajes |
 | `ui.call_pause` | como máximo 100 ms entre dos imágenes al recorrer esa llamada |
+| `analysis.close_mean` | menos de 1 ms de un núcleo en promedio para analizar una llamada cuando termina |
+| `analysis.live_share` | analizar las llamadas en curso usa como máximo el 3 % de un núcleo con la carga sostenida |
+| `quality.view_p95` | menos de 1000 ms en el p95 para 12 horas de 50 troncales, y 30 días de una troncal |
+| `quality.size` | las estadísticas de un día ocupan menos del 5 % del espacio de sus llamadas |
 
 Los resultados de las últimas mediciones, con el tamaño de sus datos, están en [Planificación de capacidad](../operations/capacity.md). La búsqueda sobre 30 días de 2,4 millones de llamadas, y las búsquedas profundas junto a 5.000 llamadas simultáneas, esperan al hardware de referencia.
 
@@ -67,7 +71,7 @@ unshare -rn make bench-system BENCH_PROFILE=live-api
 unshare -rn make bench-system BENCH_PROFILE=ui-panels
 ```
 
-- `collector-sustain` mantiene 5.000 llamadas simultáneas a 50 llamadas nuevas por segundo, enviadas por agentes sintéticos con el protocolo del agente, durante diez minutos. `AZTARN_BENCH_COLLECTOR_WINDOW_S` cambia el tiempo medido. `AZTARN_BENCH_COLLECTOR_LOG` indica un archivo para el log del colector, con el retraso en vivo de cada minuto. La ejecución falla en lugar de informar un resultado cuando no se alcanzó la carga. Las llamadas cerradas van a memoria con una latencia de escritura simulada, o a PostgreSQL con `BENCH_SINK=postgres`.
+- `collector-sustain` mantiene 5.000 llamadas simultáneas a 50 llamadas nuevas por segundo, enviadas por agentes sintéticos con el protocolo del agente, durante diez minutos. Hay 50 troncales definidas, todas las reglas están activas, y 2 de cada 100 llamadas tienen audio en un solo sentido; la ejecución informa el tiempo de procesador de las llamadas en curso y la memoria de sus valores a lo largo del tiempo. `AZTARN_BENCH_COLLECTOR_WINDOW_S` cambia el tiempo medido. `AZTARN_BENCH_COLLECTOR_LOG` indica un archivo para el log del colector, con el retraso en vivo de cada minuto. La ejecución falla en lugar de informar un resultado cuando no se alcanzó la carga. Las llamadas cerradas van a memoria con una latencia de escritura simulada, o a PostgreSQL con `BENCH_SINK=postgres`.
 - `collector-idle` lee la memoria residente del colector tras 60 segundos sin entrada.
 - `live-api` pone 100 suscriptores de `GET /live/events`, con 25 tokens y varias consultas, sobre la carga de `collector-sustain`. Mide desde la captura del mensaje más nuevo de un evento hasta que el cliente lo tiene (`api.live_p95`). El reloj de una máquina virtual puede adelantarse a saltos. `live-api` y `collector-sustain` los dejan fuera de las demoras, e informan cuántos hubo y las demoras con ellos.
 - `ui-panels` pone 20 paneles en vivo de la interfaz web, con 5 filtros, sobre la misma carga. Se ejecuta dos veces, así que tarda el doble: primero sin paneles, para la memoria, y después con partes de la ventana sin ellos y con ellos, para el procesador.
@@ -113,6 +117,16 @@ make bench-system BENCH_PROFILE=deep-search
 `deep-search` llena un día de llamadas con su detalle, en PostgreSQL y después en SQLite, ejecuta un colector sobre él y hace llegar 50 llamadas cortas por segundo todo el tiempo. En turnos de 20 segundos busca sin una búsqueda profunda y con una al lado. Informa la mayor parte de un procesador en 10 segundos, cuánto crece el p95 de las búsquedas y lo que se descartó. SQLite recibe como máximo 100.000 llamadas. El día completo necesita unos 7 GB; `AZTARN_BENCH_STORAGE_CALLS` define uno más chico, y `BENCH_SINK=postgres` o `BENCH_SINK=sqlite` mide una sola base de datos.
 
 Estos siete usan el servidor de base de datos de las pruebas de almacenamiento (ver [requisitos](prerequisites.md)), iniciado de modo que escriba en disco como uno de producción.
+
+Dos miden el análisis y sus estadísticas, en cualquier plataforma:
+
+```bash
+make bench-system BENCH_PROFILE=analysis
+make bench-system BENCH_PROFILE=quality
+```
+
+- `analysis` analiza las llamadas del corpus golden, y llamadas con 1.000 mensajes, como lo hace el colector cuando termina una llamada. No necesita un servidor de base de datos.
+- `quality` llena 30 días de estadísticas con 50 troncales, 10 nodos y 20 grupos de destinos, el último día por minuto, en PostgreSQL y en SQLite. Abre las vistas en el tiempo 60 veces cada una, y compara el espacio de un día con el de sus llamadas. Usa el mismo servidor de base de datos.
 
 Otro mide las páginas en un navegador del mismo equipo, en cualquier plataforma:
 

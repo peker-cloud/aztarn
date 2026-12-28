@@ -55,7 +55,7 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_analysis_live_paused` | gauge | - | 1 while calls in progress are not analyzed because the collector is under pressure. |
 | `collector_analysis_not_evaluated_total` | counter | `reason` | Rules that could not be evaluated, by reason. |
 | `collector_analysis_outcomes_total` | counter | `rule`, `result` | Rules evaluated, by rule and result. |
-| `collector_analysis_seconds` | histogram | `when` | Time to analyze a call: at its end, in progress, or again later. |
+| `collector_analysis_seconds` | histogram | `when` | Time to analyze a call: at its end, or in progress. |
 | `collector_api_certificate_expiry_timestamp_seconds` | gauge | - | End of validity of the API certificate. |
 | `collector_api_connections` | gauge | - | Open connections of the API. |
 | `collector_api_refused_total` | counter | `reason` | API requests refused, by reason. |

@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/analysis/rules"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly/goldenstage"
 	"github.com/peker-cloud/aztarn/internal/collector/closer"
@@ -28,6 +29,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/golden"
 	"github.com/peker-cloud/aztarn/internal/pcapio"
 	"github.com/peker-cloud/aztarn/internal/storage"
@@ -139,14 +141,17 @@ func (d *benchDB) written(ctx context.Context) (n int64, err error) {
 	return n, err
 }
 
-// closeAll turns the calls of a capture into records.
+// closeAll turns the calls of a capture into records, analyzed as the
+// collector does.
 func closeAll(c *golden.Case) ([]*writeq.CallRecord, error) {
 	r, err := goldenstage.Load(c)
 	if err != nil {
 		return nil, err
 	}
 	closed, _ := goldenstage.Assemble(r)
-	cl, err := closer.New(func(writeq.Record) {}, nil, metrics.New())
+	set := definitions.Compile(&definitions.Document{})
+	reg := metrics.New()
+	cl, err := closer.New(func(writeq.Record) {}, closer.NewAnalysis(closer.AnalysisDeps{Set: func() *definitions.Set { return set }, Rules: rules.All, Metrics: reg}), reg)
 	if err != nil {
 		return nil, err
 	}

@@ -332,6 +332,7 @@ func callEndpoints() []endpoint {
 // Searcher searches stored data (search.Searcher).
 type Searcher interface {
 	Calls(ctx context.Context, r search.Request) (*search.Page, error)
+	Findings(ctx context.Context, r search.Request, f search.FindingFilter) (*search.Page, error)
 	Transactions(ctx context.Context, r search.Request) (*search.Page, error)
 	Counts(ctx context.Context, r search.CountRequest) (*search.Counts, error)
 }

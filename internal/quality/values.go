@@ -255,8 +255,22 @@ func (r *reader) text(limit uint64) string {
 
 // pairs reads a list whose keys grow and are under limit.
 func (r *reader) pairs(limit uint64, each func(key int, n int64)) {
+	r.list(limit, r.uvarint(limit+1), each)
+}
+
+func (r *reader) bins(limit uint64) Distribution {
+	n := r.uvarint(limit + 1)
+	if n == 0 || r.failed {
+		return nil
+	}
+	d := make(Distribution, 0, min(n, uint64(len(r.b)/2))) // a pair has at least two bytes
+	r.list(limit, n, func(k int, n int64) { d = append(d, Bin{k, n}) })
+	return d
+}
+
+func (r *reader) list(limit, n uint64, each func(key int, n int64)) {
 	last := -1
-	for range r.uvarint(limit + 1) {
+	for range n {
 		k, n := int(r.uvarint(limit)), r.varint()
 		if k <= last || n == 0 {
 			r.fail()
@@ -286,8 +300,7 @@ func Decode(b []byte) (*Values, error) {
 			r.pairs(numCounts, func(k int, n int64) { v.Counts[k] = n })
 		case part < partCodes:
 			i := part - partDistributions
-			d := v.distributions()[i]
-			r.pairs(uint64(scales[i].Len()), func(k int, n int64) { *d = append(*d, Bin{k, n}) })
+			*v.distributions()[i] = r.bins(uint64(scales[i].Len()))
 		case part == partCodes:
 			r.pairs(700, func(k int, n int64) { v.Codes = append(v.Codes, Code{k, n}) })
 		case part == partFindings:

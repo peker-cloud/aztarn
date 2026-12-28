@@ -62,5 +62,5 @@ func (rt *Runtime) newAnalysis() *closer.Analysis {
 			rt.Events.Add(observe.Event{Type: observe.EventRuleFailed, Subject: cmp.Or(rule, "analysis"), Value: 1, Unit: "items", Detail: why})
 		}
 	}
-	return closer.NewAnalysis(closer.AnalysisDeps{Set: rt.Definitions.Current, Rules: rules.All, Metrics: rt.Metrics, Busy: busy, Paused: paused, Failed: failed})
+	return closer.NewAnalysis(closer.AnalysisDeps{Set: rt.Definitions.Current, Suppressing: rt.Suppressions.Current, Rules: rules.All, Metrics: rt.Metrics, Busy: busy, Paused: paused, Failed: failed})
 }

@@ -113,7 +113,10 @@ func (r *resolution) begin(at int64) int64 { return at - ((at%r.step)+r.step)%r.
 
 // Options of a Collector.
 type Options struct {
-	Push    func(writeq.Record)
+	Push func(writeq.Record)
+	// Waits tells whether rows that were pushed are not stored yet. Without
+	// it, what was pushed is not pending any more.
+	Waits   func(*writeq.QualityRows) bool
 	Limit   int // limits.quality_keys: combinations per minute
 	Clock   clock.Clock
 	Metrics *metrics.Registry
@@ -125,7 +128,7 @@ type Options struct {
 // Collector counts the calls that were stored and those in progress, by
 // minute and by quarter of an hour. It only inserts rows: what a call adds to
 // a time that was already written is a difference, which is written with the
-// next quarter. Until then Pending has it.
+// next quarter. Pending has everything until it is stored.
 type Collector struct {
 	o      Options
 	keys   *metrics.Gauge
@@ -138,6 +141,12 @@ type Collector struct {
 	progress *progress
 	seq      uint64
 	held     bool // until the quarters of the last run are complete
+
+	// What was pushed and maybe is not stored yet. While somebody reads,
+	// nothing leaves it.
+	pushed  []*writeq.QualityRows
+	waiting map[writeq.UUID]struct{} // its rows
+	readers int
 }
 
 // NewCollector returns a collector that begins to observe now.
@@ -266,11 +275,81 @@ func (c *Collector) flush(now time.Time, all bool) {
 			r.flushed = last
 		}
 	}
+	c.stored()
+	if len(rows) > 0 {
+		r := &writeq.QualityRows{Rows: rows}
+		c.o.Push(r)
+		if c.o.Waits != nil {
+			c.pushed = append(c.pushed, r)
+			if c.waiting == nil {
+				c.waiting = map[writeq.UUID]struct{}{}
+			}
+			for i := range rows {
+				c.waiting[rows[i].ID] = struct{}{}
+			}
+		}
+	}
 	c.mu.Unlock()
 	c.tell(over)
-	if len(rows) > 0 {
-		c.o.Push(&writeq.QualityRows{Rows: rows})
+}
+
+// stored forgets the rows that do not wait any more. c.mu is held.
+func (c *Collector) stored() {
+	if c.readers > 0 {
+		return
 	}
+	c.pushed = slices.DeleteFunc(c.pushed, func(r *writeq.QualityRows) bool {
+		if c.o.Waits(r) {
+			return false
+		}
+		for i := range r.Rows {
+			delete(c.waiting, r.Rows[i].ID)
+		}
+		return true
+	})
+	if len(c.pushed) == 0 {
+		c.waiting = nil
+	}
+}
+
+// Reading is for who reads the storage and then what is pending, so that
+// every value is in one of them.
+type Reading struct {
+	c      *Collector
+	Oldest time.Time // of what waits to be stored; zero without any
+}
+
+// Read begins to read. Done ends it.
+func (c *Collector) Read() *Reading {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.stored()
+	c.readers++
+	r := &Reading{c: c}
+	for _, p := range c.pushed {
+		for i := range p.Rows {
+			if at := p.Rows[i].At; r.Oldest.IsZero() || at.Before(r.Oldest) {
+				r.Oldest = at
+			}
+		}
+	}
+	return r
+}
+
+// Has reports whether a row that was read from the storage is one that
+// Pending has too.
+func (r *Reading) Has(row *writeq.QualityRow) bool {
+	r.c.mu.Lock()
+	defer r.c.mu.Unlock()
+	_, ok := r.c.waiting[row.ID]
+	return ok
+}
+
+// Done ends reading.
+func (r *Reading) Done() {
+	r.c.mu.Lock()
+	r.c.readers--
+	r.c.mu.Unlock()
 }
 
 // take moves the values up to a time to rows.
@@ -301,17 +380,22 @@ func compareKeys(a, b Key) int {
 
 // newRow gives a row an identifier made of what it is and when it was
 // written: a write that is repeated is skipped, and a difference is a new row.
+// It begins with the time, so that the rows of a minute are together in the
+// index, and a write changes few pages of a day.
 func newRow(seq uint64, at int64, quarter, correction bool, k Key, v *Values) writeq.QualityRow {
 	b := binary.BigEndian.AppendUint64(make([]byte, 0, 128), seq)
 	b = append(binary.BigEndian.AppendUint64(b, uint64(at)), byte(flag(quarter)), byte(flag(correction)))
 	for _, s := range []string{k.Scope, k.Node, k.Trunk, k.Destination} {
 		b = append(append(b, s...), 0)
 	}
-	id := sha256.Sum256(b)
-	return writeq.QualityRow{QualityKey: k, ID: writeq.UUID(id[:16]), At: time.Unix(at, 0).UTC(), Quarter: quarter, Correction: correction, Values: v.Encode()}
+	sum := sha256.Sum256(b)
+	var id writeq.UUID
+	binary.BigEndian.PutUint32(id[:4], uint32(at))
+	copy(id[4:], sum[:])
+	return writeq.QualityRow{QualityKey: k, ID: id, At: time.Unix(at, 0).UTC(), Quarter: quarter, Correction: correction, Values: v.Encode()}
 }
 
-// Pending calls fn with what was not written yet, of the times from from until
+// Pending calls fn with what was not stored yet, of the times from from until
 // before to. fn must be short, and must not keep or change the values.
 func (c *Collector) Pending(quarters bool, from, to time.Time, fn func(at time.Time, k Key, v *Values)) {
 	c.mu.Lock()
@@ -331,6 +415,17 @@ func (c *Collector) Pending(quarters bool, from, to time.Time, fn func(at time.T
 		for at, values := range t {
 			for k, v := range values {
 				each(at, k, v)
+			}
+		}
+	}
+	for _, p := range c.pushed {
+		for i := range p.Rows {
+			row := &p.Rows[i]
+			if row.Quarter != quarters || row.At.Before(from) || !row.At.Before(to) {
+				continue
+			}
+			if v, err := Decode(row.Values); err == nil { // Encode made it
+				fn(row.At, row.QualityKey, v)
 			}
 		}
 	}

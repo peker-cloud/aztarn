@@ -414,3 +414,46 @@ func TestTrunkNames(t *testing.T) {
 		p.Follow("#remove button")
 	}
 }
+
+// Every text as the note of an acknowledgement and as the reason of a
+// suppression, which the list, the call and the rules show.
+//
+// Requirements: 005/FR-004, 006/FR-015, 006/FR-016
+func TestNotes(t *testing.T) {
+	r := webrig.Start(t, "../../../testdata/golden")
+	_, secret := r.Token("person", nil)
+	uuid := r.Calls["two-points-loss-between"][0].String()
+	p := browser.Open(t, browser.Options{Height: 2000})
+	signIn(p, r, secret)
+	fill := func(id, text string) {
+		b, _ := json.Marshal(text)
+		p.Do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf(`document.getElementById(%q).value = %s; undefined`, id, b)))
+	}
+	for _, x := range corpus(t) {
+		if strings.ContainsFunc(x, unicode.IsControl) || len([]rune(x)) > definitions.MaxReason || strings.TrimSpace(x) != x {
+			continue // refused, which the forms of TestParameters show
+		}
+		r.Clock.Forward(20 * time.Second)
+		p.Go(r.URL + "/calls/" + uuid)
+		p.Click(".acknowledge summary")
+		fill("note-media.loss", x)
+		p.Follow(".acknowledge button")
+		if browser.Eval[int](p, `document.querySelectorAll(".acknowledged").length`) != 1 {
+			t.Errorf("%q: not acknowledged", x)
+		}
+		clean(t, p, fmt.Sprintf("%q as a note", x))
+		p.Go(r.URL + "/findings?last=7d&state=all")
+		clean(t, p, fmt.Sprintf("%q in the list", x))
+		p.Go(r.URL + "/calls/" + uuid)
+		p.Follow("form.acknowledge button")
+		p.Go(r.URL + "/calls/" + uuid)
+		p.Click(".suppress summary")
+		fill("suppress-reason-media.loss", x)
+		p.Follow(".suppress button")
+		if browser.Eval[int](p, `document.querySelectorAll('tr[data-state="active"]').length`) != 1 {
+			t.Errorf("%q: not suppressed: %s", x, p.Text("main"))
+		}
+		clean(t, p, fmt.Sprintf("%q as a reason", x))
+		p.Follow(`tr[data-state="active"] button`)
+	}
+}

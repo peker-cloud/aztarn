@@ -49,6 +49,10 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `ui.live_first` | below 1000 ms from opening the live panel to its first data |
 | `ui.call_first` | below 1000 ms from opening a call of 5,000 messages to its first messages |
 | `ui.call_pause` | at most 100 ms between two images while going through that call |
+| `analysis.close_mean` | below 1 ms of one core on average to analyze a call when it ends |
+| `analysis.live_share` | analyzing the calls in progress takes at most 3 % of one core at the sustained load |
+| `quality.view_p95` | below 1000 ms at p95 for 12 hours of 50 trunks, and 30 days of one trunk |
+| `quality.size` | the statistics of a day take less than 5 % of the space of its calls |
 
 The results of the last runs, with the size of their data, are in [Capacity planning](../operations/capacity.md). Search over 30 days of 2.4 million calls, and deep searches beside 5,000 simultaneous calls, wait for the reference hardware.
 
@@ -66,7 +70,7 @@ unshare -rn make bench-system BENCH_PROFILE=live-api
 unshare -rn make bench-system BENCH_PROFILE=ui-panels
 ```
 
-- `collector-sustain` holds 5,000 concurrent calls at 50 new calls per second, sent by synthetic agents over the agent protocol, for ten minutes. `AZTARN_BENCH_COLLECTOR_WINDOW_S` changes the time measured. `AZTARN_BENCH_COLLECTOR_LOG` names a file for the log of the collector, with the live delay of each minute. The run fails instead of reporting a result when the load was not reached. Closed calls go to memory with a simulated write latency, or to PostgreSQL with `BENCH_SINK=postgres`.
+- `collector-sustain` holds 5,000 concurrent calls at 50 new calls per second, sent by synthetic agents over the agent protocol, for ten minutes. 50 trunks are defined, every rule is on, and 2 of 100 calls have media in one direction; the run reports the processor time of the calls in progress and the memory of their values over time. `AZTARN_BENCH_COLLECTOR_WINDOW_S` changes the time measured. `AZTARN_BENCH_COLLECTOR_LOG` names a file for the log of the collector, with the live delay of each minute. The run fails instead of reporting a result when the load was not reached. Closed calls go to memory with a simulated write latency, or to PostgreSQL with `BENCH_SINK=postgres`.
 - `collector-idle` reads the resident memory of the collector after 60 seconds without input.
 - `live-api` puts 100 subscribers of `GET /live/events`, from 25 tokens and with several queries, on the load of `collector-sustain`. It measures from the capture of the newest message of an event until the client has it (`api.live_p95`). The clock of a virtual machine can be set forward in steps. `live-api` and `collector-sustain` leave them out of the delays, and report how many there were and the delays with them.
 - `ui-panels` puts 20 live panels of the web interface, with 5 filters, on the same load. It runs twice, so it takes twice as long: first without panels, for the memory, and then with parts of the window without them and with them, for the processor.
@@ -112,6 +116,16 @@ make bench-system BENCH_PROFILE=deep-search
 `deep-search` fills a day of calls with their detail, in PostgreSQL and then in SQLite, runs a collector on it, and lets 50 short calls per second arrive all the time. In turns of 20 seconds it searches without and with a deep search beside it. It reports the largest share of a processor over 10 seconds, by how much the p95 of the searches grows, and what was dropped. SQLite gets at most 100,000 calls. The full day needs about 7 GB; `AZTARN_BENCH_STORAGE_CALLS` sets a smaller one, and `BENCH_SINK=postgres` or `BENCH_SINK=sqlite` measures only one database.
 
 These seven use the database server of the storage tests (see [prerequisites](prerequisites.md)), started so that it writes to the disk as a production one does.
+
+Two measure the analysis and its statistics, on every platform:
+
+```bash
+make bench-system BENCH_PROFILE=analysis
+make bench-system BENCH_PROFILE=quality
+```
+
+- `analysis` analyzes the calls of the golden corpus, and calls with 1,000 messages, as the collector does when a call ends. It needs no database server.
+- `quality` fills 30 days of statistics with 50 trunks, 10 nodes and 20 destination groups, the last day by minute, in PostgreSQL and in SQLite. It opens the views over time 60 times each, and compares the space of a day with that of its calls. It uses the same database server.
 
 One measures the pages in a browser of the same computer, on every platform:
 

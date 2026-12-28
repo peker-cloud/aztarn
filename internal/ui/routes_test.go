@@ -173,16 +173,17 @@ func TestTableIsTheContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	later := []string{"/concurrency", "/findings", "/calls/{uuid}/acknowledge", "/suppressions", "/suppressions/{id}/end"}
 	for line := range strings.Lines(string(quality)) {
 		cells := strings.Split(strings.TrimSpace(line), " | ")
 		if len(cells) != 5 || !strings.HasPrefix(line, "| `GET ") && !strings.HasPrefix(line, "| `POST ") {
 			continue
 		}
+		var records []string
+		for _, m := range code.FindAllStringSubmatch(cells[3], -1) {
+			records = append(records, m[1])
+		}
 		for _, m := range code.FindAllStringSubmatch(cells[0], -1) {
-			if _, path, _ := strings.Cut(m[1], " "); !slices.Contains(later, path) {
-				declared[m[1]] = row{strings.Trim(cells[1], "`"), cells[2], "no", "no", strings.Trim(strings.Trim(cells[3], "`"), "–audit")}
-			}
+			declared[m[1]] = row{strings.Trim(cells[1], "`"), cells[2], "no", "no", strings.Join(records, " ")}
 		}
 	}
 	if len(declared) < 25 {

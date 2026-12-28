@@ -41,6 +41,8 @@ const (
 	ActionDefinitionsChange  = "definitions.change"
 	ActionDefinitionsConfirm = "definitions.confirm"
 	ActionDefinitionsReset   = "definitions.reset"
+	ActionSuppressionCreate  = "suppression.create"
+	ActionSuppressionEnd     = "suppression.end"
 
 	// Statistics of calls (006 contracts/configuration.md).
 	ActionStatisticsRecompute = "statistics.recompute"

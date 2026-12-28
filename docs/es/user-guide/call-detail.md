@@ -2,7 +2,7 @@
 title: Detalle de llamada y diagrama de flujo SIP
 section: 6
 status: complete
-source_sha256: a6263ebb6d8e7a609930a1840e11f81829a8140c40a74b9566566cc90271d7ce
+source_sha256: 7b898b5925d4e789f5baa419d75d5a0ce9e8a9fd8be7bd4d7ead389229c3495b
 ---
 
 # Detalle de llamada y diagrama de flujo SIP
@@ -63,11 +63,13 @@ Su token necesita el permiso `calls.view_raw`. Sin él verá el diagrama y las m
 
 Después del resumen está lo que encontraron las [reglas de análisis](../concepts/analysis.md) cuando terminó la llamada. Cada hallazgo tiene el valor medido, el umbral y si es predeterminado, cuándo y dónde fue, y enlaces a aquello en lo que se basa: un mensaje, un flujo o un momento del gráfico.
 
-Debajo están las reglas cuya condición no se cumplió, y las que no se pudieron evaluar, con el motivo. Así se sabe qué significa una llamada sin hallazgos.
+Debajo, en dos listas que se abren con un clic, están las reglas cuya condición no se cumplió, y las que no se pudieron evaluar, con el motivo. Así se sabe qué significa una llamada sin hallazgos.
 
 ![Un hallazgo de una llamada, y lo que se evaluó](../images/diagnostics.png)
 
 **Evaluar de nuevo** mira la llamada con otro perfil y muestra el resultado junto al guardado, que no cambia.
+
+Debajo de un hallazgo puede [reconocerlo](findings.md#reconocer-lo-que-revisó) o [suprimir su regla por un tiempo](findings.md#suprimir-una-regla-por-un-tiempo), si su token tiene los permisos.
 
 Cuánto se muestra depende de su nivel de asistencia, en [Preferencias](screens.md). Con "Hallazgos con sugerencias" hay además causas posibles y qué mirar a continuación.
 
@@ -81,11 +83,11 @@ Hay una fila por cada flujo y cada nodo que lo midió, así puede comparar el mi
 
 ![Los medios de una llamada y sus correcciones de reloj](../images/call-detail-media.png)
 
-- **Sentido** es de quien llamó o de quien atendió.
-- **Dirección en el SDP** compara la dirección que se anunció con la observada. Difieren detrás de un NAT.
-- **Paquetes, pérdida, jitter** y **pausa más larga** son lo que midió el nodo.
+- **Sentido** es de quien llamó o de quien atendió. Debajo están el SSRC del flujo y, cuando los informes lo tienen, el CNAME de quien envía.
+- **Direcciones** son desde dónde y hacia dónde fueron los paquetes. La línea **SDP** compara la dirección que se anunció con la observada. Difieren detrás de un NAT.
+- **Paquetes, pérdida, jitter** y **pausa más larga** son lo que midió el nodo. Debajo de la pérdida está lo máximo que se perdió seguido.
 - **MOS** es estimado, con el motivo cuando no se puede estimar. [Cómo se estima](../concepts/quality.md#mos) dice qué no sabe.
-- Las columnas **RTCP** son lo que los dos extremos informaron sobre el mismo flujo: los paquetes que el emisor dice que envió, y la pérdida, el jitter, la ida y vuelta y el MOS que el receptor dice que tuvo. No todos los dispositivos envían informes: entonces dice "no informado".
+- Las columnas **RTCP** son lo que los dos extremos informaron sobre el mismo flujo: la pérdida, el jitter, la ida y vuelta y el MOS que el receptor dice que tuvo y, debajo de la pérdida, los paquetes que el emisor dice que envió. No todos los dispositivos envían informes: entonces dice "no informado".
 
 Debajo de un valor está su umbral. `▲` marca un valor que está más allá. Un flujo que solo aparece en los informes tiene una fila sin mediciones.
 
@@ -147,6 +149,5 @@ Los mensajes son una tabla, en páginas de 200, y cada uno se abre en una págin
 
 ## Todavía no disponible
 
-- Hallazgos, valores de calidad (MOS) y la comparación de un flujo a lo largo de su camino: especificación 006.
 - Los otros tramos de la misma llamada: especificación 007.
 - Exportar a pcap, y audio: especificación 010.

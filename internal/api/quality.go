@@ -190,35 +190,53 @@ func (c *call) qualityRequest() quality.Request {
 }
 
 func qualityView(c *call) error {
-	r := c.qualityRequest()
-	r.By = c.params.Get("by")
-	if c.params.Has("by") && r.By == "" {
-		return invalid("by is not trunk, node or destination")
+	r, err := c.viewRequest(quality.MaxWeeks)
+	if err != nil {
+		return err
 	}
 	if max(len(r.Nodes), len(r.Trunks), len(r.Destinations)) > maxFilter {
 		return invalid(fmt.Sprintf("a filter has more than %d values", maxFilter))
 	}
-	var err error
 	if r.Metrics, err = Metrics(c.params["metric"]); err != nil {
 		return err
-	}
-	if s := c.params.Get("step"); s != "" {
-		if r.Step, err = quality.ParseStep(s); err != nil {
-			return err
-		}
-	}
-	if r.Weeks, err = c.number("weeks", 0, 0, quality.MaxWeeks); err != nil {
-		return err
-	}
-	if s := c.params.Get("cursor"); s != "" {
-		if err := OpenGroups(s, &r); err != nil {
-			return err
-		}
 	}
 	v, err := c.Quality(r)
 	if err != nil {
 		return err
 	}
+	head := qualityHead(c, v)
+	return stream(c, &head, "cells", func(yield func(QualityCell) bool) {
+		for i := range len(v.Bounds) - 1 {
+			for g := range v.Groups {
+				if !yield(qualityCell(v, g, i)) {
+					return
+				}
+			}
+		}
+	})
+}
+
+// viewRequest reads what every view over time takes.
+func (c *call) viewRequest(maxWeeks int) (r quality.Request, err error) {
+	r = c.qualityRequest()
+	if r.By = c.params.Get("by"); c.params.Has("by") && r.By == "" {
+		return r, invalid("by is empty")
+	}
+	if s := c.params.Get("step"); s != "" {
+		if r.Step, err = quality.ParseStep(s); err != nil {
+			return r, err
+		}
+	}
+	if r.Weeks, err = c.number("weeks", 0, 0, maxWeeks); err != nil {
+		return r, err
+	}
+	if s := c.params.Get("cursor"); s != "" {
+		err = OpenGroups(s, &r)
+	}
+	return r, err
+}
+
+func qualityHead(c *call, v *quality.View) QualityHead {
 	head := QualityHead{
 		Range: Range{v.Range.From, v.Range.To, v.DefaultRange && !c.params.Has("cursor")}, Step: quality.StepText(v.Step), By: text(v.By), CountedBy: "first_node",
 		SumExceedsTotal: v.Exceeds, Groups: []QualityGroup{}, Weeks: v.Weeks, Partial: v.Partial,
@@ -242,15 +260,7 @@ func qualityView(c *call) error {
 		}
 		head.Groups = append(head.Groups, x)
 	}
-	return stream(c, &head, "cells", func(yield func(QualityCell) bool) {
-		for i := range len(v.Bounds) - 1 {
-			for g := range v.Groups {
-				if !yield(qualityCell(v, g, i)) {
-					return
-				}
-			}
-		}
-	})
+	return head
 }
 
 // Metrics returns the positions of metrics; of all of them without names.

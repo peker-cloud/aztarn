@@ -304,7 +304,13 @@ func hasFields(example, answer any, at string) error {
 			return fmt.Errorf("%s is %v", at, answer)
 		}
 		if len(e) > 0 {
-			return hasFields(e[0], a[0], at+"[0]")
+			var err error
+			for _, x := range a { // one of them is like the first of the example
+				if err = hasFields(e[0], x, at+"[]"); err == nil {
+					return nil
+				}
+			}
+			return err
 		}
 	}
 	return nil

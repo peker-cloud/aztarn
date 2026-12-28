@@ -22,7 +22,7 @@ var varies = regexp.MustCompile(`\{[^}]*\}`)
 // Every page and action, asked by everybody who may not open it. The rows
 // that are added here have every kind of rule, also before a page uses it.
 //
-// Requirements: 005/FR-022, 005/FR-024
+// Requirements: 005/FR-022, 005/FR-024, 006/FR-037
 func TestAccessMatrix(t *testing.T) {
 	s := open(t)
 	var more []ui.Row

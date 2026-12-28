@@ -2,7 +2,7 @@
 title: Configuración del colector
 section: 4
 status: complete
-source_sha256: 1f43a73621a64d44e892eb6b5a474993bda6d51901a46fec91736c46d4478ce2
+source_sha256: 72f93206185d46b5db97adc703dcc3f93a909080198ba3fda64ff528e5204e1f
 ---
 
 # Configuración del colector
@@ -195,6 +195,7 @@ El colector inicia solo cuando su almacenamiento puede usarse, antes de abrir ni
 - **Límites**: `limits.*` y los tamaños de cola se describen en [Límites del colector](../operations/collector-limits.md).
 - **Relojes**: `clock.offset_threshold` y `clock.step_threshold` definen cuándo se registra un evento. No cambian cómo se corrigen los tiempos.
 - **Almacenamiento**: las retenciones, el límite de disco y la hora del mantenimiento se describen en [Retención y archivo](../administration/retention.md), y la subida de días viejos en [Archivo en S3](../administration/archive.md).
+- **Análisis**: no hace falta configurar nada. `analysis.series_step` y `analysis.series_max_bytes` son el detalle y la memoria de la pérdida y el jitter a lo largo del tiempo, `limits.quality_keys` las combinaciones que se cuentan por minuto, y `storage.retention.quality_minute` cuánto se conservan los valores por minuto. Las troncales y las reglas no están en este archivo: los administradores las cambian en la interfaz web o en la API, sin reiniciar. Vea [Troncales](../administration/trunks.md) y [Reglas de análisis](../administration/analysis-rules.md).
 - **SIP fuera de llamadas**: estos mensajes se cuentan por minuto. Con `non_invite.store_full`, las solicitudes de fuentes HEP también se guardan completas con sus respuestas, hasta `storage.non_invite_tx.max_per_day`. Los agentes envían estas solicitudes solo como cantidades.
 
 ## Recargar

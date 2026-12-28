@@ -161,7 +161,7 @@ func (l level) below(set *definitions.Set, rule int) definitions.Settings {
 	return l.use(definitions.Compile(d), rule)
 }
 
-func rulesPage(q *request) error { return q.rulesView(http.StatusOK, nil) }
+func rulesPage(q *request) error { return q.rulesView(http.StatusOK, nil, nil) }
 
 func (q *request) saved(kept html.Text) html.Part {
 	if !q.params.Has("saved") {
@@ -170,11 +170,13 @@ func (q *request) saved(kept html.Text) html.Part {
 	return html.Div(html.ID("kept"), html.Role("status"), notice("", "ok", html.P(kept)))
 }
 
-func (q *request) rulesView(status int, x *api.Refusal) error {
+// rulesView has the values in use and the suppressions, with the form of one
+// that was not accepted.
+func (q *request) rulesView(status int, x *api.Refusal, sent *typed) error {
 	set, manage := q.InUse(), q.may(manageRules)
 	var said html.Part = q.saved(html.T("ui.rules.kept"))
 	if x != nil {
-		said = html.Div(html.ID("why"), html.Role("alert"), q.why(x))
+		said = html.Div(html.ID("why"), html.Role("alert"), q.why(x), q.notAccepted(sent.why()))
 	}
 	version := strconv.FormatInt(set.Document().Version, 10)
 	head := []html.Part{html.H2(html.ID("rules-title"), html.T("ui.rules.list")), html.Span(html.Class("caption"), html.ID("in-use"), html.T("ui.diagnostics.profile", set.Profile(), version))}
@@ -188,6 +190,7 @@ func (q *request) rulesView(status int, x *api.Refusal) error {
 		html.P(html.Class("secondary"), html.T("ui.rules.about")),
 		html.Div(html.Class("card"), html.Header(head...), q.ruleTable(set, manage), levels),
 		html.Div(html.Class("card"), html.Header(html.H2(html.ID("metrics-title"), html.T("ui.rules.metrics"))), html.P(html.Class("body secondary"), html.T("ui.rules.metrics.about")), q.metricTable(set, manage)),
+		q.suppressions(manage, sent),
 	}})
 }
 
@@ -202,6 +205,7 @@ func (q *request) confirmForm(id, name, value string, label html.Text) html.Node
 
 func (q *request) ruleTable(set *definitions.Set, manage bool) html.Node {
 	rows := []html.Part{}
+	suppressed, said := q.Suppressions().Suppressions, q.suppressedBy()
 	for i := range definitions.Rules {
 		r := &definitions.Rules[i]
 		link := func(l level, text html.Node) html.Node {
@@ -225,7 +229,12 @@ func (q *request) ruleTable(set *definitions.Set, manage bool) html.Node {
 				})),
 			))
 		}
-		row(level{}, html.Group(html.B(link(level{}, ruleName(r.ID))), html.Span(html.Class("caption block"), html.T(rules.Texts[i].What))))
+		row(level{}, html.Group(html.B(link(level{}, ruleName(r.ID))), html.Span(html.Class("caption block"), html.T(rules.Texts[i].What)), html.Each(suppressed, func(x api.Suppression) html.Node {
+			if x.Rule != r.ID || x.State != definitions.SuppressionActive {
+				return html.Group()
+			}
+			return html.Span(html.Class("caption block"), html.DataAttr("suppressed", x.ID), html.T("ui.suppressions.of_rule", scopeOf(&x).text().In(q.loc), said(x.ID)))
+		})))
 		for _, o := range set.Document().Overrides {
 			l := level{definitions.FromNode, o.Scope.Node}
 			if o.Scope.Trunk != "" {
@@ -434,6 +443,32 @@ func (q *request) notAccepted(err error) html.Node {
 	}))
 }
 
+// everyScope are the nodes, seen or with values of their own, and the trunks.
+func (q *request) everyScope() (list []level) {
+	d := q.InUse().Document()
+	seen := map[string]bool{}
+	for _, n := range q.Nodes().Nodes {
+		seen[n.ID] = true
+	}
+	for _, o := range d.Overrides {
+		if o.Scope.Node != "" {
+			seen[o.Scope.Node] = true
+		}
+	}
+	names := make([]string, 0, len(seen))
+	for n := range seen {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	for _, n := range names {
+		list = append(list, level{definitions.FromNode, n})
+	}
+	for _, t := range d.Trunks {
+		list = append(list, level{definitions.FromTrunk, t.Name})
+	}
+	return list
+}
+
 // scopes leads to the same rule at another level.
 func (q *request) scopes(now level, metric bool) html.Node {
 	d := q.InUse().Document()
@@ -442,26 +477,11 @@ func (q *request) scopes(now level, metric bool) html.Node {
 		for _, p := range d.Profiles {
 			list = append(list, level{definitions.FromProfile, p.Name})
 		}
-		seen := map[string]bool{}
-		for _, n := range q.Nodes().Nodes {
-			seen[n.ID] = true
+		list = append(list, q.everyScope()...)
+	} else {
+		for _, t := range d.Trunks {
+			list = append(list, level{definitions.FromTrunk, t.Name})
 		}
-		for _, o := range d.Overrides {
-			if o.Scope.Node != "" {
-				seen[o.Scope.Node] = true
-			}
-		}
-		names := make([]string, 0, len(seen))
-		for n := range seen {
-			names = append(names, n)
-		}
-		slices.Sort(names)
-		for _, n := range names {
-			list = append(list, level{definitions.FromNode, n})
-		}
-	}
-	for _, t := range d.Trunks {
-		list = append(list, level{definitions.FromTrunk, t.Name})
 	}
 	if len(list) == 0 {
 		return html.Group()
@@ -490,6 +510,13 @@ func (q *request) inputField(id string, label html.Text, control html.Node, with
 		parts = append(parts, html.P(html.Class("saved-now"), html.ID(id+"-now"), html.T("ui.rules.now", cmp.Or(now, "–"))))
 	}
 	return html.Div(parts...)
+}
+
+func (t *typed) why() error {
+	if t == nil {
+		return nil
+	}
+	return t.err
 }
 
 // text returns the value of a field: what was typed, or what is saved.
@@ -777,7 +804,7 @@ func confirmRules(q *request) error {
 	}
 	if errcode.Is(err, errcode.DefinitionsChanged) {
 		x := q.refusal(err)
-		return q.rulesView(x.Status, &x)
+		return q.rulesView(x.Status, &x, nil)
 	}
 	if err != nil {
 		return err

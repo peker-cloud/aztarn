@@ -28,6 +28,7 @@ type Writer struct {
 
 	mu   sync.Mutex
 	conn *pgx.Conn
+	ids  storage.Sequence // of acknowledgements
 
 	// fault is called in tests before each row and before the commit
 	// (row -1); an error fails the batch there.

@@ -14,6 +14,7 @@ var (
 	NoDetailToEvaluate    = Register(6, 1505)
 	NoSuchFinding         = Register(6, 1506)
 	DefinitionsUnreadable = Register(6, 1507)
+	NotAcknowledged       = Register(6, 1508)
 
 	DefinitionsDefaulted = Register(6, 1510)
 	QualityFolded        = Register(6, 1511)

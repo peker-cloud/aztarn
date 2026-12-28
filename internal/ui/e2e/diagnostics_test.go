@@ -55,6 +55,11 @@ func silent(t *testing.T, r *webrig.Rig, id string, hold, expired, late bool) st
 	return r.Keep(l.Rec, l.Detail, expired)
 }
 
+// inList has the text of a list of rules, which is closed at first.
+func inList(p *browser.Page, id string) string {
+	return browser.Eval[string](p, `document.getElementById("`+id+`")?.textContent ?? ""`)
+}
+
 // Requirements: 006/FR-008, 006/FR-011, 006/FR-012, 006/FR-013, 006/FR-014, 006/FR-024, 006/FR-034
 func TestDiagnostics(t *testing.T) {
 	r := withCalls(t)
@@ -88,11 +93,11 @@ func TestDiagnostics(t *testing.T) {
 				t.Errorf("one-way media: %q", got)
 			}
 			// 1: silence that both agreed on is no finding.
-			if got = look(onHold, "hold"); strings.Contains(p.Text("#not-met")+p.Text("#not-evaluated"), x.rule) == false || browser.Eval[bool](p, `document.querySelector('.finding[data-rule="media.one-way"]') !== null`) {
+			if got = look(onHold, "hold"); !strings.Contains(inList(p, "not-met")+inList(p, "not-evaluated"), x.rule) || browser.Eval[bool](p, `document.querySelector('.finding[data-rule="media.one-way"]') !== null`) {
 				t.Errorf("on hold: %q", got)
 			}
 			// 6 and 7: only signaling. It says what was not looked at, and why.
-			if got = look(r.Calls["signaling-only"][0].String(), "signaling-only"); !strings.Contains(got, x.none) || !strings.Contains(p.Text("#not-evaluated"), x.why) || p.Text("#not-met") == "" {
+			if got = look(r.Calls["signaling-only"][0].String(), "signaling-only"); !strings.Contains(got, x.none) || !strings.Contains(inList(p, "not-evaluated"), x.why) || inList(p, "not-met") == "" || browser.Eval[int](p, `document.querySelectorAll("#diagnostics details[open]").length`) != 0 {
 				t.Errorf("only signaling: %q", got)
 			}
 			if got = look(late, "late"); !strings.Contains(p.Text("#late-messages"), x.afterwards) || !strings.Contains(p.Text("#late-messages"), "1") {

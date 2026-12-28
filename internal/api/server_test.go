@@ -169,6 +169,7 @@ func newRig(t *testing.T, extra ...endpoint) *rig {
 	}
 	o.Definitions = definitions.Open(files, r.clk)
 	r.defs = o.Definitions
+	o.Suppressions = definitions.OpenSuppressions(files, r.clk)
 	s, err := newServer(o, append(table(&o), extra...))
 	if err != nil {
 		t.Fatal(err)

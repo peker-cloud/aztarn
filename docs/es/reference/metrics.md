@@ -4,7 +4,7 @@ title: Referencia de métricas
 section: 5
 status: complete
 generated: docgen:metrics
-source_sha256: 97e4cbd2f57b2d9b579e06477078ef789fc57fb7709265a50b476a1854ac7f7c
+source_sha256: 7bb7fba1f39d67c325901f2ade0e24ce67572618437b572225cd96fd377f100a
 ---
 
 # Referencia de métricas
@@ -56,7 +56,7 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_analysis_live_paused` | gauge | - | 1 mientras no se analizan las llamadas en curso porque el colector está bajo presión. |
 | `collector_analysis_not_evaluated_total` | counter | `reason` | Reglas que no se pudieron evaluar, por razón. |
 | `collector_analysis_outcomes_total` | counter | `rule`, `result` | Reglas evaluadas, por regla y resultado. |
-| `collector_analysis_seconds` | histogram | `when` | Tiempo para analizar una llamada: al terminar, en curso o de nuevo más tarde. |
+| `collector_analysis_seconds` | histogram | `when` | Tiempo para analizar una llamada: al terminar, o en curso. |
 | `collector_api_certificate_expiry_timestamp_seconds` | gauge | - | Fin de validez del certificado de la API. |
 | `collector_api_connections` | gauge | - | Conexiones abiertas de la API. |
 | `collector_api_refused_total` | counter | `reason` | Solicitudes de la API rechazadas, por razón. |

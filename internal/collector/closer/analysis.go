@@ -18,6 +18,8 @@ type AnalysisDeps struct {
 	Set     func() *definitions.Set // the definitions in use
 	Rules   []analysis.Evaluator    // by position in definitions.Rules
 	Metrics *metrics.Registry
+	// Suppressing returns the suppressions in use. It can be nil.
+	Suppressing func() definitions.Suppressing
 	// Busy tells whether calls arrive faster than they are stored. Rules are
 	// skipped then, never the measurements. It can be nil.
 	Busy func() bool
@@ -53,6 +55,13 @@ func NewAnalysis(d AnalysisDeps) *Analysis {
 	return a
 }
 
+func (a *Analysis) suppressing() definitions.Suppressing {
+	if a.Suppressing == nil {
+		return nil
+	}
+	return a.Suppressing()
+}
+
 // Analyze implements Analyzer. Whatever happens in it, the call is stored: one
 // whose analysis failed is stored as not analyzed.
 func (a *Analysis) Analyze(r *writeq.CallRecord, d *callv1.CallDetail) {
@@ -60,7 +69,7 @@ func (a *Analysis) Analyze(r *writeq.CallRecord, d *callv1.CallDetail) {
 	var res *analysis.Result
 	if why := analysis.Protect(func() {
 		set := a.Set()
-		o := analysis.Options{Rules: a.Rules, Failed: a.Failed}
+		o := analysis.Options{Rules: a.Rules, Failed: a.Failed, Suppressing: a.suppressing()}
 		if a.Busy != nil && a.Busy() {
 			o.Skip = analysis.ReasonPressure
 		}

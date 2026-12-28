@@ -77,6 +77,8 @@ type LiveFinding struct {
 	Since     time.Time  `json:"since"`
 	Until     *time.Time `json:"until"`     // null while it lasts
 	Threshold Quantity   `json:"threshold"` // the minimum duration that applied
+	// ID of the suppression that it falls under; then it gives the call no severity.
+	SuppressedBy *string `json:"suppressed_by"`
 }
 
 // LiveTotals are the counters of one direction of a call in progress, from
@@ -199,7 +201,7 @@ func liveFindings(list []live.Provisional) []LiveFinding {
 		if p.Threshold.Set {
 			origin = writeq.OriginSet
 		}
-		out[i] = LiveFinding{Rule: p.Rule, Severity: p.Severity, Direction: text(p.Direction), Since: p.Since.UTC(), Threshold: Quantity{p.Threshold.Value, p.Threshold.Unit, &origin}}
+		out[i] = LiveFinding{Rule: p.Rule, Severity: p.Severity, Direction: text(p.Direction), Since: p.Since.UTC(), Threshold: Quantity{p.Threshold.Value, p.Threshold.Unit, &origin}, SuppressedBy: text(p.SuppressedBy)}
 		if p.Until != nil {
 			out[i].Until = new(p.Until.UTC())
 		}

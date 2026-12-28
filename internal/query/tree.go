@@ -123,6 +123,20 @@ func (q *Query) Conditions(fn func(*Condition)) {
 	}
 }
 
+// And returns the calls of q that also meet the other one, which was read for
+// the same place.
+func (q *Query) And(o *Query) *Query {
+	out := *q
+	switch {
+	case o.Root == nil:
+	case q.Root == nil:
+		out.Root = o.Root
+	default:
+		out.Root = join(And, []*Node{q.Root, o.Root})
+	}
+	return &out
+}
+
 // NotMeasured lists the fields of q that this version does not measure.
 func (q *Query) NotMeasured() []string {
 	out, seen := []string{}, map[string]bool{}

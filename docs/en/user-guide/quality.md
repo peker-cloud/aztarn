@@ -58,6 +58,24 @@ Below are the parts of what happened, and each number is a search too:
 - **Findings by rule**: how many calls have each [finding](../concepts/analysis.md).
 - **Time until the answer to the call**: how many calls took how long, by whether they were answered.
 
+## Concurrent calls
+
+![The calls in progress over a day](../images/concurrency.png)
+
+**Concurrent calls**, on the map and on the page of a trunk or node, shows how many calls were in progress over time: of all, by trunk, by node, or of one of them. Up to 6 hours it goes minute by minute.
+
+- **The line** is the maximum: the most calls that were in progress at once in each step. It is exact, because it is counted when a call begins. The number over the chart is the highest of the period, with its time.
+- **The filled area** is the mean of each step.
+- **The dashed line** is the maximum at the same local time a week before.
+- **With findings** counts the calls that had a [finding](findings.md) while they were in progress. A finding that is only known when the call ends is not in this line; it is in the map and in the list of findings.
+- **A grey background** is time in which the collector was not running, for example during a restart. It has no value, and is not a zero.
+
+In steps of 15 minutes or more, the time of a maximum is its quarter of an hour. Choose a shorter period to see the minute.
+
+**At most**: a token that is limited to several nodes gets the sum of their maxima, which can be of different moments, so there could have been fewer calls at once. With one node, or without a limit, the maximum is exact.
+
+It is not kept by destination. To size a trunk with it, see [Capacity planning](../operations/capacity.md#size-a-trunk).
+
 ## In the live panel
 
 The [live panel](screens.md#live) has NER, ASR and one-way media of the last hour, and a row for each trunk with its calls in progress and the NER of each of the last 12 hours. It is read once a minute, whatever the number of people who look at it.

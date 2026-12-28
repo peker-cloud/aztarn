@@ -80,6 +80,7 @@ func Run(t *testing.T, f Factory) {
 		{"InvalidRequests", invalid},
 		{"Analysis_EveryValue", analysis},
 		{"Analysis_Days", analysisDays},
+		{"Findings_Acknowledgements", acknowledgements},
 		{"Quality_Rows", qualityRows},
 		{"Quality_Week", qualityWeek},
 		{"Search_1_7_EveryField", searchFields},

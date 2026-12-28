@@ -121,8 +121,12 @@ func TestMediaPath(t *testing.T) {
 			if len(got) != 4 {
 				t.Fatalf("%d rows", len(got))
 			}
+			// The whole table is read without moving it (contracts/pages.md).
+			if over := browser.Eval[int](p, `(() => { const x = document.getElementById("streams").closest(".scroll"); return x.scrollWidth - x.clientWidth })()`); over > 0 {
+				t.Errorf("the table is %d pixels wider than its place", over)
+			}
 			for _, row := range got {
-				if row[13] == x.none || row[14] == x.none || !strings.Contains(row[7], x.threshold) {
+				if row[8] == x.none || row[9] == x.none || !strings.Contains(row[4], x.threshold) {
 					t.Errorf("without a report, or its threshold: %q", row)
 				}
 			}
@@ -138,8 +142,8 @@ func TestMediaPath(t *testing.T) {
 			// 2: without reports it is said, and it is no 0.
 			look(r.Calls["two-points-loss-between"][0].String(), "no-reports")
 			for _, row := range rows() {
-				if !slices.Equal(row[12:18], []string{x.none, x.none, x.none, x.none, x.none, x.none}) {
-					t.Errorf("reported: %q", row[12:])
+				if !slices.Equal(row[8:12], []string{x.none, x.none, x.none, x.none}) {
+					t.Errorf("reported: %q", row[8:])
 				}
 			}
 

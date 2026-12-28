@@ -2,7 +2,7 @@
 title: Monitoreo del propio Aztarn
 section: 8
 status: stub
-source_sha256: 7a83f37ba6cc17571911175100e01d18c674e761787ac1ee592fe943ea7f09a7
+source_sha256: df3e9683fae4335e2277823793900913efc71fdaf9e8f431ade9e99063b29994
 ---
 
 # Monitoreo del propio Aztarn
@@ -43,6 +43,25 @@ curl -s http://127.0.0.1:9062/metrics | grep collector_ui_
 | `collector_ui_board_seconds` | Tiempo para preparar una actualización de un tablero |
 
 `aztarn collector status` también muestra las sesiones abiertas. La pantalla **Sistema** tiene el estado del colector para quien puede verlo: vea [Nodos y enrolamiento](../administration/nodes.md#el-estado-del-sistema).
+
+## El análisis de las llamadas
+
+```bash
+curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(analysis|findings|series|quality|definitions)_'
+```
+
+| Métrica | Qué dice |
+|---|---|
+| `collector_analysis_seconds` | Tiempo para analizar una llamada. `when="close"` es al terminar, y `live` mientras está en curso |
+| `collector_analysis_outcomes_total` | Reglas por resultado: un hallazgo, nada encontrado, o no evaluada |
+| `collector_analysis_not_evaluated_total` | Por qué no se evaluaron reglas, por ejemplo porque no se capturó audio. Muchas con la misma razón indican lo que los nodos no ven |
+| `collector_findings_total` | Hallazgos guardados, por regla y severidad |
+| `collector_analysis_live_paused` | 1 mientras no se analizan las llamadas en curso, porque la cola de escritura se está llenando. Se analizan al terminar |
+| `collector_series_bytes`, `collector_series_refused_total` | Memoria de la pérdida y el jitter a lo largo del tiempo de los flujos en curso, y los flujos que no los tienen porque se alcanzó `analysis.series_max_bytes` |
+| `collector_quality_keys`, `collector_quality_folded_total` | Combinaciones de nodo, troncal y destino en el minuto actual, y cuántas se juntaron en `other` por `limits.quality_keys` |
+| `collector_definitions_version` | Versión de las troncales y reglas en uso. 0 son los valores por defecto |
+
+Ninguna métrica tiene un número, un nombre ni un Call-ID. Las troncales tampoco son etiquetas; sus valores están en [Calidad](../user-guide/quality.md) y en la [API](../integrations/api-guide.md#calidad-y-hallazgos).
 
 ## Conteos por nodo
 

@@ -39,6 +39,7 @@ Press `?`, or select **Keyboard shortcuts**, to see the keys that your token can
 | `/` | Goes to the search field |
 | `g` then `l` | Opens the live panel |
 | `g` then `s` | Opens the search |
+| `g` then `f` | Opens the findings |
 | `g` then `q` | Opens the quality |
 | `g` then `d` | Opens the deep search |
 | `g` then `n` | Opens the nodes |

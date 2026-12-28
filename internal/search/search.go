@@ -14,6 +14,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
+	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/storage"
@@ -56,6 +57,7 @@ type Storage interface {
 	storage.Searcher
 	storage.Summer
 	storage.TransactionReader
+	storage.AcknowledgementReader
 	Days(ctx context.Context) ([]storage.Day, error)
 }
 
@@ -68,6 +70,8 @@ type Request struct {
 	Range    query.RangeText
 	Limit    int // DefaultLimit when 0
 	Cursor   string
+
+	findings *FindingFilter
 }
 
 // Page is one page of a search (data-model.md Search page).
@@ -86,6 +90,9 @@ type Page struct {
 	NotMeasured  []string   // fields of the query without values in this installation
 	Next         string     // cursor; empty when nothing is left
 	Took         time.Duration
+
+	// Acknowledged has those of the calls, for the list of findings.
+	Acknowledged map[writeq.UUID][]storage.Acknowledgement
 
 	details map[storage.Date]detail
 }
@@ -235,13 +242,17 @@ type walk struct {
 	indexed bool
 	noRange bool
 
-	calls   []storage.CallRow
-	txs     []storage.TransactionRow
-	covered bool // a step of this page ended
-	cut     bool // a step of this page reached its limit
-	floor   time.Time
-	oldest  *time.Time
-	details map[storage.Date]detail
+	calls []storage.CallRow
+	txs   []storage.TransactionRow
+	// Of the list of findings: the last call that was looked at.
+	findings *FindingFilter
+	acks     map[writeq.UUID][]storage.Acknowledgement
+	seen     *storage.Cursor
+	covered  bool // a step of this page ended
+	cut      bool // a step of this page reached its limit
+	floor    time.Time
+	oldest   *time.Time
+	details  map[storage.Date]detail
 	// byDay: spans are the stored days and not where stored calls start. It
 	// is so for a scope of some nodes: when the calls of other nodes start must not show in where
 	// a page ends, nor in whether another one follows. The times of
@@ -265,9 +276,17 @@ func (s *Searcher) prepare(r *Request, place query.Place, now time.Time) (*walk,
 	if place == query.Calls {
 		q = q.WithForms(s.o.Forms)
 	}
+	if r.findings != nil {
+		f, err := r.findings.query()
+		if err != nil {
+			return nil, err
+		}
+		q, written = q.And(f), written+r.findings.text()
+	}
 	w := &walk{
 		s: s, byDay: !r.Identity.Scope.All() || place == query.Transactions, query: q, scope: r.Identity.Scope, limit: r.Limit, indexed: q.Indexed(), noRange: r.Range == query.RangeText{Zone: r.Range.Zone},
-		req: &request{endpoint: r.Endpoint, identity: identityOf(r.Identity), query: written, rng: r.Range},
+		req:      &request{endpoint: r.Endpoint, identity: identityOf(r.Identity), query: written, rng: r.Range},
+		findings: r.findings, acks: map[writeq.UUID][]storage.Acknowledgement{},
 	}
 	if r.Cursor != "" {
 		p, err := s.o.Key.open(r.Cursor, w.req)
@@ -447,6 +466,9 @@ func (w *walk) run(ctx context.Context, deadline time.Time) (*Page, error) {
 			last := w.last()
 			w.move(last.Start.Add(time.Microsecond))
 			w.pos.After = last
+			if w.findings != nil && w.found() < w.limit {
+				continue // it was full of calls of another state
+			}
 			return w.page("", true), nil
 		}
 		w.move(from)
@@ -467,9 +489,17 @@ func (w *walk) step(ctx context.Context, q storage.SearchStep) (more bool, err e
 		w.txs = append(w.txs, r.Rows...)
 		return r.More, nil
 	}
+	if w.findings != nil {
+		q.Limit = max(q.Limit, findingsLook)
+	}
+	began := w.s.o.Clock.Now()
 	r, err := w.s.o.Storage.Search(ctx, q)
 	if err != nil {
 		return false, err
+	}
+	if w.findings != nil && len(r.Rows) > 0 {
+		full, err := w.keep(ctx, r, max(q.Timeout-w.s.o.Clock.Now().Sub(began), time.Millisecond))
+		return full || r.More, err
 	}
 	w.calls = append(w.calls, r.Rows...)
 	return r.More, nil
@@ -478,6 +508,9 @@ func (w *walk) step(ctx context.Context, q storage.SearchStep) (more bool, err e
 func (w *walk) found() int { return len(w.calls) + len(w.txs) }
 
 func (w *walk) last() *storage.Cursor {
+	if w.findings != nil {
+		return w.seen
+	}
 	if n := len(w.txs); n > 0 {
 		return &storage.Cursor{Start: w.txs[n-1].StartAt, UUID: w.txs[n-1].UUID}
 	}
@@ -521,7 +554,7 @@ func ended(ctx context.Context, err error) bool {
 func (w *walk) page(reason string, more bool) *Page {
 	p := &Page{
 		Calls: slices.Clip(w.calls), Transactions: slices.Clip(w.txs), details: w.details, Range: w.pos.Range, DefaultRange: w.noRange, Partial: reason != "", Reason: reason,
-		CompleteFrom: w.pos.Upper, OldestStored: w.oldest, NotMeasured: w.query.NotMeasured(),
+		CompleteFrom: w.pos.Upper, OldestStored: w.oldest, NotMeasured: w.query.NotMeasured(), Acknowledged: w.acks,
 	}
 	if more {
 		p.Next = w.s.o.Key.sign(&w.pos, w.req)

@@ -6,6 +6,7 @@ package closer
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/peker-cloud/aztarn/internal/analysis"
 	"github.com/peker-cloud/aztarn/internal/analysis/rules"
@@ -31,7 +32,7 @@ func analyzed(t *testing.T, change func(*analysisDeps)) (*writeq.CallRecord, *me
 	}
 	reg := metrics.New()
 	var failed []string
-	an := NewAnalysis(AnalysisDeps{Set: func() *definitions.Set { return d.set }, Rules: d.rules, Metrics: reg, Busy: func() bool { return d.busy }, Failed: func(rule, why string) { failed = append(failed, rule+": "+why) }})
+	an := NewAnalysis(AnalysisDeps{Set: func() *definitions.Set { return d.set }, Rules: d.rules, Metrics: reg, Suppressing: func() definitions.Suppressing { return d.suppressing }, Busy: func() bool { return d.busy }, Failed: func(rule, why string) { failed = append(failed, rule+": "+why) }})
 	var recs []writeq.Record
 	cl, err := New(func(r writeq.Record) { recs = append(recs, r) }, an, reg)
 	if err != nil {
@@ -55,6 +56,8 @@ type analysisDeps struct {
 	rules []analysis.Evaluator
 	fails bool
 	busy  bool
+	// suppressing are the suppressions in use.
+	suppressing definitions.Suppressing
 }
 
 // The row has the score of the worse direction, computed before the detail
@@ -127,6 +130,25 @@ func TestCloseFinds(t *testing.T) {
 	}
 	if n := reg.Counter("collector_findings_total", "media.loss", "info", "no").Value(); n != 1 {
 		t.Errorf("%d findings counted", n)
+	}
+}
+
+// A finding of a suppressed rule is stored, marked, and gives the call no
+// severity.
+//
+// Requirements: 006/FR-015
+func TestCloseMarksWhatIsSuppressed(t *testing.T) {
+	x := definitions.Suppression{ID: "s1", Rule: "media.loss", Scope: definitions.Scope{Node: "edge-a"}, From: t0.Add(-time.Hour), Until: t0.Add(time.Hour)}
+	r, reg := analyzed(t, func(d *analysisDeps) { d.rules, d.suppressing = rules.All, definitions.Suppressing{x} })
+	if len(r.Findings) != 1 || r.Findings[0].SuppressedBy != "s1" || len(r.FindingRules) != 1 || r.FindingSeverity != nil {
+		t.Errorf("findings %+v, rules %v, severity %v", r.Findings, r.FindingRules, r.FindingSeverity)
+	}
+	if n := reg.Counter("collector_findings_total", "media.loss", "info", "yes").Value(); n != 1 {
+		t.Errorf("%d findings counted", n)
+	}
+	x.Scope.Node = "edge-b"
+	if r, _ = analyzed(t, func(d *analysisDeps) { d.rules, d.suppressing = rules.All, definitions.Suppressing{x} }); r.Findings[0].SuppressedBy != "" || r.FindingSeverity == nil {
+		t.Errorf("of another node: %+v", r.Findings)
 	}
 }
 

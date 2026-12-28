@@ -58,6 +58,7 @@ sections:
       - user-guide/search.md
       - user-guide/deep-search.md
       - user-guide/call-detail.md
+      - user-guide/findings.md
       - user-guide/quality.md
       - user-guide/exports.md
       - user-guide/capture-and-audio.md

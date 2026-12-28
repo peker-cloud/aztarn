@@ -319,11 +319,23 @@ func reason(code int) string {
 	return "Failure"
 }
 
+// callees is how many addresses the called side has.
+const callees = 200
+
+// CalleeNetworks returns the addresses of the called side that belong to trunk
+// i of n, for definitions that divide the calls evenly among them.
+func CalleeNetworks(i, n int) (out []string) {
+	for a := i; a < callees; a += n {
+		out = append(out, fmt.Sprintf("198.51.100.%d/32", 10+a))
+	}
+	return out
+}
+
 // call generates one call attempt starting at t.
 func (g *gen) call(i int, t time.Time) {
 	ms := time.Millisecond
 	caller := netip.AddrPortFrom(netip.AddrFrom4([4]byte{192, 0, 2, byte(10 + i%200)}), 5060)
-	callee := netip.AddrPortFrom(netip.AddrFrom4([4]byte{198, 51, 100, byte(10 + i%200)}), 5060)
+	callee := netip.AddrPortFrom(netip.AddrFrom4([4]byte{198, 51, 100, byte(10 + i%callees)}), 5060)
 	codec := g.codec()
 	answered := g.chance(g.p.CallMix.AnswerRatio)
 	code := 200

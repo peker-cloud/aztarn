@@ -99,6 +99,10 @@ var images = []image{
 		browser.Eval[bool](p, `(document.querySelector("#diagnostics details.suggested, #diagnostics .suggested details").open = true)`)
 		scrollTo(p, "#diagnostics")
 	}},
+	{"findings", func(p *browser.Page, r *webrig.Rig) {
+		assistance(p, r, "")
+		p.Go(r.URL + "/findings?last=7d")
+	}},
 	{"rules", func(p *browser.Page, r *webrig.Rig) {
 		assistance(p, r, "")
 		p.Go(r.URL + "/rules")
@@ -115,6 +119,7 @@ var busy = []image{
 	}},
 	{"quality", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/quality?step=1h&last=12h") }},
 	{"quality-trend", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/quality/trend?trunk=carrier-b") }},
+	{"concurrency", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/concurrency?last=24h&step=15m&compare=0") }},
 	{"trunks", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/trunks") }},
 }
 

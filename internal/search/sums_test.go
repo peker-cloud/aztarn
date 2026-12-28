@@ -33,6 +33,7 @@ type minutes struct {
 	fail    func(n int) error
 	asked   []storage.SumStep
 	storage.Searcher
+	storage.AcknowledgementReader
 	txs []storage.TransactionRow
 }
 

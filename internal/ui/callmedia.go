@@ -48,23 +48,17 @@ func mediaColumns() []struct {
 		number bool
 	}{
 		{html.T("ui.media.direction"), false},
-		{html.T("ui.media.ssrc"), false},
 		{html.T("ui.media.node"), false},
-		{html.T("ui.media.src"), false},
-		{html.T("ui.media.dst"), false},
-		{html.T("ui.media.announced"), false},
+		{html.T("ui.media.addresses"), false},
 		{html.T("ui.media.packets"), true},
 		{html.T("ui.media.loss"), true},
-		{html.T("ui.media.burst"), true},
 		{html.T("ui.media.jitter"), true},
 		{html.T("ui.media.silence"), true},
 		{html.T("ui.media.mos"), true},
-		{html.T("ui.media.rtcp.sent"), true},
 		{html.T("ui.media.rtcp.lost"), true},
 		{html.T("ui.media.rtcp.jitter"), true},
 		{html.T("ui.media.rtcp.round_trip"), true},
 		{html.T("ui.media.rtcp.mos"), true},
-		{html.T("ui.media.rtcp.cname"), false},
 	}
 }
 
@@ -140,7 +134,7 @@ func (q *request) mediaCard(c *api.Opened, a *api.Analysis) html.Node {
 		html.Div(html.ID("no-media"), html.Class("empty"), html.If(len(rows) > 0, html.Hidden), html.P(html.T("ui.media.none"))),
 		html.Ul(html.ID("path"), html.Class("body said-of"), html.Each(q.path(a), func(s string) html.Node { return html.Li(html.Data(s)) })),
 		html.Div(html.Class("scroll"), html.Role("region"), html.Reached(), html.Aria("labelledby", "media"), html.If(len(rows) == 0, html.Hidden), html.Table(
-			html.Aria("labelledby", "media"), html.THead(html.Tr(head...)),
+			html.Class("streams"), html.Aria("labelledby", "media"), html.THead(html.Tr(head...)),
 			html.TBody(html.ID("streams"), html.Each(rows, func(r stream) html.Node {
 				cells := []html.Part{html.If(r.Flow >= 0, html.ID(streamID(r.Flow)))}
 				for i := range r.Cells {
@@ -221,23 +215,19 @@ func (q *request) media(c *api.Opened, a *api.Analysis) []stream {
 		}
 		row := []cell{
 			{Value: q.way(m, x)},
-			{Value: new(ssrc(x.SSRC))},
 			{Value: &x.Node},
-			{Value: x.Src},
-			{Value: x.Dst},
-			{Value: q.announced(x)},
+			q.addresses(x),
 			{Value: new(f.Number(int64(x.Packets)))},
 			q.loss(m),
-			{},
 			q.jitter(m),
 			{},
 			q.mos(m),
 		}
-		if m.Total.LossPercent != nil {
-			row[8].Value = new(f.Number(int64(x.MaxBurstLoss)))
+		if m.Total.LossPercent != nil && x.MaxBurstLoss > 0 {
+			row[4].Notes = append(row[4].Notes, q.in(html.T("ui.media.burst", f.Number(int64(x.MaxBurstLoss)))))
 		}
 		if x.Packets > 0 {
-			row[10].Value = new(f.Millis(time.Duration(x.SilenceLongestMS * float64(time.Millisecond))))
+			row[6].Value = new(f.Millis(time.Duration(x.SilenceLongestMS * float64(time.Millisecond))))
 		}
 		of := []uint32{}
 		for _, s := range x.SSRCs {
@@ -253,14 +243,37 @@ func (q *request) media(c *api.Opened, a *api.Analysis) []stream {
 				r = reported{cmp.Or(y.sent, r.sent), cmp.Or(y.cname, r.cname), cmp.Or(y.block, r.block), cmp.Or(y.end, r.end)}
 			}
 		}
+		row[0].Notes = q.sender(x.SSRC, &r)
 		out = append(out, stream{i, append(row, q.beside(&r, x.ClockRate, m)...)})
 	}
 	for _, s := range sources {
 		if !shown[s] {
-			row := make([]cell, 12)
-			row[1].Value = new(ssrc(s))
+			row := make([]cell, 8)
+			row[0].Notes = q.sender(s, said[s])
 			out = append(out, stream{-1, append(row, q.beside(said[s], nil, &api.MeasuredStream{})...)})
 		}
+	}
+	return out
+}
+
+// sender names who sends a stream: its SSRC and, when the reports have it,
+// its CNAME.
+func (q *request) sender(id uint32, r *reported) []string {
+	out := []string{"SSRC " + ssrc(id)}
+	if r.cname != nil {
+		out = append(out, "CNAME "+*r.cname)
+	}
+	return out
+}
+
+// addresses are from where to where a stream went, and what the SDP said.
+func (q *request) addresses(x *api.Flow) cell {
+	out := cell{Value: x.Src}
+	if x.Dst != nil {
+		out.Notes = append(out.Notes, "→ "+*x.Dst)
+	}
+	if s := q.announced(x); s != nil {
+		out.Notes = append(out.Notes, *s)
 	}
 	return out
 }
@@ -363,29 +376,29 @@ func (q *request) reason(name string) string {
 // written so, never as 0.
 func (q *request) beside(r *reported, clock *uint32, m *api.MeasuredStream) []cell {
 	f := q.format
-	out := []cell{{Value: r.sent}, {}, {}, {}, {}, {Value: r.cname}}
+	out := make([]cell, 4)
 	if r.block != nil {
-		out[1].Value = new(f.Number(int64(r.block.CumulativeLost)))
+		out[0].Value = new(f.Number(int64(r.block.CumulativeLost)))
 		if clock != nil {
-			out[2].Value = new(f.Decimal(1000*float64(r.block.Jitter)/float64(*clock), 1) + " ms")
+			out[1].Value = new(f.Decimal(1000*float64(r.block.Jitter)/float64(*clock), 1) + " ms")
 		}
 	}
 	if e := r.end; e != nil {
-		if e.LossPercent != nil && out[1].Value != nil {
-			out[1].Notes = append(out[1].Notes, f.Percent(*e.LossPercent))
-			q.against(&out[1], m, "loss", e.LossPercent)
+		if e.LossPercent != nil && out[0].Value != nil {
+			out[0].Notes = append(out[0].Notes, f.Percent(*e.LossPercent))
+			q.against(&out[0], m, "loss", e.LossPercent)
 		}
-		if e.JitterMeanMS != nil && out[2].Value != nil {
-			out[2].Notes = append(out[2].Notes, q.in(html.T("ui.media.mean", f.Decimal(*e.JitterMeanMS, 1)+" ms")))
-			q.against(&out[2], m, "jitter", e.JitterMeanMS)
+		if e.JitterMeanMS != nil && out[1].Value != nil {
+			out[1].Notes = append(out[1].Notes, q.in(html.T("ui.media.mean", f.Decimal(*e.JitterMeanMS, 1)+" ms")))
+			q.against(&out[1], m, "jitter", e.JitterMeanMS)
 		}
 		if v := e.VoIP; v != nil {
 			if v.RoundTripMS != nil {
-				out[3].Value = new(f.Number(int64(*v.RoundTripMS)) + " ms")
+				out[2].Value = new(f.Number(int64(*v.RoundTripMS)) + " ms")
 			}
 			if x := cmp.Or(v.MOSListening, v.MOSTalking); x != nil {
-				out[4].Value = new(f.Decimal(*x, 1))
-				q.against(&out[4], m, "mos", x)
+				out[3].Value = new(f.Decimal(*x, 1))
+				q.against(&out[3], m, "mos", x)
 			}
 		}
 	}
@@ -393,6 +406,9 @@ func (q *request) beside(r *reported, clock *uint32, m *api.MeasuredStream) []ce
 		if out[i].Value == nil {
 			out[i].Value = new(q.in(html.T("ui.media.not_reported")))
 		}
+	}
+	if r.sent != nil {
+		out[0].Notes = append(out[0].Notes, q.in(html.T("ui.media.rtcp.sent", *r.sent)))
 	}
 	return out
 }

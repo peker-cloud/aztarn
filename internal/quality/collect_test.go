@@ -4,6 +4,7 @@
 package quality
 
 import (
+	"bytes"
 	"context"
 	"math/rand/v2"
 	"slices"
@@ -350,5 +351,28 @@ func TestRecompute(t *testing.T) {
 	}
 	if got := calls(r.sum(t, true, false), total); got != 100 {
 		t.Errorf("%d calls of 100", got)
+	}
+}
+
+// Rows of the same time are together in an index, and rows that differ in
+// anything have another identifier.
+//
+// Requirements: 006/FR-020
+func TestRowIdentifiers(t *testing.T) {
+	at := time.Date(2026, 3, 4, 12, 0, 0, 0, time.UTC).Unix()
+	k := Key{Scope: writeq.ScopeTrunk, Trunk: "carrier-a"}
+	a, later := newRow(1, at, false, false, k, &Values{}), newRow(1, at+60, false, false, k, &Values{})
+	if a.ID != newRow(1, at, false, false, k, &Values{}).ID {
+		t.Error("the same row has two identifiers")
+	}
+	seen := map[writeq.UUID]bool{a.ID: true}
+	for _, r := range []writeq.QualityRow{
+		newRow(2, at, false, false, k, &Values{}), newRow(1, at, true, false, k, &Values{}), newRow(1, at, false, true, k, &Values{}),
+		newRow(1, at, false, false, Key{Scope: writeq.ScopeTrunk, Trunk: "carrier-b"}, &Values{}),
+	} {
+		if seen[r.ID] || !bytes.Equal(r.ID[:4], a.ID[:4]) || bytes.Compare(r.ID[:], later.ID[:]) >= 0 {
+			t.Errorf("%x beside %x, before %x", r.ID, a.ID, later.ID)
+		}
+		seen[r.ID] = true
 	}
 }

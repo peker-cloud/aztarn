@@ -202,6 +202,13 @@ type Quantity struct {
 
 // Finding is a condition of a rule that the call met.
 type Finding struct {
+	ListedFinding
+	Evidence    []string `json:"evidence"`     // `message:SEQ`, `stream:NODE:FLOW`, `report:POSITION` and `range:FROM:TO`, with the positions of GET /calls/{uuid}
+	EvidenceCut bool     `json:"evidence_cut"` // there was more than what is kept
+}
+
+// ListedFinding is a finding without its evidence.
+type ListedFinding struct {
 	Rule         string         `json:"rule"`
 	Version      int            `json:"version"`
 	Severity     string         `json:"severity"` // `info`, `notice`, `warning` or `critical`
@@ -212,10 +219,10 @@ type Finding struct {
 	Node         *string        `json:"node"`       // null when there are several
 	From         *time.Time     `json:"from"`
 	To           *time.Time     `json:"to"`
-	Evidence     []string       `json:"evidence"`     // `message:SEQ`, `stream:NODE:FLOW`, `report:POSITION` and `range:FROM:TO`, with the positions of GET /calls/{uuid}
-	EvidenceCut  bool           `json:"evidence_cut"` // there was more than what is kept
-	Confidence   *float64       `json:"confidence"`   // from 0 to 1
-	SuppressedBy *string        `json:"suppressed_by"`
+	Confidence   *float64       `json:"confidence"`    // from 0 to 1
+	SuppressedBy *string        `json:"suppressed_by"` // ID of the suppression that it falls under
+
+	Acknowledgement *Acknowledgement `json:"acknowledgement"` // null while nobody acknowledged it
 }
 
 // evaluations is how many calls are evaluated again at the same time.
@@ -307,8 +314,17 @@ func (c *Caller) Analysis(o *Opened, profile string) (*Analysis, error) {
 			}
 		}
 	}
+	acks := map[string]*Acknowledgement{}
+	if profile == "" && len(list) > 0 {
+		var err error
+		if acks, err = c.acknowledged(o); err != nil {
+			return nil, err
+		}
+	}
 	for i := range list {
-		out.Findings = append(out.Findings, finding(&list[i], seq))
+		f := finding(&list[i], seq)
+		f.Acknowledgement = acks[f.Rule]
+		out.Findings = append(out.Findings, f)
 	}
 	return out, nil
 }
@@ -493,24 +509,29 @@ func series(d *callv1.CallDetail) []Series {
 
 // finding writes one for an answer. seq has the positions of the messages.
 func finding(f *writeq.Finding, seq map[string]int) Finding {
+	out := Finding{ListedFinding: listedFinding(f), Evidence: slices.Clone(array(f.Evidence)), EvidenceCut: f.EvidenceCut}
+	for i, e := range out.Evidence {
+		if n, ok := seq[e]; ok {
+			out.Evidence[i] = "message:" + strconv.Itoa(n)
+		}
+	}
+	return out
+}
+
+func listedFinding(f *writeq.Finding) ListedFinding {
 	quantity := func(q *writeq.Quantity) *Quantity {
 		if q == nil {
 			return nil
 		}
 		return &Quantity{q.Value, q.Unit, text(q.Origin)}
 	}
-	out := Finding{
+	out := ListedFinding{
 		Rule: f.Rule, Version: f.Version, Severity: f.Severity.String(), Measured: quantity(f.Measured), Threshold: quantity(f.Threshold), Parameters: f.Parameters,
-		Direction: text(f.Direction), Node: text(f.Node), From: f.From, To: f.To, Evidence: slices.Clone(array(f.Evidence)), EvidenceCut: f.EvidenceCut,
+		Direction: text(f.Direction), Node: text(f.Node), From: f.From, To: f.To,
 		Confidence: f.Confidence, SuppressedBy: text(f.SuppressedBy),
 	}
 	if out.Parameters == nil {
 		out.Parameters = map[string]any{}
-	}
-	for i, e := range out.Evidence {
-		if n, ok := seq[e]; ok {
-			out.Evidence[i] = "message:" + strconv.Itoa(n)
-		}
 	}
 	return out
 }

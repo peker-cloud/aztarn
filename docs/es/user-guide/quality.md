@@ -2,7 +2,7 @@
 title: Calidad en el tiempo
 section: 6
 status: complete
-source_sha256: e1790f145c6c1e9041336eca5d4da25c00d68fa7415c15525b0dbc8cd9972764
+source_sha256: c00d19f9a7d08f78565f3d32f74bb1b1da8aac178bd826da9e084afd75b219b2
 ---
 
 # Calidad en el tiempo
@@ -58,6 +58,24 @@ Debajo están las partes de lo que pasó, y cada número también es una búsque
 - **Fallas por código**: cómo terminaron los intentos que no se atendieron.
 - **Hallazgos por regla**: cuántas llamadas tienen cada [hallazgo](../concepts/analysis.md).
 - **Tiempo hasta la respuesta a la llamada**: cuántas llamadas tardaron cuánto, según si se atendieron.
+
+## Llamadas simultáneas
+
+![Las llamadas en curso durante un día](../images/concurrency.png)
+
+**Llamadas simultáneas**, en el mapa y en la página de una troncal o un nodo, muestra cuántas llamadas estuvieron en curso en el tiempo: de todas, por troncal, por nodo, o de uno de ellos. Hasta 6 horas va minuto a minuto.
+
+- **La línea** es el máximo: la mayor cantidad de llamadas en curso a la vez en cada intervalo. Es exacto, porque se cuenta cuando empieza una llamada. El número sobre el gráfico es el más alto del período, con su hora.
+- **El área rellena** es la media de cada intervalo.
+- **La línea de trazos** es el máximo a la misma hora local una semana antes.
+- **Con hallazgos** cuenta las llamadas que tenían un [hallazgo](findings.md) mientras estaban en curso. Un hallazgo que solo se conoce cuando termina la llamada no está en esta línea; está en el mapa y en la lista de hallazgos.
+- **Un fondo gris** es tiempo en que el colector no estaba en marcha, por ejemplo durante un reinicio. No tiene valor, y no es un cero.
+
+En intervalos de 15 minutos o más, la hora de un máximo es su cuarto de hora. Elija un período más corto para ver el minuto.
+
+**Como mucho**: un token limitado a varios nodos obtiene la suma de sus máximos, que pueden ser de momentos distintos, así que pudo haber menos llamadas a la vez. Con un nodo, o sin límite, el máximo es exacto.
+
+No se guarda por destino. Para dimensionar una troncal con esto, vea [Planificación de capacidad](../operations/capacity.md#dimensionar-una-troncal).
 
 ## En el panel en vivo
 

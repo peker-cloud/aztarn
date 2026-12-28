@@ -28,7 +28,7 @@ func (rt *Runtime) newQuality(limit int) *quality.Collector {
 	var last atomic.Int64
 	last.Store(-int64(repeatFoldedEvent))
 	return quality.NewCollector(quality.Options{
-		Push: rt.Queue.Push, Limit: limit, Clock: rt.Clock, Metrics: rt.Metrics,
+		Push: rt.Queue.Push, Waits: rt.Queue.Waits, Limit: limit, Clock: rt.Clock, Metrics: rt.Metrics,
 		Folded: func(n, limit int) {
 			if at, before := int64(rt.Clock.Now().Sub(started)), last.Load(); at-before >= int64(repeatFoldedEvent) && last.CompareAndSwap(before, at) {
 				rt.Events.Add(observe.Event{Type: observe.EventQualityFolded, Subject: "limits.quality_keys", Value: float64(n), Threshold: float64(limit), Unit: "items"})

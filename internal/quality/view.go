@@ -54,7 +54,9 @@ const (
 type ViewOptions struct {
 	Storage storage.QualityReader
 	// Pending is Collector.Pending.
-	Pending     func(quarters bool, from, to time.Time, fn func(at time.Time, k Key, v *Values))
+	Pending func(quarters bool, from, to time.Time, fn func(at time.Time, k Key, v *Values))
+	// Read is Collector.Read. It can be nil when nothing is pending.
+	Read        func() *Reading
 	Definitions func() *definitions.Set
 	// Limited runs a read as the searches of who asks: search.Searcher.
 	Limited      func(ctx context.Context, who *access.Identity, fn func(ctx context.Context) (partial bool, err error)) error
@@ -75,7 +77,7 @@ type Request struct {
 	Identity *access.Identity
 	Range    query.RangeText
 	Step     time.Duration // 0: by the length of the range
-	Fine     bool          // without a step, by minute for an hour, and by quarter for six
+	ByMinute time.Duration // without a step, by minute up to this length and by quarter up to six hours; 0: neither
 	Whole    bool          // one step with exactly the range, in whole minutes
 	By       string        // ByTrunk and the others; empty: one group with all
 	Metrics  []int         // positions in definitions.ViewMetrics
@@ -179,7 +181,7 @@ func ParseStep(s string) (time.Duration, error) {
 }
 
 // chooseStep returns the step of a range (R-17).
-func chooseStep(length, step time.Duration, fine, minutes bool) (time.Duration, error) {
+func chooseStep(length, step, byMinute time.Duration, minutes bool) (time.Duration, error) {
 	fits := func(d time.Duration) bool { return length/d+2 <= MaxSteps && (minutes || d >= Quarter) }
 	shortest := slices.IndexFunc(Steps, fits)
 	if shortest < 0 {
@@ -187,9 +189,9 @@ func chooseStep(length, step time.Duration, fine, minutes bool) (time.Duration, 
 	}
 	if step == 0 {
 		switch {
-		case fine && minutes && length <= time.Hour:
+		case minutes && length <= byMinute:
 			step = time.Minute
-		case fine && length <= 6*time.Hour: // by minute, a trunk with a call now and then would only show noise
+		case byMinute > 0 && length <= 6*time.Hour:
 			step = Quarter
 		case length <= 2*query.Day:
 			step = 2 * Quarter
@@ -214,6 +216,7 @@ type plan struct {
 	quarters bool
 	scope    string
 	set      *definitions.Set
+	reading  *Reading
 }
 
 // scopeOf returns the scope that has what a request asks for.
@@ -239,7 +242,10 @@ func scopeOf(r *Request) (string, error) {
 }
 
 // View reads the statistics that a request asks for.
-func (x *Views) View(ctx context.Context, r Request) (*View, error) {
+func (x *Views) View(ctx context.Context, r Request) (*View, error) { return x.run(ctx, r, x.read) }
+
+// run plans a request, and reads it as the searches of who asks.
+func (x *Views) run(ctx context.Context, r Request, read func(context.Context, *plan, *View) error) (*View, error) {
 	p := &plan{r: &r, loc: time.UTC, now: x.o.Clock.Now(), set: x.o.Definitions()}
 	rng, err := r.Range.Parse(p.now, x.o.DefaultRange())
 	if err != nil {
@@ -274,7 +280,7 @@ func (x *Views) View(ctx context.Context, r Request) (*View, error) {
 		p.quarters = p.quarters || from.Equal(from.Truncate(Quarter)) && to.Equal(to.Truncate(Quarter))
 		out.Step = to.Sub(from)
 	} else {
-		if out.Step, err = chooseStep(rng.To.Sub(rng.From), r.Step, r.Fine, minutes); err != nil {
+		if out.Step, err = chooseStep(rng.To.Sub(rng.From), r.Step, r.ByMinute, minutes); err != nil {
 			return nil, err
 		}
 		p.quarters = out.Step >= Quarter
@@ -283,7 +289,7 @@ func (x *Views) View(ctx context.Context, r Request) (*View, error) {
 	out.Range = query.Range{From: out.Bounds[0], To: out.Bounds[len(out.Bounds)-1]}
 	err = x.o.Limited(ctx, r.Identity, func(ctx context.Context) (bool, error) {
 		for n := 1; ; n++ {
-			err := x.read(ctx, p, out)
+			err := x.reading(ctx, p, out, read)
 			if errors.Is(err, storage.ErrDayDropped) && ctx.Err() == nil && n < maxDrops {
 				continue
 			}
@@ -300,23 +306,10 @@ func (x *Views) read(ctx context.Context, p *plan, out *View) error {
 	if err := x.groups(ctx, p, out); err != nil {
 		return err
 	}
-	days, err := x.o.Storage.Days(ctx)
-	if err != nil {
+	if err := x.expired(ctx, out); err != nil {
 		return err
 	}
-	out.back = map[storage.Date]bool{}
-	for _, d := range days {
-		if d.Type != storage.TypeCall {
-			continue
-		}
-		if out.back[d.Day] = d.State != storage.DayDropped; !out.back[d.Day] && d.Day.Add(1).Time().After(out.CallsFrom) {
-			out.CallsFrom = d.Day.Add(1).Time()
-		}
-	}
-	var now []window
-	for i := range len(out.Bounds) - 1 {
-		now = append(now, window{out.Bounds[i], out.Bounds[i+1], i})
-	}
+	now := out.windows()
 	sums, observed, err := x.sums(ctx, p, out, now)
 	if err != nil {
 		return err
@@ -332,6 +325,32 @@ func (x *Views) read(ctx context.Context, p *plan, out *View) error {
 		}
 	}
 	return x.compare(ctx, p, out)
+}
+
+// expired finds the days whose calls are not stored any more.
+func (x *Views) expired(ctx context.Context, out *View) error {
+	days, err := x.o.Storage.Days(ctx)
+	if err != nil {
+		return err
+	}
+	out.back, out.CallsFrom = map[storage.Date]bool{}, time.Time{}
+	for _, d := range days {
+		if d.Type != storage.TypeCall {
+			continue
+		}
+		if out.back[d.Day] = d.State != storage.DayDropped; !out.back[d.Day] && d.Day.Add(1).Time().After(out.CallsFrom) {
+			out.CallsFrom = d.Day.Add(1).Time()
+		}
+	}
+	return nil
+}
+
+// windows are the steps themselves.
+func (v *View) windows() (out []window) {
+	for i := range len(v.Bounds) - 1 {
+		out = append(out, window{v.Bounds[i], v.Bounds[i+1], i})
+	}
+	return out
 }
 
 // observedAs says how much of a step was observed. A second less, such as
@@ -515,32 +534,15 @@ func (x *Views) sums(ctx context.Context, p *plan, out *View, list []window) (su
 		within(list, at, func(step int) { sums[g][step].Add(&add) })
 	}
 	seen := func(at time.Time, v *Values) { within(list, at, func(step int) { observed[step] += v.Observed }) }
-	read := func(q storage.QualityRange, fn func(*writeq.QualityRow, *Values)) error {
-		return x.o.Storage.ReadQuality(ctx, q, func(r *writeq.QualityRow) error {
-			v, err := Decode(r.Values)
-			if err == nil {
-				fn(r, v)
-			}
-			return err
-		})
-	}
-	q := p.quality(p.scope, from, to)
-	switch p.r.By { // only the page
-	case ByTrunk:
-		q.Trunks = names(out.Groups)
-	case ByDestination:
-		q.Destinations = names(out.Groups)
-	case ByNode:
-		q.Nodes = names(out.Groups)
-	}
+	q := p.page(out, from, to)
 	if len(out.Groups) > 0 {
-		if err := read(q, func(r *writeq.QualityRow, v *Values) { each(r.At, &r.QualityKey, v) }); err != nil {
+		if err := x.rows(ctx, p, q, func(r *writeq.QualityRow, v *Values) { each(r.At, &r.QualityKey, v) }); err != nil {
 			return nil, nil, err
 		}
 	}
 	// Whether the collector was running is no secret of a node: only that is
 	// taken from the total.
-	if err := read(storage.QualityRange{Quarters: p.quarters, From: from, To: to, Scope: writeq.ScopeTotal, Access: access.Everything()}, func(r *writeq.QualityRow, v *Values) { seen(r.At, v) }); err != nil {
+	if err := x.rows(ctx, p, p.running(from, to), func(r *writeq.QualityRow, v *Values) { seen(r.At, v) }); err != nil {
 		return nil, nil, err
 	}
 	x.o.Pending(p.quarters, from, to, func(at time.Time, k Key, v *Values) {
@@ -552,6 +554,60 @@ func (x *Views) sums(ctx context.Context, p *plan, out *View, list []window) (su
 		}
 	})
 	return sums, observed, nil
+}
+
+// page is the part of the storage that has the groups of a page.
+func (p *plan) page(out *View, from, to time.Time) storage.QualityRange {
+	q := p.quality(p.scope, from, to)
+	switch p.r.By { // only the page
+	case ByTrunk:
+		q.Trunks = names(out.Groups)
+	case ByDestination:
+		q.Destinations = names(out.Groups)
+	case ByNode:
+		q.Nodes = names(out.Groups)
+	}
+	return q
+}
+
+// running is the part of the storage that tells when the collector was
+// running.
+func (p *plan) running(from, to time.Time) storage.QualityRange {
+	return storage.QualityRange{Quarters: p.quarters, From: from, To: to, Scope: writeq.ScopeTotal, Access: access.Everything()}
+}
+
+// reading runs a read of the storage and of what is pending.
+func (x *Views) reading(ctx context.Context, p *plan, out *View, read func(context.Context, *plan, *View) error) error {
+	if x.o.Read != nil {
+		p.reading = x.o.Read()
+		defer p.reading.Done()
+	}
+	return read(ctx, p, out)
+}
+
+// rows reads a long range in parts, so that storage.read_timeout is for each
+// part; search.timeout is for all of them.
+func (x *Views) rows(ctx context.Context, p *plan, q storage.QualityRange, fn func(*writeq.QualityRow, *Values)) error {
+	const most = 7 * query.Day
+	for end := q.To; q.From.Before(end); q.From = q.To {
+		if q.To = q.From.Add(most); q.To.After(end) {
+			q.To = end
+		}
+		err := x.o.Storage.ReadQuality(ctx, q, func(r *writeq.QualityRow) error {
+			if p.reading != nil && p.reading.Has(r) {
+				return nil
+			}
+			v, err := Decode(r.Values)
+			if err == nil {
+				fn(r, v)
+			}
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func names(groups []Group) []string {

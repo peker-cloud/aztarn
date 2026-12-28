@@ -73,9 +73,11 @@ type qualityAsked struct {
 	weeks  string
 }
 
-func (q *request) qualityAsked() (*qualityAsked, error) {
+// qualityAsked reads the address of a view that compares with some weeks
+// before when nobody chooses.
+func (q *request) qualityAsked(weeks, maxWeeks int) (*qualityAsked, error) {
 	p := q.params
-	a := &qualityAsked{metric: cmp.Or(p.Get("metric"), "ner"), step: p.Get("step"), weeks: cmp.Or(p.Get("compare"), strconv.Itoa(comparedWeeks))}
+	a := &qualityAsked{metric: cmp.Or(p.Get("metric"), "ner"), step: p.Get("step"), weeks: cmp.Or(p.Get("compare"), strconv.Itoa(weeks))}
 	a.Range = query.RangeText{From: p.Get("from"), To: p.Get("to"), Zone: q.zone()}
 	if last := p.Get("last"); last != "" || a.Range.From == "" && a.Range.To == "" { // a form sends the other two as well
 		a.Range = query.RangeText{Last: cmp.Or(last, query.LastText(mapRange)), Zone: q.zone()}
@@ -87,8 +89,8 @@ func (q *request) qualityAsked() (*qualityAsked, error) {
 		}
 	}
 	n, err := strconv.Atoi(a.weeks)
-	if err != nil || n < 0 || n > quality.MaxWeeks {
-		return a, errcode.New(errcode.APIRequestInvalid, "compare is not 0–"+strconv.Itoa(quality.MaxWeeks))
+	if err != nil || n < 0 || n > maxWeeks {
+		return a, errcode.New(errcode.APIRequestInvalid, "compare is not 0–"+strconv.Itoa(maxWeeks))
 	}
 	a.Weeks = n
 	// A step with too many columns is a longer one.
@@ -128,7 +130,7 @@ func (q *request) trendAddress(a *qualityAsked, by, name string) html.Address {
 }
 
 func qualityPage(q *request) error {
-	a, err := q.qualityAsked()
+	a, err := q.qualityAsked(comparedWeeks, quality.MaxWeeks)
 	a.By = cmp.Or(q.params.Get("by"), quality.ByTrunk)
 	if !q.params.Has("by") && !q.hasTrunks() {
 		a.By = quality.ByNode
@@ -144,7 +146,7 @@ func qualityPage(q *request) error {
 		a.Cells = mapCells
 		v, err = q.Quality(a.Request)
 	}
-	body := []html.Part{q.qualityForm(a, true)}
+	body := []html.Part{q.qualityForm(a, q.to("/quality"), []int{0, 1, comparedWeeks}, chooseMetric(a.metric), hidden("by", a.By))}
 	if err != nil {
 		x := q.refusal(err)
 		return q.show(x.Status, view{title: html.T("ui.quality.title"), body: append(body, html.Div(html.ID("why"), html.Role("alert"), q.why(&x)))})
@@ -166,35 +168,43 @@ func (q *request) partly(v *quality.View) []html.Part {
 	return []html.Part{notice("warning", "warning", html.P(html.T("ui.quality.partial")))}
 }
 
-// qualityForm chooses what a view shows. Of the map it has the metric.
-func (q *request) qualityForm(a *qualityAsked, isMap bool) html.Node {
-	parts := []html.Part{html.Class("line")}
-	to := q.to("/quality/trend")
-	if isMap {
-		to = q.to("/quality")
-		metrics := []html.Part{html.ID("metric"), html.Name("metric")}
-		for i := range definitions.ViewMetrics {
-			name := definitions.ViewMetrics[i].Name
-			metrics = append(metrics, html.Option(html.Value(name), html.If(name == a.metric, html.Selected), html.T(viewMetricNames[name])))
-		}
-		parts = append(parts, html.Div(html.Class("field"), html.Label(html.For("metric"), html.T("ui.rules.metric")), html.Select(metrics...)))
-	} else {
-		for _, by := range trendParams[:3] {
-			if q.params.Has(by) {
-				parts = append(parts, hidden(by, q.params.Get(by)))
-			}
+func chooseMetric(chosen string) html.Node {
+	metrics := []html.Part{html.ID("metric"), html.Name("metric")}
+	for i := range definitions.ViewMetrics {
+		name := definitions.ViewMetrics[i].Name
+		metrics = append(metrics, html.Option(html.Value(name), html.If(name == chosen, html.Selected), html.T(viewMetricNames[name])))
+	}
+	return html.Div(html.Class("field"), html.Label(html.For("metric"), html.T("ui.rules.metric")), html.Select(metrics...))
+}
+
+// kept sends some parameters of the address again.
+func (q *request) kept(names ...string) html.Node {
+	var list []html.Node
+	for _, name := range names {
+		if q.params.Has(name) {
+			list = append(list, hidden(name, q.params.Get(name)))
 		}
 	}
+	return html.Group(list...)
+}
+
+// qualityForm chooses the time that a view shows, and with how many weeks it
+// compares. What the view adds goes first.
+func (q *request) qualityForm(a *qualityAsked, to html.Address, compared []int, first ...html.Part) html.Node {
+	parts := append([]html.Part{html.Class("line")}, first...)
 	steps := []html.Part{html.ID("step"), html.Name("step"), html.Option(html.Value(""), html.T("ui.quality.step.auto"))}
 	for _, d := range quality.Steps {
 		s := quality.StepText(d)
 		steps = append(steps, html.Option(html.Value(s), html.If(s == a.step, html.Selected), html.T(stepNames[s])))
 	}
 	weeks := []html.Part{html.ID("compare"), html.Name("compare")}
-	for _, n := range []int{0, 1, comparedWeeks} {
+	for _, n := range compared {
 		text := html.T("ui.quality.compare.weeks", n)
-		if n == 0 {
+		switch n {
+		case 0:
 			text = html.T("ui.quality.compare.none")
+		case 1:
+			text = html.T("ui.quality.compare.week")
 		}
 		weeks = append(weeks, html.Option(html.Value(strconv.Itoa(n)), html.If(strconv.Itoa(n) == a.weeks, html.Selected), text))
 	}
@@ -204,7 +214,6 @@ func (q *request) qualityForm(a *qualityAsked, isMap bool) html.Node {
 		q.momentField("from", html.T("ui.search.from"), from), q.momentField("to", html.T("ui.search.to"), end),
 		html.Div(html.Class("field"), html.Label(html.For("step"), html.T("ui.quality.step")), html.Select(steps...)),
 		html.Div(html.Class("field"), html.Label(html.For("compare"), html.T("ui.quality.compare")), html.Select(weeks...)),
-		html.If(isMap, hidden("by", a.By)),
 		html.Button(html.Type("submit"), html.Class("primary"), html.T("ui.quality.show")),
 	)
 	return html.Form(html.Class("card query"), html.ID("choose"), html.Method("get"), html.Action(to), html.Div(parts...),
@@ -259,6 +268,7 @@ func (q *request) qualityMap(a *qualityAsked, v *quality.View) html.Node {
 		html.Div(html.Class("segmented"), html.Role("group"), html.AriaLabel(html.T("ui.quality.by")), html.Each(byNames, func(x struct{ by, key string }) html.Node {
 			return html.A(html.Href(q.mapAddress(a, x.by)), html.If(x.by == v.By, html.Aria("current", "true")), html.T(x.key))
 		})),
+		html.If(v.By != quality.ByDestination, html.A(html.Class("button"), html.ID("concurrency"), html.Href(q.concurrencyAddress(a, v.By, "", "")), html.T("ui.concurrency.title"))),
 	)
 	about := []html.Part{html.Class("body form"), html.P(html.Class("secondary"), html.T(shareNames[metric.Name]), html.Data(" "), html.T("ui.quality.map.about", html.T(stepNames[quality.StepText(v.Step)]).In(q.loc)))}
 	if v.Exceeds {
@@ -373,7 +383,7 @@ func (q *request) mapCell(v *quality.View, c *quality.Cell, link *html.Address, 
 // trendPage shows every metric of one trunk, node or destination, or of all
 // the calls.
 func trendPage(q *request) error {
-	a, err := q.qualityAsked()
+	a, err := q.qualityAsked(comparedWeeks, quality.MaxWeeks)
 	name := ""
 	for _, by := range trendParams[:3] {
 		if !q.params.Has(by) {
@@ -396,7 +406,7 @@ func trendPage(q *request) error {
 		}
 	}
 	by := a.By
-	a.Fine = true
+	a.ByMinute = time.Hour
 	a.Metrics, _ = api.Metrics(nil)
 	filter(&a.Request, by)
 	a.Request.By = ""
@@ -410,7 +420,7 @@ func trendPage(q *request) error {
 		filter(&r, by)
 		whole, all, err = q.QualityBreakdown(r)
 	}
-	body := []html.Part{q.qualityForm(a, false)}
+	body := []html.Part{q.qualityForm(a, q.to("/quality/trend"), []int{0, 1, comparedWeeks}, q.kept(trendParams[:3]...))}
 	if err != nil {
 		x := q.refusal(err)
 		return q.show(x.Status, view{title: html.T("ui.quality.trend"), body: append(body, html.Div(html.ID("why"), html.Role("alert"), q.why(&x)))})
@@ -434,6 +444,7 @@ func trendPage(q *request) error {
 	body = append(body,
 		html.Div(html.Class("card"), html.Header(
 			html.H2(html.ID("trend-title"), title), html.A(html.Class("button"), html.Href(q.mapAddress(a, cmp.Or(by, quality.ByTrunk))), html.T("ui.quality.map")),
+			html.If(by != quality.ByDestination, html.A(html.Class("button"), html.ID("concurrency"), html.Href(q.concurrencyAddress(a, "", by, name)), html.T("ui.concurrency.title"))),
 			html.If(t.found, html.A(html.Class("button"), html.ID("calls"), html.Href(q.searched(t.calls, from, to)), html.T("ui.quality.calls", q.format.Number(max(all.Counts[quality.Calls], 0))))),
 		), html.Div(html.Class("body form"), html.P(html.Class("secondary"), html.T("ui.quality.trend.about", q.format.Time(from), q.format.Time(to), html.T(stepNames[quality.StepText(v.Step)]).In(q.loc))), t.key())),
 		t.charts(), t.table(), t.breakdown(),
@@ -485,39 +496,22 @@ func (t *trend) chart(metric int) html.Node {
 		return math.Round((trendHeight-(min(max(v, low), high)-low)/(high-low)*(trendHeight-4)-2)*100) / 100
 	}
 	parts := []html.Part{html.AriaLabel(html.T("ui.quality.chart", html.T(viewMetricNames[m.Name]).In(q.loc)))}
-	for i := range cells {
-		if cells[i].Observed == quality.ObservedNone {
-			parts = append(parts, html.Rect(float64(i), 0, 1, trendHeight, html.Class("unobserved")))
-		}
-	}
+	parts = append(parts, unobserved(len(cells), func(i int) bool { return cells[i].Observed == quality.ObservedNone })...)
 	for _, l := range []definitions.Threshold{limits.Warning, limits.Critical} {
 		if l.Value != nil && *l.Value >= low && *l.Value <= high {
 			parts = append(parts, html.Trace([][2]float64{{0, y(*l.Value)}, {float64(len(cells)), y(*l.Value)}}, html.Class("limit")))
 		}
 	}
-	// A value belongs to its whole step. The line has a gap where there is
-	// none.
 	line := func(class string, get func(*quality.Value) (float64, bool)) {
-		var points [][2]float64
-		flush := func() {
-			if len(points) > 0 {
-				parts = append(parts, html.Trace(points, html.Class(class)))
-			}
-			points = nil
-		}
-		for i := range cells {
+		for _, points := range stepped(len(cells), func(i int) (float64, bool) {
 			if cells[i].Values == nil {
-				flush()
-				continue
+				return 0, false
 			}
 			v, ok := get(&cells[i].Values[at])
-			if !ok {
-				flush()
-				continue
-			}
-			points = append(points, [2]float64{float64(i), y(v)}, [2]float64{float64(i + 1), y(v)})
+			return y(v), ok
+		}) {
+			parts = append(parts, html.Trace(points, html.Class(class)))
 		}
-		flush()
 	}
 	line("week", func(x *quality.Value) (float64, bool) {
 		if x.Base == nil || x.Base.Of == 0 {
@@ -533,6 +527,33 @@ func (t *trend) chart(metric int) html.Node {
 		html.Div(html.Class("plot trend"), html.P(html.Class("caption"), html.Data(q.quantity(high, m.Unit))), html.Plot(float64(len(cells)), trendHeight, parts...),
 			html.P(html.Class("caption"), html.Data(q.quantity(low, m.Unit)))),
 	)
+}
+
+// unobserved marks the steps of a chart without data.
+func unobserved(steps int, without func(i int) bool) (parts []html.Part) {
+	for i := range steps {
+		if without(i) {
+			parts = append(parts, html.Rect(float64(i), 0, 1, trendHeight, html.Class("unobserved")))
+		}
+	}
+	return parts
+}
+
+// stepped returns the lines of a value. It belongs to its whole step, and
+// where there is none the line has a gap.
+func stepped(steps int, get func(i int) (y float64, ok bool)) (lines [][][2]float64) {
+	open := false
+	for i := range steps {
+		y, ok := get(i)
+		if ok && !open {
+			lines = append(lines, nil)
+		}
+		if open = ok; ok {
+			last := &lines[len(lines)-1]
+			*last = append(*last, [2]float64{float64(i), y}, [2]float64{float64(i + 1), y})
+		}
+	}
+	return lines
 }
 
 // scale returns the values between which a chart is drawn. It always has the

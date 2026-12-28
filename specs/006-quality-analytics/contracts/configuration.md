@@ -22,7 +22,7 @@ Rules, thresholds, trunks and numbers are not here (decision D20). These are lim
 | `aztarn collector definitions reset [--yes]` | Defaults again, after showing the differences and asking; the unreadable file is kept with another name | 0; 5; 6; 9 |
 | `aztarn collector statistics recompute --from D --to D [--dry-run]` | Per day: calls, rows of difference, or why it cannot | 0; 1; 5; 6; 9; 11 some days not recomputed |
 
-Audit: `api_token.permissions`, `definitions.change`, `definitions.confirm`, `definitions.reset`, `suppression.create`, `suppression.end`, `statistics.recompute`. Access record: `finding.acknowledge`, `finding.undo`.
+Audit: `api_token.permissions`, `definitions.change`, `definitions.confirm`, `definitions.reset`, `suppression.create`, `suppression.end`, `statistics.recompute`. Access record: `finding.acknowledge`, `finding.undo`, with `call` and `rule`; the record `search` of the list has its `state`, `rule` and `severity`. The text of a note or reason is in no log; that of a reason is in the audit.
 
 ## Metrics
 

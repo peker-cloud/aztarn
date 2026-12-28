@@ -56,7 +56,7 @@ func TestQuality(t *testing.T) {
 	// 4 of the trunks: without any, by node, with the way to define them.
 	p.Do(blur())
 	p.Press("gq")
-	p.Until(`location.pathname === "/quality"`)
+	p.Until(`location.pathname === "/quality" && document.readyState === "complete"`)
 	if got := p.Text("#no-trunks"); !strings.Contains(got, "Define trunks") || p.Text(`.segmented [aria-current]`) != "Nodes" {
 		t.Errorf("without trunks: %q", got)
 	}

@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# What the measurements and the rules add to the close of a call (spec 006
+# SC-004): the calls of the golden corpus, and calls with 1,000 messages.
+schema: 1
+name: analysis
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+systems: [analysis]

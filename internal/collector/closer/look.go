@@ -57,7 +57,7 @@ func (a *Analysis) Look(c *assembly.Call, end int64, kept any) (found []live.Pro
 		}
 		seen(now, c, corr)
 		if len(c.Overflow) == 0 {
-			for _, x := range look.At(now, end, set, &analysis.Options{Rules: a.Rules, Only: inProgress, Failed: a.Failed}) {
+			for _, x := range look.At(now, end, set, &analysis.Options{Rules: a.Rules, Only: inProgress, Failed: a.Failed, Suppressing: a.suppressing(), At: time.Unix(0, end)}) {
 				found = append(found, provisional(&x))
 			}
 		}
@@ -80,7 +80,7 @@ func (a *Analysis) Look(c *assembly.Call, end int64, kept any) (found []live.Pro
 func provisional(x *analysis.SoFar) live.Provisional {
 	p := live.Provisional{
 		Rule: x.Rule, Severity: x.Severity.String(), Direction: x.Direction, Since: *x.From,
-		Threshold: live.Threshold{Value: x.Threshold.Value, Unit: x.Threshold.Unit, Set: x.Threshold.Origin == writeq.OriginSet},
+		Threshold: live.Threshold{Value: x.Threshold.Value, Unit: x.Threshold.Unit, Set: x.Threshold.Origin == writeq.OriginSet}, SuppressedBy: x.SuppressedBy,
 	}
 	if !x.Open {
 		p.Until = x.To

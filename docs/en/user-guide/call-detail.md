@@ -62,11 +62,13 @@ Your token needs the permission `calls.view_raw`. Without it you see the ladder 
 
 After the summary is what the [analysis rules](../concepts/analysis.md) found when the call ended. Each finding has the value measured, the threshold and whether it is a default, when and where it was, and links to what it is based on: a message, a stream, or a time of the chart.
 
-Below are the rules whose condition was not met, and those that could not be evaluated, with the reason. This is how you know what a call without findings means.
+Below, in two lists that open with a click, are the rules whose condition was not met, and those that could not be evaluated, with the reason. This is how you know what a call without findings means.
 
 ![A finding of a call, and what was evaluated](../images/diagnostics.png)
 
 **Evaluate again** looks at the call with another profile and shows the result beside the stored one, which does not change.
+
+Below a finding you can [acknowledge it](findings.md#acknowledge-what-you-reviewed) or [suppress its rule for a time](findings.md#suppress-a-rule-for-a-time), if your token has the permissions.
 
 How much is shown depends on your level of assistance, in [Preferences](screens.md). With "Findings with suggestions" there are also possible causes and what to look at next.
 
@@ -80,11 +82,11 @@ There is a row for each stream and each node that measured it, so you can compar
 
 ![The media of a call and its clock corrections](../images/call-detail-media.png)
 
-- **Direction** is from the caller or from the callee.
-- **Address in the SDP** compares the address that was announced with the one observed. They differ behind a NAT.
-- **Packets, loss, jitter** and **longest gap** are what the node measured.
+- **Direction** is from the caller or from the callee. Below it are the SSRC of the stream and, when the reports have it, the CNAME of its sender.
+- **Addresses** are from where to where the packets went. The line **SDP** compares the address that was announced with the one observed. They differ behind a NAT.
+- **Packets, loss, jitter** and **longest gap** are what the node measured. Below the loss is the most that was lost in a row.
 - **MOS** is estimated, with the reason when it cannot be. [How it is estimated](../concepts/quality.md#mos) says what it does not know.
-- The columns **RTCP** are what the two ends reported about the same stream: the packets that the sender says it sent, and the loss, jitter, round trip and MOS that the receiver says it had. Not every device sends reports: then it says "not reported".
+- The columns **RTCP** are what the two ends reported about the same stream: the loss, jitter, round trip and MOS that the receiver says it had and, below the loss, the packets that the sender says it sent. Not every device sends reports: then it says "not reported".
 
 Below a value is its threshold. `▲` marks a value beyond it. A stream that only the reports tell of has a row without measurements.
 
@@ -146,6 +148,5 @@ The messages are a table, in pages of 200, and each one opens on a page of its o
 
 ## Not available yet
 
-- Findings, quality values (MOS) and the comparison of a stream along its path: specification 006.
 - The other legs of the same call: specification 007.
 - Export to pcap, and audio: specification 010.

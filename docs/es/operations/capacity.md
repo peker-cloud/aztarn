@@ -2,7 +2,7 @@
 title: Planificación de capacidad y dimensionamiento
 section: 8
 status: complete
-source_sha256: 3a610c85ea4b053c4297c216b71c10ca7bd1d214f490ee9da73bdb54fe012456
+source_sha256: 37e68f084e25a89239ad142f5a69a959f97b6c2526a18d2c62a4c1b36cf637f4
 ---
 
 # Planificación de capacidad y dimensionamiento
@@ -35,8 +35,8 @@ Una llamada necesita espacio para su resumen con los índices, que se conserva d
 
 | Por llamada | Resumen e índices | Detalle | Total |
 |---|---|---|---|
-| Llamada típica: un diálogo `INVITE` visto por dos nodos, con RTCP. 20.000 llamadas en un día | 1.064 bytes | 1.393 bytes | 2.457 bytes |
-| Mezcla del corpus golden: llamadas cortas y largas. 20.000 llamadas en un día | 931 bytes | 1.249 bytes | 2.180 bytes |
+| Llamada típica: un diálogo `INVITE` visto por dos nodos, con RTCP. 20.000 llamadas en un día | 1.130 bytes | 1.709 bytes | 2.839 bytes |
+| Mezcla del corpus golden: llamadas cortas y largas. 20.000 llamadas en un día | 1.078 bytes | 1.578 bytes | 2.656 bytes |
 | Presupuesto para una llamada típica | | | 8.192 bytes |
 
 Las llamadas sintéticas tienen pocas cabeceras, y cortas. Los mensajes reales con más cabeceras, más nodos o muchas retransmisiones necesitan más, sobre todo en el detalle. Hasta conocer su propio valor, planifique con el presupuesto:
@@ -49,14 +49,15 @@ Con la retención por defecto de 30 y 15 días:
 
 | Llamadas por día | Según lo medido | Con el presupuesto de 8 KB por llamada |
 |---|---|---|
-| 10.000 | 0,5 GB | 1,4 GB |
-| 100.000 | 5 GB | 14 GB |
-| 1.000.000 | 53 GB | 139 GB |
-| 2.400.000 | 127 GB | 333 GB |
+| 10.000 | 0,6 GB | 1,4 GB |
+| 100.000 | 6 GB | 14 GB |
+| 1.000.000 | 60 GB | 139 GB |
+| 2.400.000 | 143 GB | 333 GB |
 
 A eso agregue:
 
 - 1 GB para el log de escritura anticipada, o su valor de `max_wal_size`;
+- las estadísticas de calidad y de llamadas simultáneas. Con 50 llamadas por segundo en 50 troncales, 10 nodos y 20 grupos de destinos, un día ocupa 463 MiB por minuto (se guardan 30 días) y 42 MiB por cuarto de hora (13 meses): 14 GB y 16 GB en total. En modo autónomo, un día por minuto ocupa 314 MiB. Dependen de las combinaciones que tienen llamadas, no de la cantidad de llamadas;
 - el espacio libre que mantiene `storage.disk.min_free_pct`, el 10 % del volumen;
 - lugar para diez segundos de escrituras, porque el espacio libre se mide con ese intervalo: use un volumen de 10 GB o más;
 - los días que esperan al [archivo](../administration/archive.md), si está habilitado y el servicio no responde por un tiempo.
@@ -65,7 +66,7 @@ A eso agregue:
 
 ### Lo que se escribe
 
-Guardar una llamada típica escribe 5.249 bytes en el disco: la fila, sus índices y el log de escritura anticipada. Con 50 llamadas por segundo, el servidor escribió 0,64 MB/s durante una hora con 100.000 llamadas ya guardadas en el día. La tasa crece con las llamadas del día, porque se tocan más páginas de índices. La estimación para un día completo de 2,4 millones de llamadas es de 6 MB/s como máximo, y todavía no se midió. Vea [Ajuste de la base de datos](database-tuning.md).
+Guardar una llamada típica escribe 5.549 bytes en el disco: la fila, sus índices y el log de escritura anticipada. Con 50 llamadas por segundo, el servidor escribió 0,64 MB/s durante una hora con 100.000 llamadas ya guardadas en el día. La tasa crece con las llamadas del día, porque se tocan más páginas de índices. La estimación para un día completo de 2,4 millones de llamadas es de 6 MB/s como máximo, y todavía no se midió. Vea [Ajuste de la base de datos](database-tuning.md).
 
 ## Tiempo
 
@@ -77,6 +78,17 @@ Guardar una llamada típica escribe 5.249 bytes en el disco: la fila, sus índic
 | Cinco minutos sin la base de datos a 50 llamadas por segundo | 16.000 llamadas | Ninguna llamada perdida ni repetida, cola de escritura al 12 % como máximo, vacía 30 s después de que volvió la base |
 
 Abrir una llamada lee por su clave en un solo día, así que el tiempo depende del tamaño de un día y de lo que está en memoria, no de la cantidad de días.
+
+## El análisis de las llamadas
+
+| Operación | Conjunto de datos | Medido |
+|---|---|---|
+| Analizar una llamada cuando termina | El corpus golden | 0,04 ms en promedio |
+| Lo mismo con 1.000 mensajes | | 2,3 ms en promedio |
+| Mirar las llamadas en curso | Más de 5.000 llamadas simultáneas, 50 troncales, 2 de cada 100 llamadas con audio en un solo sentido | 0,1 % de un núcleo, y 0,4 % con otro trabajo en el host. El colector usó 23 % en total, 311 MiB, y no descartó nada |
+| Abrir la calidad de 12 horas y 50 troncales, comparada con cuatro semanas | 30 días de estadísticas | p95 251 ms con PostgreSQL, 240 ms con SQLite |
+| Abrir 30 días de una troncal, comparados con cuatro semanas | El mismo | p95 305 ms, 407 ms |
+| Llamadas simultáneas de 50 troncales a la vez en 30 días | El mismo | p95 1,8 s, 2,0 s. La primera vez, sin nada en memoria, 6,4 s con SQLite |
 
 ## Búsquedas y la API
 
@@ -104,6 +116,17 @@ Qué prever:
 - **Procesador**: medio núcleo para las búsquedas profundas (`deep_search.cpu_cores`) mientras una trabaja, y medio núcleo para 100 transmisiones en vivo de la API. Los paneles en vivo cuestan poco: los que tienen el mismo filtro comparten uno, sin importar quién los mira.
 - **Conexiones**: con PostgreSQL el colector usa como máximo 7 a la vez. Una de ellas es para las búsquedas profundas y está abierta solo mientras una trabaja; con `deep_search.cpu_cores` por encima de uno puede haber 10 en total.
 - **Disco de `state.dir`**: hasta 256 MiB para el registro de acceso, y las coincidencias de las búsquedas profundas durante 24 horas.
+
+## Dimensionar una troncal
+
+El colector guarda las llamadas en curso de cada troncal y nodo: su máximo y su media por minuto durante 30 días, y por cuarto de hora durante 13 meses. [Llamadas simultáneas](../user-guide/quality.md#llamadas-simultáneas) las muestra, y `GET /api/v1/concurrency` las entrega a otros programas.
+
+1. Abra la troncal con los últimos 30 días y anote el máximo y su hora.
+2. Compárelo con la semana anterior: un valor que se repite es el pico habitual, y uno que no se repite es un evento.
+3. Compare el máximo con los canales que tiene la troncal. El colector no conoce ese número, y nunca lo compara.
+4. Lea la media de la hora con más llamadas. Un máximo muy por encima dura segundos, y uno cercano dura toda la hora.
+
+Una troncal sin canales libres también se ve en sus fallas por código: muchas responden 503 en ese caso. Las llamadas que nunca llegaron a la troncal no están en sus cuentas.
 
 ## La cola de escritura
 

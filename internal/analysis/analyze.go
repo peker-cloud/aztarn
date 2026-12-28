@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/netip"
 	"slices"
+	"time"
 
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/definitions"
@@ -76,6 +77,10 @@ type Options struct {
 	Failed func(rule, why string)
 	// Only has the positions of the rules to evaluate; nil: all.
 	Only []int
+	// Suppressing are the suppressions in use at the moment At, which is the
+	// end of the call when it is not given. Findings are marked with them.
+	Suppressing definitions.Suppressing
+	At          time.Time
 }
 
 // Analyze measures a call and evaluates the rules. It reads the summary and

@@ -81,6 +81,7 @@ type Store struct {
 	mu sync.Mutex
 	// pending: the journal may hold a batch that is not in every file yet.
 	pending bool
+	ids     storage.Sequence // of acknowledgements
 
 	// fault is called in tests at each step of a batch: before each record
 	// and the commit of the journal, before the commit of each file, and
@@ -372,8 +373,12 @@ func (s *Store) apply(ctx context.Context, n int, tables []*rows.Table) (stored 
 // insert skips the rows whose identifier is already stored. Any other
 // conflict is an error: a row must not disappear in silence.
 func insert(ctx context.Context, tx *sql.Tx, t *rows.Table) (stored int64, err error) {
-	stmt, err := tx.PrepareContext(ctx, fmt.Sprintf("INSERT INTO %s (%s) VALUES (?%s) ON CONFLICT (%s) DO NOTHING",
-		t.Name, `"`+strings.Join(t.Columns, `", "`)+`"`, strings.Repeat(", ?", len(t.Columns)-1), t.Columns[0]))
+	key := "(" + t.Columns[0] + ") "
+	if strings.HasPrefix(t.Name, "quality_") {
+		key = "" // their only key has more columns: it is also the order of the table
+	}
+	stmt, err := tx.PrepareContext(ctx, fmt.Sprintf("INSERT INTO %s (%s) VALUES (?%s) ON CONFLICT %sDO NOTHING",
+		t.Name, `"`+strings.Join(t.Columns, `", "`)+`"`, strings.Repeat(", ?", len(t.Columns)-1), key))
 	if err != nil {
 		return 0, err
 	}

@@ -86,8 +86,10 @@ type Runtime struct {
 	Audit     *admin.FileSink
 	// Definitions are the trunks and rules that calls are analyzed with.
 	Definitions *definitions.Store
-	Agents      *agentsrv.Server
-	Admin       *admin.Server
+	// Suppressions of rules.
+	Suppressions *definitions.Suppressions
+	Agents       *agentsrv.Server
+	Admin        *admin.Server
 
 	// API is the REST API, which Serve opens unless api.enabled is false,
 	// and AccessLog its record.
@@ -286,6 +288,10 @@ func (rt *Runtime) loadDefinitions(st state.State) {
 	})
 	if err := rt.Definitions.Unreadable(); err != nil {
 		rt.Events.Add(observe.Event{Type: observe.EventDefinitionsDefaulted, Subject: state.FileDefinitions, Value: 1, Unit: "items", Detail: err.Error()})
+	}
+	rt.Suppressions = definitions.OpenSuppressions(st, rt.Clock)
+	if err := rt.Suppressions.Unreadable(); err != nil {
+		rt.Events.Add(observe.Event{Type: observe.EventDefinitionsDefaulted, Subject: state.FileSuppressions, Value: 1, Unit: "items", Detail: err.Error()})
 	}
 }
 

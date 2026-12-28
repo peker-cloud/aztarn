@@ -18,6 +18,10 @@ The collector writes a record of every action that changes who may connect or wh
 | `storage_rehydrate` | A day was brought back from the archive | The day |
 | `storage_restore` | A backup was restored | The storage and the time of the backup |
 | `api_token.create`, `api_token.renew`, `api_token.revoke` | An API token was created, renewed or revoked. `api_token` has its name, permissions, nodes and expiry | The token ID, never its secret |
+| `api_token.permissions` | The permissions of an API token were changed. `api_token` has them before and after | The token ID |
+| `definitions.change`, `definitions.confirm`, `definitions.reset` | Trunks, numbers, rules or thresholds were changed, confirmed or returned to the defaults. `changes` lists each value before and after | The new version |
+| `suppression.create`, `suppression.end` | A rule was suppressed for a time, or somebody ended that before. `changes` has the rule, the scope, the times and the reason | The suppression ID |
+| `statistics.recompute` | The statistics of a day were counted again | The day |
 
 **The record comes first.** If it cannot be written, the action does not take place (AZ-1152) and the command says so.
 
@@ -78,6 +82,7 @@ sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @t
 | `call.read_raw` | A call was opened with its raw SIP |
 | `live.subscribe`, `live.end` | A live stream began and ended |
 | `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches` | Deep searches |
+| `finding.acknowledge`, `finding.undo` | Somebody [acknowledged](../user-guide/findings.md) the findings of a rule in a call, or set them as pending again |
 | `session.begin`, `session.end` | Somebody signed in to the web interface, and the session ended. `object` has its kind and the reason of the end: `sign_out`, `idle`, `max`, `token` (expired, revoked or renewed) or `limit` |
 | `access.denied` | A sign-in that was not accepted (AZ-1400), a request without a valid token, or without the permission. The first of an address in a minute has its own record; the others are one record with `count` and `until` |
 
@@ -86,7 +91,7 @@ sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @t
 | `at`, `id` | Time, UTC, and ID of the request, which the answer also has |
 | `who` | Kind, ID and name of the token. A token that is not valid is never written, not even in part |
 | `from` | Address of the client |
-| `object` | The query with its range, the saved search, the text of a deep search, or the call |
+| `object` | The query with its range, the saved search, the text of a deep search, or the call. Of the list of findings, also the state, the rule and the severity; of an acknowledgement, the call and the rule, not the note |
 | `result`, `code`, `calls` | `ok`, `partial`, `refused` or `error`, with the AZ code, and how many calls were returned |
 | `prev_sha256` | SHA-256 of the record before this one |
 

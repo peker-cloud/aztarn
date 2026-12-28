@@ -8,5 +8,5 @@ schema: 1
 name: ui-panels
 hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
 collector_limits: {cpus: 2, memory_gb: 4}
-rates: {collector_concurrent_calls: 5000, collector_new_cps: 50, duration_s: 600}
+rates: {collector_concurrent_calls: 5000, collector_new_cps: 50, duration_s: 600, trunks: 50, one_way: 0.02}
 systems: [ui-panels]

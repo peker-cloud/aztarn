@@ -92,9 +92,11 @@ type Options struct {
 	Deep         *deep.Manager // nil without a database
 	Saved        *saved.Store
 	Definitions  *definitions.Store // trunks and rules
-	Quality      *quality.Views     // nil without a database
-	Forms        query.Forms        // of the numbers; nil without other ones
-	Sessions     *session.Store     // nil without the web interface
+	Suppressions *definitions.Suppressions
+	Acknowledged Acknowledgements // nil without a database
+	Quality      *quality.Views   // nil without a database
+	Forms        query.Forms      // of the numbers; nil without other ones
+	Sessions     *session.Store   // nil without the web interface
 	// Token returns who a token is now: false once it is not valid.
 	Token func(id string) (*access.Identity, bool)
 }
@@ -465,6 +467,9 @@ func (c *call) body(v any) error {
 	}
 	if name, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
 		return invalid("unknown field " + clip(name))
+	}
+	if t, ok := errors.AsType[*time.ParseError](err); ok {
+		return invalid(clip(t.Value) + " is not a time such as 2006-01-02T15:04:05Z")
 	}
 	if t, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
 		return invalid("the field " + clip(t.Field) + " has a value of another type")

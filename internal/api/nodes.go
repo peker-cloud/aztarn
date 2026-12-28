@@ -20,6 +20,7 @@ type Administrator interface {
 	CreateToken(by state.Actor, node string, ttl time.Duration, address string) (*admin.TokenReply, error)
 	RevokeNode(by state.Actor, node string) (*admin.RevokeReply, error)
 	RecordDefinitions(by state.Actor, action string, before, after *definitions.Document) error
+	RecordSuppression(by state.Actor, action string, x *definitions.Suppression) error
 }
 
 // Nodes is the answer of GET /nodes.

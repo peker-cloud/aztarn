@@ -27,6 +27,7 @@ type reference struct {
 	recs     map[string]writeq.Record // by key
 	rows     map[string]writeq.AggregateRow
 	quality  map[writeq.UUID]writeq.QualityRow
+	acks     []storage.Acknowledgement
 	days     map[storage.DayType]map[storage.Date]*storage.Day
 	failAt   int // -1: never
 	slow     time.Duration
@@ -50,6 +51,42 @@ func newReference(*testing.T) *Backend {
 func TestContractOnReference(t *testing.T) { Run(t, newReference) }
 
 func (r *reference) Ready(context.Context) error { return nil }
+
+func (r *reference) Acknowledge(_ context.Context, a storage.Acknowledgement) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.isPaused {
+		return storage.ErrPaused
+	}
+	if !r.stored(storage.TypeFindingAck, a.Call.Day) {
+		return storage.ErrDayDropped
+	}
+	r.acks = append(r.acks, a)
+	return nil
+}
+
+func (r *reference) Acknowledgements(_ context.Context, calls []storage.CallRef, _ time.Duration) (map[writeq.UUID][]storage.Acknowledgement, error) {
+	if len(calls) > storage.MaxList {
+		return nil, storage.ErrInvalid
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[writeq.UUID][]storage.Acknowledgement{}
+	for _, c := range calls {
+		last := map[string]storage.Acknowledgement{}
+		for _, a := range r.acks {
+			if a.Call == c && r.stored(storage.TypeFindingAck, c.Day) {
+				last[a.Rule] = a
+			}
+		}
+		for _, rule := range slices.Sorted(maps.Keys(last)) {
+			if last[rule].State == storage.FindingAcknowledged {
+				out[c.UUID] = append(out[c.UUID], last[rule])
+			}
+		}
+	}
+	return out, nil
+}
 
 func (r *reference) stored(t storage.DayType, d storage.Date) bool {
 	day := r.days[t][d]

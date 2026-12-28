@@ -41,6 +41,9 @@ type Writer interface {
 	// is committed. A record that is already stored is skipped without
 	// error. ErrPaused: the free-space limit was reached; try again later.
 	Write(ctx context.Context, batch []writeq.Record) error
+	// Acknowledge stores an acknowledgement once it returns. ErrDayDropped:
+	// the day of the call keeps none.
+	Acknowledge(ctx context.Context, a Acknowledgement) error
 	Ready(ctx context.Context) error
 }
 
@@ -50,6 +53,7 @@ type Reader interface {
 	Summer
 	TransactionReader
 	QualityReader
+	AcknowledgementReader
 	// ReadCall reads one row, its detail block and its late additions. A
 	// call that is not stored, or that s does not allow, is a result with
 	// StateNotFound, not an error.

@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: ee5ed5c518a97fb1f5963e834246825658bd59e8c91e5173a25eb871e38b151f
+source_sha256: 0683358919ea125c60341dabe740c7ca3a9693302e26104e1488266808a5be6d
 ---
 
 # Códigos de error
@@ -122,6 +122,7 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1505` | la llamada no tiene detalle para evaluar | Las reglas leen los mensajes y flujos de la llamada, que se conservan menos tiempo que su fila. | Elija una llamada más nueva, o conserve los detalles más tiempo con storage.retention.details. |
 | `AZ-1506` | la llamada no tiene un hallazgo de la regla … | Solo se puede reconocer un hallazgo que la llamada tiene. | Abra la llamada y mire sus hallazgos. |
 | `AZ-1507` | las definiciones guardadas no se pueden leer, así que no se pueden cambiar | El archivo de las definiciones está dañado o es de una versión más nueva. Se usan los valores predeterminados, y un cambio escribiría encima. | Restaure el archivo desde una copia de seguridad, o empiece de nuevo con `aztarn collector definitions reset`. |
+| `AZ-1508` | la llamada se recuperó del archivo, así que sus hallazgos no se pueden reconocer | Un día que se recuperó es solo para leer. | Lea la llamada. No hace falta nada más. |
 | `AZ-1510` | las definiciones no se pueden leer, así que se usan los valores predeterminados: … | El colector funciona, y las llamadas se analizan con las reglas predeterminadas, sin troncales. | Restaure el archivo desde una copia de seguridad, o empiece de nuevo con `aztarn collector definitions reset`. |
 | `AZ-1511` | más combinaciones de nodo, troncal y destino que limits.quality_keys en un minuto | Las combinaciones sobre el límite se cuentan juntas en other. Ninguna llamada falta en los totales. | Suba limits.quality_keys si la memoria lo permite, o defina menos grupos de destino. |
 | `AZ-1512` | la regla … falló en una llamada: … | La llamada se guardó con los otros hallazgos, y esta regla indica que no se evaluó. | Infórmelo con la versión y la regla. Es un error del programa. |

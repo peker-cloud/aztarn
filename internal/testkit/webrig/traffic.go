@@ -6,9 +6,12 @@ package webrig
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
+	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/quality"
@@ -29,6 +32,47 @@ func (r *Rig) Observed(from, to time.Time) {
 	r.Until("the statistics to be stored", func() bool { return r.Queue.Len() == 0 })
 }
 
+// progress stores the calls in progress of a time, as a collector that saw
+// them would have.
+func (r *Rig) progress(calls []*writeq.CallRecord, from, to time.Time) {
+	r.t.Helper()
+	type event struct {
+		at            time.Time
+		before, after *quality.Presence
+	}
+	var events []event
+	for _, c := range calls {
+		p := &quality.Presence{Node: *c.CountNode, TrunkIn: *c.Trunk, TrunkOut: *c.TrunkOut}
+		events = append(events, event{c.FirstAt, nil, p})
+		if len(c.Findings) > 0 {
+			found := *p
+			found.Finding = true
+			events = append(events, event{*c.AnswerAt, p, &found})
+			p = &found
+		}
+		events = append(events, event{c.LastAt, p, nil})
+	}
+	slices.SortStableFunc(events, func(a, b event) int { return a.at.Compare(b.at) })
+	clk := clock.NewFake(from)
+	col := quality.NewCollector(quality.Options{Push: r.Queue.Push, Limit: 100, Clock: clk, Metrics: metrics.New()})
+	pass := func(until time.Time) {
+		for clk.Now().Before(until) {
+			clk.Advance(min(quality.FlushEvery, until.Sub(clk.Now())))
+			col.Flush(clk.Now())
+		}
+	}
+	for _, e := range events {
+		if !e.at.Before(to) {
+			break
+		}
+		pass(e.at)
+		col.Moved(e.before, e.after)
+	}
+	pass(to)
+	col.FlushAll(clk.Now())
+	r.Until("the calls in progress to be stored", func() bool { return r.Queue.Len() == 0 })
+}
+
 // Traffic defines three trunks and stores a day of synthetic calls through
 // them until now, the same in every run. One of them has a time with
 // failures.
@@ -47,7 +91,6 @@ func (r *Rig) Traffic() {
 	now := r.Clock.Now().UTC()
 	from := now.Add(-26 * time.Hour).Truncate(time.Hour)
 	random := rand.New(rand.NewPCG(1, 2))
-	r.Observed(from, now)
 	var calls []*writeq.CallRecord
 	minutes := &writeq.AggregateRows{}
 	for at, n := from, 0; at.Before(now.Add(-time.Minute)); n++ {
@@ -106,4 +149,5 @@ func (r *Rig) Traffic() {
 	r.Queue.Push(minutes)
 	r.Count(calls...)
 	r.Quality.FlushAll(r.Clock.Now())
+	r.progress(calls, from, now)
 }

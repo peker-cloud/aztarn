@@ -49,15 +49,15 @@ Indexes: `trunk` (existing), `trunk_out` where not null, `(start_at, call_uuid)`
 
 ### Provisional finding (live row, memory only)
 
-`rule` (`media.one-way`, `media.none`), `severity`, `direction`, `since`, `until` (absent while it lasts), `threshold` (value, unit, `origin`). At most three for a call: one for each direction and one without media. The row has an empty list when there are none.
+`rule` (`media.one-way`, `media.none`), `severity`, `direction`, `since`, `until` (absent while it lasts), `threshold` (value, unit, `origin`), `suppressed_by` (absent when active; then it does not count in `finding_max` nor in the severity). At most three for a call: one for each direction and one without media. The row has an empty list when there are none.
 
 ## Quality rows
 
-Tables `calls.quality_minute` (30 days, storage-day type `quality_minute`) and `calls.quality_quarter` (13 months, dropped with `minute`). In standalone mode: a file per day for the minutes, and the quarters in the file of the aggregates.
+Tables `calls.quality_minute` (30 days, storage-day type `quality_minute`) and `calls.quality_quarter` (13 months, dropped with `minute`). In standalone mode: a file per day for the minutes, and the quarters in the file of the aggregates; both tables are kept in the order `(scope, trunk, at, row_id)`, which is their primary key there, so that a view of every trunk reads only its rows.
 
 | Column | Rule |
 |---|---|
-| `day`, `row_id` | Primary key |
+| `day`, `row_id` | Primary key. `row_id` has 16 bytes: `at` in seconds (4), then a hash of the row and of when it was written. A repeated write is skipped, and the rows of a minute are together in the index |
 | `at` | Start of the minute or quarter. Index `(scope, trunk, at)` |
 | `scope` | `total`, `node`, `trunk`, `node_trunk`, `destination`, `node_destination` |
 | `node_id`, `trunk`, `destination` | Empty text when the scope does not have it; `none`: without a trunk or group; `other`: over the limit |
@@ -140,7 +140,7 @@ planned ──from──> active ──until──> expired
 | Trunks, matches of one, destination groups, prefixes of one | 500, 64, 200, 200 | Refused (AZ-1503) |
 | Normalization rules, general and by trunk | 100, 50 | Refused (AZ-1503) |
 | Cloned profiles, overrides | 20, 1,000 | Refused (AZ-1503) |
-| Suppressions | 500 | Refused (AZ-1503) |
+| Suppressions, those that are over included | 500 | The oldest that is over leaves; without one, refused (AZ-1503) |
 | Quality combinations per minute, concurrency included | 5,000 (`limits.quality_keys`) | Joined under `other`; `collector_quality_folded_total`, AZ-1511 |
 | Rows of a map | 100 trunks per page | Next page |
 | Re-evaluations at the same time | 2, within the limits of searches | Waits, then refused as a search |

@@ -38,6 +38,7 @@ type script struct {
 
 	storage.Summer
 	storage.TransactionReader
+	storage.AcknowledgementReader
 }
 
 func (s *script) Days(context.Context) ([]storage.Day, error) {

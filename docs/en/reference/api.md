@@ -95,6 +95,97 @@ GET /api/v1/calls/{uuid}/analysis
 
 Answer 200: [Analysis](#analysis).
 
+### GET /findings
+
+The stored calls with findings, the newest first. A call is in it when one of its findings has the state, the rule and the severity. Permission: `calls.view`. It leaves an access record: `search`.
+
+```text
+GET /api/v1/findings
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `q` | string | The query, in the search language. |
+| `from` | string | Start of the range: a time with its offset, or a local time with tz. |
+| `to` | string | End of the range, which is not included. Now by default. |
+| `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
+| `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
+| `limit` | integer | Rows per page, 1 to 500. 50 by default. |
+| `cursor` | string | The value of next of the page before, with the same query and range. |
+| `state` | string | pending (by default: not suppressed, and nobody acknowledged it), acknowledged, suppressed or all. |
+| `rule` | string | ID of a rule. |
+| `severity` | string | The least severity: info, notice, warning or critical. |
+
+Answer 200: [Findings](#findings).
+
+### PUT /calls/uuid/findings/rule/acknowledgement
+
+Acknowledges the findings of a rule in a stored call, for everybody. The last one counts. Neither the finding nor the statistics change. Permission: `findings.acknowledge`. It leaves an access record: `finding.acknowledge`.
+
+```text
+PUT /api/v1/calls/{uuid}/findings/{rule}/acknowledgement
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `uuid` | string | UUID, as a search returns it. |
+| `rule` | string | ID of a rule. |
+
+Body: [AcknowledgeRequest](#acknowledgerequest).
+
+Answer 200: [Acknowledged](#acknowledged).
+
+### DELETE /calls/uuid/findings/rule/acknowledgement
+
+Takes an acknowledgement back: the findings are pending again. Permission: `findings.acknowledge`. It leaves an access record: `finding.undo`.
+
+```text
+DELETE /api/v1/calls/{uuid}/findings/{rule}/acknowledgement
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `uuid` | string | UUID, as a search returns it. |
+| `rule` | string | ID of a rule. |
+
+Answer 200: [Acknowledged](#acknowledged).
+
+### GET /suppressions
+
+The rules that are suppressed for a time, those that ended in the last 30 days included. Permission: `calls.view`.
+
+```text
+GET /api/v1/suppressions
+```
+
+Answer 200: [Suppressions](#suppressions).
+
+### POST /suppressions
+
+Suppresses a rule for a time: its findings are stored, marked with the suppression, and give a call no severity. It leaves an audit record. Permission: `rules.manage`. Not for a token limited to nodes.
+
+```text
+POST /api/v1/suppressions
+```
+
+Body: [SuppressionRequest](#suppressionrequest).
+
+Answer 201: [Suppression](#suppression).
+
+### POST /suppressions/id/end
+
+Ends a suppression that is planned or active. It leaves an audit record. Permission: `rules.manage`. Not for a token limited to nodes.
+
+```text
+POST /api/v1/suppressions/{id}/end
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [Suppression](#suppression).
+
 ### GET /aggregates/calls
 
 Counts calls by time step. Permission: `calls.view`.
@@ -183,6 +274,29 @@ GET /api/v1/quality/breakdown
 | `destination` | string | Only this destination; none for the calls without one. |
 
 Answer 200: [QualityBreakdown](#qualitybreakdown).
+
+### GET /concurrency
+
+Calls in progress by time step. Permission: `calls.view`.
+
+```text
+GET /api/v1/concurrency
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `from` | string | Start of the range: a time with its offset, or a local time with tz. |
+| `to` | string | End of the range, which is not included. Now by default. |
+| `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
+| `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
+| `by` | string | trunk or node. Everything together by default. |
+| `step` | string | Length of a time step: 1m, 15m, 30m, 1h or 1d, with at most 1,500 steps. By the length of the range by default. 1m is kept for 30 days. |
+| `trunk` | string | Only this trunk; none for the calls without one. |
+| `node` | string | Only the calls that this node observed first. |
+| `weeks` | integer | 1 compares with the same local time of the week before. 0 by default. |
+| `cursor` | string | The groups after those of the page that gave it. The other parameters must be the same. |
+
+Answer 200: [Concurrency](#concurrency).
 
 ### GET /transactions
 
@@ -560,6 +674,33 @@ The API part of the status view.
 | `streams` | integer | Of live calls, open now. |
 | `deep_searches` | object with values of type integer | Counts them by state; a state without any is absent. |
 
+### AcknowledgeRequest
+
+The body of PUT /calls/{uuid}/findings/{rule}/acknowledgement.
+
+| Field | Type | Description |
+|---|---|---|
+| `note` | string | At most 500 characters. Can be absent. |
+
+### Acknowledged
+
+The state of the findings of a rule in a call.
+
+| Field | Type | Description |
+|---|---|---|
+| `rule` | string |  |
+| `acknowledgement` | [Acknowledgement](#acknowledgement) or null | Null while they are pending. |
+
+### Acknowledgement
+
+Says who reviewed the findings of a rule in a call.
+
+| Field | Type | Description |
+|---|---|---|
+| `by` | string | Name of the token. |
+| `at` | string (RFC 3339) |  |
+| `note` | string or null |  |
+
 ### AddressMismatch
 
 An address that is not the one that the SDP announced.
@@ -728,6 +869,55 @@ The answer of GET /calls/{uuid}.
 | `rtcp` | list of [RTCP](#rtcp) |  |
 | `messages` | list of [Message](#message) | In causal order. |
 
+### CallFindings
+
+A call with all its findings.
+
+| Field | Type | Description |
+|---|---|---|
+| `call_uuid` | string | Identifies the call in Aztarn. |
+| `call_id` | string | Call-ID of its first dialog. |
+| `partial` | boolean | Seen from the middle on. |
+| `close_reason` | string or null | `bye`, `cancel`, `failure_response`, `no_media`, `session_timer`, `max_duration`, `unanswered`, `evicted` or `collector_shutdown`; null while it goes on. |
+| `first_at` | string (RFC 3339) | First message. |
+| `answered_at` | string (RFC 3339) or null | First 2xx to the INVITE. |
+| `ended_at` | string (RFC 3339) or null | Last message or packet; null while it goes on. |
+| `caller` | string or null | User part of the From header. |
+| `callee` | string or null | User part of the To header. |
+| `from_uri` | string or null |  |
+| `to_uri` | string or null |  |
+| `src` | string or null | First sender, as address:port. |
+| `dst` | string or null | Last receiver, as address:port. |
+| `node_ids` | list of string | Every node that observed it. |
+| `outcome` | string or null | `answered`, or the final status. |
+| `final_status` | integer or null | Final response to the INVITE. |
+| `released_by` | string or null | `caller`, `callee` or `network`. |
+| `release_status` | integer or null | The final status, from 300 on. |
+| `release_reason` | string or null | Reason header, as captured. |
+| `q850_cause` | integer or null | Q.850 cause in the Reason header. |
+| `srd_ms` | integer or null | Milliseconds from the INVITE to 180, 183 or 200. |
+| `duration_ms` | integer or null | Milliseconds from the answer to the end. |
+| `user_agents` | list of string | At most 8. |
+| `codecs` | list of string | The negotiated ones. |
+| `rtp_from_caller` | [RTPTotals](#rtptotals) or null |  |
+| `rtp_from_callee` | [RTPTotals](#rtptotals) or null |  |
+| `messages` | integer | How many messages, retransmissions included. |
+| `retransmissions` | integer |  |
+| `flows` | integer | How many media flows. |
+| `overflow` | object with values of type integer | Messages beyond the limits of a call, by method. |
+| `trunk_in` | string or null |  |
+| `trunk_out` | string or null |  |
+| `mos` | number or null | The lowest of both directions. |
+| `mos_estimated` | boolean or null | False when the receiver reported it. |
+| `media_class` | string or null | `both`, `one_way` or `no_media`; null when it could not be observed, or nobody answered. |
+| `destination` | string or null | Group of the called number when the call was stored. |
+| `count_node` | string or null | The node that observed it first, under which statistics count it. |
+| `finding_severity` | string or null | The highest that is not suppressed: `info`, `notice`, `warning` or `critical`. |
+| `analysis_ref` | string or null | Profile and version of the definitions of the analysis; null when it was not analyzed. |
+| `detail` | string | `stored`, or `expired` when only this row is left. |
+| `rehydrated` | boolean | Brought back from the archive. |
+| `findings` | list of [ListedFinding](#listedfinding) | GET /calls/{uuid}/analysis has their evidence. |
+
 ### Calls
 
 The answer of GET /calls.
@@ -743,6 +933,50 @@ The answer of GET /calls.
 | `not_measured` | list of string | Fields of the query that this version does not measure. |
 | `next` | string or null | Cursor of the next page; null after the last one. |
 | `took_ms` | integer |  |
+
+### Concurrency
+
+The answer of GET /concurrency.
+
+| Field | Type | Description |
+|---|---|---|
+| `range` | [Range](#range) | In whole steps. |
+| `step` | string | `1m`, `15m`, `30m`, `1h` or `1d`. |
+| `by` | string or null | As in the request. |
+| `counted_by` | string | `first_node` counts a call once, under the node that observed it first; `every_trunk` counts it under the trunk that it came from and the one that it went to. |
+| `sum_exceeds_total` | boolean | A call can count in more than one group. |
+| `groups` | list of [QualityGroup](#qualitygroup) |  |
+| `weeks` | integer | That it is compared with. |
+| `partial` | boolean | The comparison did not end in time. |
+| `next` | string or null | Cursor of the groups that follow. |
+| `points` | list of [ConcurrencyPoint](#concurrencypoint) | One for each step and group, by time. |
+
+### ConcurrencyPoint
+
+Has the calls in progress of a group during one step.
+
+| Field | Type | Description |
+|---|---|---|
+| `at` | string (RFC 3339) | Start of the step. |
+| `group` | integer | Position in groups, from 0. |
+| `max` | integer or null | Most calls at once. |
+| `max_at_most` | boolean | The maxima of several nodes were added, so there could have been fewer calls at once. |
+| `mean` | number or null |  |
+| `observed_seconds` | number | How long the collector was running. |
+| `max_at` | string (RFC 3339) or null | The start of the minute with the maximum, or of the quarter of an hour with a step of 15 minutes or more. Null without calls. |
+| `finding_max` | integer or null | Most calls at once with a finding so far. |
+| `base` | [ConcurrencyValues](#concurrencyvalues) or null | The same local time a week before; null without weeks. |
+
+### ConcurrencyValues
+
+The calls in progress during a time. They are null when the collector was not running.
+
+| Field | Type | Description |
+|---|---|---|
+| `max` | integer or null | Most calls at once. |
+| `max_at_most` | boolean | The maxima of several nodes were added, so there could have been fewer calls at once. |
+| `mean` | number or null |  |
+| `observed_seconds` | number | How long the collector was running. |
 
 ### ConfirmRequest
 
@@ -1099,10 +1333,27 @@ A condition of a rule that the call met.
 | `node` | string or null | Null when there are several. |
 | `from` | string (RFC 3339) or null |  |
 | `to` | string (RFC 3339) or null |  |
+| `confidence` | number or null | From 0 to 1. |
+| `suppressed_by` | string or null | ID of the suppression that it falls under. |
+| `acknowledgement` | [Acknowledgement](#acknowledgement) or null | Null while nobody acknowledged it. |
 | `evidence` | list of string | `message:SEQ`, `stream:NODE:FLOW`, `report:POSITION` and `range:FROM:TO`, with the positions of GET /calls/{uuid}. |
 | `evidence_cut` | boolean | There was more than what is kept. |
-| `confidence` | number or null | From 0 to 1. |
-| `suppressed_by` | string or null |  |
+
+### Findings
+
+The answer of GET /findings.
+
+| Field | Type | Description |
+|---|---|---|
+| `calls` | list of [CallFindings](#callfindings) |  |
+| `range` | [Range](#range) |  |
+| `partial` | boolean | The search ended before it covered the range. |
+| `reason` | string or null | Of a partial page: `timeout` or `day_dropped`. |
+| `complete_from` | string (RFC 3339) | Every match from here on was returned. |
+| `oldest_stored` | string (RFC 3339) or null | Start of the oldest stored day, when the range starts before it. |
+| `not_measured` | list of string | Fields of the query that this version does not measure. |
+| `next` | string or null | Cursor of the next page; null after the last one. |
+| `took_ms` | integer |  |
 
 ### Flow
 
@@ -1205,6 +1456,26 @@ Looks at a header of the INVITE, for the exact value or for how it begins.
 | `equals` | string | Can be absent. |
 | `prefix` | string | Can be absent. |
 
+### ListedFinding
+
+A finding without its evidence.
+
+| Field | Type | Description |
+|---|---|---|
+| `rule` | string |  |
+| `version` | integer |  |
+| `severity` | string | `info`, `notice`, `warning` or `critical`. |
+| `measured` | [Quantity](#quantity) or null |  |
+| `threshold` | [Quantity](#quantity) or null |  |
+| `parameters` | object with values of type any | Of the rule, as they were. |
+| `direction` | string or null | `from_caller` or `from_callee`. |
+| `node` | string or null | Null when there are several. |
+| `from` | string (RFC 3339) or null |  |
+| `to` | string (RFC 3339) or null |  |
+| `confidence` | number or null | From 0 to 1. |
+| `suppressed_by` | string or null | ID of the suppression that it falls under. |
+| `acknowledgement` | [Acknowledgement](#acknowledgement) or null | Null while nobody acknowledged it. |
+
 ### LiveBeat
 
 Says that the connection is there.
@@ -1296,6 +1567,7 @@ A finding of a call in progress. Only the rules about absent media are evaluated
 | `since` | string (RFC 3339) |  |
 | `until` | string (RFC 3339) or null | Null while it lasts. |
 | `threshold` | [Quantity](#quantity) | The minimum duration that applied. |
+| `suppressed_by` | string or null | ID of the suppression that it falls under; then it gives the call no severity. |
 
 ### LiveGap
 
@@ -2138,6 +2410,45 @@ The storage part of the status view. What was not measured is absent.
 | `prepared_until` | string | The last day with its tables or files prepared. Can be absent. |
 | `waiting_archive` | integer | Counts the expired days kept until their upload is confirmed. |
 | `last_maintenance` | [MaintenanceDone](#maintenancedone) | Can be absent. |
+
+### Suppression
+
+Marks the findings of a rule in a scope and for a time, because they are expected. Without a node and a trunk it is for the whole installation.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `rule` | string |  |
+| `node` | string or null |  |
+| `trunk` | string or null |  |
+| `state` | string | `planned`, `active`, `expired` or `ended`. |
+| `from` | string (RFC 3339) |  |
+| `until` | string (RFC 3339) |  |
+| `reason` | string or null |  |
+| `by` | string | Name of the token. |
+| `created_at` | string (RFC 3339) |  |
+| `ended_at` | string (RFC 3339) or null | When somebody ended it. |
+
+### SuppressionRequest
+
+The body of POST /suppressions.
+
+| Field | Type | Description |
+|---|---|---|
+| `rule` | string | Can be absent. |
+| `node` | string | Can be absent. |
+| `trunk` | string | Instead of a node. Can be absent. |
+| `from` | string (RFC 3339) or null | Now by default, and when it is in the past. Can be absent. |
+| `until` | string (RFC 3339) | At most one year after it begins. Can be absent. |
+| `reason` | string | At most 500 characters. Can be absent. |
+
+### Suppressions
+
+The answer of GET /suppressions.
+
+| Field | Type | Description |
+|---|---|---|
+| `suppressions` | list of [Suppression](#suppression) | The newest first; one leaves 30 days after its end. |
 
 ### Threshold
 
