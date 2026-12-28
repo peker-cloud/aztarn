@@ -89,7 +89,7 @@ description: "Task list for quality metrics, call diagnostics and analytics (006
 - [X] T027 [US1] Change `Analyzer` in `internal/collector/closer/closer.go` so that it runs before the detail is encoded and fills `Call.mos_x100` and `Call.mos_estimated`; a panic is caught and counted, and the call is stored (FR-003, FR-018, FR-036) (depends on T016, T025)
 - [X] T028 [US1] Add the golden stage `measurements` in `internal/analysis/goldenstage/` and connect it in `internal/golden`; write `expected/measurements.yaml` for the present cases, one per case because measurements do not depend on the profile ([012](../012-quality-docs-testing/contracts/golden-case.md)) with `tools/goldenadd` (SC-002) (depends on T025)
 - [X] T029 [US1] Add the golden cases `two-points-loss-between`, `loss-after-last-point`, `g729-loss`, `fax-t38` and `loss-in-one-minute` in `tools/goldencases/` and `testdata/golden/`, and prepare what the maintainer needs to review them (SC-002) (depends on T028)
-- [ ] T030 [US1] Review by the maintainer of the cases of T029 in `testdata/golden/*/case.yaml` and of the measurements of T028 (depends on T028, T029)
+- [X] T030 [US1] Review by the maintainer of the cases of T029 in `testdata/golden/*/case.yaml` and of the measurements of T028 (depends on T028, T029)
 - [X] T031 [US1] Serve `GET /calls/{uuid}/analysis` without `profile`, with streams, segments and series, in `internal/api/analysis.go`, routes and OpenAPI, for stored calls and calls in progress (FR-037) (depends on T026, T027)
 - [X] T032 [P] [US1] Add `Preference.assistance` of `data-model.md` in `internal/session/preferences.go` and `internal/ui/preferences.go`, limited by the maximum of the definitions, with tests (FR-012) (depends on T017)
 - [X] T033 [US1] Extend the media table of 005 in `internal/ui/call.go` with both sources side by side, "not reported", thresholds by assistance level, MOS "estimated" with its delay or "not estimated" with its reason, and the first segment (FR-007, FR-012, FR-024) (depends on T031, T032)
@@ -145,7 +145,7 @@ description: "Task list for quality metrics, call diagnostics and analytics (006
 ## Phase 5: Review of the look (diagnostics)
 
 - [X] T062 Extend `tools/screenshots` with the media path, series, diagnostics panel by level, and rules, in both themes, from golden data (FR-033) (depends on T035, T060)
-- [ ] T063 Review by the maintainer of those screenshots; corrections go to `docs/design/ui-reference.md` first and then to `internal/ui/` (FR-034) (depends on T062)
+- [X] T063 Review by the maintainer of those screenshots; corrections go to `docs/design/ui-reference.md` first and then to `internal/ui/` (FR-034) (depends on T062)
 
 ---
 
@@ -231,7 +231,7 @@ description: "Task list for quality metrics, call diagnostics and analytics (006
 ## Phase 9: Review of the look (quality)
 
 - [X] T100 Add the map, the trend, the trunks and the live panel by trunk to `tools/screenshots`, in both themes, from synthetic data (FR-033) (depends on T098)
-- [ ] T101 Review by the maintainer of those screenshots; corrections go to `docs/design/ui-reference.md` first and then to `internal/ui/` (FR-034) (depends on T100)
+- [X] T101 Review by the maintainer of those screenshots; corrections go to `docs/design/ui-reference.md` first and then to `internal/ui/` (FR-034) (depends on T100)
 
 ---
 
@@ -284,7 +284,7 @@ Measured on the development machine, a virtual machine of 8 cores; the profiles 
 
 | Criterion | State |
 |---|---|
-| SC-001 | Met by the tests over the corpus: no difference with the expected files. The maintainer reviewed 49 of the 50 cases. **Open**: `forked-invite` (T030) |
+| SC-001 | Met by the tests over the corpus: no difference with the expected files. The maintainer reviewed the 50 cases |
 | SC-002 | Met: loss, jitter and MOS against the packets and the tables of G.107 |
 | SC-003 | Met in both engines: the views equal a direct sum of the calls |
 | SC-004 | Met here: 0.04 ms per call on average; 2.3 ms with 1,000 messages. **Open**: the reference hardware |
@@ -301,7 +301,7 @@ Measured on the development machine, a virtual machine of 8 cores; the profiles 
 
 The review found that an answered call kept the 487 of another branch of its fork as its final status. The 2xx stays now, and the Reason header is that of the BYE ([002 R-08](../002-collector-ingest/research.md)).
 
-Also open: Safari, and the review of the screenshots (T063, T101).
+The maintainer also approved the screenshots (T063, T101). Safari stays open.
 
 What the benchmarks changed: in SQLite the statistics are kept in the order in which the views read them, and the identifier of a row begins with its time ([data-model.md](./data-model.md)). Before that, 30 days of concurrent calls of 50 trunks did not end within the time limit. A long range is now read in parts of a week, each with its own `storage.read_timeout`.
 
@@ -370,5 +370,5 @@ Task: "sip.*, session.srd, clock.offset-applied"
 - [P] tasks touch different files and do not depend on incomplete tasks.
 - Commit after each phase; the maintainer commits.
 - If a task shows that the spec or a contract is wrong, the document is corrected first, then the code.
-- T030, T051, T063, T080 and T101 wait for a person. Work that does not depend on them goes on.
+- T030, T051, T063, T080 and T101 were done by a person. Work that did not depend on them went on.
 - Images and tests contain only golden or synthetic data.
