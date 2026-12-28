@@ -146,3 +146,11 @@ Short records of the main decisions behind the constitution and specifications. 
 - **Trade-off**: Somebody writes a small script on the side of the platform.
 - **Specifications reviewed**: 005 (FR-016, unchanged), 007 (FR-017, FR-023), 008 (FR-007 names the permission to send pairs).
 - **Revisit if**: A platform cannot send anything and only allows queries.
+
+## D24. Accounts replace tokens for people, and a call can belong to two tenants
+
+- **Decision**: When the first administrator has their account ready, an API token opens only the monitoring screen of the web interface, unless an administrator allows more. Tokens go on unchanged in the API. A call between trunks of two tenants belongs to both, and each sees it whole.
+- **Why**: A token has no second factor and does not say who the person is. Both tenants took part in such a call, and half a call can mislead (the same reason as for the node limits of 004).
+- **Trade-off**: The team needs accounts from that moment on. Each tenant sees the numbers and addresses of the other in the calls between them. When a PBX makes two legs of the call, each tenant sees only its own.
+- **Specifications reviewed**: 003 (its call row holds one tenant, and the plan of 008 extends it), 004 (FR-037, unchanged), 005 (FR-009, which left this choice to 008), 006 (FR-022, the same way of counting), 007 (FR-027, unchanged).
+- **Revisit if**: Two tenants of one installation must not see each other's data even in the calls between them.
