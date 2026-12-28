@@ -1,0 +1,665 @@
+Asterisk Call Manager/5.0.5
+Response: Success
+Message: Authentication accepted
+
+Event: Newchannel
+Privilege: call,all
+Channel: SIP/self-00000000
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: <unknown>
+CallerIDName: <unknown>
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: s
+Priority: 1
+Uniqueid: 1798440103.0
+Linkedid: 1798440103.0
+ChanVariable: SIPCALLID=
+
+Event: DialBegin
+Privilege: call,all
+DestChannel: SIP/self-00000000
+DestChannelState: 0
+DestChannelStateDesc: Down
+DestCallerIDNum: <unknown>
+DestCallerIDName: <unknown>
+DestConnectedLineNum: <unknown>
+DestConnectedLineName: <unknown>
+DestLanguage: en
+DestAccountCode: 
+DestContext: in
+DestExten: 
+DestPriority: 1
+DestUniqueid: 1798440103.0
+DestLinkedid: 1798440103.0
+DestChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+DialString: 100@self
+
+Event: Newchannel
+Privilege: call,all
+Channel: SIP/self-00000001
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.1
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=
+
+Event: Newstate
+Privilege: call,all
+Channel: SIP/self-00000001
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.1
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+
+Event: DeviceStateChange
+Privilege: call,all
+Device: SIP/self
+State: NOT_INUSE
+
+Event: Newchannel
+Privilege: call,all
+Channel: SIP/self-00000002
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: <unknown>
+CallerIDName: <unknown>
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: s
+Priority: 1
+Uniqueid: 1798440103.2
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=
+
+Event: NewCallerid
+Privilege: call,all
+Channel: SIP/self-00000002
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.2
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+CID-CallingPres: 0 (Presentation Allowed, Not Screened)
+
+Event: NewConnectedLine
+Privilege: call,all
+Channel: SIP/self-00000002
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.2
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+
+Event: DialBegin
+Privilege: call,all
+Channel: SIP/self-00000001
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.1
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+DestChannel: SIP/self-00000002
+DestChannelState: 0
+DestChannelStateDesc: Down
+DestCallerIDNum: 100
+DestCallerIDName: <unknown>
+DestConnectedLineNum: anonymous
+DestConnectedLineName: Anonymous
+DestLanguage: en
+DestAccountCode: 
+DestContext: in
+DestExten: 100
+DestPriority: 1
+DestUniqueid: 1798440103.2
+DestLinkedid: 1798440103.1
+DestChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+DialString: 200@self
+
+Event: Newchannel
+Privilege: call,all
+Channel: SIP/self-00000003
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 200
+Priority: 1
+Uniqueid: 1798440103.3
+Linkedid: 1798440103.3
+ChanVariable: SIPCALLID=
+
+Event: Newstate
+Privilege: call,all
+Channel: SIP/self-00000003
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 200
+Priority: 1
+Uniqueid: 1798440103.3
+Linkedid: 1798440103.3
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+
+Event: Newstate
+Privilege: call,all
+Channel: SIP/self-00000003
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 200
+Priority: 1
+Uniqueid: 1798440103.3
+Linkedid: 1798440103.3
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+
+Event: Newstate
+Privilege: call,all
+Channel: SIP/self-00000002
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.2
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+
+Event: DialEnd
+Privilege: call,all
+Channel: SIP/self-00000001
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.1
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+DestChannel: SIP/self-00000002
+DestChannelState: 6
+DestChannelStateDesc: Up
+DestCallerIDNum: 100
+DestCallerIDName: <unknown>
+DestConnectedLineNum: anonymous
+DestConnectedLineName: Anonymous
+DestLanguage: en
+DestAccountCode: 
+DestContext: in
+DestExten: 
+DestPriority: 1
+DestUniqueid: 1798440103.2
+DestLinkedid: 1798440103.1
+DestChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+DialStatus: ANSWER
+
+Event: Newstate
+Privilege: call,all
+Channel: SIP/self-00000001
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.1
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+
+Event: BridgeCreate
+Privilege: call,all
+BridgeUniqueid: d948ea2b-bdde-49ef-80cd-2355dfe26725
+BridgeType: basic
+BridgeTechnology: simple_bridge
+BridgeCreator: <unknown>
+BridgeName: <unknown>
+BridgeNumChannels: 0
+BridgeVideoSourceMode: none
+
+Event: BridgeEnter
+Privilege: call,all
+BridgeUniqueid: d948ea2b-bdde-49ef-80cd-2355dfe26725
+BridgeType: basic
+BridgeTechnology: simple_bridge
+BridgeCreator: <unknown>
+BridgeName: <unknown>
+BridgeNumChannels: 1
+BridgeVideoSourceMode: none
+Channel: SIP/self-00000002
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 
+Priority: 1
+Uniqueid: 1798440103.2
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+
+Event: Newstate
+Privilege: call,all
+Channel: SIP/self-00000000
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: <unknown>
+CallerIDName: <unknown>
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 
+Priority: 1
+Uniqueid: 1798440103.0
+Linkedid: 1798440103.0
+ChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+
+Event: DialEnd
+Privilege: call,all
+DestChannel: SIP/self-00000000
+DestChannelState: 6
+DestChannelStateDesc: Up
+DestCallerIDNum: <unknown>
+DestCallerIDName: <unknown>
+DestConnectedLineNum: <unknown>
+DestConnectedLineName: <unknown>
+DestLanguage: en
+DestAccountCode: 
+DestContext: in
+DestExten: 
+DestPriority: 1
+DestUniqueid: 1798440103.0
+DestLinkedid: 1798440103.0
+DestChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+DialStatus: ANSWER
+
+Event: BridgeEnter
+Privilege: call,all
+BridgeUniqueid: d948ea2b-bdde-49ef-80cd-2355dfe26725
+BridgeType: basic
+BridgeTechnology: simple_bridge
+BridgeCreator: <unknown>
+BridgeName: <unknown>
+BridgeNumChannels: 2
+BridgeVideoSourceMode: none
+Channel: SIP/self-00000001
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.1
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+
+Event: SoftHangupRequest
+Privilege: call,all
+Channel: SIP/self-00000001
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.1
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+Cause: 4
+
+Event: SoftHangupRequest
+Privilege: call,all
+Channel: SIP/self-00000000
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: <unknown>
+CallerIDName: <unknown>
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 
+Priority: 1
+Uniqueid: 1798440103.0
+Linkedid: 1798440103.0
+ChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+Cause: 4
+
+Event: SoftHangupRequest
+Privilege: call,all
+Channel: SIP/self-00000003
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 200
+Priority: 1
+Uniqueid: 1798440103.3
+Linkedid: 1798440103.3
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+Cause: 4
+
+Event: SoftHangupRequest
+Privilege: call,all
+Channel: SIP/self-00000002
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 
+Priority: 1
+Uniqueid: 1798440103.2
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+Cause: 4
+
+Event: SoftHangupRequest
+Privilege: call,all
+Channel: SIP/self-00000003
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 200
+Priority: 1
+Uniqueid: 1798440103.3
+Linkedid: 1798440103.3
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+Cause: 16
+
+Event: Hangup
+Privilege: call,all
+Channel: SIP/self-00000000
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: <unknown>
+CallerIDName: <unknown>
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 
+Priority: 1
+Uniqueid: 1798440103.0
+Linkedid: 1798440103.0
+ChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+Cause: 16
+Cause-txt: Normal Clearing
+
+Event: Hangup
+Privilege: call,all
+Channel: SIP/self-00000003
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 200
+Priority: 1
+Uniqueid: 1798440103.3
+Linkedid: 1798440103.3
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+Cause: 0
+Cause-txt: Unknown
+
+Event: BridgeLeave
+Privilege: call,all
+BridgeUniqueid: d948ea2b-bdde-49ef-80cd-2355dfe26725
+BridgeType: basic
+BridgeTechnology: native_rtp
+BridgeCreator: <unknown>
+BridgeName: <unknown>
+BridgeNumChannels: 1
+BridgeVideoSourceMode: none
+Channel: SIP/self-00000001
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.1
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+
+Event: SoftHangupRequest
+Privilege: call,all
+Channel: SIP/self-00000001
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.1
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+Cause: 16
+
+Event: Hangup
+Privilege: call,all
+Channel: SIP/self-00000001
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440103.1
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=0cb9c44829b8b71747a37ff1025c17be@127.0.0.1:5060
+Cause: 16
+Cause-txt: Normal Clearing
+
+Event: BridgeLeave
+Privilege: call,all
+BridgeUniqueid: d948ea2b-bdde-49ef-80cd-2355dfe26725
+BridgeType: basic
+BridgeTechnology: native_rtp
+BridgeCreator: <unknown>
+BridgeName: <unknown>
+BridgeNumChannels: 0
+BridgeVideoSourceMode: none
+Channel: SIP/self-00000002
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 
+Priority: 1
+Uniqueid: 1798440103.2
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+
+Event: HangupRequest
+Privilege: call,all
+Channel: SIP/self-00000002
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 
+Priority: 1
+Uniqueid: 1798440103.2
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+Cause: 16
+
+Event: BridgeDestroy
+Privilege: call,all
+BridgeUniqueid: d948ea2b-bdde-49ef-80cd-2355dfe26725
+BridgeType: basic
+BridgeTechnology: native_rtp
+BridgeCreator: <unknown>
+BridgeName: <unknown>
+BridgeNumChannels: 0
+BridgeVideoSourceMode: none
+
+Event: Hangup
+Privilege: call,all
+Channel: SIP/self-00000002
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 
+Priority: 1
+Uniqueid: 1798440103.2
+Linkedid: 1798440103.1
+ChanVariable: SIPCALLID=1a7451471c6d3ff7567d1bfd1ebd0641@127.0.0.1:5060
+Cause: 16
+Cause-txt: Normal Clearing
+

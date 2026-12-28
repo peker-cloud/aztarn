@@ -197,7 +197,7 @@ An administrator creates an enrollment token for a new node. The agent on that n
 
 - **SC-001**: On the reference hardware (2 vCPU, 4 GB, database on the same host; spec 012), the collector sustains 5,000 concurrent calls and 50 new calls per second for one hour with zero drops.
 - **SC-002**: For golden multi-node captures with known clock skews up to 50 ms, drift and steps, 100% of assembled calls match the reference causal order.
-- **SC-003**: After a burst of 10,000 calls ends, collector memory returns to within 10% of its pre-burst level within one minute of the last call closing.
+- **SC-003**: After a burst of 10,000 calls ends, collector memory returns to within 10% of its pre-burst level within one minute of the last call closing. What leg correlation keeps of closed calls does not count here: it has its own bound and is freed after its window (007 FR-021).
 - **SC-004**: Live events reach subscribers within 2 seconds of capture at p95.
 - **SC-005**: Every closed call is persisted exactly once across agent reconnections, retries and graceful restarts (verified by test).
 - **SC-006**: Under a flood exceeding the active-call cap by 10x, memory stays below its limit, live events still arrive within 2 seconds at p95, and a one-day indexed search still answers within 500 ms at p95.

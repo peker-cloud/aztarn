@@ -65,7 +65,7 @@ A call passes through an Asterisk server that adds `X-CID` to the outgoing leg, 
 
 **Acceptance Scenarios**:
 
-1. **Given** two dialogs with the same value in `X-CID` or another configured header, **When** the second one starts, **Then** they are linked with the method "header", as deterministic, and the evidence names the header, its value and both messages.
+1. **Given** two dialogs with the same value in `X-CID` or another configured header, **When** the second one starts, **Then** they are linked with the method "header", as deterministic, and the evidence names the header, its value and both messages. It is the same when only the outgoing leg has the header and its value is the Call-ID of the incoming one, in progress or closed within the window.
 2. **Given** a new INVITE that replaces another dialog (attended transfer), **When** it is observed, **Then** its leg is linked to the replaced dialog and marked as a transfer.
 3. **Given** a header that carries the same constant value in every call, **When** it returns in later calls or too many share it, **Then** its links are withdrawn, it links nothing more, and the administrator can see which header and why.
 4. **Given** a PBX that tries a second carrier after the first one answers 503, **When** the three legs carry the identifier, **Then** the group has the three, the failed attempt included.
@@ -144,7 +144,7 @@ Numbers FR-001 to FR-010 are stable; later requirements continue the sequence in
 **Methods**
 
 - **FR-001**: Correlation MUST run as a separate step over summaries of active and recently closed calls, independent of which collector owns each call. It MUST try to link a leg when it starts, when its media or identifiers change and when it closes, not only at close.
-- **FR-002**: The system MUST support these methods, each enabled or disabled independently, applied in order of certainty: (1) headers with the same value, from a configurable list; (2) references that SIP itself makes to another dialog (`Replaces`); (3) what an Asterisk platform publishes about the channels it joins (linkedid and bridges); (4) pairs of Call-IDs sent by another platform; (5) media fingerprints; (6) similarity. Methods 1 to 4 are deterministic, and 5 and 6 are probable. The same Call-ID across proxies is not a method: it is one call (002).
+- **FR-002**: The system MUST support these methods, each enabled or disabled independently, applied in order of certainty: (1) headers with the same value, from a configurable list, or whose value is the Call-ID of the other leg; (2) references that SIP itself makes to another dialog (`Replaces`); (3) what an Asterisk platform publishes about the channels it joins (linkedid and bridges); (4) pairs of Call-IDs sent by another platform; (5) media fingerprints; (6) similarity. Methods 1 to 4 are deterministic, and 5 and 6 are probable. The same Call-ID across proxies is not a method: it is one call (002).
 - **FR-012**: A new installation MUST link legs without configuring anything: methods 1, 2 and 5 are enabled, and the list of headers contains `X-CID` and `Session-ID` (RFC 7989, compared by its two identifiers in any order, an empty one never matching). Method 3 needs a connection, method 4 needs a platform that sends its pairs, and method 6 needs an administrator to enable it.
 - **FR-013**: Headers MUST be read from the messages that the collector already receives, from agents and from HEP sources alike, without configuring the agents.
 - **FR-014**: A value shared by more legs than a group can have, or that returns after every leg that had it ended, MUST stop linking and its links MUST be withdrawn. It MUST be counted and shown to the administrator with the name of its header. A header MUST be ignorable per trunk of origin.
@@ -153,7 +153,7 @@ Numbers FR-001 to FR-010 are stable; later requirements continue the sequence in
 - **FR-030**: Except for the pairs of FR-017, legs MUST be compared while they are in progress and for a window after they close, 5 minutes by default and configurable.
 - **FR-003**: Similarity MUST only compare legs with address continuity (the destination of one is the source of the other), a limited number for each leg. Its score MUST combine, with configurable weights: time between the INVITE that enters a host and the one that leaves it, normalized numbers with the rules of 006, mirrored events (provisional responses, answer and BYE), relation of media ports at the anchoring host, and alignment of media and silence. A value that was not observed MUST NOT count for or against. It MUST be disabled by default.
 - **FR-005**: A probable link, of either method, MUST only be created when it exceeds its threshold and exceeds the next-best candidate by a configured margin.
-- **FR-016**: When a method that is enabled could not be applied to a leg (encrypted or transcoded media, no media observed, no usable clock, limit reached), the leg MUST say so with the reason. "Not linked" and "could not be evaluated" MUST be distinguishable, on screen and in the API.
+- **FR-016**: When a method that is enabled could not be applied to a leg (encrypted or transcoded media, no media observed, no usable clock, limit reached), the leg MUST say so with the reason. "Not linked" and "could not be evaluated" MUST be distinguishable, on screen and in the API. A link that is withdrawn MUST say why.
 
 **External sources**
 
@@ -208,7 +208,7 @@ Numbers FR-001 to FR-010 are stable; later requirements continue the sequence in
 - **SC-001**: Deterministic methods link 100 % of golden multi-leg calls that carry identifiers, with zero false links.
 - **SC-002**: Media fingerprints link at least 98 % of golden calls through an anchoring B2BUA without transcoding or encryption, with zero false links, including the cases of a wait in a queue, of silence and of the same recording in simultaneous calls.
 - **SC-003**: With similarity enabled at default settings, the false link rate on the labeled set is under 1 %. The share of real pairs it finds is measured and published.
-- **SC-004**: Correlation adds no measurable delay to storing calls. A link is visible at most 5 seconds after its evidence was received, with both legs in progress or closed within the window. Pairs for older calls are linked within 1 minute when no others are waiting.
+- **SC-004**: At the sustained load, correlation adds at most 10 ms to the time that a batch of calls takes to be written, of the second that a batch can wait. A link is visible at most 5 seconds after its evidence was received, with both legs in progress or closed within the window. Pairs for older calls are linked within 1 minute when no others are waiting.
 - **SC-005**: At the sustained load of 003 SC-007, with the methods that are on by default, no received message is dropped and the collector stays within its budgets, idle ones included.
 - **SC-006**: On a new installation, two legs with the same `X-CID` or `Session-ID` appear linked without a single configuration step.
 - **SC-007**: From any leg, a person reaches the whole call with one action. For a group of 4 legs and 200 messages it opens in under 500 ms at p95.

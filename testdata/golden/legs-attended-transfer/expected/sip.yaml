@@ -1,0 +1,273 @@
+messages:
+  - at_us: 0
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: INVITE
+    call_id: "talk-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 284
+  - at_us: 2000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: INVITE
+    call_id: "talk-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 284
+  - at_us: 100000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "180"
+    call_id: "talk-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 279
+  - at_us: 102000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "180"
+    call_id: "talk-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 279
+  - at_us: 1000000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "talk-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 274
+  - at_us: 1002000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "talk-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 274
+  - at_us: 1030000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: ACK
+    call_id: "talk-atxf@example.com"
+    cseq: 1 ACK
+    bytes: 285
+  - at_us: 1032000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: ACK
+    call_id: "talk-atxf@example.com"
+    cseq: 1 ACK
+    bytes: 285
+  - at_us: 4000000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.21:5060
+    transport: udp
+    message: INVITE
+    call_id: "asks-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 288
+  - at_us: 4002000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.21:5060
+    transport: udp
+    message: INVITE
+    call_id: "asks-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 288
+  - at_us: 4100000
+    src: 198.51.100.21:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "180"
+    call_id: "asks-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 281
+  - at_us: 4102000
+    src: 198.51.100.21:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "180"
+    call_id: "asks-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 281
+  - at_us: 5000000
+    src: 198.51.100.21:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "asks-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 276
+  - at_us: 5002000
+    src: 198.51.100.21:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "asks-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 276
+  - at_us: 5030000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.21:5060
+    transport: udp
+    message: ACK
+    call_id: "asks-atxf@example.com"
+    cseq: 1 ACK
+    bytes: 289
+  - at_us: 5032000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.21:5060
+    transport: udp
+    message: ACK
+    call_id: "asks-atxf@example.com"
+    cseq: 1 ACK
+    bytes: 289
+  - at_us: 8040000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: REFER
+    call_id: "talk-atxf@example.com"
+    cseq: 2 REFER
+    bytes: 431
+  - at_us: 8042000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: REFER
+    call_id: "talk-atxf@example.com"
+    cseq: 2 REFER
+    bytes: 431
+  - at_us: 8060000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "202"
+    call_id: "talk-atxf@example.com"
+    cseq: 2 REFER
+    bytes: 278
+  - at_us: 8062000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "202"
+    call_id: "talk-atxf@example.com"
+    cseq: 2 REFER
+    bytes: 278
+  - at_us: 8100000
+    src: 198.51.100.20:5060
+    dst: 198.51.100.21:5060
+    transport: udp
+    message: INVITE
+    call_id: "last-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 353
+  - at_us: 8200000
+    src: 198.51.100.21:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: "180"
+    call_id: "last-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 285
+  - at_us: 9100000
+    src: 198.51.100.21:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: "200"
+    call_id: "last-atxf@example.com"
+    cseq: 1 INVITE
+    bytes: 280
+  - at_us: 9130000
+    src: 198.51.100.20:5060
+    dst: 198.51.100.21:5060
+    transport: udp
+    message: ACK
+    call_id: "last-atxf@example.com"
+    cseq: 1 ACK
+    bytes: 293
+  - at_us: 9190000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: BYE
+    call_id: "talk-atxf@example.com"
+    cseq: 3 BYE
+    bytes: 285
+  - at_us: 9192000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: BYE
+    call_id: "talk-atxf@example.com"
+    cseq: 3 BYE
+    bytes: 285
+  - at_us: 9220000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "talk-atxf@example.com"
+    cseq: 3 BYE
+    bytes: 268
+  - at_us: 9220000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.21:5060
+    transport: udp
+    message: BYE
+    call_id: "asks-atxf@example.com"
+    cseq: 2 BYE
+    bytes: 289
+  - at_us: 9222000
+    src: 198.51.100.20:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "talk-atxf@example.com"
+    cseq: 3 BYE
+    bytes: 268
+  - at_us: 9222000
+    src: 192.0.2.10:5060
+    dst: 198.51.100.21:5060
+    transport: udp
+    message: BYE
+    call_id: "asks-atxf@example.com"
+    cseq: 2 BYE
+    bytes: 289
+  - at_us: 9250000
+    src: 198.51.100.21:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "asks-atxf@example.com"
+    cseq: 2 BYE
+    bytes: 270
+  - at_us: 9252000
+    src: 198.51.100.21:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "asks-atxf@example.com"
+    cseq: 2 BYE
+    bytes: 270
+  - at_us: 14140000
+    src: 198.51.100.20:5060
+    dst: 198.51.100.21:5060
+    transport: udp
+    message: BYE
+    call_id: "last-atxf@example.com"
+    cseq: 2 BYE
+    bytes: 293
+  - at_us: 14170000
+    src: 198.51.100.21:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: "200"
+    call_id: "last-atxf@example.com"
+    cseq: 2 BYE
+    bytes: 274

@@ -29,8 +29,38 @@ type Status struct {
 	API     *APIStatus     `json:"api,omitempty"` // absent while the API is turned off
 	UI      *UIStatus      `json:"ui,omitempty"`  // absent while the API is turned off
 	// Analysis is what calls are analyzed with.
-	Analysis AnalysisStatus  `json:"analysis"`
-	Events   []observe.Event `json:"events"` // the latest ones
+	Analysis AnalysisStatus `json:"analysis"`
+	// Correlation is how the legs of the same call are being joined.
+	Correlation CorrelationStatus `json:"correlation"`
+	Events      []observe.Event   `json:"events"` // the latest ones
+}
+
+// CorrelationStatus is the correlation part of the status view (007
+// contracts/configuration.md). The counts of links are since the start.
+type CorrelationStatus struct {
+	Enabled     bool              `json:"enabled"`
+	Legs        int               `json:"legs"`         // in memory: in progress, and those that ended a moment ago
+	MemoryBytes int64             `json:"memory_bytes"` // in use
+	MaxBytes    int64             `json:"max_bytes"`    // limit of that memory
+	Queue       int               `json:"queue"`        // summaries that wait to be compared
+	Links       map[string]uint64 `json:"links"`        // found, by method; a method without any is absent
+	// Pending counts the probable links of the last 24 hours that nobody
+	// reviewed. It is absent until it is counted, and without a database.
+	Pending  *int64           `json:"pending,omitempty"`
+	SetAside int              `json:"set_aside"` // header values that are not used, because calls that are not related have them
+	Sources  []PlatformStatus `json:"sources"`   // platforms of the configuration, and those that sent pairs
+}
+
+// PlatformStatus is a platform that says which channels belong together.
+type PlatformStatus struct {
+	Name       string     `json:"name"`
+	Kind       string     `json:"kind"`                   // `asterisk`, or `pairs` of who sent pairs since the start
+	State      string     `json:"state"`                  // `connected`, `connecting`, `refused` or `off`; `sends` of `pairs`
+	Since      time.Time  `json:"since"`                  // of that state
+	LastDataAt *time.Time `json:"last_data_at,omitempty"` // absent while it said nothing
+	Linked     uint64     `json:"linked"`                 // links that it gave
+	Unmatched  uint64     `json:"unmatched"`              // pairs with a call that is not in memory
+	Error      string     `json:"error,omitempty"`        // why it is not connected
 }
 
 // AnalysisStatus is the analysis part of the status view.

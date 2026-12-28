@@ -28,21 +28,21 @@ Partitioned by `call_day`, insert only, storage-day type `leg_link` with the ret
 | `by_id`, `by_name` | text | yes | Who reviewed it; absent when `automatic` |
 | `note` | text ≤ 500 | yes | |
 
-Indexes: `(call_uuid, other_uuid, id)`; `(found_at, id)` where `first`, `kind` is `probable` and `state` is `automatic`. The row with the highest `id` of a pair counts. When a more certain method finds a known pair, a new row has it first and keeps the state.
+Indexes: `(call_uuid, other_uuid, id)`; `(found_at, id)` where `first`, and `kind` is `probable` or `state` is not `automatic`: what was or can be reviewed. The row with the highest `id` of a pair counts. When a more certain method finds a known pair, a new row has it first and keeps the state.
 
 ```text
 automatic ──confirm──> confirmed ──undo──> automatic
 automatic ──reject───> rejected  ──undo──> automatic
-automatic ──its header value turned out to be shared──> withdrawn
+automatic ──its evidence does not hold any more──────> withdrawn
 ```
 
-`confirmed` and `rejected` can replace each other. `rejected` and `withdrawn` do not join legs. `withdrawn` only applies to links whose one method was that header.
+`confirmed` and `rejected` can replace each other. `rejected` and `withdrawn` do not join legs. `withdrawn` only applies to links with one method: a header whose value turned out to be shared, or a probable method when what is observed later makes the link doubtful. Its evidence then has `withdrawn`, with the reason: `shared_value`, `ambiguous` (another leg resembles as much or more), `lower_score` or `not_enough_signals`.
 
 ### Evidence
 
 | Method | Fields |
 |---|---|
-| `header` | `name`, `value`, `messages` (one per leg) |
+| `header` | `name`, `value`, `messages` (one per leg), `call_id` when the value is the Call-ID of a leg |
 | `replaces` | `message`, `call_id` |
 | `platform` | `source`, `basis` (`linkedid`, `bridge`), `at` |
 | `external` | `source` (name of the token), `at` |
@@ -83,6 +83,7 @@ Permission `correlation.manage`.
 | `hosts` | none | ≤ 200. `name`, `addresses` 2–16 |
 | `fingerprint` | `threshold` 60, `minimum` 8, `margin` 10 | 50–99, 4–20, 0–50 |
 | `similarity` | `threshold` 75, `margin` 10, `weights` of [R-10](./research.md#r-10-similarity-fr-003-fr-005) | 50–99, 0–50; each weight 0–100, sum > 0 |
+| `similarity.previous` | none | ≤ 10, the last one first: `threshold`, `margin`, `weights`, `version` (the last one with these values), `until`. The collector writes it; what a request sends here is ignored |
 
 ## Token (004)
 
@@ -96,9 +97,9 @@ New permissions: `correlation.manage`, which needs `calls.view`; `correlation.se
 | Queue of summaries | 65,536 (`correlation.queue`) | The summary is dropped and counted; `pressure` |
 | Legs of a group | 64 | Not linked; `more`, counted |
 | Values seen, with their first leg | 65,536, 24 h since last seen | The oldest leaves |
-| Candidates of a leg for similarity | 256 | Not evaluated; `limit`, counted |
-| Streams in progress per window of an agent | 64 (`rtp.in_progress.streams`) | They take turns; `not_looked_at` |
-| Length of a window | 1 s, 3 s at most | The next stream opens another one |
+| Candidates of a leg for similarity | 1,024 | Not evaluated; `limit`, counted |
+| Streams in progress that an agent looks at together | 64 (`rtp.in_progress.streams`) | They take turns; `not_looked_at` |
+| Length of a window | 1 s, 3 s at most in silence | Each new stream has its own |
 | Platforms; channels of one | 16; 50,000 | Refused at start; the oldest leaves |
 | Pairs in a request; waiting | 500; 10,000 | 413; 429 |
 | Legs in one flow; messages in a page | 16; 200 | The person chooses; next page |

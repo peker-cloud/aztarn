@@ -53,6 +53,10 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `analysis.live_share` | analyzing the calls in progress takes at most 3 % of one core at the sustained load |
 | `quality.view_p95` | below 1000 ms at p95 for 12 hours of 50 trunks, and 30 days of one trunk |
 | `quality.size` | the statistics of a day take less than 5 % of the space of its calls |
+| `correlation.store_added` | a batch of calls is written in at most 10 ms more with correlation, at 50 new calls per second |
+| `correlation.link_delay` | a link is told at most 5000 ms after the second leg |
+| `correlation.open_p95` | below 500 ms at p95 to open a whole call of 4 legs and 200 messages |
+| `correlation.similarity_cpu` | similarity uses at most 5 % of one core with 50 new calls per second through one host |
 
 The results of the last runs, with the size of their data, are in [Capacity planning](../operations/capacity.md). Search over 30 days of 2.4 million calls, and deep searches beside 5,000 simultaneous calls, wait for the reference hardware.
 
@@ -134,6 +138,14 @@ make bench-system BENCH_PROFILE=ui-open
 ```
 
 `ui-open` opens every page in both languages, and then the live panel and a call of 5,000 messages five times each, always with an empty cache. It needs [Chromium](prerequisites.md#chromium-for-the-end-to-end-suite-and-the-documentation), and no database server. The network between a person and the collector is not in the times.
+
+One measures the correlation of legs, on every platform:
+
+```bash
+make bench-system BENCH_PROFILE=correlation
+```
+
+`correlation` gives the same calls to a collector with correlation and to one without, for a minute at 50 per second and then as fast as they are taken. It takes the time until a link is told, opens a whole call 40 times in a browser, and compares the legs of a server that keeps no identifier. It needs Chromium, and no database server.
 
 Without a systemd user manager, the collector is pinned to 2 CPUs and its peak memory is checked against the limit.
 

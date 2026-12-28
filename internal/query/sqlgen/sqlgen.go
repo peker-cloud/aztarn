@@ -62,6 +62,7 @@ type dialect interface {
 	real(x sql) sql
 	nodes(col sql, names []string) sql // the list has one of names
 	node(col sql, names []string) sql  // the column is one of names
+	calls(col sql, uuids []string) sql // the column is one of these identifiers
 }
 
 type builder struct {
@@ -160,6 +161,7 @@ const (
 	inFlag
 	inRank // from the position of the value in the list of the field on
 	inRelease
+	inCalls // the calls that a condition was resolved to
 )
 
 // column is where the values of a field are. A field with two sides has two
@@ -242,6 +244,11 @@ func (b *builder) compare(k kind, p place, c *query.Condition) sql {
 			return p.value
 		}
 		return "NOT " + p.value
+	case inCalls:
+		if c.Legs == nil || len(c.Legs.All()) == 0 {
+			return "FALSE"
+		}
+		return b.d.calls(p.value, c.Legs.All())
 	case inRank:
 		for i, v := range c.Field.Values {
 			if v == c.Text {

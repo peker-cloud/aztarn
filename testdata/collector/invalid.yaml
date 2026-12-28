@@ -33,5 +33,11 @@ ui:
   session_max: 1h                   # AZ-1141: below ui.session_idle
 analysis:
   series_step: 2m                   # AZ-1141: above 60s
+correlation:
+  window: 2h                        # AZ-1141: above 1h
+  platforms:
+    - name: pbx                     # AZ-1140: no secret_env nor secret_file
+      address: 192.0.2.20:5039
+      user: aztarn
 log:
   level: verbose                    # AZ-1140: unknown level

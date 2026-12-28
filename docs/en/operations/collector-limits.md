@@ -19,6 +19,12 @@ Every table and queue of the collector has a bound, so its memory stays bounded 
 | Observations per hop | 8 | fixed | `observations_cap` |
 | Dialog close records per call | 64 | fixed | `closes_cap` |
 | Fingerprints per call | 64 | fixed | `fingerprints_cap` |
+| Correlation of legs | 64 MiB | `correlation.max_bytes` | The oldest fingerprints are forgotten first, then the legs that closed first (AZ-1614) |
+| Legs that wait to be compared | 65,536 | `correlation.queue` | The leg is not compared at that moment; `collector_correlation_dropped_total` |
+| Legs of a whole call | 64 | fixed | Further legs are not linked |
+| Candidates of a leg for similarity | 1,024 | fixed | The leg is not evaluated (`limit`). It takes hundreds of calls that begin or end in one host within 3 seconds |
+| Values of headers | 65,536 | fixed | The one seen longest ago is forgotten |
+| Pairs that wait for their calls | 10,000 | fixed | The request is refused (AZ-1604) |
 | Call-ID length | 1,024 bytes | fixed | The message is refused (`call_id_too_long`) |
 | Shard inbox | 16,384 items | `assembly.inbox` | Agents and HEP over TCP wait; HEP over UDP fills its queue |
 | HEP UDP queue | 65,536 packets | `hep.queue` | The packet is dropped (`hep_queue_full`) |

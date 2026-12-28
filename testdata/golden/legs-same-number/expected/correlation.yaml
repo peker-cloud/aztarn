@@ -1,0 +1,41 @@
+links:
+  - legs:
+      - c5
+      - c6
+    method: similarity
+    kind: probable
+    confidence: 99
+groups:
+  - - c5
+    - c6
+not_evaluated:
+  - leg: c1
+    method: media_fingerprint
+    reason: no_media
+  - leg: c1
+    method: similarity
+    reason: ambiguous
+  - leg: c2
+    method: media_fingerprint
+    reason: no_media
+  - leg: c2
+    method: similarity
+    reason: ambiguous
+  - leg: c3
+    method: media_fingerprint
+    reason: no_media
+  - leg: c3
+    method: similarity
+    reason: ambiguous
+  - leg: c4
+    method: media_fingerprint
+    reason: no_media
+  - leg: c4
+    method: similarity
+    reason: ambiguous
+  - leg: c5
+    method: media_fingerprint
+    reason: no_media
+  - leg: c6
+    method: media_fingerprint
+    reason: no_media

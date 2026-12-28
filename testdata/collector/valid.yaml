@@ -53,3 +53,8 @@ analysis:
   series_max_bytes: 64MiB
 limits:
   quality_keys: 2000
+correlation:
+  window: 10m
+  max_bytes: 32MiB
+  # A PBX that Aztarn reads (platforms) takes its secret from a variable or a
+  # file, so it is not in this example, which validates anywhere.

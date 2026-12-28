@@ -1,0 +1,8 @@
+id: legs-b2bua-silence
+description: "Both sides are in silence for a second and a half before they speak: silence is not compared, and the legs are linked by what comes after."
+tags: [legs]
+origin: synthetic
+requirements: [007/FR-015]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

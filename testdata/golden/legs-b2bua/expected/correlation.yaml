@@ -1,0 +1,11 @@
+links:
+  - legs:
+      - c1
+      - c2
+    method: media_fingerprint
+    kind: probable
+    confidence: 99
+groups:
+  - - c1
+    - c2
+not_evaluated: []

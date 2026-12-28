@@ -341,8 +341,8 @@ calls: -mos:3..4
 	((((mos_x100::float8 / 100) IS NOT NULL) AND (((mos_x100::float8 / 100) >= $1::float8 AND (mos_x100::float8 / 100) <= $2::float8)) IS NOT TRUE))
 	[3 4]
 calls: group:00000000-0000-0000-0000-000000000001
-	((lower(correlation_group::text COLLATE "C") = $1::text))
-	[00000000-0000-0000-0000-000000000001]
+	((call_uuid = ANY ($1::text[]::uuid[])))
+	[[00000000-0000-0000-0000-000000000001 00000000-0000-0000-0000-0000000000ff]]
 calls: tenant:a*
 	((starts_with(lower(tenant COLLATE "C"), $1::text)))
 	[a]

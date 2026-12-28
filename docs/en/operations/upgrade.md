@@ -61,6 +61,14 @@ The list replaces the one that the token had: write also the permissions that it
 
 Agents do not have to be upgraded for this.
 
+## After the upgrade that adds the legs of calls
+
+Calls that begin after the upgrade are [linked](../concepts/correlation.md) without configuring anything. Calls stored before it stay without links. The migration adds a table and changes no stored call.
+
+- No token gets a new permission by itself. Give `correlation.manage` to those who review links, as above.
+- **Upgrade the agents too.** Those of the version before go on working, and media links the calls whose two legs begin together. Only a new agent also joins a call that waited in a queue. It uses a little more processor when calls start all the time: see [Capacity](capacity.md#leg-correlation).
+- With roles or rights of the database that you manage yourself, run the statements of [Restore the rights](../installation/database.md#restore-the-rights) again: there is a new table, `calls.leg_link`.
+
 ## Go back to the previous version
 
 Migrations only go forward. An older binary does not start on a newer schema (AZ-1202), and changes nothing:

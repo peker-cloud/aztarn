@@ -58,9 +58,35 @@ Your token needs the permission `calls.view_raw`. Without it you see the ladder 
 | `r` | Show and hide the captured text |
 | `Esc` | Close the captured text; then, back to the list |
 
+## The legs of a call
+
+After the summary are the other [legs](../concepts/calls-legs-hops.md) of the same call, when there are any, in the order in which they started. The number of a leg opens it.
+
+![The legs of a call, with how each link is known](../images/call-legs.png)
+
+- **Link** says how the leg is known to be part of this call: *Deterministic*, or *Probable* with its score. Below it is the method and, when the link is not with the open call, with which leg it is.
+- **How the links are known** has what each link is based on: the header and its value, how much of the audio is equal, or each signal that was compared.
+- **What each method observed** tells, for each method, whether it linked the call, compared it without a link, or could not be evaluated, with the reason.
+- Legs on nodes that your token cannot see are only a number.
+
+In a call in progress, a leg appears by itself when it is linked.
+
+### The whole call
+
+**Open the whole call** puts the messages of every leg in one ladder, and below it the media of each leg, one after another, so that you can see in which leg a loss appears.
+
+![The messages of the four legs of a call in one ladder](../images/whole-call.png)
+
+- The number beside the time of each message is that of its leg.
+- Inside a leg the order is the one in which things happened. Between legs it is by corrected time. The page says how much the largest correction was.
+- Mark the legs that you want and select **Show the marked legs** to see only those. The flow has up to 16 legs.
+- Selecting a message shows its captured text, as in a call. It leaves one reading in the access record for each leg that you read.
+
+To read the confidence of a link, and to confirm or reject it, see [Linked legs](correlation.md).
+
 ## Diagnostics
 
-After the summary is what the [analysis rules](../concepts/analysis.md) found when the call ended. Each finding has the value measured, the threshold and whether it is a default, when and where it was, and links to what it is based on: a message, a stream, or a time of the chart.
+Then comes what the [analysis rules](../concepts/analysis.md) found when the call ended. Each finding has the value measured, the threshold and whether it is a default, when and where it was, and links to what it is based on: a message, a stream, or a time of the chart.
 
 Below, in two lists that open with a click, are the rules whose condition was not met, and those that could not be evaluated, with the reason. This is how you know what a call without findings means.
 
@@ -148,5 +174,4 @@ The messages are a table, in pages of 200, and each one opens on a page of its o
 
 ## Not available yet
 
-- The other legs of the same call: specification 007.
 - Export to pcap, and audio: specification 010.

@@ -94,6 +94,18 @@ If one host is captured twice, by an agent and by HEP, it counts as two nodes an
 - **A call has no trunk**: its address is in no network of a trunk that is enabled. [Trunks](../administration/trunks.md) lists the addresses with many calls and no trunk. Calls that ended before the trunk existed keep what they had.
 - **A rule is never evaluated**: open **Not evaluated** in the diagnostics of a call. It says what was missing, for example media that no node captured.
 
+## Legs that are not linked
+
+Open one of the calls. **What each method observed** says why each method made no link; [the reasons](../concepts/correlation.md#when-there-is-no-link) explain what to do.
+
+- **AZ-1610**: a platform refused the account, or its certificate is not valid. Correct `correlation.platforms` or `manager.conf` and reload.
+- **AZ-1611**: a platform does not answer. The collector tries again by itself, and the other methods go on.
+- **AZ-1612**: a platform sends events without Call-IDs. Add `channelvars = CHANNEL(pjsip,call-id)` to its `manager.conf`: see [Asterisk](../integrations/correlation-sources.md#on-the-side-of-asterisk).
+- **AZ-1613**: calls without a relation have the same value in a header. It is not used, and its links were withdrawn. The [settings](../administration/correlation-settings.md#header-values-that-are-not-used) show the value.
+- **AZ-1614**: `correlation.max_bytes` was reached and the oldest legs were forgotten. If it returns, raise it.
+
+If legs that do not belong together are linked, reject the link, and look at what it is based on: it is usually a header.
+
 ## Collecting a diagnostic bundle
 
 ```bash

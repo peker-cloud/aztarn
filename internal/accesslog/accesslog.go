@@ -62,6 +62,7 @@ const (
 	SessionEnd         Action = "session.end"
 	FindingAcknowledge Action = "finding.acknowledge"
 	FindingUndo        Action = "finding.undo"
+	CorrelationPairs   Action = "correlation.pairs"
 )
 
 // Result is how it ended.
@@ -103,13 +104,16 @@ type Object struct {
 	// Rule of a finding, and what else the list of findings was asked for (006).
 	Rule     string `json:"rule,omitempty"`
 	State    string `json:"state,omitempty"`
+	Method   string `json:"method,omitempty"` // of the links that were listed (007)
 	Severity string `json:"severity,omitempty"`
 	Job      string `json:"job,omitempty"`
 	// Transaction is the UUID of a request outside calls.
 	Transaction string `json:"transaction,omitempty"`
 	// Session is the kind of a session, and Reason why it ended (005).
 	Session string `json:"session,omitempty"`
-	Reason  string `json:"reason,omitempty"`
+	// Pairs is how many pairs of Call-IDs were sent, never which (007).
+	Pairs  int    `json:"pairs,omitempty"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // Record is data-model.md Access record.

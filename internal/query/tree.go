@@ -52,7 +52,7 @@ func (c *Condition) Indexed() bool {
 		return false
 	case c.Field.Type == TypeNumber:
 		return c.Digits
-	case c.Field.Name == "callid", c.Field.name:
+	case c.Field.Name == "callid", c.Field.Name == "group", c.Field.name:
 		return c.Op == OpEqual
 	}
 	return true

@@ -78,6 +78,10 @@ func (d *postgres) filled(col sql) sql { return "COALESCE(cardinality(" + col + 
 func (d *postgres) real(x sql) sql     { return x + "::float8" }
 
 func (d *postgres) nodes(col sql, names []string) sql { return col + " && " + d.arg(names) }
+func (d *postgres) calls(col sql, uuids []string) sql {
+	return col + " = ANY (" + d.arg(uuids) + "::uuid[])"
+}
+
 func (d *postgres) node(col sql, names []string) sql {
 	return col + " = ANY (" + d.arg(names) + ")"
 }

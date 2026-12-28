@@ -4,6 +4,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"os"
@@ -18,8 +19,10 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/collector/statusview"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/query"
+	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
 type audit struct {
@@ -34,10 +37,14 @@ func (a *audit) Write(r admin.Record) error {
 	return a.fail
 }
 
-type collectorDouble struct{ asked int }
+type collectorDouble struct {
+	asked, room int
+	pairs       []string
+	review      func(context.Context, correlation.Link) error
+}
 
 func (c *collectorDouble) StatusView() statusview.Status {
-	return statusview.Status{V: 1, Version: "test", HEP: []statusview.HEPSource{}, Events: []observe.Event{}, Storage: c.StorageView()}
+	return statusview.Status{V: 1, Version: "test", HEP: []statusview.HEPSource{}, Events: []observe.Event{}, Storage: c.StorageView(), Correlation: c.CorrelationStatus()}
 }
 
 func (c *collectorDouble) StorageView() *statusview.StorageStatus {
@@ -55,6 +62,29 @@ func (c *collectorDouble) RecentEvents(n int) []observe.Event {
 func (c *collectorDouble) Notices() statusview.Notices { return statusview.Notices{} }
 
 func (c *collectorDouble) SetupView() statusview.Setup { return statusview.Setup{} }
+
+func (c *collectorDouble) CorrelationStatus() statusview.CorrelationStatus {
+	return statusview.CorrelationStatus{Enabled: true, Legs: 3, Links: map[string]uint64{"header": 2}, SetAside: 1, Sources: []statusview.PlatformStatus{}}
+}
+
+func (c *collectorDouble) PairsRoom() int { return c.room }
+
+func (c *collectorDouble) SendPairs(source string, pairs [][2]string) {
+	for _, p := range pairs {
+		c.pairs = append(c.pairs, source+": "+p[0]+" "+p[1])
+	}
+}
+
+func (c *collectorDouble) ReviewLink(ctx context.Context, l correlation.Link) error {
+	if c.review == nil {
+		return storage.ErrUnavailable
+	}
+	return c.review(ctx, l)
+}
+
+func (c *collectorDouble) ValuesSetAside() []correlation.Value {
+	return []correlation.Value{{Name: "X-CID", Text: "constant", Trunk: "carrier-a", Reason: correlation.Returned, Since: t0}}
+}
 
 func openState(t *testing.T) state.State {
 	t.Helper()

@@ -20,6 +20,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/order"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/sdp"
 )
@@ -341,7 +342,7 @@ func (s *Shard) sip(it *ingest.Item) {
 			h.emitted = true
 		}
 		c.lastEmitNS = s.d.Clock.Now().UnixNano()
-		s.d.Correlator.Summary(c.summary(PhaseStart))
+		s.d.Correlator.Summary(s.summary(c, PhaseStart, now))
 		c.media = false
 		return
 	}
@@ -396,6 +397,9 @@ func (s *Shard) addObservation(c *Call, it *ingest.Item, corrected int64, corr c
 		if where == newHop && !c.advance(m, corrected, s.cfg.Limits.DialogsPerCall) {
 			s.drop(ReasonDialogsCap)
 		}
+		if where == newHop {
+			c.note(m, corrected)
+		}
 		return
 	}
 	h = &Hop{
@@ -411,6 +415,7 @@ func (s *Shard) addObservation(c *Call, it *ingest.Item, corrected int64, corr c
 		if !c.advance(m, corrected, s.cfg.Limits.DialogsPerCall) {
 			s.drop(ReasonDialogsCap)
 		}
+		c.note(m, corrected)
 		h.sdp = s.sdp(c, m)
 	}
 }
@@ -479,6 +484,7 @@ func (s *Shard) sdp(c *Call, m *ingest.SIP) bool {
 			eps = append(eps, ep)
 			c.noteAddr(ep.Addr())
 		}
+		c.noteStream(ep, &md)
 	}
 	tag := m.FromTag
 	if !m.IsRequest {
@@ -672,11 +678,22 @@ func (s *Shard) fingerprint(it *ingest.Item) {
 		s.drop(ingest.ReasonUnmatchedFlow)
 		return
 	}
-	if len(c.Fingerprints) >= MaxFingerprints {
+	f := it.Fingerprint
+	// The payloads of a stream that had already started serve to compare
+	// them now, and are not stored (007 R-05).
+	if f.GetInProgress() && len(c.prints) >= MaxFingerprints || !f.GetInProgress() && len(c.Fingerprints) >= MaxFingerprints {
 		s.drop(ReasonFingerprintsCap)
 		return
 	}
-	c.Fingerprints = append(c.Fingerprints, it.Fingerprint)
+	if !f.GetInProgress() {
+		c.Fingerprints = append(c.Fingerprints, f)
+	}
+	p := correlation.Print{Node: it.Node, Src: it.Flow.Src, Dst: it.Flow.Dst, Hashes: f.GetHashes(), InProgress: f.GetInProgress(), NotLookedAt: int(f.GetNotLookedAt())}
+	if f.GetFirstNs() != 0 {
+		corrected, corr := s.d.Corrector.Correct(it.Node, f.GetFirstNs())
+		p.First, p.Uncorrected = corrected, corr.Source == clockcorr.None
+	}
+	c.prints = append(c.prints, p)
 	c.media = true
 	s.markDirty(c)
 }
@@ -835,7 +852,7 @@ func (s *Shard) emit(c *Call, now time.Time) {
 	}
 	if c.media {
 		c.media = false
-		s.d.Correlator.Summary(c.summary(PhaseChange))
+		s.d.Correlator.Summary(s.summary(c, PhaseChange, now))
 	}
 }
 

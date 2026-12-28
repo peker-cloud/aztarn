@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/quality"
 	"github.com/peker-cloud/aztarn/internal/query"
@@ -108,6 +110,8 @@ type view struct {
 	users  int
 	seq    uint64
 	shown  []*live.IndexRow
+	sizes  map[string]correlation.Size // of the whole calls of the rows
+	linked uint64                      // when sizes were read
 	total  int
 	active int
 	update []byte // from the one before
@@ -159,7 +163,7 @@ func (b *Boards) Join(q *query.Query, s access.Scope, size int, zone *time.Locat
 	if v == nil {
 		v = &view{size: size}
 		of.views[size] = v
-		v.prepare(of)
+		v.prepare(of, b.o.Hub)
 	}
 	v.users++
 	p := &Panel{of: b, board: of, view: v, sums: b.sum(s, zone), wake: make(chan struct{}, 1)}
@@ -274,7 +278,7 @@ func (x *board) apply(d live.Delivery) {
 	switch {
 	case d.Type == live.CallClosed:
 		x.remove(was)
-	case was != nil && r.Rev <= was.Rev: // it crossed with a read of all
+	case was != nil && (r.Rev < was.Rev || r.Rev == was.Rev && !d.Left): // it crossed with a read of all
 	case d.Left:
 		x.remove(was)
 	case was != nil && was.FirstAt.Equal(r.FirstAt):
@@ -315,10 +319,13 @@ type row struct {
 	Findings []live.Provisional `json:"findings,omitempty"` // so far
 	TrunkIn  string             `json:"trunk_in,omitempty"`
 	TrunkOut string             `json:"trunk_out,omitempty"`
+
+	Legs     int  `json:"legs,omitempty"` // of the whole call; absent without links
+	LegsMore bool `json:"legs_more,omitempty"`
 }
 
-func rowOf(r *live.IndexRow) row {
-	out := row{r.CallUUID, r.State, r.Partial, r.FirstAt.UTC(), r.Caller, r.Callee, r.NodeIDs, r.Hops, nil, r.Provisional, r.TrunkIn, r.TrunkOut}
+func rowOf(r *live.IndexRow, n correlation.Size) row {
+	out := row{r.CallUUID, r.State, r.Partial, r.FirstAt.UTC(), r.Caller, r.Callee, r.NodeIDs, r.Hops, nil, r.Provisional, r.TrunkIn, r.TrunkOut, n.Legs, n.More}
 	if r.Media != (live.Media{}) {
 		out.Media = &r.Media
 	}
@@ -335,9 +342,14 @@ type change struct {
 
 // prepare makes the update from what the view shows to what the board has,
 // and tells whether there is one.
-func (v *view) prepare(x *board) bool {
+func (v *view) prepare(x *board, hub *live.Hub) bool {
 	now := x.order[:min(v.size, len(x.order))]
-	if v.seq > 0 && v.total == len(x.order) && v.active == len(x.base.order) && slices.Equal(v.shown, now) {
+	linked, same := hub.Linked(), slices.Equal(v.shown, now)
+	sizes := v.sizes
+	if v.seq == 0 || linked != v.linked || !same {
+		sizes = hub.Sizes(now, x.scope)
+	}
+	if v.linked = linked; v.seq > 0 && v.total == len(x.order) && v.active == len(x.base.order) && same && maps.Equal(sizes, v.sizes) {
 		return false
 	}
 	c := change{Rows: []row{}, Total: len(x.order), Active: len(x.base.order)}
@@ -350,8 +362,8 @@ func (v *view) prepare(x *board) bool {
 	}
 	moved := len(now) != len(v.shown)
 	for i, r := range now {
-		if was[r.CallUUID] != r {
-			c.Rows = append(c.Rows, rowOf(r))
+		if was[r.CallUUID] != r || sizes[r.CallUUID] != v.sizes[r.CallUUID] {
+			c.Rows = append(c.Rows, rowOf(r, sizes[r.CallUUID]))
 		}
 		moved = moved || v.shown[i].CallUUID != r.CallUUID
 	}
@@ -363,7 +375,7 @@ func (v *view) prepare(x *board) bool {
 		c.Order = &order
 	}
 	v.seq++
-	v.shown, v.total, v.active, v.whole = slices.Clone(now), c.Total, c.Active, nil
+	v.shown, v.sizes, v.total, v.active, v.whole = slices.Clone(now), sizes, c.Total, c.Active, nil
 	v.update = event("update", c)
 	return true
 }
@@ -373,7 +385,7 @@ func (v *view) all() []byte {
 	if v.whole == nil {
 		c := change{Rows: make([]row, len(v.shown)), Total: v.total, Active: v.active}
 		for i, r := range v.shown {
-			c.Rows[i] = rowOf(r)
+			c.Rows[i] = rowOf(r, v.sizes[r.CallUUID])
 		}
 		v.whole = event("view", c)
 	}
@@ -467,7 +479,7 @@ func (b *Boards) step(now time.Time) bool {
 		b.prepared = now
 		for _, x := range b.boards {
 			for _, v := range x.views {
-				v.prepare(x)
+				v.prepare(x, b.o.Hub)
 			}
 		}
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/hepsrv"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/quality"
 	"github.com/peker-cloud/aztarn/internal/search"
@@ -53,11 +54,13 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 		Config: func() config.API { return rt.Config().API }, Search: func() config.Search { return rt.Config().Search }, SourceURL: cfg.Server.SourceURL,
 		Authenticate: rt.APITokens.Authenticate, AccessLog: log, Clock: rt.Clock, Metrics: rt.Metrics, Event: rt.Events.Add, Log: rt.Log,
 		Opener: &search.Opener{Index: rt.Index, Shards: rt.Shards, Closer: rt.Closer, Queue: rt.Queue, Clock: rt.Clock},
+		Groups: &search.Groups{Memory: rt.correlator.engine, Said: func(id correlation.ID) []correlation.Outcome { return rt.correlator.Outcomes(assembly.UUID(id)) }, Index: rt.Index, Queue: rt.Queue},
 		Nodes:  rt.Nodes, Admin: rt.Admin, Collector: rt, Live: rt.Hub, Token: rt.APITokens.Identity,
 		Definitions: rt.Definitions, Suppressions: rt.Suppressions, Forms: rt.Names.Forms,
 	}
 	if rt.store != nil {
-		searcher := search.New(search.Options{Storage: rt.store, Key: key, Config: func() config.Search { return rt.Config().Search }, Clock: rt.Clock, Metrics: rt.Metrics, Forms: rt.Names.Forms})
+		o.Groups.Storage = rt.store
+		searcher := search.New(search.Options{Storage: rt.store, Legs: o.Groups.Legs, Key: key, Config: func() config.Search { return rt.Config().Search }, Clock: rt.Clock, Metrics: rt.Metrics, Forms: rt.Names.Forms})
 		o.Searcher = searcher
 		o.Opener.Storage, o.Transactions, o.Acknowledged = rt.store, rt.store, rt.store
 		o.Quality = quality.NewViews(quality.ViewOptions{
@@ -66,7 +69,7 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 		})
 		if o.Deep, err = deep.Open(deep.Options{
 			StateDir: cfg.State.Dir, Storage: rt.store.Background(), Config: func() config.DeepSearch { return rt.Config().DeepSearch },
-			DefaultRange: func() time.Duration { return rt.Config().Search.DefaultRange.D() }, Key: key, Pressure: rt.pressure, Forms: rt.Names.Forms,
+			DefaultRange: func() time.Duration { return rt.Config().Search.DefaultRange.D() }, Key: key, Pressure: rt.pressure, Forms: rt.Names.Forms, Legs: o.Groups.Legs,
 			Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log,
 		}); err != nil {
 			return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)

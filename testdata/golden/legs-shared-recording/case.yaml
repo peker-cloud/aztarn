@@ -1,0 +1,8 @@
+id: legs-shared-recording
+description: "Two callers hear the same recording at the same time, in silence. Each pair of legs has the same audio as the others, so none is linked."
+tags: [legs]
+origin: synthetic
+requirements: [007/FR-005, 007/FR-015]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

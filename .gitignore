@@ -5,6 +5,7 @@
 *.test
 *.out
 coverage.*
+!coverage.go
 
 # Local configuration and secrets
 .env

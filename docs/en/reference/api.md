@@ -95,6 +95,124 @@ GET /api/v1/calls/{uuid}/analysis
 
 Answer 200: [Analysis](#analysis).
 
+### GET /calls/uuid/group
+
+The legs of the whole call that a call belongs to, their links and what each method did. Permission: `calls.view`.
+
+```text
+GET /api/v1/calls/{uuid}/group
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `uuid` | string | UUID, as a search returns it. |
+| `rejected` | boolean | true adds the links that a person rejected and those that were withdrawn. false by default. |
+
+Answer 200: [CallGroup](#callgroup).
+
+### GET /calls/uuid/group/flow
+
+The messages of several legs of a whole call in one order. Permission: `calls.view`.
+
+```text
+GET /api/v1/calls/{uuid}/group/flow
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `uuid` | string | UUID, as a search returns it. |
+| `legs` | string | call_uuid of a leg. May be repeated, up to 16. By default the whole call, or in a larger one this call and those linked to it. Can be repeated. |
+| `limit` | integer | Messages per page, 1 to 200. 200 by default. |
+| `cursor` | string | The value of next of the page before, with the same legs. |
+
+Answer 200: [GroupFlow](#groupflow).
+
+### PUT /calls/uuid/links/other/review
+
+Confirms or rejects the link of two stored calls. A rejected one joins them no more, and no probable method links them again. It leaves an audit record. Permission: `correlation.manage`.
+
+```text
+PUT /api/v1/calls/{uuid}/links/{other}/review
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `uuid` | string | UUID, as a search returns it. |
+| `other` | string | `call_uuid` of the other call of a link. |
+
+Body: [ReviewRequest](#reviewrequest).
+
+Answer 200: [Link](#link).
+
+### DELETE /calls/uuid/links/other/review
+
+Undoes the review of a link, which is automatic again. It leaves an audit record. Permission: `correlation.manage`.
+
+```text
+DELETE /api/v1/calls/{uuid}/links/{other}/review
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `uuid` | string | UUID, as a search returns it. |
+| `other` | string | `call_uuid` of the other call of a link. |
+
+Answer 200: [Link](#link).
+
+### GET /correlation/links
+
+The links that need or had a review, the last one that was found first, with both legs. Permission: `calls.view`. It leaves an access record: `search`.
+
+```text
+GET /api/v1/correlation/links
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `from` | string | Start of the range: a time with its offset, or a local time with tz. |
+| `to` | string | End of the range, which is not included. Now by default. |
+| `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
+| `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
+| `state` | string | `pending`, by default: the probable ones that nobody reviewed. `confirmed`, `rejected`, `withdrawn` or `all`. |
+| `method` | string | Only those whose first evidence is of this method. |
+| `confidence_below` | integer | Only probable ones under this percentage, 1 to 100. |
+| `limit` | integer | Links per page, 1 to 1000. 100 by default. A page can have fewer, also when another one follows. |
+| `cursor` | string | The value of next of the page before. The other parameters must be the same. |
+
+Answer 200: [Links](#links).
+
+### GET /correlation/status
+
+The state of the correlation of legs: its memory, links and sources, and the header values that are not used. Permission: `correlation.manage`. Not for a token limited to nodes.
+
+```text
+GET /api/v1/correlation/status
+```
+
+Answer 200: [CorrelationState](#correlationstate).
+
+### POST /correlation/pairs
+
+Takes pairs of Call-IDs that another platform knows to be of one call. The answer never says whether a call exists, and sending a pair again has no effect. Permission: `correlation.send`. Not for a token limited to nodes. It leaves an access record: `correlation.pairs`.
+
+```text
+POST /api/v1/correlation/pairs
+```
+
+Body: [PairsRequest](#pairsrequest).
+
+Answer 200: [PairsAnswer](#pairsanswer).
+
+### POST /correlation/recalibration
+
+Proposes a threshold and weights of similarity from the links that people reviewed, and says what they and those in use would do with links that did not serve to propose. It changes nothing: PUT /definitions applies them. It needs 50 confirmed and 50 rejected links. Permission: `correlation.manage`. Not for a token limited to nodes. It leaves an access record: `search`.
+
+```text
+POST /api/v1/correlation/recalibration
+```
+
+Answer 200: [Recalibration](#recalibration).
+
 ### GET /findings
 
 The stored calls with findings, the newest first. A call is in it when one of its findings has the state, the rule and the severity. Permission: `calls.view`. It leaves an access record: `search`.
@@ -368,6 +486,7 @@ Answer 200: a stream (`text/event-stream`) with these events.
 | `call` | [LiveUpdate](#liveupdate) | A call that matches: at the start one for each current call, then each new or changed one, at most once per second for a call. |
 | `ready` | [LiveReady](#liveready) | The current calls were sent. |
 | `call_closed` | [LiveClosed](#liveclosed) | A call that matched ended. |
+| `call_linked` | [LiveLinked](#livelinked) | A call that matches was linked with another one, or its link changed. |
 | `call_left` | [LiveLeft](#liveleft) | A call goes on but no longer matches. |
 | `end` | [LiveEnd](#liveend) | The stream is over. |
 
@@ -551,7 +670,7 @@ Answer 200: [Rules](#rules).
 
 ### GET /definitions
 
-What an administrator defined: trunks, numbers, rules and thresholds. The ETag of the answer is its version. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. Not for a token limited to nodes.
+What an administrator defined: trunks, numbers, rules, thresholds and the correlation of legs. The ETag of the answer is its version. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. `correlation.manage` is enough too, for its own part. Not for a token limited to nodes.
 
 ```text
 GET /api/v1/definitions
@@ -565,7 +684,7 @@ Answer 200: [Definitions](#definitions).
 
 ### PUT /definitions
 
-Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, and the rest rules.manage. It leaves an audit record with the values before and after. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. Not for a token limited to nodes.
+Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, and the rest rules.manage. It leaves an audit record with the values before and after. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. `correlation.manage` is enough too, for its own part. Not for a token limited to nodes.
 
 ```text
 PUT /api/v1/definitions
@@ -840,6 +959,8 @@ The row of a call. What is not known is null.
 | `findings` | list of string or null | Rules with a finding, suppressed ones included; null when it was not analyzed. |
 | `finding_severity` | string or null | The highest that is not suppressed: `info`, `notice`, `warning` or `critical`. |
 | `analysis_ref` | string or null | Profile and version of the definitions of the analysis; null when it was not analyzed. |
+| `legs` | integer or null | How many legs its whole call has, this one included; null without linked legs. |
+| `legs_more` | boolean | There may be others. |
 
 ### CallCounts
 
@@ -914,9 +1035,20 @@ A call with all its findings.
 | `count_node` | string or null | The node that observed it first, under which statistics count it. |
 | `finding_severity` | string or null | The highest that is not suppressed: `info`, `notice`, `warning` or `critical`. |
 | `analysis_ref` | string or null | Profile and version of the definitions of the analysis; null when it was not analyzed. |
+| `legs` | integer or null | How many legs its whole call has, this one included; null without linked legs. |
+| `legs_more` | boolean | There may be others. |
 | `detail` | string | `stored`, or `expired` when only this row is left. |
 | `rehydrated` | boolean | Brought back from the archive. |
 | `findings` | list of [ListedFinding](#listedfinding) | GET /calls/{uuid}/analysis has their evidence. |
+
+### CallGroup
+
+The answer of GET /calls/{uuid}/group.
+
+| Field | Type | Description |
+|---|---|---|
+| `group` | [Group](#group) or null | Null without links. |
+| `methods` | list of [MethodOutcome](#methodoutcome) | What each method did with this call until it closed; null when its detail has expired. |
 
 ### Calls
 
@@ -1000,6 +1132,51 @@ The clock correction of a node.
 | `source` | string or null | `measured`, `estimated` or `none`. |
 | `confidence` | number | From 0 to 1. |
 | `estimated_against` | string or null | Node with which it was estimated. |
+
+### Correlation
+
+How the legs of a call are found. What nobody set is absent, and the product decides it.
+
+| Field | Type | Description |
+|---|---|---|
+| `methods` | object with values of type boolean | That are on or off, by name. Can be absent. |
+| `headers` | list of [IdentifierHeader](#identifierheader) | Replaces the list of the product, also with an empty one. Can be absent. |
+| `hosts` | list of [Host](#host) | Can be absent. |
+| `fingerprint` | [MediaLimits](#medialimits) | Can be absent. |
+| `similarity` | [SimilarityLimits](#similaritylimits) | Can be absent. |
+
+### CorrelationState
+
+The answer of GET /correlation/status.
+
+| Field | Type | Description |
+|---|---|---|
+| `enabled` | boolean |  |
+| `legs` | integer | In memory: in progress, and those that ended a moment ago. |
+| `memory_bytes` | integer | In use. |
+| `max_bytes` | integer | Limit of that memory. |
+| `queue` | integer | Summaries that wait to be compared. |
+| `links` | object with values of type integer | Found, by method; a method without any is absent. |
+| `pending` | integer | Counts the probable links of the last 24 hours that nobody reviewed. It is absent until it is counted, and without a database. Can be absent. |
+| `set_aside` | integer | Header values that are not used, because calls that are not related have them. |
+| `sources` | list of [PlatformStatus](#platformstatus) | Platforms of the configuration, and those that sent pairs. |
+| `values_set_aside` | list of [ValueSetAside](#valuesetaside) | The last one that was noticed first. |
+
+### CorrelationStatus
+
+The correlation part of the status view. The counts of links are since the start.
+
+| Field | Type | Description |
+|---|---|---|
+| `enabled` | boolean |  |
+| `legs` | integer | In memory: in progress, and those that ended a moment ago. |
+| `memory_bytes` | integer | In use. |
+| `max_bytes` | integer | Limit of that memory. |
+| `queue` | integer | Summaries that wait to be compared. |
+| `links` | object with values of type integer | Found, by method; a method without any is absent. |
+| `pending` | integer | Counts the probable links of the last 24 hours that nobody reviewed. It is absent until it is counted, and without a database. Can be absent. |
+| `set_aside` | integer | Header values that are not used, because calls that are not related have them. |
+| `sources` | list of [PlatformStatus](#platformstatus) | Platforms of the configuration, and those that sent pairs. |
 
 ### DeepSearch
 
@@ -1134,6 +1311,7 @@ The answer of GET /definitions: what an administrator defined. A value that nobo
 | `overrides` | list of [Override](#override) | Can be absent. |
 | `metrics` | [Metrics](#metrics) | Can be absent. |
 | `assistance` | [Assistance](#assistance) | Can be absent. |
+| `correlation` | [Correlation](#correlation) | Can be absent. |
 | `effective` | list of [EffectiveRule](#effectiverule) | With `effective=true`: the values in use of every rule, and of those that a node or trunk changes, with their origin. Can be absent. |
 
 ### Destination
@@ -1164,6 +1342,7 @@ What an administrator defined. A value that nobody set or confirmed is absent.
 | `overrides` | list of [Override](#override) | Can be absent. |
 | `metrics` | [Metrics](#metrics) | Can be absent. |
 | `assistance` | [Assistance](#assistance) | Can be absent. |
+| `correlation` | [Correlation](#correlation) | Can be absent. |
 
 ### EffectiveRule
 
@@ -1276,7 +1455,7 @@ Something that the collector measured: the value is shown next to its threshold.
 
 | Field | Type | Description |
 |---|---|---|
-| `type` | string | Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`. |
+| `type` | string | Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`, `header_value_set_aside`, `correlation_memory`, `platform_refused`, `platform_silent`, `platform_no_call_id`. |
 | `subject` | string | What it is about, such as a node or a day. |
 | `value` | number |  |
 | `threshold` | number |  |
@@ -1387,6 +1566,23 @@ A media flow as one node measured it.
 | `silence_longest_ms` | number |  |
 | `ssrcs` | list of [SSRC](#ssrc) |  |
 
+### FlowMessage
+
+A message of a leg. Its captured text is in GET /calls/{uuid}.
+
+| Field | Type | Description |
+|---|---|---|
+| `leg` | string | Call_uuid. |
+| `at` | string (RFC 3339) | Of its place in the flow. |
+| `seq` | integer | Position in the answer, from 1. |
+| `method` | string or null | Of a request. |
+| `status` | integer or null | Of an answer. |
+| `cseq` | integer | Number of the CSeq header. |
+| `cseq_method` | string | Method of the CSeq header. |
+| `retransmission` | boolean |  |
+| `late` | boolean | It arrived after the call was stored. |
+| `observations` | list of [Observation](#observation) |  |
+
 ### FoundCall
 
 A call of a search.
@@ -1433,8 +1629,38 @@ A call of a search.
 | `findings` | list of string or null | Rules with a finding, suppressed ones included; null when it was not analyzed. |
 | `finding_severity` | string or null | The highest that is not suppressed: `info`, `notice`, `warning` or `critical`. |
 | `analysis_ref` | string or null | Profile and version of the definitions of the analysis; null when it was not analyzed. |
+| `legs` | integer or null | How many legs its whole call has, this one included; null without linked legs. |
+| `legs_more` | boolean | There may be others. |
 | `detail` | string | `stored`, or `expired` when only this row is left. |
 | `rehydrated` | boolean | Brought back from the archive. |
+
+### Group
+
+A whole call: the legs that links join.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string or null | Call_uuid of its first leg within reach; the same from every leg. |
+| `more` | boolean | The limit of 64 legs was reached. |
+| `legs_hidden` | integer | Legs that only nodes out of reach observed. |
+| `legs_expired` | integer | Legs that are not stored any more. |
+| `legs` | list of [Leg](#leg) | By their start. |
+| `links` | list of [Link](#link) |  |
+
+### GroupFlow
+
+The answer of GET /calls/{uuid}/group/flow.
+
+| Field | Type | Description |
+|---|---|---|
+| `legs` | list of string | Call_uuid of those in the flow, by their start. |
+| `order_between_legs` | string | `corrected_time`; inside a leg the order is that of SIP. |
+| `largest_correction_us` | integer | Of the clocks in use: how far the order between legs could be from the real one. |
+| `without_detail` | list of string | Legs whose messages have expired. |
+| `corrections` | list of [LegCorrection](#legcorrection) | Of the clocks, for each leg. |
+| `total` | integer | Messages of all pages. |
+| `messages` | list of [FlowMessage](#flowmessage) |  |
+| `next` | string or null | Cursor of the next page; null after the last one. |
 
 ### HEPSource
 
@@ -1455,6 +1681,142 @@ Looks at a header of the INVITE, for the exact value or for how it begins.
 | `name` | string |  |
 | `equals` | string | Can be absent. |
 | `prefix` | string | Can be absent. |
+
+### Host
+
+Has several addresses.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `addresses` | list of string |  |
+
+### IdentifierHeader
+
+A header whose value names a call.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `compare` | string | Text (the default) or session_id. Can be absent. |
+| `ignore_trunks` | list of string | Can be absent. |
+
+### Leg
+
+A call of a group. What is not known is null.
+
+| Field | Type | Description |
+|---|---|---|
+| `call_uuid` | string |  |
+| `call_id` | string |  |
+| `open` | boolean | It is the call of the request. |
+| `state` | string | `live`, `closing` or `stored`. |
+| `caller` | string or null |  |
+| `callee` | string or null |  |
+| `src` | string or null | First sender, as address:port. |
+| `dst` | string or null | Last receiver, as address:port. |
+| `node_ids` | list of string |  |
+| `started_at` | string (RFC 3339) |  |
+| `duration_ms` | integer or null | From the answer to the end. |
+| `final_status` | integer or null |  |
+| `outcome` | string or null | `answered`, or the final status. |
+| `kind` | string or null | How sure it is by the links from the call of the request: `deterministic` or `probable`; null for that call. |
+| `confidence` | integer or null | Percent, of a probable one: that of the weakest link on the way. |
+| `transfer` | boolean | It comes from a transfer. |
+
+### LegCorrection
+
+How a clock was corrected in a leg.
+
+| Field | Type | Description |
+|---|---|---|
+| `leg` | string | Call_uuid. |
+| `node` | string |  |
+| `offset_ns` | integer | Clock of the node minus that of the collector. |
+| `source` | string or null | `measured`, `estimated` or `none`. |
+| `confidence` | number | From 0 to 1. |
+| `estimated_against` | string or null | Node with which it was estimated. |
+
+### Link
+
+Joins two legs.
+
+| Field | Type | Description |
+|---|---|---|
+| `legs` | list of string | Call_uuid of both; the first one started first. |
+| `method` | string | `header`, `replaces`, `platform`, `external`, `media_fingerprint` or `similarity`. |
+| `kind` | string | `deterministic` or `probable`. |
+| `confidence` | integer or null | Percent, of a probable one. |
+| `transfer` | boolean |  |
+| `state` | string | `automatic`, `confirmed`, `rejected` or `withdrawn`. |
+| `evidence` | list of [LinkEvidence](#linkevidence) | Of every method that found it, the most certain first. |
+| `found_at` | string (RFC 3339) |  |
+| `review` | [LinkReview](#linkreview) or null | Null when nobody reviewed it. |
+
+### LinkEvidence
+
+What a method saw. The fields that it does not have are null, and its lists are empty.
+
+| Field | Type | Description |
+|---|---|---|
+| `method` | string |  |
+| `header` | string or null | Of `header`. |
+| `value` | string or null | Of that header. |
+| `messages` | list of integer | Where it was, by seq, in the first leg and in the second. |
+| `message` | integer or null | Of `replaces`: that with the Replaces, in the new leg. |
+| `call_id` | string or null | Of `replaces`: that it names; of `header`: when the value is the Call-ID of a leg. |
+| `source` | string or null | Of `platform` and `external`: who said it. |
+| `basis` | string or null | Of `platform`: what joins the channels there. |
+| `at` | string (RFC 3339) or null | Of `platform` and `external`. |
+| `host` | string or null | Of `media_fingerprint` and `similarity`: through which both legs pass. |
+| `nodes` | list of string | That observed the media. |
+| `equal` | integer or null | Payloads that are in both legs. |
+| `compared` | integer or null | Payloads that both could share. |
+| `delay_ms` | integer or null | Of the media between the legs. |
+| `in_progress` | boolean or null | Of `media_fingerprint`: found by comparing calls that already went on. |
+| `score` | integer or null | Of `similarity`, percent. |
+| `next_best` | integer or null | Score of the next candidate. |
+| `signals` | list of [LinkSignal](#linksignal) | Of `similarity`. |
+| `version` | integer or null | Of the definitions with its weights. |
+| `withdrawn` | string or null | Why the link was withdrawn: `shared_value`, `ambiguous` (another leg resembles as much or more), `lower_score` or `not_enough_signals`. |
+
+### LinkReview
+
+The last thing that a person said about a link.
+
+| Field | Type | Description |
+|---|---|---|
+| `by` | string |  |
+| `at` | string (RFC 3339) |  |
+| `note` | string or null |  |
+
+### LinkSignal
+
+One part of a similarity.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `value` | number or null | From 0 to 1; null when it was not observed. |
+
+### LinkedLegs
+
+A link with both of its legs.
+
+| Field | Type | Description |
+|---|---|---|
+| `link` | [Link](#link) |  |
+| `legs` | list of [Leg](#leg) | Two: the first one started first. |
+
+### Links
+
+The answer of GET /correlation/links.
+
+| Field | Type | Description |
+|---|---|---|
+| `range` | [Range](#range) | When the links were found. |
+| `links` | list of [LinkedLegs](#linkedlegs) |  |
+| `next` | string or null | Cursor of the next page; null after the last one. |
 
 ### ListedFinding
 
@@ -1508,6 +1870,8 @@ A call in progress. What is not known is null.
 | `trunk_in` | string or null | Where the call comes from; null without a trunk. |
 | `trunk_out` | string or null | Where it goes. |
 | `provisional` | list of [LiveFinding](#livefinding) | Findings so far; those of the end of the call replace them. |
+| `legs` | integer or null | How many legs its whole call has, this one included; null without linked legs. |
+| `legs_more` | boolean | There may be others. |
 
 ### LiveCalls
 
@@ -1584,6 +1948,19 @@ A call that goes on but no longer matches.
 | Field | Type | Description |
 |---|---|---|
 | `call_uuid` | string |  |
+
+### LiveLinked
+
+A link between a call that matches and another one that the subscriber may see.
+
+| Field | Type | Description |
+|---|---|---|
+| `call_uuid` | string |  |
+| `other` | string | Call_uuid of the other leg. |
+| `method` | string | The most certain that found it, as in GET /calls/{uuid}/group. |
+| `kind` | string | `deterministic` or `probable`. |
+| `confidence` | integer or null | Percent, of a probable one. |
+| `state` | string | `automatic`, `confirmed`, `rejected` or `withdrawn`; only with the first two they are legs of one call. |
 
 ### LiveMessage
 
@@ -1664,6 +2041,16 @@ A stream as one node measured it.
 | `mos` | [Estimate](#estimate) | At this point. |
 | `thresholds` | list of [Threshold](#threshold) |  |
 
+### MediaLimits
+
+Of the comparison of media.
+
+| Field | Type | Description |
+|---|---|---|
+| `threshold` | integer | Can be absent. |
+| `minimum` | integer | Can be absent. |
+| `margin` | integer | Can be absent. |
+
 ### Message
 
 A SIP message, once for every node that captured it.
@@ -1678,6 +2065,16 @@ A SIP message, once for every node that captured it.
 | `retransmission` | boolean |  |
 | `late` | boolean | It arrived after the call was stored. |
 | `observations` | list of [Observation](#observation) |  |
+
+### MethodOutcome
+
+What a method did with a call.
+
+| Field | Type | Description |
+|---|---|---|
+| `method` | string |  |
+| `result` | string | `linked`, `none` or `not_evaluated`. |
+| `reason` | string or null | Why it was not evaluated. |
 
 ### MetricChange
 
@@ -1785,6 +2182,32 @@ Changes rules for a scope.
 | `scope` | [Scope](#scope) |  |
 | `rules` | object with values of type [RuleChange](#rulechange) |  |
 
+### Pair
+
+Says that the calls with two Call-IDs belong to one call.
+
+| Field | Type | Description |
+|---|---|---|
+| `a` | string |  |
+| `b` | string |  |
+
+### PairsAnswer
+
+Says which pairs were accepted. It never says whether Aztarn knows a call.
+
+| Field | Type | Description |
+|---|---|---|
+| `accepted` | integer |  |
+| `refused` | list of [RefusedPair](#refusedpair) |  |
+
+### PairsRequest
+
+The body of POST /correlation/pairs.
+
+| Field | Type | Description |
+|---|---|---|
+| `pairs` | list of [Pair](#pair) | 1 to 500. Can be absent. |
+
 ### Phase
 
 Has what a node counted in a part of the call. What cannot be told for a part is null.
@@ -1806,6 +2229,21 @@ Has what a node counted in a part of the call. What cannot be told for a part is
 | `silences` | integer |  |
 | `silence_total_ms` | number |  |
 | `silence_longest_ms` | number or null |  |
+
+### PlatformStatus
+
+A platform that says which channels belong together.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `kind` | string | `asterisk`, or `pairs` of who sent pairs since the start. |
+| `state` | string | `connected`, `connecting`, `refused` or `off`; `sends` of `pairs`. |
+| `since` | string (RFC 3339) | Of that state. |
+| `last_data_at` | string (RFC 3339) | Absent while it said nothing. Can be absent. |
+| `linked` | integer | Links that it gave. |
+| `unmatched` | integer | Pairs with a call that is not in memory. |
+| `error` | string | Why it is not connected. Can be absent. |
 
 ### Point
 
@@ -1887,6 +2325,18 @@ What a trunk would have. A call with two trunks counts in both.
 | `before` | integer | How many of the calls have it now. |
 | `changed` | integer | Numbers that would be written in another form. |
 | `samples` | list of [PreviewNumber](#previewnumber) | Some of them, all different. |
+
+### PreviousSimilarity
+
+Values that were in use.
+
+| Field | Type | Description |
+|---|---|---|
+| `threshold` | integer |  |
+| `margin` | integer |  |
+| `weights` | object with values of type integer |  |
+| `version` | integer | The last one with these values. |
+| `until` | string (RFC 3339) |  |
 
 ### Profile
 
@@ -2121,6 +2571,44 @@ The absolute range of an answer.
 | `from` | string (RFC 3339) | Included. |
 | `to` | string (RFC 3339) | Not included. |
 | `default` | boolean | Whether the request had none. |
+
+### Recalibration
+
+A proposal of new values of similarity.
+
+| Field | Type | Description |
+|---|---|---|
+| `current` | [SimilarityMeasured](#similaritymeasured) |  |
+| `proposed` | [SimilarityMeasured](#similaritymeasured) |  |
+| `reviewed` | [ReviewedLinks](#reviewedlinks) | The links that were read. |
+| `measured` | [ReviewedLinks](#reviewedlinks) | Those of them that did not serve to propose, and give the figures. |
+
+### RefusedPair
+
+A pair that cannot be of two calls.
+
+| Field | Type | Description |
+|---|---|---|
+| `index` | integer | In the request, from 0. |
+| `reason` | string | `empty`, `too_long` or `equal`. |
+
+### ReviewRequest
+
+The body of PUT /calls/{uuid}/links/{other}/review.
+
+| Field | Type | Description |
+|---|---|---|
+| `state` | string | `confirmed` or `rejected`. Can be absent. |
+| `note` | string | At most 500 characters. Can be absent. |
+
+### ReviewedLinks
+
+Counts links that people reviewed.
+
+| Field | Type | Description |
+|---|---|---|
+| `confirmed` | integer |  |
+| `rejected` | integer |  |
 
 ### RevokedNode
 
@@ -2372,6 +2860,28 @@ The times of the signaling. Those that need a message that nobody captured are n
 | `sdd_ms` | integer or null | Session disconnect delay of RFC 6076. |
 | `duration_ms` | integer or null | From the answer to the end. |
 
+### SimilarityLimits
+
+Of the comparison of behavior.
+
+| Field | Type | Description |
+|---|---|---|
+| `threshold` | integer | Can be absent. |
+| `margin` | integer | Can be absent. |
+| `weights` | object with values of type integer | Can be absent. |
+| `previous` | list of [PreviousSimilarity](#previoussimilarity) | The values that were in use before, the last one first. The collector writes it: what a request sends here is ignored. Can be absent. |
+
+### SimilarityMeasured
+
+Values of similarity and what they would do.
+
+| Field | Type | Description |
+|---|---|---|
+| `threshold` | integer |  |
+| `weights` | object with values of type integer | By the name of the signal. |
+| `precision` | number or null | Percent of the links that they would make which were confirmed; null when they would make none. |
+| `found` | number or null | Percent of the confirmed links that they would make. |
+
 ### Status
 
 The status view of `aztarn collector status`. JSON field names are stable and never translated.
@@ -2391,6 +2901,7 @@ The status view of `aztarn collector status`. JSON field names are stable and ne
 | `api` | [APIStatus](#apistatus) | Absent while the API is turned off. Can be absent. |
 | `ui` | [UIStatus](#uistatus) | Absent while the API is turned off. Can be absent. |
 | `analysis` | [AnalysisStatus](#analysisstatus) | What calls are analyzed with. |
+| `correlation` | [CorrelationStatus](#correlationstatus) | How the legs of the same call are being joined. |
 | `events` | list of [Event](#event) | The latest ones. |
 
 ### StorageStatus
@@ -2584,6 +3095,18 @@ A value that is not accepted.
 | `path` | string | Such as `rules.media.loss.severity`; empty for the whole document. |
 | `message` | string | In English. |
 
+### ValueSetAside
+
+A value of a header that calls which are not related have in common, so it links none.
+
+| Field | Type | Description |
+|---|---|---|
+| `header` | string |  |
+| `value` | string |  |
+| `trunk` | string or null | Of the call with which it was noticed; null without one. |
+| `reason` | string | `many_legs`: more than a call can have; `returned`: it came back after its calls ended. |
+| `at` | string (RFC 3339) |  |
+
 ### Version
 
 The answer of GET /version. The license requires the address of the source code.
@@ -2656,6 +3179,6 @@ The fields of the search language, which `GET /fields` also lists. Those marked 
 | `mos` | decimal | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `deep_search` | - | MOS, reported by the receiver or estimated. The lowest of both directions. |
 | `finding` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `live`, `deep_search` | - | Rule ID of a finding, suppressed ones included. none: analyzed and without findings. |
 | `severity` | enum | `equal`, `none` | `calls`, `live`, `deep_search` | - | At least this severity, without the suppressed findings. Known values: `info`, `notice`, `warning`, `critical`. |
-| `group` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `deep_search` | - | Correlation group. Not measured by this version. |
+| `group` | text | `equal` | `calls`, `live`, `deep_search` | - | Legs of the whole call that a call belongs to, by the identifier of any of them |
 | `tenant` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `deep_search` | - | Tenant. Not measured by this version. |
 | `header` | text | `exists`, `contains` | `deep_search` | - | Header of a SIP message: its presence, or a text that it contains. |

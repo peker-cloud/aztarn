@@ -2,7 +2,7 @@
 title: Base de datos
 section: 4
 status: complete
-source_sha256: eb761a80cebae34982d3c9fb18ed4d561e23a777d6efa4a77514300bf5adbfcc
+source_sha256: be8618b9972072cd132fb8ae55b3ab941ff3a8c3716ab40045b264f9476f2c69
 ---
 
 # Base de datos
@@ -135,12 +135,12 @@ REVOKE CREATE ON SCHEMA calls, ops FROM PUBLIC, aztarn_writer, aztarn_reader;
 REVOKE ALL ON ALL TABLES IN SCHEMA calls, ops FROM PUBLIC, aztarn_writer, aztarn_reader;
 GRANT INSERT ON calls.call, calls.call_detail, calls.call_addition, calls.minute_aggregate,
   calls.non_invite_aggregate, calls.non_invite_tx, calls.quality_minute, calls.quality_quarter,
-  calls.finding_ack TO aztarn_writer;
+  calls.finding_ack, calls.leg_link TO aztarn_writer;
 GRANT SELECT ON ops.schema_version, ops.storage_day, ops.storage_job TO aztarn_writer;
 GRANT UPDATE (min_start, max_start) ON ops.storage_day TO aztarn_writer;
 GRANT SELECT ON calls.call, calls.call_detail, calls.call_addition, calls.minute_aggregate,
   calls.non_invite_aggregate, calls.non_invite_tx, calls.quality_minute, calls.quality_quarter,
-  calls.finding_ack TO aztarn_reader;
+  calls.finding_ack, calls.leg_link TO aztarn_reader;
 GRANT SELECT ON ops.schema_version, ops.storage_day, ops.storage_job TO aztarn_reader;
 ```
 

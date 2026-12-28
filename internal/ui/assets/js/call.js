@@ -5,9 +5,11 @@
 // text on request, and a call in progress while it goes on.
 
 import { copy, tell } from "./app.js";
+import { ask } from "./ask.js";
 import { evidence } from "./diagnostics.js";
 import { Format, absent } from "./format.js";
 import { Ladder, identify } from "./ladder.js";
+import { showLegs } from "./legs.js";
 import { Reader } from "./raw.js";
 import { Series } from "./series.js";
 import { Stream } from "./stream.js";
@@ -20,26 +22,6 @@ const byID = (id) => document.getElementById(id);
 const page = byID("call").dataset;
 const format = new Format(document.documentElement.lang, t("ui.js.months"), page.zone);
 const list = byID("list"); // nothing when only the summary is stored
-
-async function ask(address, passive) {
-  const answer = await fetch(address, { headers: passive ? { "Aztarn-Passive": "1" } : {} });
-  if (answer.status === 401) {
-    location.reload(); // the server answers with the sign-in screen
-    await new Promise(() => {});
-  }
-  if (!answer.ok) {
-    const text = await answer.text();
-    let said = text;
-    try {
-      const { error } = JSON.parse(text);
-      said = `${error.code}: ${error.message}`;
-    } catch {
-      // A line of text.
-    }
-    throw new Error(said);
-  }
-  return answer.json();
-}
 
 const messages = (passive) => ask(`/api/v1/calls/${page.uuid}?raw=false`, passive);
 
@@ -205,6 +187,7 @@ function follow(first) {
   const query = `callid:"${id.replace(/["\\]/g, "\\$&")}"`;
   const stream = new Stream(`/api/v1/live/events?q=${encodeURIComponent(query)}`, {
     call: ({ call }) => changed(call),
+    call_linked: ({ call_uuid: id }) => id === page.uuid && later(false, 0),
     ready: () => here || end(), // it ended before the stream began
     call_closed: ({ call }) => call.call_uuid === page.uuid && end(),
     gap: () => {
@@ -285,7 +268,8 @@ function findings(list, analyzed) {
   }));
 }
 
-function show({ values, remarks, media, path, analyzed, findings: found }) {
+function show({ values, remarks, media, path, legs, analyzed, findings: found }) {
+  showLegs(byID("legs"), legs);
   findings(found, analyzed);
   for (const el of document.querySelectorAll("[data-value]")) put(el, values[el.dataset.value]);
   for (const el of document.querySelectorAll("[data-value=outcome], [data-value=release_status]")) el.classList.toggle("error-code", /^[4-6]\d\d$/.test(el.textContent));

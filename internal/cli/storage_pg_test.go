@@ -246,7 +246,7 @@ func TestStorageMaintainCommand(t *testing.T) {
 	}
 
 	code, out, errOut = run(t, "en", "storage", "days", "--config", cfg)
-	if code != ExitOK || !strings.Contains(out, old.String()+"  call           frozen") || !strings.Contains(out, today.String()+"  detail         open") || !strings.Contains(out, "by type: 8") {
+	if code != ExitOK || !strings.Contains(out, old.String()+"  call           frozen") || !strings.Contains(out, today.String()+"  detail         open") || !strings.Contains(out, "by type: 9") {
 		t.Errorf("days: exit %d\n%s%s", code, out, errOut)
 	}
 	_, out, _ = run(t, "en", "storage", "days", "--json", "--config", cfg)

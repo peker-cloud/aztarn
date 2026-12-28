@@ -146,6 +146,9 @@ func (c *Caller) Findings(r FindingsRequest) (*Findings, error) {
 		}
 		out.Calls[i] = x
 	}
+	if err := c.countLegs(p.Calls, func(i int) *Call { return &out.Calls[i].Call }); err != nil {
+		return nil, err
+	}
 	return &out, nil
 }
 
@@ -180,11 +183,20 @@ func (o *Opened) Acknowledges() bool { return o.State == search.CallStored && !o
 
 // Acknowledge acknowledges the findings of a rule in a call, for everybody.
 func (c *Caller) Acknowledge(uuid, rule, note string) (*Acknowledged, error) {
-	note = strings.TrimSpace(note)
-	if !utf8.ValidString(note) || utf8.RuneCountInString(note) > storage.MaxNote || strings.ContainsFunc(note, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }) {
-		return nil, errcode.New(errcode.APIRequestInvalid, errcode.Say("finding.note.long", storage.MaxNote))
+	note, err := noteOf(note)
+	if err != nil {
+		return nil, err
 	}
 	return c.review(accesslog.FindingAcknowledge, uuid, rule, note)
+}
+
+// noteOf is what a person wrote about something that they reviewed.
+func noteOf(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if !utf8.ValidString(s) || utf8.RuneCountInString(s) > storage.MaxNote || strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }) {
+		return "", errcode.New(errcode.APIRequestInvalid, errcode.Say("finding.note.long", storage.MaxNote))
+	}
+	return s, nil
 }
 
 // Unacknowledge takes an acknowledgement back.

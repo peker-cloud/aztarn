@@ -108,6 +108,21 @@ var images = []image{
 		p.Go(r.URL + "/rules")
 	}},
 	{"rule", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/rules/media.loss") }},
+	{"call-legs", func(p *browser.Page, r *webrig.Rig) {
+		p.Go(r.URL + "/calls/" + legs(r)[0])
+		p.Until(drawnCall)
+		browser.Eval[bool](p, `(document.getElementById("evidence").open = true)`)
+		scrollTo(p, "#legs")
+	}},
+	{"whole-call", func(p *browser.Page, r *webrig.Rig) {
+		p.Go(r.URL + "/calls/" + legs(r)[0] + "/whole")
+		p.Until(drawnCall)
+	}},
+	{"linked-legs", func(p *browser.Page, r *webrig.Rig) {
+		legs(r)
+		p.Go(r.URL + "/correlation")
+	}},
+	{"correlation-settings", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/correlation/settings") }},
 }
 
 // busy are the images of a collector with trunks and a day of traffic.
@@ -138,6 +153,23 @@ func connected(r *webrig.Rig) {
 		})
 	}
 	r.Nodes.HEPPacket("edge-proxy", 2001, nodes.AuthHEPKey, now)
+}
+
+// played has the legs that each collector has got.
+var played = map[*webrig.Rig][]string{}
+
+// legs has a call of four legs, that two nodes saw.
+func legs(r *webrig.Rig) []string {
+	if ids := played[r]; ids != nil {
+		return ids
+	}
+	at := r.Clock.Now()
+	list := append(webrig.Transferred("a84b4c76e66710"), webrig.Recorder("a84b4c76e66710"))
+	ids := r.PlayLegs(at, list)
+	r.EndLegs(at, list)
+	r.Resembles(at, ids[2], ids[3], 82)
+	played[r] = ids
+	return ids
 }
 
 // talk begins the calls in progress of the live panel, once.

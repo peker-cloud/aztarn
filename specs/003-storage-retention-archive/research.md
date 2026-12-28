@@ -137,7 +137,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 ## R-13. SQLite layout (FR-016, FR-027)
 
 - **Decision**: Under `storage.sqlite.dir`: `ops.db` plus one file per day and family: `calls-YYYY-MM-DD.db`, `details-…`, `aggregates-…`, `noninvite-…`, `noninvitetx-…`. Late additions are in the details file. WAL mode, `synchronous=FULL`, one writer.
-  - **Batch journal.** SQLite in WAL mode is atomic per file, but not across attached files if the host stops during the commit. The batch is therefore first stored in `ops.db`, in one transaction and as one row per 16 MiB, then applied to the day files with `ON CONFLICT DO NOTHING`, calls last, then the journal is emptied. At start, before the next batch and before a drop, what is still there is applied again.
+  - **Batch journal.** SQLite in WAL mode is atomic per file, but not across attached files if the host stops during the commit. The batch is therefore first stored in `ops.db`, in one transaction and as one row per 16 MiB, then applied to the day files with `ON CONFLICT DO NOTHING`, up to four files at the same time and those of calls after all the others, then the journal is emptied. At start, before the next batch and before a drop, what is still there is applied again.
   - `synchronous=FULL` syncs every commit. With `NORMAL`, a power failure could keep the emptied journal and lose a part of a day file.
   - A day file is created with its first record: a day without a file holds nothing.
   - Files are opened on demand, at most 16 at once, and closed after 5 minutes without use, so a drop can delete them.

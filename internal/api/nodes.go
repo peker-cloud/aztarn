@@ -11,6 +11,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 	"github.com/peker-cloud/aztarn/internal/definitions"
 )
 
@@ -21,6 +22,7 @@ type Administrator interface {
 	RevokeNode(by state.Actor, node string) (*admin.RevokeReply, error)
 	RecordDefinitions(by state.Actor, action string, before, after *definitions.Document) error
 	RecordSuppression(by state.Actor, action string, x *definitions.Suppression) error
+	RecordReview(by state.Actor, l *correlation.Link, before correlation.State, failed error) error
 }
 
 // Nodes is the answer of GET /nodes.

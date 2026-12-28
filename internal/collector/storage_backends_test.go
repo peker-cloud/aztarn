@@ -140,7 +140,7 @@ func eventsOf(rt *Runtime, typ observe.EventType) (out []observe.Event) {
 // writes resume by themselves.
 func checkDiskFull(t *testing.T, db *testDB) {
 	cfg, path := db.config(t)
-	cfg.Storage.Disk.Path = t.TempDir()
+	cfg.Storage.Disk.Path, cfg.Storage.Disk.MinFreePct = t.TempDir(), 10 // not that of the environment
 	cfg.WriteQ.MaxBytes = 16 << 10
 	var free atomic.Uint64
 	rt, err := New(cfg, path, &syncBuf{}, clock.Real())

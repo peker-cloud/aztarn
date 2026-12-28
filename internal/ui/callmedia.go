@@ -121,6 +121,17 @@ func (q *request) quantity(v float64, unit string) string {
 }
 
 func (q *request) mediaCard(c *api.Opened, a *api.Analysis) html.Node {
+	return q.mediaTable(c, a, "", html.T("ui.media"))
+}
+
+// legMedia is the media of one leg of a whole call.
+func (q *request) legMedia(c *api.Opened, a *api.Analysis, leg int) html.Node {
+	n := strconv.Itoa(leg)
+	return q.mediaTable(c, a, "leg-"+n+"-", html.T("ui.whole.media", n))
+}
+
+// mediaTable has the table of the media. prefix goes before each ID.
+func (q *request) mediaTable(c *api.Opened, a *api.Analysis, prefix string, title html.Text) html.Node {
 	rows, columns := q.media(c, a), mediaColumns()
 	class := func(i int) html.Part { return html.If(columns[i].number, html.Class("number")) }
 	head := make([]html.Part, len(columns))
@@ -129,14 +140,14 @@ func (q *request) mediaCard(c *api.Opened, a *api.Analysis) html.Node {
 	}
 	encrypted := slices.ContainsFunc(c.RTCP, func(r api.RTCP) bool { return r.Encrypted })
 	return html.Div(
-		html.Class("card"), html.Header(html.H2(html.ID("media"), html.T("ui.media"))),
+		html.Class("card"), html.Header(html.H2(html.ID(prefix+"media"), title)),
 		html.If(encrypted, html.P(html.Class("body secondary"), html.T("ui.media.encrypted"))),
-		html.Div(html.ID("no-media"), html.Class("empty"), html.If(len(rows) > 0, html.Hidden), html.P(html.T("ui.media.none"))),
-		html.Ul(html.ID("path"), html.Class("body said-of"), html.Each(q.path(a), func(s string) html.Node { return html.Li(html.Data(s)) })),
-		html.Div(html.Class("scroll"), html.Role("region"), html.Reached(), html.Aria("labelledby", "media"), html.If(len(rows) == 0, html.Hidden), html.Table(
-			html.Class("streams"), html.Aria("labelledby", "media"), html.THead(html.Tr(head...)),
-			html.TBody(html.ID("streams"), html.Each(rows, func(r stream) html.Node {
-				cells := []html.Part{html.If(r.Flow >= 0, html.ID(streamID(r.Flow)))}
+		html.Div(html.ID(prefix+"no-media"), html.Class("empty"), html.If(len(rows) > 0, html.Hidden), html.P(html.T("ui.media.none"))),
+		html.Ul(html.ID(prefix+"path"), html.Class("body said-of"), html.Each(q.path(a), func(s string) html.Node { return html.Li(html.Data(s)) })),
+		html.Div(html.Class("scroll"), html.Role("region"), html.Reached(), html.Aria("labelledby", prefix+"media"), html.If(len(rows) == 0, html.Hidden), html.Table(
+			html.Class("streams"), html.Aria("labelledby", prefix+"media"), html.THead(html.Tr(head...)),
+			html.TBody(html.ID(prefix+"streams"), html.Each(rows, func(r stream) html.Node {
+				cells := []html.Part{html.If(r.Flow >= 0, html.ID(prefix+streamID(r.Flow)))}
 				for i := range r.Cells {
 					cells = append(cells, html.Td(class(i), r.Cells[i].draw()))
 				}

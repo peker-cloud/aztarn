@@ -187,3 +187,47 @@ func TestRTPPathDoesNotAllocate(t *testing.T) {
 func keyOf(p *Pipeline) flowKey {
 	return flowKey{Src: addrPort(p.pkt.src, p.pkt.sport), Dst: addrPort(p.pkt.dst, p.pkt.dport)}
 }
+
+// What passes through a B2BUA has the same payloads on both sides, each with
+// the moment when it was captured.
+//
+// Requirements: 007/FR-015
+func TestFingerprintsOfARelay(t *testing.T) {
+	prof := profile()
+	prof.CallMix, prof.Topology, prof.Noise = synth.CallMix{AnswerRatio: 1}, synth.Topology{B2BUALegs: 2, RelayMedia: true}, synth.Noise{}
+	frames, _ := synth.Generate(prof, synth.Options{Calls: 1, CPS: 1, Start: synth.Epoch})
+	batches, _ := run(t, testConfig(), frames)
+	first := map[uint64]int64{} // by the first hash
+	pairs := 0
+	for _, b := range batches {
+		for _, f := range b.Fingerprints {
+			if len(f.Hashes) != 20 || !f.Complete || f.InProgress || f.FirstNs == 0 {
+				t.Fatalf("%v", f)
+			}
+			if at, ok := first[f.Hashes[0]]; ok {
+				if pairs++; f.FirstNs-at != int64(time.Millisecond) && at-f.FirstNs != int64(time.Millisecond) {
+					t.Errorf("%d ns apart", f.FirstNs-at)
+				}
+			}
+			first[f.Hashes[0]] = f.FirstNs
+		}
+	}
+	if pairs != 2 {
+		t.Errorf("%d streams go on", pairs)
+	}
+	// Silence alone gives one hash, when its time is over.
+	prof.Topology.RelayMedia = false
+	frames, _ = synth.Generate(prof, synth.Options{Calls: 1, CPS: 1, Start: synth.Epoch})
+	batches, _ = run(t, testConfig(), frames)
+	n := 0
+	for _, b := range batches {
+		for _, f := range b.Fingerprints {
+			if n++; len(f.Hashes) != 1 || f.Complete {
+				t.Errorf("silence: %v", f)
+			}
+		}
+	}
+	if n == 0 {
+		t.Error("silence has no fingerprint")
+	}
+}

@@ -47,6 +47,7 @@ func NewParty(user string) Party {
 // Values are the values of one call or transaction. What is nil or empty is
 // absent.
 type Values struct {
+	Call        string // identifier in Aztarn
 	From, To    Party
 	CallID      *string
 	Src, Dst    *netip.AddrPort
@@ -215,8 +216,10 @@ func (c *Condition) collect(v *Values, f *found) {
 		c.list(f, v.Findings)
 	case "severity": // at least that one
 		f.add(v.Severity != nil, v.Severity != nil && *v.Severity > slices.Index(Severities, c.Text))
+	case "group":
+		f.add(true, c.Legs != nil && c.Legs.Has(v.Call))
 	}
-	// The fields of 007 and 008 are absent until then.
+	// The fields of 008 are absent until then.
 }
 
 func (c *Condition) party(f *found, p Party) {

@@ -1,0 +1,8 @@
+id: legs-constant-header
+description: "A server that puts the same X-CID in every call. Two calls at the same time are linked at first; when the value comes back ten seconds after both ended, it is known to be constant and the link is withdrawn."
+tags: [legs]
+origin: synthetic
+requirements: [007/FR-014]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

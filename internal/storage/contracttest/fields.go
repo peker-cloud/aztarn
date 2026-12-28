@@ -321,11 +321,12 @@ node.first:*b = b g
 node.first:*dg* = a b f g
 node.first:none = c e
 -node.first:edge-a = b d g
-group:a =
-group:a* =
-group:*a =
-group:*a* =
-group:none = a b c d e f g
+group:@a = a c g
+group:@c code:>=487 = c g
+-group:@g partial:no = b d
+group:@b = b
+group:@none =
+group:@none OR group:@d = d
 tenant:a =
 tenant:a* =
 tenant:*a =
@@ -355,6 +356,8 @@ func searchExpected(t *testing.T, s *suite) {
 		names[r.UUID] = string(rune('a' + i))
 		s.write(r)
 	}
+	whole := []string{recs[0].UUID.String(), recs[2].UUID.String(), recs[6].UUID.String()}
+	s.legs = map[string][]string{whole[0]: whole, whole[1]: whole, whole[2]: whole, "00000000-0000-4000-8000-000000000001": {}}
 	type use struct {
 		field string
 		op    query.Operator
@@ -363,7 +366,13 @@ func searchExpected(t *testing.T, s *suite) {
 	for line := range strings.Lines(strings.TrimSpace(expectations)) {
 		i := strings.LastIndex(line, "=")
 		text, want := strings.TrimSpace(line[:i]), strings.TrimSpace(line[i+1:])
-		q := s.step(text)
+		for u, name := range names {
+			text = strings.ReplaceAll(text, "@"+name+" ", u.String()+" ")
+			if rest, ok := strings.CutSuffix(text, "@"+name); ok {
+				text = rest + u.String()
+			}
+		}
+		q := s.step(strings.ReplaceAll(text, "@none", "00000000-0000-4000-8000-000000000001"))
 		q.Query.Conditions(func(c *query.Condition) { used[use{c.Field.Name, c.Op}] = true })
 		join := func(l []storage.CallRow) string { // newest first is a first
 			var out []string

@@ -52,6 +52,7 @@ type SearchResult struct {
 // search language.
 func QueryValues(r *CallRow) *query.Values {
 	v := &query.Values{
+		Call: r.UUID.String(),
 		From: query.Party{User: r.Caller, Digits: r.CallerDigits}, To: query.Party{User: r.Callee, Digits: r.CalleeDigits},
 		CallID: &r.CallID, Src: r.Src, Dst: r.Dst, Nodes: r.Nodes, UserAgents: r.UserAgents, Codecs: r.Codecs,
 		Code: r.FinalStatus, Duration: r.DurationMS, SRD: r.SetupMS, ReleasedBy: r.ReleasedBy, Q850Cause: r.Q850Cause, Partial: &r.Partial,

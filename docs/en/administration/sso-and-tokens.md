@@ -26,6 +26,8 @@ The token is shown once and cannot be recovered: the collector keeps only a hash
 | `settings.manage` | Read the state, events and storage of the collector. Define [trunks, numbers and destinations](trunks.md) |
 | `rules.manage` | Change the [analysis rules](analysis-rules.md), their thresholds and profiles. It needs `calls.view` |
 | `findings.acknowledge` | Mark findings as seen. It needs `calls.view` |
+| `correlation.manage` | [Confirm and reject links](../user-guide/correlation.md#review-links) between legs, and change the [correlation settings](correlation-settings.md). It needs `calls.view` |
+| `correlation.send` | [Send pairs of Call-IDs](../integrations/correlation-sources.md#send-pairs) that belong to one call. For programs: it needs no other permission and shows no call. It cannot be limited to nodes |
 
 Without `--ttl` a token is valid for 90 days. It can be from 1 hour to 365 days. At most 200 are valid at a time (`api.max_tokens`).
 
@@ -47,6 +49,7 @@ A person signs in to the web interface with a token of their own. Its permission
 | Enrolls and revokes nodes | `nodes.manage`, and those of the calls if they need them |
 | Looks at the state of the collector | `settings.manage` |
 | Changes the thresholds of the rules | `calls.view`, `rules.manage` |
+| Reviews links between legs | `calls.view`, `correlation.manage` |
 
 ```bash
 sudo aztarn collector api-token create --name maria --permission calls.view --permission calls.view_raw --ttl 180d

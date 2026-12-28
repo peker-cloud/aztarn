@@ -462,7 +462,10 @@ func (q *request) liveCalls(s *panel.Shot) html.Node {
 					html.DataAttr("row", r.CallUUID),
 					html.Td(html.A(html.Href(q.to("/calls/{uuid}", r.CallUUID)), html.Time(html.Class("time"), html.DateTime(r.FirstAt.UTC().Format(time.RFC3339Nano)), html.Data(column.Cell(r.FirstAt))))),
 					html.Td(or(&r.Caller)), html.Td(or(&r.Callee)),
-					html.Td(liveState(r.State), html.If(r.Partial, html.Group(html.Data(" "), html.Span(html.Class("badge"), html.T("ui.call.partial"))))),
+					html.Td(
+						liveState(r.State), html.If(r.Partial, html.Group(html.Data(" "), html.Span(html.Class("badge"), html.T("ui.call.partial")))),
+						html.If(s.Sizes[r.CallUUID].Legs > 0, html.Group(html.Data(" "), q.legsMark(r.CallUUID, s.Sizes[r.CallUUID].Legs, s.Sizes[r.CallUUID].More))),
+					),
 					html.Td(html.Class("number"), html.Data(f.Duration(now.Sub(r.FirstAt)))),
 					html.Td(q.packets(r.Media.FromCaller, most)), html.Td(q.packets(r.Media.FromCallee, most)),
 					html.Td(html.Class("number"), html.Data(f.Number(int64(r.Hops)))), html.Td(html.Data(strings.Join(r.NodeIDs, ", "))), html.If(q.hasTrunks(), html.Td(or(new(q.trunksOf(r.TrunkIn, r.TrunkOut))))),

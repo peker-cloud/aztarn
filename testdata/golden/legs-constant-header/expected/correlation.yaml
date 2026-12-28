@@ -1,0 +1,27 @@
+links: []
+groups: []
+not_evaluated:
+  - leg: c1
+    method: header
+    reason: shared_value
+  - leg: c1
+    method: media_fingerprint
+    reason: no_media
+  - leg: c2
+    method: header
+    reason: shared_value
+  - leg: c2
+    method: media_fingerprint
+    reason: no_media
+  - leg: c3
+    method: header
+    reason: shared_value
+  - leg: c3
+    method: media_fingerprint
+    reason: no_media
+  - leg: c4
+    method: header
+    reason: shared_value
+  - leg: c4
+    method: media_fingerprint
+    reason: no_media

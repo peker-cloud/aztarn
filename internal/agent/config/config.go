@@ -104,6 +104,10 @@ type Config struct {
 	RTP struct {
 		SilenceThreshold   Duration `yaml:"silence_threshold" default:"1s" reload:"sighup" doc:"cfg.agent.rtp.silence_threshold"`
 		FingerprintPackets int      `yaml:"fingerprint_packets" default:"20" reload:"sighup" doc:"cfg.agent.rtp.fingerprint_packets"`
+		InProgress         struct {
+			Enabled bool `yaml:"enabled" default:"true" reload:"sighup" doc:"cfg.agent.rtp.in_progress.enabled"`
+			Streams int  `yaml:"streams" default:"64" reload:"sighup" doc:"cfg.agent.rtp.in_progress.streams"`
+		} `yaml:"in_progress"`
 	} `yaml:"rtp"`
 	Dialog struct {
 		Timeouts struct {

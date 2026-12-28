@@ -86,7 +86,8 @@ type Store struct {
 	// fault is called in tests at each step of a batch: before each record
 	// and the commit of the journal, before the commit of each file, and
 	// before the journal is emptied. An error fails the batch there.
-	fault func(step string, n int) error
+	fault   func(step string, n int) error
+	faultMu sync.Mutex // the files of a batch are written at the same time
 }
 
 // Steps of a batch, for Store.fault.
@@ -233,6 +234,8 @@ func (s *Store) Write(ctx context.Context, batch []writeq.Record) error {
 }
 
 func (s *Store) step(name string, n int) error {
+	s.faultMu.Lock()
+	defer s.faultMu.Unlock()
 	if s.fault == nil {
 		return nil
 	}
@@ -254,13 +257,15 @@ func (s *Store) store(ctx context.Context, batch []writeq.Record) error {
 	if err != nil {
 		return err
 	}
+	groups := byFile(p.Tables)
+	counts, err := s.applyAll(ctx, groups)
+	if err != nil {
+		return err
+	}
 	stored := map[storage.DayType]int64{}
 	skipped := false
-	for i, group := range byFile(p.Tables) {
-		n, err := s.apply(ctx, i, group)
-		if err != nil {
-			return err
-		}
+	for i, group := range groups {
+		n := counts[i]
 		stored[group[0].Type] += n
 		for _, t := range group {
 			n -= int64(len(t.Rows))
@@ -342,6 +347,36 @@ func byFile(tables []*rows.Table) (out [][]*rows.Table) {
 		out[i] = append(out[i], t)
 	}
 	return out
+}
+
+// filesAtOnce is how many files are written at the same time. Most of the time
+// of a commit is waiting for the disk.
+const filesAtOnce = 4
+
+// applyAll writes the files of a batch, and those of calls after all the
+// others.
+func (s *Store) applyAll(ctx context.Context, groups [][]*rows.Table) ([]int64, error) {
+	counts, errs := make([]int64, len(groups)), make([]error, len(groups))
+	calls := slices.IndexFunc(groups, func(g []*rows.Table) bool { return g[0].Type == storage.TypeCall })
+	if calls < 0 {
+		calls = len(groups)
+	}
+	for _, part := range [2][2]int{{0, calls}, {calls, len(groups)}} {
+		var wg sync.WaitGroup
+		room := make(chan struct{}, filesAtOnce)
+		for i := part[0]; i < part[1]; i++ {
+			room <- struct{}{}
+			wg.Go(func() {
+				counts[i], errs[i] = s.apply(ctx, i, groups[i])
+				<-room
+			})
+		}
+		wg.Wait()
+		if err := errors.Join(errs...); err != nil {
+			return nil, err
+		}
+	}
+	return counts, nil
 }
 
 // apply inserts rows into one file, in one transaction, and returns how many

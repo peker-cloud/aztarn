@@ -94,6 +94,7 @@ type Options struct {
 	Definitions  *definitions.Store // trunks and rules
 	Suppressions *definitions.Suppressions
 	Acknowledged Acknowledgements // nil without a database
+	Groups       *search.Groups   // the legs of a whole call
 	Quality      *quality.Views   // nil without a database
 	Forms        query.Forms      // of the numbers; nil without other ones
 	Sessions     *session.Store   // nil without the web interface

@@ -29,6 +29,12 @@ func parse(t *testing.T, s string, p query.Place) *query.Query {
 	if err != nil {
 		t.Fatalf("%s: %v", s, err)
 	}
+	q, err = q.WithLegs(func(call string) ([]string, error) {
+		return []string{call, "00000000-0000-0000-0000-0000000000ff"}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	return q
 }
 
@@ -108,7 +114,7 @@ func TestInjection(t *testing.T) {
 		t.Fatalf("%d texts", len(corpus))
 	}
 	quote := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
-	texts := []string{"from", "number", "from.raw", "callid", "node", "ua", "codec", "trunk", "trunk.in", "trunk.out", "destination", "finding", "node.first", "group", "tenant"}
+	texts := []string{"from", "number", "from.raw", "callid", "node", "ua", "codec", "trunk", "trunk.in", "trunk.out", "destination", "finding", "node.first", "tenant"}
 	for name, d := range dialects {
 		for _, field := range texts {
 			same := ""

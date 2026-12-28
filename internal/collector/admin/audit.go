@@ -45,6 +45,8 @@ const (
 	ActionSuppressionEnd     = "suppression.end"
 
 	// Statistics of calls (006 contracts/configuration.md).
+	ActionLinkReview = "link.review" // 007 contracts/configuration.md
+
 	ActionStatisticsRecompute = "statistics.recompute"
 
 	ResultOK      = "ok"

@@ -31,12 +31,6 @@ func callColumns(d Dialect) map[string]column {
 	real := newDialect(d, nil).real
 	caller := place{value: "caller", digits: "caller_digits", rev: "caller_rev"}
 	callee := place{value: "callee", digits: "callee_digits", rev: "callee_rev"}
-	group := sql("correlation_group::text")
-	if d == SQLite {
-		// hex(NULL) is an empty text, not NULL.
-		group = "(CASE WHEN correlation_group IS NOT NULL THEN lower(substr(hex(correlation_group), 1, 8) || '-' || substr(hex(correlation_group), 9, 4) || '-' || substr(hex(correlation_group), 13, 4)" +
-			" || '-' || substr(hex(correlation_group), 17, 4) || '-' || substr(hex(correlation_group), 21)) END)"
-	}
 	return map[string]column{
 		"from":        {kind: inNumber, of: []place{caller}},
 		"to":          {kind: inNumber, of: []place{callee}},
@@ -67,7 +61,7 @@ func callColumns(d Dialect) map[string]column {
 		"mos":         {kind: inReal, of: []place{{value: "(" + real("mos_x100") + " / 100)"}}},
 		"finding":     {kind: inList, of: []place{{value: "finding_rules"}}, known: analyzed},
 		"severity":    {kind: inRank, of: []place{{value: "finding_severity"}}, known: analyzed},
-		"group":       {kind: inText, of: []place{{value: group}}},
+		"group":       {kind: inCalls, of: []place{{value: "call_uuid"}}},
 		"tenant":      {kind: inText, of: []place{{value: "tenant"}}},
 	}
 }

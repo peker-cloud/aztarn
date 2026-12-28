@@ -1,0 +1,8 @@
+id: legs-session-id
+description: "A call through a server that starts another one and keeps the Session-ID of RFC 7989, whose sides are written in the other order on the second leg."
+tags: [legs]
+origin: synthetic
+requirements: [007/FR-002]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

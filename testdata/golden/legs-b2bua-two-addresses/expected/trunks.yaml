@@ -1,0 +1,13 @@
+calls:
+  - call_key: c1
+    trunk_in: null
+    trunk_out: null
+    caller_digits: null
+    callee_digits: null
+    destination: null
+  - call_key: c2
+    trunk_in: null
+    trunk_out: null
+    caller_digits: null
+    callee_digits: null
+    destination: null

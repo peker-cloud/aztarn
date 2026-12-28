@@ -8,6 +8,7 @@ package e2e
 import (
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -52,10 +53,12 @@ func talking(t *testing.T, r *webrig.Rig, id string) (uuid string, answered time
 			}
 		}
 	}()
-	return uuid, answered, func() {
+	stop = sync.OnceFunc(func() {
 		close(done)
 		<-left
-	}
+	})
+	t.Cleanup(stop) // before the collector stops, also when the test fails
+	return uuid, answered, stop
 }
 
 // Scenario 9 of the quickstart: a finding is on the screen while the call
@@ -76,7 +79,10 @@ func TestFindingsSoFar(t *testing.T) {
 		return p
 	}
 	one := person("second", browser.Options{Lang: "es", Dark: true, Height: 1300})
-	open(one, r, uuid)
+	// Not with open, which moves the clock: a step of the media without
+	// packets begins the minimum duration again.
+	one.Go(r.URL + "/calls/" + uuid)
+	one.Until(drawn)
 	if got := one.Text("#diagnostics"); !strings.Contains(got, "Sin hallazgos hasta ahora") {
 		t.Errorf("before the minimum duration: %q", got)
 	}

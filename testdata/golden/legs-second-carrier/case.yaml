@@ -1,0 +1,8 @@
+id: legs-second-carrier
+description: "A server whose first carrier answers 503 tries a second one: three legs with one X-CID."
+tags: [legs]
+origin: synthetic
+requirements: [007/FR-002, 007/FR-004]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

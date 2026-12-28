@@ -6,8 +6,10 @@ package pg
 import (
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 type fakeEnv struct {
@@ -68,5 +70,14 @@ func TestWithDatabase(t *testing.T) {
 	}
 	if got := withDatabase("host=/tmp/x user=postgres dbname=postgres", "db1"); got != "host=/tmp/x user=postgres dbname=db1" {
 		t.Errorf("keyword: %s", got)
+	}
+}
+
+// Requirements: 012/FR-001
+func TestExpiredContainers(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	list := "aaa 1799999940\nbbb 1799999941\nccc 1800003600\nddd\neee x\n\n"
+	if got := expired(list, now); !slices.Equal(got, []string{"aaa"}) {
+		t.Errorf("expired: %q", got)
 	}
 }

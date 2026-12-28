@@ -42,6 +42,10 @@ var (
 		"day", "tx_uuid", "start_at", "end_at", "node_id", "method", "final_status",
 		"src_ip", "src_port", "dst_ip", "dst_port", "from_uri", "to_uri", "messages", "dict_id", "block",
 	}
+	LinkColumns = []string{
+		"call_day", "id", "call_uuid", "other_uuid", "other_day", "first", "method", "kind", "confidence", "transfer",
+		"state", "evidence", "found_at", "at", "by_id", "by_name", "note",
+	}
 )
 
 // Text makes a value storable: PostgreSQL refuses NUL characters and
@@ -79,6 +83,14 @@ func Count(n uint64) int64 { return int64(min(n, math.MaxInt64)) }
 
 // Integer fits a number into 32 bits.
 func Integer(n int) int32 { return int32(min(max(n, math.MinInt32), math.MaxInt32)) }
+
+// Filled is Text for a value that is absent when it is empty.
+func Filled(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return new(Text(s))
+}
 
 // OptInteger is Integer for a value that can be absent.
 func OptInteger(n *int) *int32 {

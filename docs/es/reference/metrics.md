@@ -4,7 +4,7 @@ title: Referencia de métricas
 section: 5
 status: complete
 generated: docgen:metrics
-source_sha256: 7bb7fba1f39d67c325901f2ade0e24ce67572618437b572225cd96fd377f100a
+source_sha256: b35631a3c5ceaf089beb01182661fb1f7d35e60104d59793e0e41a231ae332f0
 ---
 
 # Referencia de métricas
@@ -26,6 +26,7 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `aztarn_agent_dialogs_closed_total` | counter | `reason` | Diálogos cerrados, por motivo de cierre. |
 | `aztarn_agent_drops_total` | counter | `reason`, `kind` | Elementos descartados, por motivo y tipo. |
 | `aztarn_agent_evictions_total` | counter | `table` | Entradas desalojadas de una tabla llena, por tabla. |
+| `aztarn_agent_fingerprints_in_progress_total` | counter | `result` | Flujos en curso comparados con uno nuevo, por resultado: sent, no_match o not_looked_at. |
 | `aztarn_agent_fingerprints_total` | counter | `result` | Huellas de media, por resultado: complete, partial o skipped. |
 | `aztarn_agent_flows_active` | gauge | - | Flujos de media en seguimiento. |
 | `aztarn_agent_full_length_entries` | gauge | `purpose` | Extremos de media cuyo RTP el kernel devuelve completo, por propósito. |
@@ -67,6 +68,12 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_archive_bytes_total` | counter | - | Bytes subidos al archivo. |
 | `collector_archive_pending_age_seconds` | gauge | - | Antigüedad del día completo más antiguo sin archivar; 0 cuando ninguno espera o el archivado está desactivado. |
 | `collector_calls_closed_total` | counter | `reason` | Llamadas cerradas, por motivo de cierre. |
+| `collector_correlation_bytes` | gauge | - | Memoria en uso por la correlación. |
+| `collector_correlation_dropped_total` | counter | `reason` | Lo que la correlación dejó fuera por un límite, por motivo. |
+| `collector_correlation_legs` | gauge | - | Llamadas que se están comparando. |
+| `collector_correlation_not_evaluated_total` | counter | `method`, `reason` | Llamadas que un método no pudo comparar, por método y motivo. |
+| `collector_correlation_seconds` | histogram | - | Tiempo para comparar un resumen de una llamada. |
+| `collector_correlation_values_set_aside` | gauge | - | Valores de encabezados que no vinculan nada, porque son constantes. |
 | `collector_coverage_entries` | gauge | - | Pares de direcciones que se vio observar a un nodo. |
 | `collector_coverage_evicted_total` | counter | - | Pares de direcciones olvidados porque la tabla estaba llena. |
 | `collector_deep_search_busy_seconds_total` | counter | - | Tiempo que las búsquedas profundas estuvieron ocupadas. |
@@ -83,11 +90,19 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_go_heap_bytes` | gauge | - | Bytes asignados en el montón de Go. |
 | `collector_hep_refused_total` | counter | `reason` | Paquetes HEP rechazados, por motivo. |
 | `collector_ingest_items_total` | counter | `kind`, `source` | Elementos de entrada enviados a las particiones de ensamblado, por tipo y origen. |
+| `collector_links_pending` | gauge | - | Vínculos probables que nadie ha revisado. |
+| `collector_links_rejected_total` | counter | `method` | Vínculos que una persona rechazó, por método. |
+| `collector_links_total` | counter | `method` | Vínculos hechos entre dos llamadas, por método. |
+| `collector_links_withdrawn_total` | counter | `method` | Vínculos retirados porque el valor de su encabezado es constante, o porque lo que se observó después los hizo dudosos, por método. |
 | `collector_live_event_delay_seconds` | histogram | - | Tiempo desde la captura hasta la emisión del evento en vivo. |
 | `collector_live_subscribers` | gauge | - | Suscriptores de eventos en vivo. |
 | `collector_node_clock_confidence` | gauge | `node` | Confianza, de 0 a 1, de los desfases estimados de los nodos. |
 | `collector_node_clock_offset_seconds` | gauge | `node`, `source` | Desfase de reloj de cada nodo respecto del reloj del colector, por origen de la corrección. |
 | `collector_node_drop_intervals_joined_total` | counter | - | Períodos en que un nodo perdió datos y que se unieron con otros, porque la lista estaba llena. |
+| `collector_pairs_total` | counter | `result` | Pares de Call-ID de otras plataformas, por resultado. |
+| `collector_platform_errors_total` | counter | `platform`, `reason` | Errores de la conexión con una plataforma, por motivo. |
+| `collector_platform_last_event_seconds` | gauge | `platform` | Tiempo desde el último evento de la plataforma. |
+| `collector_platform_up` | gauge | `platform` | 1 cuando la conexión con la plataforma funciona. |
 | `collector_process_cpu_seconds_total` | counter | - | Tiempo de CPU usado por el proceso del colector. |
 | `collector_process_resident_bytes` | gauge | - | Memoria residente del proceso del colector. |
 | `collector_quality_folded_total` | counter | - | Combinaciones contadas en other, porque se alcanzó limits.quality_keys. |

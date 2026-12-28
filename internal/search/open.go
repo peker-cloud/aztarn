@@ -58,6 +58,12 @@ type Opener struct {
 // Open returns a call. A call outside the scope takes the same way as an
 // unknown one. assembly.ErrCopies: try again.
 func (o *Opener) Open(ctx context.Context, id writeq.UUID, s access.Scope) (*OpenedCall, error) {
+	return o.OpenOn(ctx, storage.CallRef{UUID: id}, s)
+}
+
+// OpenOn is Open for a call whose storage day is known.
+func (o *Opener) OpenOn(ctx context.Context, ref storage.CallRef, s access.Scope) (*OpenedCall, error) {
+	id := ref.UUID
 	if row, shard, ok := o.Index.Find(id.String()); ok && s.Allows(row.NodeIDs) {
 		c, err := o.Shards[shard].CopyCall(ctx, row.CallID, assembly.UUID(id))
 		if err != nil {
@@ -75,7 +81,7 @@ func (o *Opener) Open(ctx context.Context, id writeq.UUID, s access.Scope) (*Ope
 	if o.Storage == nil {
 		return out, nil
 	}
-	c, err := o.Storage.ReadCall(ctx, storage.CallRef{UUID: id}, s)
+	c, err := o.Storage.ReadCall(ctx, ref, s)
 	if err != nil {
 		return nil, err
 	}

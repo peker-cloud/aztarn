@@ -169,6 +169,31 @@ func RenderStatus(loc i18n.Localizer, s *Status) string {
 	if s.Analysis.Unreadable != "" {
 		line("status.analysis_defaulted", s.Analysis.Unreadable)
 	}
+	if c := &s.Correlation; !c.Enabled {
+		line("status.correlation_off")
+	} else {
+		line("status.correlation", c.Legs, float64(c.MemoryBytes)/(1<<20), c.MaxBytes>>20)
+		if len(c.Links) > 0 {
+			var found []string
+			for _, m := range slices.Sorted(maps.Keys(c.Links)) {
+				found = append(found, fmt.Sprintf("%s %d", m, c.Links[m]))
+			}
+			line("status.correlation_links", strings.Join(found, ", "))
+		}
+		if c.Pending != nil {
+			line("status.correlation_pending", *c.Pending)
+		}
+		if c.SetAside > 0 {
+			line("status.correlation_aside", c.SetAside)
+		}
+		for i := range c.Sources {
+			p := &c.Sources[i]
+			line("status.correlation_source", p.Name, loc.T(view+"platform."+p.State), stamp(p.Since), p.Linked)
+			if p.Error != "" {
+				line("status.correlation_source_error", p.Error)
+			}
+		}
+	}
 	if len(s.HEP) > 0 {
 		line("status.hep")
 		for _, h := range s.HEP {

@@ -81,7 +81,7 @@ func newRoutes(table []endpoint) (*routes, error) {
 			return nil, fmt.Errorf("api: %s: declares no permission, or is public with one", name)
 		case !e.rule.Public && !slices.Contains(access.Permissions, e.rule.Permission):
 			return nil, fmt.Errorf("api: %s: unknown permission %q", name, e.rule.Permission)
-		case e.rule.Or != "" && !slices.Contains(access.Permissions, e.rule.Or):
+		case slices.ContainsFunc(e.rule.Or, func(p access.Permission) bool { return !slices.Contains(access.Permissions, p) }):
 			return nil, fmt.Errorf("api: %s: unknown permission %q", name, e.rule.Or)
 		case e.body != nil && (e.method == http.MethodGet || reflect.TypeOf(e.body).Kind() != reflect.Struct):
 			return nil, fmt.Errorf("api: %s: its body cannot be read", name)

@@ -1,0 +1,8 @@
+id: legs-b2bua-only-silence
+description: "Nobody speaks: every payload is the same, and there is nothing to compare."
+tags: [legs]
+origin: synthetic
+requirements: [007/FR-015, 007/FR-016]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

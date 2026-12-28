@@ -16,7 +16,6 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
-	"math"
 	"math/big"
 	"net"
 	"os"
@@ -29,7 +28,6 @@ import (
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/replay"
-	"github.com/peker-cloud/aztarn/internal/synth"
 )
 
 // The agent benchmark (spec 001 SC-001) runs `aztarn agent run` on one end
@@ -52,7 +50,6 @@ func init() {
 const (
 	benchIfAgent  = "azb1"
 	benchIfReplay = "azb0"
-	callSeconds   = 20
 )
 
 // countingListener counts the bytes the agent sends (TLS records included:
@@ -108,23 +105,18 @@ func runAgentBench(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 	}
 	defer stop()
 
-	// The reference load: every call starts in the first second and lasts
-	// callSeconds; the run loops until the window ends.
+	// The reference load: calls through a B2BUA, two legs each, start all the
+	// time and last about calls / AgentNewCPS seconds, so that there are always
+	// as many.
 	r := env.Profile.Rates
 	calls := r.AgentConcurrentCalls
 	window := time.Duration(r.SteadyWindowS) * time.Second
 	if s, err := strconv.Atoi(os.Getenv("AZTARN_BENCH_AGENT_WINDOW_S")); err == nil && s > 0 {
 		window = time.Duration(s) * time.Second
 	}
-	warmup := 2 * callSeconds * time.Second
-	prof := &synth.Profile{
-		Seed: 1, CallMix: synth.CallMix{AnswerRatio: 1},
-		Duration: synth.Duration{Mu: math.Log(callSeconds), Sigma: 0.01, CapS: callSeconds + 1},
-		Codecs:   []synth.Codec{{Name: "PCMU", PayloadType: 0, Bytes: 160, Weight: 1}},
-		Topology: synth.Topology{B2BUALegs: 1},
-	}
-	frames, _ := synth.Generate(prof, synth.Options{Calls: calls, CPS: float64(calls), Start: time.Now()})
-	loops := int((warmup+window)/(callSeconds*time.Second)) + 2
+	load := agentLoad{Calls: calls, CPS: r.AgentNewCPS}
+	warmup := 2 * load.length()
+	load.For = warmup + window + load.length()
 	sink, err := replay.NewIfaceSink(benchIfReplay)
 	if err != nil {
 		return nil, err
@@ -132,7 +124,7 @@ func runAgentBench(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 	defer sink.Close()
 	rctx, stopReplay := context.WithCancel(ctx)
 	defer stopReplay()
-	go replay.Run(rctx, replay.Synthetic(frames), sink, replay.Options{Speed: 1, Loop: loops})
+	go replay.Run(rctx, load.open, sink, replay.Options{Speed: 1})
 
 	select {
 	case <-ctx.Done():

@@ -155,6 +155,23 @@ var Families = []Family{
 	{Name: "collector_quality_keys", Kind: KindGauge},
 	{Name: "collector_quality_folded_total", Kind: KindCounter},
 	{Name: "collector_definitions_version", Kind: KindGauge},
+
+	// Leg correlation (spec 007 contracts/configuration.md). A label never
+	// holds a Call-ID, a number or a header value.
+	{Name: "collector_links_total", Kind: KindCounter, Labels: []string{"method"}},
+	{Name: "collector_links_withdrawn_total", Kind: KindCounter, Labels: []string{"method"}},
+	{Name: "collector_links_rejected_total", Kind: KindCounter, Labels: []string{"method"}},
+	{Name: "collector_links_pending", Kind: KindGauge},
+	{Name: "collector_correlation_not_evaluated_total", Kind: KindCounter, Labels: []string{"method", "reason"}},
+	{Name: "collector_correlation_seconds", Kind: KindHistogram, Buckets: analysisBuckets},
+	{Name: "collector_correlation_bytes", Kind: KindGauge},
+	{Name: "collector_correlation_legs", Kind: KindGauge},
+	{Name: "collector_correlation_dropped_total", Kind: KindCounter, Labels: []string{"reason"}},
+	{Name: "collector_correlation_values_set_aside", Kind: KindGauge},
+	{Name: "collector_platform_up", Kind: KindGauge, Labels: []string{"platform"}},
+	{Name: "collector_platform_last_event_seconds", Kind: KindGauge, Labels: []string{"platform"}},
+	{Name: "collector_platform_errors_total", Kind: KindCounter, Labels: []string{"platform", "reason"}},
+	{Name: "collector_pairs_total", Kind: KindCounter, Labels: []string{"result"}},
 }
 
 // milliseconds names the counters that hold milliseconds and are written in
@@ -216,6 +233,14 @@ func (h *Histogram) Count() uint64 {
 		n += h.counts[i].Load()
 	}
 	return n
+}
+
+// Mean returns the mean of the observations, 0 without any.
+func (h *Histogram) Mean() float64 {
+	if n := h.Count(); n > 0 {
+		return h.sum.Value() / float64(n)
+	}
+	return 0
 }
 
 // Quantile estimates the q quantile (0–1) as the upper bound of the bucket

@@ -256,19 +256,21 @@ func rssBytes(t *testing.T) int64 {
 
 // 10,000 calls are written and their memory released (SC-003): the live
 // heap after a forced GC returns within 10 % of its pre-burst level; RSS
-// is logged (research R-18).
+// is logged (research R-18). The closed legs that correlation keeps for its
+// window are not counted: they have their own bound (007 FR-021).
 //
 // Requirements: 002/FR-011, 002/FR-016
 func TestCollectorBurst(t *testing.T) {
 	sink := &countSink{}
 	e := startClose(t, sink)
 	// settle forces a GC and returns the live heap and the RSS.
+	kept := e.rt.Metrics.Gauge("collector_correlation_bytes")
 	settle := func() (int64, int64) {
 		runtime.GC()
 		debug.FreeOSMemory()
 		var m runtime.MemStats
 		runtime.ReadMemStats(&m)
-		return int64(m.HeapAlloc), rssBytes(t)
+		return int64(m.HeapAlloc) - int64(kept.Value()), rssBytes(t)
 	}
 	// The pre-burst level is that of a collector carrying traffic: 2,000
 	// calls stay open throughout (answered, within timeouts.no_media),
@@ -325,6 +327,7 @@ func TestCollectorBurst(t *testing.T) {
 		t.Errorf("live heap %d KiB, pre-burst %d KiB, 60 s after the last close", heap>>10, base>>10)
 	}
 	memLog("after")
+	t.Logf("kept to correlate %d KiB", int64(kept.Value())>>10)
 	t.Logf("live heap %d → %d KiB, RSS %d → %d KiB (%v after the last close)", base>>10, heap>>10, baseRSS>>10, rss>>10, time.Since(last).Round(time.Second))
 	if n := e.rt.Metrics.Gauge("collector_active_calls").Value(); n != open {
 		t.Errorf("%v calls open after the burst, want %d", n, open)

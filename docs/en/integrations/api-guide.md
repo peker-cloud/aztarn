@@ -87,6 +87,20 @@ api -G http://127.0.0.1:9063/api/v1/calls/CALL_UUID -d raw=false
 
 To find a text inside the messages of many calls, start a [deep search](../user-guide/deep-search.md).
 
+## Follow a call through a PBX
+
+A call that passes a PBX is several, its [legs](../concepts/calls-legs-hops.md). Ask for all of them from any one:
+
+```bash
+api http://127.0.0.1:9063/api/v1/calls/CALL_UUID/group
+```
+
+`group.legs` has one entry for each leg, and `group.links` says what joins them: the `method`, whether it is `deterministic` or `probable`, the `confidence` of a probable one, and the `evidence`. `methods`, beside `group`, says what each method did with the call that you asked for, with the reason when it could not compare. `/calls/CALL_UUID/group/flow` gives the messages of all legs in one order.
+
+- `group:CALL_UUID` in a search finds the same legs.
+- `legs` in a list of calls is how many legs its whole call has, and null without links.
+- A program that knows which Call-IDs belong together can [send them](correlation-sources.md#send-pairs).
+
 ## Read every page
 
 A page has 50 calls, or up to 500 with `limit`. While `next` is not `null` there is more. Repeat the request with it, and change nothing else:

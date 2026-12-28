@@ -35,6 +35,7 @@ var families = map[storage.DayType]string{
 	storage.TypeNonInviteTx:   "noninvitetx",
 	storage.TypeQualityMinute: "quality",
 	storage.TypeFindingAck:    "acknowledgements",
+	storage.TypeLegLink:       "links",
 }
 
 // migration is one numbered SQL file.

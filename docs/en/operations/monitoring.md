@@ -62,6 +62,28 @@ curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(analysis|findings|se
 
 No metric has a number, a name or a Call-ID. Trunks are not labels either; their values are in [Quality](../user-guide/quality.md) and in the [API](../integrations/api-guide.md#quality-and-findings).
 
+## The legs of calls
+
+```bash
+curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(links|correlation|platform|pairs)_'
+```
+
+| Metric | What it tells |
+|---|---|
+| `collector_links_total` | Links found, by method |
+| `collector_links_withdrawn_total`, `collector_links_rejected_total` | Links that were taken back because the value of a header was shared, and those that people rejected |
+| `collector_links_pending` | Probable links of the last 24 hours without a review, counted every 5 minutes |
+| `collector_correlation_not_evaluated_total` | Legs that a method could not compare, by reason. Many `transcoded` or `encrypted` mean that only an [identifier](../administration/correlation-settings.md#have-the-pbx-carry-an-identifier) can join these calls |
+| `collector_correlation_seconds` | Time to compare a leg |
+| `collector_correlation_bytes`, `collector_correlation_legs` | Memory in use, and the legs in it |
+| `collector_correlation_dropped_total` | What was not compared, because the queue or another limit was reached. The calls themselves are stored |
+| `collector_correlation_values_set_aside` | Header values that are not used |
+| `collector_platform_up`, `collector_platform_last_event_seconds` | Whether each platform is connected, and the time since its last event |
+| `collector_platform_errors_total` | Errors of each platform, by reason |
+| `collector_pairs_total` | Pairs of Call-IDs from other programs, by result |
+
+No metric has a number, a Call-ID or the value of a header.
+
 ## Counts by node
 
 The counts per minute of `/aggregates/calls` count each call once, under the node that observed it **first**. A search by node finds every call that the node observed. With two nodes on the path of the same calls, the second one therefore shows fewer calls in the counts than in a search. The answer says so with `counted_by`. Compare the counts of one node over time, and use a search to know what a node observed.

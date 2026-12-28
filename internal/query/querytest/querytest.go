@@ -17,9 +17,9 @@ var (
 	words  = strings.Fields(`
 		AND OR NOT NULL IS TRUE FALSE EXISTS SELECT FROM WHERE AS IN from CASE WHEN THEN END COLLATE CAST REAL ANY
 		lower starts_with right length position substr instr hex COALESCE cardinality NULLIF substring translate array_to_string chr unnest json_each
-		aztarn_in_block aztarn_user aztarn_digits bigint text float8 inet e v value
+		aztarn_in_block aztarn_user aztarn_digits bigint text float8 inet uuid ANY e v value
 		caller caller_digits caller_rev callee callee_digits callee_rev call_id src_ip src_port dst_ip dst_port nodes final_status user_agents codecs
-		duration_ms setup_ms q850_cause released_by partial trunk trunk_out destination mos_x100 media_class count_node analysis_ref finding_rules finding_severity correlation_group tenant
+		duration_ms setup_ms q850_cause released_by partial trunk trunk_out destination mos_x100 media_class count_node analysis_ref finding_rules finding_severity call_uuid correlation_group tenant
 		rtp_fwd_lost rtp_fwd_packets rtp_rev_lost rtp_rev_packets rtp_fwd_jitter_us rtp_rev_jitter_us
 		node_id method from_uri to_uri`)
 	texts = []string{`"C"`, `''`, `'-'`, `'[]'`, `'+-.() '`, `'^(?:sips:|sip:|tel:)?([^@;>]*)'`, `'^[+]?[0-9(). -]+$'`, `'^[0-9]{1,64}$'`}

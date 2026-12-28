@@ -77,12 +77,12 @@ func TestAuthorizationMatrix(t *testing.T) {
 		check("without identity", nil, 401, errcode.APIUnauthenticated)
 		check("without permissions", id(nil, access.Everything()), 403, errcode.APIPermissionMissing)
 		for _, p := range access.Missing(nil, e.rule.Permission) {
-			rest := slices.DeleteFunc(slices.Clone(access.Permissions), func(x access.Permission) bool { return x == p || x == e.rule.Or })
+			rest := slices.DeleteFunc(slices.Clone(access.Permissions), func(x access.Permission) bool { return x == p || slices.Contains(e.rule.Or, x) })
 			check("without "+string(p), id(rest, access.Everything()), 403, errcode.APIPermissionMissing)
 		}
 		check("allowed", id(access.Missing(nil, e.rule.Permission), access.Everything()), 200, errcode.Code{})
-		if e.rule.Or != "" {
-			check("allowed by the other permission", id(access.Missing(nil, e.rule.Or), access.Everything()), 200, errcode.Code{})
+		for _, p := range e.rule.Or {
+			check("allowed by "+string(p), id(access.Missing(nil, p), access.Everything()), 200, errcode.Code{})
 		}
 		if e.rule.Whole {
 			check("limited to nodes", id(access.Permissions, limitedTo(t, "edge-a")), 403, errcode.APINotForNodeTokens)
@@ -95,12 +95,18 @@ func TestAuthorizationMatrix(t *testing.T) {
 	}
 }
 
-// Every endpoint of the contract of 006 exists with the access that it names,
-// and so TestAuthorizationMatrix asks it.
+// Every endpoint of the contracts of 006 and 007 exists with the access that
+// it names, and so TestAuthorizationMatrix asks it.
 //
-// Requirements: 006/FR-037
-func TestQualityEndpointsAsInContract(t *testing.T) {
-	b, err := os.ReadFile("../../specs/006-quality-analytics/contracts/rest-api.md")
+// Requirements: 006/FR-037, 007/FR-027
+func TestEndpointsAsInContract(t *testing.T) {
+	asInContract(t, "006-quality-analytics", 17)
+	asInContract(t, "007-leg-correlation", 8)
+}
+
+func asInContract(t *testing.T, spec string, least int) {
+	t.Helper()
+	b, err := os.ReadFile("../../specs/" + spec + "/contracts/rest-api.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,17 +133,17 @@ func TestQualityEndpointsAsInContract(t *testing.T) {
 				t.Errorf("%s: for the whole installation %t, want %t", m[1], rule.Whole, whole)
 			}
 			for _, p := range names {
-				if p := access.Permission(p[1]); p != rule.Permission && p != rule.Or {
+				if p := access.Permission(p[1]); p != rule.Permission && !slices.Contains(rule.Or, p) {
 					t.Errorf("%s: not with %s, but %+v", m[1], p, rule)
 				}
 			}
-			if len(names) == 1 && rule.Or != "" {
+			if len(names) == 1 && len(rule.Or) > 0 {
 				t.Errorf("%s: also with %s", m[1], rule.Or)
 			}
 		}
 	}
-	if n < 17 {
-		t.Errorf("only %d endpoints in the contract", n)
+	if n < least {
+		t.Errorf("%s: only %d endpoints in the contract", spec, n)
 	}
 }
 

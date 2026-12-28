@@ -27,21 +27,21 @@ type Store struct {
 	mu    sync.Mutex // one change at a time
 	set   atomic.Pointer[Set]
 	fault atomic.Pointer[error]
-	watch func(*Set) // nil, or told of every one in use
+	watch []func(*Set) // told of every one in use
 }
 
 // Watch tells f what is in use now, and after each change.
 func (s *Store) Watch(f func(*Set)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.watch = f
+	s.watch = append(s.watch, f)
 	f(s.Current())
 }
 
 func (s *Store) put(set *Set) {
 	s.set.Store(set)
-	if s.watch != nil {
-		s.watch(set)
+	for _, f := range s.watch {
+		f(set)
 	}
 }
 
@@ -120,12 +120,12 @@ func (s *Store) Change(version int64, by string, next *Document, record func(bef
 	if err := s.Check(version, next); err != nil {
 		return nil, err
 	}
-	cur := s.Current()
+	cur, now := s.Current(), s.clk.Now().UTC()
+	next = next.Clone()
+	next.Correlation.keepPrevious(&cur.doc.Correlation, version, now)
 	if len(Changed(cur.doc, next)) == 0 {
 		return cur, nil
 	}
-	next = next.Clone()
-	now := s.clk.Now().UTC()
 	next.Format, next.Version, next.ChangedAt, next.ChangedBy = Format, version+1, &now, by
 	b, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {

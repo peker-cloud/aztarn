@@ -44,6 +44,7 @@ type Writer interface {
 	// Acknowledge stores an acknowledgement once it returns. ErrDayDropped:
 	// the day of the call keeps none.
 	Acknowledge(ctx context.Context, a Acknowledgement) error
+	LinkWriter
 	Ready(ctx context.Context) error
 }
 
@@ -54,6 +55,7 @@ type Reader interface {
 	TransactionReader
 	QualityReader
 	AcknowledgementReader
+	LinkReader
 	// ReadCall reads one row, its detail block and its late additions. A
 	// call that is not stored, or that s does not allow, is a result with
 	// StateNotFound, not an error.
@@ -100,10 +102,7 @@ type Maintainer interface {
 }
 
 // CallRef names a call. Day may be zero when it is not known.
-type CallRef struct {
-	UUID writeq.UUID
-	Day  Date
-}
+type CallRef = writeq.CallRef
 
 // Cursor is a position in a list of calls: after this one.
 type Cursor struct {
@@ -213,10 +212,13 @@ const (
 	// TypeFindingAck are the acknowledgements of findings, by the day of
 	// their call. Such a day is never frozen.
 	TypeFindingAck DayType = "finding_ack"
+	// TypeLegLink are the links of calls with others, by the day of the call
+	// (spec 007). Such a day is never frozen.
+	TypeLegLink DayType = "leg_link"
 )
 
 // DayTypes lists every data type.
-var DayTypes = []DayType{TypeCall, TypeDetail, TypeMinute, TypeNonInvite, TypeNonInviteTx, TypeQualityMinute, TypeFindingAck}
+var DayTypes = []DayType{TypeCall, TypeDetail, TypeMinute, TypeNonInvite, TypeNonInviteTx, TypeQualityMinute, TypeFindingAck, TypeLegLink}
 
 // DayState is the state of a stored day.
 type DayState string

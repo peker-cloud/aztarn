@@ -124,9 +124,10 @@ type Config struct {
 		Retention Duration `yaml:"retention" default:"90d" reload:"sighup" doc:"cfg.collector.access_log.retention"`
 		MaxBytes  Bytes    `yaml:"max_bytes" default:"256MiB" reload:"sighup" doc:"cfg.collector.access_log.max_bytes"`
 	} `yaml:"access_log"`
-	UI       UI       `yaml:"ui"`
-	Analysis Analysis `yaml:"analysis"`
-	Server   struct {
+	UI          UI          `yaml:"ui"`
+	Analysis    Analysis    `yaml:"analysis"`
+	Correlation Correlation `yaml:"correlation"`
+	Server      struct {
 		SourceURL string `yaml:"source_url" default:"https://github.com/peker-cloud/aztarn" reload:"restart" doc:"cfg.collector.server.source_url"`
 	} `yaml:"server"`
 	Observe struct {
@@ -273,6 +274,7 @@ func Check(c *Config, env Env, cpus int) Errors {
 	errs := Validate(c, cpus)
 	errs = append(errs, ResolveKeys(c, env)...)
 	errs = append(errs, checkAPIKey(c, env)...)
+	errs = append(errs, checkPlatforms(c, env)...)
 	return append(errs, checkSecrets(c, env, false)...)
 }
 

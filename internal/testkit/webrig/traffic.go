@@ -73,6 +73,12 @@ func (r *Rig) progress(calls []*writeq.CallRecord, from, to time.Time) {
 	r.Until("the calls in progress to be stored", func() bool { return r.Queue.Len() == 0 })
 }
 
+// failures tells whether a moment is in the hours with failures.
+func failures(now, at time.Time) bool {
+	ago := now.Sub(at)
+	return ago > 4*time.Hour && ago < 7*time.Hour
+}
+
 // Traffic defines three trunks and stores a day of synthetic calls through
 // them until now, the same in every run. One of them has a time with
 // failures.
@@ -99,6 +105,9 @@ func (r *Rig) Traffic() {
 		if hour < 7 || hour > 20 {
 			pause = 100 * time.Second
 		}
+		if failures(now, at) { // the most calls, at whatever hour this runs
+			pause = 20 * time.Second
+		}
 		c := &writeq.CallRecord{
 			CallID: fmt.Sprintf("traffic-%d@example.com", n), FirstAt: at, Nodes: []string{"edge-a", "edge-b"}, CountNode: new("edge-a"), Trunk: new("customer"), TrunkOut: new("carrier-a"), Destination: new("national"),
 			Caller: new(fmt.Sprintf("555010%d", n%10)), Callee: new(fmt.Sprintf("555%d020%d", 1+n%2, n%10)), Hops: 5,
@@ -108,7 +117,7 @@ func (r *Rig) Traffic() {
 		}
 		x := random.Float64()
 		failing := 0.04
-		if ago := now.Sub(at); *c.TrunkOut == "carrier-b" && ago > 4*time.Hour && ago < 7*time.Hour {
+		if *c.TrunkOut == "carrier-b" && failures(now, at) {
 			failing = 0.35
 		}
 		status := 200

@@ -124,6 +124,10 @@ func FilterConfig(c *config.Config, link filter.Link, full []filter.Endpoint) *f
 // PipelineConfig maps agent.yaml to the pipeline.
 func PipelineConfig(c *config.Config, agentID, bootID string) pipeline.Config {
 	t := c.Dialog.Timeouts
+	inProgress := 0
+	if c.RTP.InProgress.Enabled {
+		inProgress = c.RTP.InProgress.Streams
+	}
 	return pipeline.Config{
 		AgentID: agentID, BootID: bootID, Interfaces: c.Capture.Interfaces,
 		SIPPorts: ports(c.Capture.SIP.Ports), WSPorts: ports(c.Capture.SIP.WSPorts), RTPRanges: rtpRanges(c),
@@ -132,6 +136,7 @@ func PipelineConfig(c *config.Config, agentID, bootID string) pipeline.Config {
 		NonInvite: summary.ParseMode(c.SIP.NonInvite.Mode), SampleEvery: c.SIP.NonInvite.SampleEvery, MaxRows: c.SIP.NonInvite.MaxRows,
 		TCPStreams: c.SIP.TCP.MaxStreams, TCPBuffer: int(c.SIP.TCP.MaxBufferBytes),
 		SilenceThreshold: c.RTP.SilenceThreshold.D(), FingerprintPackets: c.RTP.FingerprintPackets,
+		InProgress: inProgress,
 		Timeouts: dialog.Timeouts{
 			NoMedia: t.NoMedia.D(), SessionTimerGrace: t.SessionTimerGrace.D(),
 			MaxDuration: t.MaxDuration.D(), Unanswered: t.Unanswered.D(),
@@ -223,6 +228,7 @@ func NewRuntime(cfg *config.Config, d Deps, agentID, bootID string) (*Runtime, e
 	pol := instr.FromConfig(cfg)
 	r.policy.Store(&pol)
 	r.setState(StateEnrolled)
+	r.addresses()
 	p.NewInstructions(pol, instr.Deps{Sink: d.Sink, Media: r.media, Send: r.send})
 	p.Clock = r.clockStatus
 	p.Metrics = r.selfMetrics
@@ -230,6 +236,13 @@ func NewRuntime(cfg *config.Config, d Deps, agentID, bootID string) (*Runtime, e
 	p.HEP = r.hep
 	d.Registry.Gauge("queue_max_bytes").Set(float64(cfg.Queue.MaxBytes))
 	return r, nil
+}
+
+// addresses returns those of this node, which the pipeline uses too.
+func (r *Runtime) addresses() []netip.Addr {
+	l := transport.NodeAddresses()
+	r.pipe.Addresses.Store(&l)
+	return l
 }
 
 // config returns the configuration in effect.
@@ -549,6 +562,7 @@ func (r *Runtime) sessionConfig() transport.Config {
 	}
 	pol := r.policy.Load()
 	cfg.Capture, cfg.Live = pol.Capture.Enabled, pol.Live.Enabled
+	cfg.Addresses = r.addresses
 	cfg.OnInstruction, cfg.Media = r.onInstruction, r.media
 	cfg.OnClock = func(o clocksync.Offset) {
 		r.mu.Lock()

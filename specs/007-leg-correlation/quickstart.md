@@ -57,4 +57,4 @@ Enable `similarity` and replay `legs-transcoding`. Reject its link: it leaves th
 make bench PROFILES='correlation collector-sustain collector-idle agent'
 ```
 
-Expected: no drops with the sustained load, and the collector within its budgets (SC-005); storing a call takes the same with and without correlation (SC-004); a group of 4 legs and 200 messages opens in under 500 ms at p95 (SC-007); the agent within its budgets with streams that start all the time, and the report compares it with the version before (FR-029).
+Expected: no drops with the sustained load, and the collector within its budgets (SC-005); a batch of calls is written in at most 10 ms more with correlation than without (SC-004); a group of 4 legs and 200 messages opens in under 500 ms at p95 (SC-007); the agent within its budgets with streams that start all the time, and the report compares it with the version before (FR-029).

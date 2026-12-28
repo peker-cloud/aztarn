@@ -38,6 +38,8 @@ type router struct {
 	mu    sync.Mutex
 	items []ingest.Item
 	block bool
+	// refuse, when it is set, answers for an item instead of taking it.
+	refuse func(ingest.Item) error
 }
 
 func (r *router) Route(ctx context.Context, it ingest.Item) error {
@@ -49,8 +51,13 @@ func (r *router) Route(ctx context.Context, it ingest.Item) error {
 		return ctx.Err()
 	}
 	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.refuse != nil {
+		if err := r.refuse(it); err != nil {
+			return err
+		}
+	}
 	r.items = append(r.items, it)
-	r.mu.Unlock()
 	return nil
 }
 

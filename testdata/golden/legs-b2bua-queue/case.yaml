@@ -1,0 +1,8 @@
+id: legs-b2bua-queue
+description: "A waits in a queue for eight seconds and hears music, and then the server calls B. The audio of A, which had started long before, goes on in the new leg."
+tags: [legs]
+origin: synthetic
+requirements: [007/FR-011]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

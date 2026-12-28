@@ -1,0 +1,16 @@
+dialogs:
+  - call_id: "in-b2b2@example.com"
+    to_tag: bin-b
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 0
+    answered_at_us: 1006000
+    closed_at_us: 6076000
+    flows: 2
+  - call_id: "out-b2b2@example.com"
+    to_tag: bout-
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 46000
+    answered_at_us: 1040000
+    closed_at_us: 6110000
+    flows: 2
+non_invite: []

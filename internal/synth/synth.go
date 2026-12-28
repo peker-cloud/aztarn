@@ -76,6 +76,8 @@ type Quality struct {
 type Topology struct {
 	Nodes        int              `yaml:"nodes"`          // proxies or B2BUAs, from 203.0.113.10 on
 	B2BUALegs    int              `yaml:"b2bua_legs"`     // 1: UA to UA; 2: UA to B2BUA to UA
+	RelayMedia   bool             `yaml:"relay_media"`    // the B2BUA receives the audio of each leg and sends it on, equal
+	Identifier   string           `yaml:"identifier"`     // a header that the B2BUA keeps, with one value for each call
 	ForkingRatio float64          `yaml:"forking_ratio"`  // INVITEs forked to two contacts
 	ClockSkewsUS map[string]int64 `yaml:"clock_skews_us"` // node name (node-a, node-b, …) → offset of its capture clock
 }
@@ -145,6 +147,7 @@ type Frame struct {
 // Options set the size of a run.
 type Options struct {
 	Calls int
+	First int     // number of the first call: calls of other numbers have other addresses and ports
 	CPS   float64 // call attempts per second
 	Start time.Time
 }
@@ -198,7 +201,7 @@ func Generate(p *Profile, o Options) ([]Frame, *Summary) {
 	}
 	t := o.Start
 	for i := range o.Calls {
-		g.call(i, t)
+		g.call(o.First+i, t)
 		t = t.Add(time.Duration(g.rng.ExpFloat64() / o.CPS * float64(time.Second)))
 	}
 	g.noise(o.Start, t)
@@ -353,6 +356,7 @@ func (g *gen) call(i int, t time.Time) {
 	finalAt := ringAt.Add(time.Duration(1000+g.rng.IntN(4000)) * ms)
 
 	legs := []*dialog{}
+	relay := g.p.Topology.RelayMedia && g.p.Topology.B2BUALegs == 2
 	from, to := fmt.Sprintf("caller%d@atlanta.example.com", i), fmt.Sprintf("callee%d@biloxi.example.org", i)
 	if g.p.Topology.B2BUALegs == 2 {
 		node := netip.AddrPortFrom(g.nodes[i%len(g.nodes)], 5060)
@@ -366,10 +370,21 @@ func (g *gen) call(i int, t time.Time) {
 	mediaB := netip.AddrPortFrom(callee.Addr(), uint16(30000+2*(i%15000)))
 	offer := g.sdp(mediaA.Addr(), mediaA.Port(), codec)
 	answer := g.sdp(mediaB.Addr(), mediaB.Port(), codec)
+	offers, answers := []string{offer, offer}, []string{answer, answer}
+	var relayA, relayB netip.AddrPort // where the B2BUA receives the audio of each leg
+	if relay {
+		node := g.nodes[i%len(g.nodes)]
+		relayA, relayB = netip.AddrPortFrom(node, uint16(10000+4*(i%10000))), netip.AddrPortFrom(node, uint16(10002+4*(i%10000)))
+		answers[0], offers[1] = g.sdp(node, relayA.Port(), codec), g.sdp(node, relayB.Port(), codec)
+	}
+	headers := []string{"Max-Forwards: 70"}
+	if h := g.p.Topology.Identifier; h != "" {
+		headers = append(headers, fmt.Sprintf("%s: call-%d", h, i))
+	}
 	ruri := "sip:" + to
 	for li, d := range legs {
 		lt := t.Add(time.Duration(li) * 10 * ms) // the second leg follows the first
-		g.udp(lt, d.a, d.b, g.msg("INVITE "+ruri+" SIP/2.0", d, "INVITE", 1, false, []string{"Contact: <sip:" + d.a.String() + ">", "Max-Forwards: 70"}, offer))
+		g.udp(lt, d.a, d.b, g.msg("INVITE "+ruri+" SIP/2.0", d, "INVITE", 1, false, append([]string{"Contact: <sip:" + d.a.String() + ">"}, headers...), offers[li]))
 		g.udp(lt.Add(5*ms), d.b, d.a, g.msg("SIP/2.0 100 Trying", d, "INVITE", 1, false, nil, ""))
 		g.udp(ringAt.Add(time.Duration(li)*ms), d.b, d.a, g.msg("SIP/2.0 180 Ringing", d, "INVITE", 1, true, nil, ""))
 		if forked && li == len(legs)-1 {
@@ -383,11 +398,18 @@ func (g *gen) call(i int, t time.Time) {
 		for li := len(legs) - 1; li >= 0; li-- { // the answer travels back
 			d := legs[li]
 			at := finalAt.Add(time.Duration(len(legs)-1-li) * 5 * ms)
-			g.udp(at, d.b, d.a, g.msg("SIP/2.0 200 OK", d, "INVITE", 1, true, []string{"Contact: <sip:" + d.b.String() + ">"}, answer))
+			g.udp(at, d.b, d.a, g.msg("SIP/2.0 200 OK", d, "INVITE", 1, true, []string{"Contact: <sip:" + d.b.String() + ">"}, answers[li]))
 			g.udp(at.Add(5*ms), d.a, d.b, g.msg("ACK "+ruri+" SIP/2.0", d, "ACK", 1, true, nil, ""))
 		}
 		dur := time.Duration(math.Min(math.Exp(g.p.Duration.Mu+g.p.Duration.Sigma*g.rng.NormFloat64()), max(g.p.Duration.CapS, 1)) * float64(time.Second))
-		g.media(finalAt.Add(20*ms), dur, mediaA, mediaB, codec)
+		switch {
+		case relay && g.p.Quality.NoMedia >= 1:
+			g.sum.Issues["no_media"]++
+		case relay:
+			g.relayed(finalAt.Add(20*ms), dur, [4]netip.AddrPort{mediaA, relayA, relayB, mediaB}, codec)
+		default:
+			g.media(finalAt.Add(20*ms), dur, mediaA, mediaB, codec)
+		}
 		byeAt := finalAt.Add(20*ms + dur)
 		for _, d := range legs {
 			g.udp(byeAt, d.a, d.b, g.msg("BYE "+ruri+" SIP/2.0", d, "BYE", 2, true, nil, ""))
@@ -466,6 +488,38 @@ func (g *gen) media(start time.Time, dur time.Duration, a, b netip.AddrPort, c C
 			g.udp(at, d[0], d[1], pkt)
 			sent++
 			octets += c.Bytes
+		}
+	}
+}
+
+// relayed generates RTP every 20 ms in both directions through a B2BUA, that
+// sends each payload on 1 ms later in a stream of its own. No payload is
+// equal to the one before it. The path has the addresses of the caller, of
+// the B2BUA towards each side, and of the callee.
+func (g *gen) relayed(start time.Time, dur time.Duration, path [4]netip.AddrPort, c Codec) {
+	audio := make([]byte, c.Bytes)
+	for _, way := range [2][4]netip.AddrPort{path, {path[3], path[2], path[1], path[0]}} {
+		seed := uint64(g.rng.Uint32())<<32 | uint64(g.rng.Uint32()) | 1
+		g.ssrc += 2
+		for k := range int(dur / (20 * time.Millisecond)) {
+			for i := range audio {
+				seed ^= seed << 13
+				seed ^= seed >> 7
+				seed ^= seed << 17
+				audio[i] = byte(seed)
+			}
+			at := start.Add(time.Duration(k) * 20 * time.Millisecond)
+			for hop := range 2 {
+				pkt := make([]byte, 12, 12+len(audio))
+				pkt[0], pkt[1] = 0x80, c.PayloadType
+				if k == 0 {
+					pkt[1] |= 0x80
+				}
+				binary.BigEndian.PutUint16(pkt[2:], uint16(k+1000*hop))
+				binary.BigEndian.PutUint32(pkt[4:], uint32((k+1000*hop)*160))
+				binary.BigEndian.PutUint32(pkt[8:], (g.ssrc+uint32(hop))*2654435761+1)
+				g.udp(at.Add(time.Duration(hop)*time.Millisecond), way[2*hop], way[2*hop+1], append(pkt, audio...))
+			}
 		}
 	}
 }

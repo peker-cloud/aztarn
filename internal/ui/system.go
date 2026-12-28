@@ -52,6 +52,7 @@ var systemDays = map[string]string{
 	string(storage.TypeNonInviteTx):   i18n.Key("ui.system.days.non_invite_tx"),
 	string(storage.TypeQualityMinute): i18n.Key("ui.system.days.quality_minute"),
 	string(storage.TypeFindingAck):    i18n.Key("ui.system.days.finding_ack"),
+	string(storage.TypeLegLink):       i18n.Key("ui.system.days.leg_link"),
 }
 
 var systemEvents = map[string]string{
@@ -74,6 +75,11 @@ var systemEvents = map[string]string{
 	string(observe.EventDefinitionsDefaulted): i18n.Key("ui.system.event.definitions_defaulted"),
 	string(observe.EventRuleFailed):           i18n.Key("ui.system.event.rule_failed"),
 	string(observe.EventQualityFolded):        i18n.Key("ui.system.event.quality_folded"),
+	string(observe.EventValueSetAside):        i18n.Key("ui.system.event.header_value_set_aside"),
+	string(observe.EventCorrelationMemory):    i18n.Key("ui.system.event.correlation_memory"),
+	string(observe.EventPlatformRefused):      i18n.Key("ui.system.event.platform_refused"),
+	string(observe.EventPlatformSilent):       i18n.Key("ui.system.event.platform_silent"),
+	string(observe.EventPlatformNoCallID):     i18n.Key("ui.system.event.platform_no_call_id"),
 	string(observe.EventRulesSkipped):         i18n.Key("ui.system.event.rules_skipped"),
 }
 

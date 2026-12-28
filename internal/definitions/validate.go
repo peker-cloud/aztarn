@@ -136,6 +136,7 @@ func Validate(d *Document) error {
 		v.metrics(path, d.Metrics.Trunks[name])
 	}
 	v.assistance(&d.Assistance)
+	v.correlation(&d.Correlation, trunk)
 	return v.errs.Err()
 }
 

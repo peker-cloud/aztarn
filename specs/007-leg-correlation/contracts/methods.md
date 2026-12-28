@@ -4,7 +4,7 @@ In order of certainty. Only the first four are deterministic.
 
 | Method | On by default | Needs | Cannot join |
 |---|---|---|---|
-| `header` | yes: `X-CID`, `Session-ID` | The same value in the INVITE of both legs | Equipment that drops or never adds it; a call made with the same value after the others ended |
+| `header` | yes: `X-CID`, `Session-ID` | The same value in the INVITE of both legs, or the Call-ID of one in the header of the other | Equipment that drops or never adds it; a call made with the same value after the others ended |
 | `replaces` | yes | An INVITE with `Replaces`, and the dialog that it names | Blind transfers |
 | `platform` | with a configured platform | An Asterisk that publishes the Call-ID of its channels | Channels from before the connection |
 | `external` | with a token that sends | A pair of Call-IDs, at most 24 h after the calls | Calls that Aztarn did not observe |
@@ -29,7 +29,7 @@ In order of certainty. Only the first four are deterministic.
 
 | Case | Expected |
 |---|---|
-| `legs-x-cid`, `legs-session-id` | `header` |
+| `legs-x-cid`, `legs-x-cid-call-id`, `legs-session-id` | `header`; in the second one only the outgoing leg has it, with the Call-ID of the incoming one |
 | `legs-constant-header` | Its links withdrawn, none left; `shared_value` |
 | `legs-second-carrier` | Three legs, `header` |
 | `legs-attended-transfer` | `replaces`, transfer |

@@ -1,0 +1,8 @@
+id: legs-x-cid-call-id
+description: "A server that writes the Call-ID of the call that it receives in the X-CID of the call that it makes. The first leg has no such header."
+tags: [legs]
+origin: synthetic
+requirements: [007/FR-002, 007/FR-012]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

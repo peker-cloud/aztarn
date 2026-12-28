@@ -2,7 +2,7 @@
 title: SSO y tokens
 section: 7
 status: complete
-source_sha256: ae76a19e06c8c1a656f3482930b75bba64b092cd505e3e682449911895357898
+source_sha256: f5e3052fbf4f8e8ff39f727038de8f1e8e3c971b03f9308ffcf0d51ad10dfd70
 ---
 
 # SSO y tokens
@@ -27,6 +27,8 @@ El token se muestra una sola vez y no se puede recuperar: el colector guarda sol
 | `settings.manage` | Leer el estado, los eventos y el almacenamiento del colector. Definir [troncales, números y destinos](trunks.md) |
 | `rules.manage` | Cambiar las [reglas de análisis](analysis-rules.md), sus umbrales y perfiles. Necesita `calls.view` |
 | `findings.acknowledge` | Marcar hallazgos como vistos. Necesita `calls.view` |
+| `correlation.manage` | [Confirmar y rechazar vínculos](../user-guide/correlation.md#revisar-vínculos) entre legs, y cambiar la [configuración de la correlación](correlation-settings.md). Necesita `calls.view` |
+| `correlation.send` | [Enviar pares de Call-ID](../integrations/correlation-sources.md#enviar-pares) que son de una misma llamada. Para programas: no necesita otro permiso y no muestra ninguna llamada. No se puede limitar a nodos |
 
 Sin `--ttl`, un token es válido por 90 días. Puede ser desde 1 hora hasta 365 días. Hay como máximo 200 válidos a la vez (`api.max_tokens`).
 
@@ -48,6 +50,7 @@ Una persona inicia sesión en la interfaz web con su propio token. Sus permisos 
 | Enrola y revoca nodos | `nodes.manage`, y los de las llamadas si los necesita |
 | Mira el estado del colector | `settings.manage` |
 | Cambia los umbrales de las reglas | `calls.view`, `rules.manage` |
+| Revisa vínculos entre legs | `calls.view`, `correlation.manage` |
 
 ```bash
 sudo aztarn collector api-token create --name maria --permission calls.view --permission calls.view_raw --ttl 180d

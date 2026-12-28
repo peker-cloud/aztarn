@@ -16,6 +16,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/session"
@@ -66,6 +67,9 @@ type LiveCall struct {
 	TrunkOut *string `json:"trunk_out"` // where it goes
 
 	Provisional []LiveFinding `json:"provisional"` // findings so far; those of the end of the call replace them
+
+	Legs     *int `json:"legs"`      // how many legs its whole call has, this one included; null without linked legs
+	LegsMore bool `json:"legs_more"` // there may be others
 }
 
 // LiveFinding is a finding of a call in progress. Only the rules about absent
@@ -142,6 +146,17 @@ type LiveClosed struct {
 	Reason string   `json:"reason"` // as close_reason of a stored call
 }
 
+// LiveLinked is a link between a call that matches and another one that the
+// subscriber may see.
+type LiveLinked struct {
+	CallUUID   string `json:"call_uuid"`
+	Other      string `json:"other"`      // call_uuid of the other leg
+	Method     string `json:"method"`     // the most certain that found it, as in GET /calls/{uuid}/group
+	Kind       string `json:"kind"`       // `deterministic` or `probable`
+	Confidence *int   `json:"confidence"` // percent, of a probable one
+	State      string `json:"state"`      // `automatic`, `confirmed`, `rejected` or `withdrawn`; only with the first two they are legs of one call
+}
+
 // LiveLeft is a call that goes on but no longer matches.
 type LiveLeft struct {
 	CallUUID string `json:"call_uuid"`
@@ -164,6 +179,7 @@ var liveEvents = []event{
 	{"call", "A call that matches: at the start one for each current call, then each new or changed one, at most once per second for a call.", LiveUpdate{}},
 	{"ready", "The current calls were sent.", LiveReady{}},
 	{"call_closed", "A call that matched ended.", LiveClosed{}},
+	{"call_linked", "A call that matches was linked with another one, or its link changed.", LiveLinked{}},
 	{"call_left", "A call goes on but no longer matches.", LiveLeft{}},
 	{"end", "The stream is over.", LiveEnd{}},
 }
@@ -185,13 +201,15 @@ func liveEndpoints(o *Options) []endpoint {
 	}
 }
 
-func liveCall(r *live.IndexRow) LiveCall {
-	return LiveCall{
+func liveCall(r *live.IndexRow, n correlation.Size) LiveCall {
+	out := LiveCall{
 		CallUUID: r.CallUUID, CallID: r.CallID, State: string(r.State), Partial: r.Partial, FirstAt: r.FirstAt.UTC(),
 		Caller: text(r.Caller), Callee: text(r.Callee), FromURI: text(r.FromURI), ToURI: text(r.ToURI), Src: address(r.Src), Dst: address(r.Dst),
 		NodeIDs: array(r.NodeIDs), Messages: r.Hops, Flows: r.Flows, RTPFromCaller: liveTotals(r.Media.FromCaller), RTPFromCallee: liveTotals(r.Media.FromCallee),
 		TrunkIn: text(r.TrunkIn), TrunkOut: text(r.TrunkOut), Provisional: liveFindings(r.Provisional),
 	}
+	out.Legs, out.LegsMore = legsOf(n)
+	return out
 }
 
 func liveFindings(list []live.Provisional) []LiveFinding {
@@ -248,12 +266,29 @@ func sse(name string, id uint64, data any) []byte {
 	return append(append(out, b...), "\n\n"...)
 }
 
-// encodeLive writes an event that every subscriber gets alike.
-func encodeLive(e *live.Event) []byte {
-	if e.Type == live.CallClosed {
-		return sse("call_closed", e.Seq, LiveClosed{liveCall(e.Row), e.Reason})
+// encoded writes an event. Every subscriber without limits gets it alike;
+// for the others, the legs are those within their scope.
+func encoded(hub *live.Hub, s access.Scope, e *live.Event) []byte {
+	write := func(e *live.Event) []byte {
+		if e.Linked != nil {
+			return encodeLive(e, correlation.Size{})
+		}
+		return encodeLive(e, hub.Sizes([]*live.IndexRow{e.Row}, s)[e.CallUUID])
 	}
-	return sse("call", e.Seq, LiveUpdate{liveCall(e.Row), liveChange(e)})
+	if s.All() || e.Linked != nil {
+		return e.Encoded(write)
+	}
+	return write(e)
+}
+
+func encodeLive(e *live.Event, n correlation.Size) []byte {
+	if l := e.Linked; l != nil {
+		return sse("call_linked", e.Seq, LiveLinked{e.CallUUID, l.Other, l.Method, l.Kind, percent(l.Confidence), l.State})
+	}
+	if e.Type == live.CallClosed {
+		return sse("call_closed", e.Seq, LiveClosed{liveCall(e.Row, n), e.Reason})
+	}
+	return sse("call", e.Seq, LiveUpdate{liveCall(e.Row, n), liveChange(e)})
 }
 
 // streams are those that are open.
@@ -534,12 +569,13 @@ func (c *call) follow(st *liveStream, sub *live.Subscription, hub *live.Hub, q *
 	start := seen{before: hub.Seq()}
 	rows := hub.Current(q, c.scope)
 	start.after, start.revs = hub.Seq(), make(map[string]uint64, len(rows))
+	sizes := hub.Sizes(rows, c.scope)
 	for _, r := range rows {
 		if st.ending() != "" {
 			break
 		}
 		start.revs[r.CallUUID] = r.Rev
-		if err := st.send(sse("call", start.before, LiveUpdate{Call: liveCall(r)}), false); err != nil {
+		if err := st.send(sse("call", start.before, LiveUpdate{Call: liveCall(r, sizes[r.CallUUID])}), false); err != nil {
 			return err
 		}
 	}
@@ -583,7 +619,7 @@ func (c *call) follow(st *liveStream, sub *live.Subscription, hub *live.Hub, q *
 			}
 			for more := len(sub.C); ; more-- {
 				if err == nil {
-					err = st.deliver(&start, d)
+					err = st.deliver(&start, hub, c.scope, d)
 				}
 				if err != nil || more == 0 || st.ending() != "" {
 					break
@@ -602,14 +638,16 @@ func (c *call) follow(st *liveStream, sub *live.Subscription, hub *live.Hub, q *
 	}
 }
 
-func (st *liveStream) deliver(start *seen, d live.Delivery) error {
+func (st *liveStream) deliver(start *seen, hub *live.Hub, s access.Scope, d live.Delivery) error {
 	switch {
 	case d.Type == live.Gap:
 		return st.send(sse("gap", 0, LiveGap{&d.Lost}), false)
+	case d.Linked != nil:
+		return st.send(encoded(hub, s, d.Event), false)
 	case d.Row == nil || start.crossed(d.Event, d.Left):
 		return nil
 	case d.Left:
 		return st.send(sse("call_left", d.Seq, LiveLeft{d.CallUUID}), false)
 	}
-	return st.send(d.Encoded(encodeLive), false)
+	return st.send(encoded(hub, s, d.Event), false)
 }

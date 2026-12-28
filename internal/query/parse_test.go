@@ -255,6 +255,7 @@ func TestExactAndIndexed(t *testing.T) {
 		{"src:192.0.2.0/24", false, true},
 		{"node:a duration:>3s", false, false},
 		{"trunk:a", false, true},
+		{"group:018f3c2e-7d10-7a4b-9c55-1f2e3d4c5b6a code:200", false, true},
 		{"trunk.out:a", false, true},
 		{"trunk:a*", false, false},
 		{"destination:a", false, false},
@@ -267,8 +268,8 @@ func TestExactAndIndexed(t *testing.T) {
 			t.Errorf("%s: exact %t, indexed %t", c.text, q.Exact(), q.Indexed())
 		}
 	}
-	q, _ := parse("tenant:a -group:x tenant:none code:200", Calls)
-	if got := fmt.Sprint(q.NotMeasured()); got != "[tenant group]" {
+	q, _ := parse("tenant:a tenant:none code:200", Calls)
+	if got := fmt.Sprint(q.NotMeasured()); got != "[tenant]" {
 		t.Errorf("not measured: %s", got)
 	}
 }

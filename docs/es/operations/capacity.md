@@ -2,7 +2,7 @@
 title: Planificación de capacidad y dimensionamiento
 section: 8
 status: complete
-source_sha256: 37e68f084e25a89239ad142f5a69a959f97b6c2526a18d2c62a4c1b36cf637f4
+source_sha256: 258e9cb54cf64e8ff6a75a2fad64c732de7cf067f7984a8d04d88816c2dc65b0
 ---
 
 # Planificación de capacidad y dimensionamiento
@@ -89,6 +89,21 @@ Abrir una llamada lee por su clave en un solo día, así que el tiempo depende d
 | Abrir la calidad de 12 horas y 50 troncales, comparada con cuatro semanas | 30 días de estadísticas | p95 251 ms con PostgreSQL, 240 ms con SQLite |
 | Abrir 30 días de una troncal, comparados con cuatro semanas | El mismo | p95 305 ms, 407 ms |
 | Llamadas simultáneas de 50 troncales a la vez en 30 días | El mismo | p95 1,8 s, 2,0 s. La primera vez, sin nada en memoria, 6,4 s con SQLite |
+
+## La correlación de legs
+
+| Operación | Conjunto de datos | Medido |
+|---|---|---|
+| El colector con cada llamada en dos legs | Más de 5.000 legs simultáneos, 50 nuevos por segundo. La mitad de los pares tiene un encabezado en común, los demás solo sus medios | 25 % de un núcleo, del cual la correlación 0,8 %; 389 MiB, y no se descartó nada. Los legs de la correlación ocuparon 17 MiB |
+| Avisar un vínculo después del segundo leg | 200 pares en curso, uno tras otro | Como máximo 8 ms |
+| Escribir un lote de llamadas | 50 llamadas por segundo con SQLite, la mitad de las llamadas con un vínculo | 3,4 ms más que sin correlación |
+| Similitud, con todas las llamadas a través de un host | 50 y 100 llamadas por segundo | 2,2 y 7,6 % de un núcleo, 38 y 47 MiB |
+| Abrir una llamada completa de 4 legs y 200 mensajes, en el navegador | 40 veces | p95 301 ms |
+| El agente, con 5 llamadas nuevas por segundo y flujos en curso todo el tiempo | 100 llamadas simultáneas | Una décima parte más de procesador, y ningún aumento medible de memoria ni de red |
+
+Un leg queda en memoria mientras está en curso y 5 minutos más, y ocupa cerca de 1 KB, o 2 KB con sus medios. El límite de 64 MiB (`correlation.max_bytes`) alcanza para esta carga. Con varias veces más llamadas por segundo, observe `collector_correlation_bytes` y auméntelo.
+
+La similitud compara cada leg con los que empezaron o terminaron cerca de él en el mismo host, así que su costo crece más rápido que las llamadas. Al principio está desactivada.
 
 ## Búsquedas y la API
 

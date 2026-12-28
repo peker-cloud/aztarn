@@ -47,6 +47,13 @@ const (
 	EventQualityFolded        EventType = "quality_folded"        // AZ-1511
 	EventRuleFailed           EventType = "rule_failed"           // AZ-1512
 	EventRulesSkipped         EventType = "rules_skipped"         // AZ-1513
+
+	// Events of correlation (spec 007).
+	EventValueSetAside     EventType = "header_value_set_aside" // AZ-1613
+	EventCorrelationMemory EventType = "correlation_memory"     // AZ-1614
+	EventPlatformRefused   EventType = "platform_refused"       // AZ-1610
+	EventPlatformSilent    EventType = "platform_silent"        // AZ-1611
+	EventPlatformNoCallID  EventType = "platform_no_call_id"    // AZ-1612
 )
 
 // EventTypes lists every type.
@@ -55,6 +62,7 @@ var EventTypes = []EventType{
 	EventDaysNotPrepared, EventStorageStepFailed, EventDropUnarchived, EventMaintenanceOverdue, EventStoragePaused, EventEarlyDrop, EventArchiveFailed,
 	EventCertificateUnusable, EventCertificateExpiring, EventAccessLogDeleted, EventDefinitionsDefaulted,
 	EventQualityFolded, EventRuleFailed, EventRulesSkipped,
+	EventValueSetAside, EventCorrelationMemory, EventPlatformRefused, EventPlatformSilent, EventPlatformNoCallID,
 }
 
 // Code returns the error code of the type.
@@ -98,6 +106,16 @@ func (t EventType) Code() errcode.Code {
 		return errcode.RuleFailed
 	case EventRulesSkipped:
 		return errcode.RulesSkipped
+	case EventValueSetAside:
+		return errcode.HeaderValueSetAside
+	case EventCorrelationMemory:
+		return errcode.CorrelationMemory
+	case EventPlatformRefused:
+		return errcode.PlatformRefused
+	case EventPlatformSilent:
+		return errcode.PlatformSilent
+	case EventPlatformNoCallID:
+		return errcode.PlatformWithoutCalls
 	}
 	return errcode.CollectorSinkFailing
 }

@@ -419,6 +419,7 @@ func InputMode(s string) Attr { return Attr{name: "inputmode", value: Data(s)} }
 func Step(s string) Attr { return Attr{name: "step", value: Data(s)} }
 
 // Max is the value that is everything.
+func Min(v float64) Attr { return Attr{name: "min", value: Data(number(v))} }
 func Max(v float64) Attr { return Attr{name: "max", value: Data(number(v))} }
 
 // MaxLength is the longest text of a field.

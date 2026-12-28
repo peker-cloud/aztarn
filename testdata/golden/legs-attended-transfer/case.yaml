@@ -1,0 +1,8 @@
+id: legs-attended-transfer
+description: "A talks to B, calls C, and transfers B to C: the new call of B names with Replaces the one between A and C."
+tags: [legs, multi-node]
+origin: synthetic
+requirements: [007/FR-002]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

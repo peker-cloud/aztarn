@@ -2,7 +2,7 @@
 title: Límites del colector
 section: 8
 status: complete
-source_sha256: f9d348aaa39ddb214404566e69c6207e7725aa1f9673d380318a4138772909f2
+source_sha256: 5def0250474016c2946b053bfbb4986d7eae62b5608da63b8c2b6b1c64a0c938
 ---
 
 # Límites del colector
@@ -20,6 +20,12 @@ Cada tabla y cada cola del colector tiene un límite, así su memoria se mantien
 | Observaciones por salto | 8 | fijo | `observations_cap` |
 | Registros de cierre de diálogo por llamada | 64 | fijo | `closes_cap` |
 | Huellas por llamada | 64 | fijo | `fingerprints_cap` |
+| Correlación de legs | 64 MiB | `correlation.max_bytes` | Primero se olvidan las huellas más antiguas, después los legs que se cerraron primero (AZ-1614) |
+| Legs que esperan ser comparados | 65.536 | `correlation.queue` | El leg no se compara en ese momento; `collector_correlation_dropped_total` |
+| Legs de una llamada completa | 64 | fijo | Los legs siguientes no se vinculan |
+| Candidatos de un leg para la similitud | 1.024 | fijo | El leg no se evalúa (`limit`). Hacen falta cientos de llamadas que empiecen o terminen en un host en 3 segundos |
+| Valores de encabezados | 65.536 | fijo | Se olvida el que se vio hace más tiempo |
+| Pares que esperan sus llamadas | 10.000 | fijo | La solicitud se rechaza (AZ-1604) |
 | Longitud del Call-ID | 1.024 bytes | fijo | El mensaje se rechaza (`call_id_too_long`) |
 | Bandeja de entrada por shard | 16.384 elementos | `assembly.inbox` | Los agentes y HEP sobre TCP esperan; HEP sobre UDP llena su cola |
 | Cola HEP UDP | 65.536 paquetes | `hep.queue` | El paquete se descarta (`hep_queue_full`) |

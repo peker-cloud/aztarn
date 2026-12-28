@@ -12,6 +12,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/search"
@@ -325,6 +326,7 @@ type Shot struct {
 	Counts *Counts        // nil when they are not there yet
 	Strip  *Strip         // the same
 	Slow   bool
+	Sizes  map[string]correlation.Size // of the whole calls of Rows
 }
 
 // Look returns the state of the moment. It waits for the counts of the
@@ -341,6 +343,7 @@ func (b *Boards) Look(ctx context.Context, q *query.Query, s access.Scope, size 
 		add(along, trunksOf(r), 1)
 	}
 	out := Shot{Rows: rows[:min(size, len(rows))], Total: len(rows), Active: len(all), Nodes: nodesOf(b.o.Nodes(), s, active), Along: along}
+	out.Sizes = b.o.Hub.Sizes(out.Rows, s)
 	now := b.o.Clock.Now()
 	b.mu.Lock()
 	defer b.mu.Unlock()

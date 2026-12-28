@@ -91,6 +91,16 @@ code:200 codec:none
 
 Some fields are defined and not measured by this version, such as `mos`. A filter on them finds nothing, and the answer names them in `not_measured`, so an empty result is not taken for an absence of calls.
 
+## The legs of a whole call
+
+`group:` with the identifier of any leg, as it is in the address of its page, finds all the [legs](../concepts/calls-legs-hops.md) that are linked with it, those in progress too. It can be combined with other conditions, and reach over several days:
+
+```text
+group:0198c2de-7a10-7b31-9f6e-2d1f6a3b5c40 code:>=500
+```
+
+When your token cannot see the leg that you name, nothing is found, as if it did not exist. `group:none` is refused: to know that a call has no links, every call of the range would have to be read.
+
 ## Requests outside calls
 
 Registrations and other requests outside calls have a search of their own, with fewer fields and with `method`. It finds what the collector stored in full: requests of HEP sources, with `non_invite.store_full`. Requests that agents observe are counted, not stored.

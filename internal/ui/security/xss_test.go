@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,9 +21,11 @@ import (
 
 	"github.com/chromedp/chromedp"
 
+	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/testkit/browser"
 	"github.com/peker-cloud/aztarn/internal/testkit/webrig"
@@ -455,5 +458,113 @@ func TestNotes(t *testing.T) {
 		}
 		clean(t, p, fmt.Sprintf("%q as a reason", x))
 		p.Follow(`tr[data-state="active"] button`)
+	}
+}
+
+// Every text as the identifier that joins two legs, from another leg and
+// from another node: in the call, in the whole call, and as the script adds
+// what comes later.
+//
+// Requirements: 005/FR-004, 007/FR-024
+func TestLegs(t *testing.T) {
+	r, secret := start(t)
+	p := browser.Open(t, browser.Options{Height: 3000})
+	signIn(p, r, secret)
+	for i, x := range corpus(t) {
+		if len(x) > correlation.MaxValue-2 {
+			continue // too long to identify anything
+		}
+		leg := func(n int) webrig.Message {
+			who := `"` + x + `" <sip:x@example.com>`
+			return webrig.Message{Node: fmt.Sprintf("node%d-%s", n, x), At: r.Clock.Now(), First: "INVITE sip:x@example.org SIP/2.0", CallID: fmt.Sprintf("%d-%d-%s", i, n, x), CSeq: "1 INVITE", From: who + ";tag=a", To: who, More: []string{fmt.Sprintf("X-CID: %d%s", i, x)}}
+		}
+		m := leg(1)
+		r.Play(m)
+		uuid := r.Live(m.CallID, 1)
+		p.Go(r.URL + "/calls/" + uuid)
+		p.Until(`document.querySelector(".hop") && !document.getElementById("live").hidden`)
+		r.Play(leg(2))
+		p.Until(`document.querySelectorAll("table.legs tbody tr").length === 2`)
+		clean(t, p, fmt.Sprintf("%q in a leg that the script adds", x))
+		p.Go(r.URL + "/calls/" + uuid)
+		p.Until(`document.getElementById("evidence")?.textContent.includes("X-CID")`)
+		clean(t, p, fmt.Sprintf("%q in a leg", x))
+		p.Go(r.URL + "/calls/" + uuid + "/whole")
+		p.Until(`document.querySelectorAll(".hop").length === 2`)
+		clean(t, p, fmt.Sprintf("%q in the whole call", x))
+		r.Clock.Forward(5 * time.Second)
+	}
+}
+
+// Every text in the forms of the correlation, which write it again, and as
+// the value of a header that is not used.
+//
+// Requirements: 005/FR-004, 007/FR-014, 007/FR-023
+func TestCorrelationTexts(t *testing.T) {
+	r, secret := start(t)
+	p := browser.Open(t, browser.Options{})
+	signIn(p, r, secret)
+	n := 0
+	for i, x := range corpus(t) {
+		if strings.ContainsFunc(x, unicode.IsControl) || strings.TrimSpace(x) != x || x == "" {
+			continue
+		}
+		n++
+		for range 3 { // it comes back after its calls ended
+			r.Play(
+				webrig.Message{At: r.Clock.Now(), First: "INVITE sip:5550002@example.com SIP/2.0", CallID: fmt.Sprintf("value-%d-%d@example.com", i, r.Clock.Now().Unix()), CSeq: "1 INVITE", More: []string{"X-CID: " + x}},
+				webrig.Message{At: r.Clock.Now().Add(time.Millisecond), First: "SIP/2.0 486 Busy Here", CallID: fmt.Sprintf("value-%d-%d@example.com", i, r.Clock.Now().Unix()), CSeq: "1 INVITE", Src: webrig.Bob, Dst: webrig.Alice},
+			)
+			r.Clock.Forward(10 * time.Second)
+			r.Until("the end", func() bool {
+				r.Clock.Forward(time.Second)
+				return len(slices.Collect(r.Hub.Rows(access.Everything()))) == 0
+			})
+		}
+		text, _ := json.Marshal(x)
+		p.Go(r.URL + "/correlation/settings")
+		p.Do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf(`for (const id of ["headers", "fingerprint_threshold"]) document.getElementById(id).value = %[1]s; document.getElementById("hosts").value = %[1]s + ": " + %[1]s; undefined`, text)))
+		p.Follow("#save")
+		if browser.Eval[int](p, `document.querySelectorAll("#not-accepted li").length`) == 0 {
+			t.Errorf("%q: accepted", x)
+		}
+		clean(t, p, fmt.Sprintf("%q in the settings", x))
+	}
+	p.Go(r.URL + "/correlation/settings")
+	if got := browser.Eval[int](p, `document.querySelectorAll("#aside tbody tr").length`); got < n/2 {
+		t.Errorf("%d values of %d", got, n)
+	}
+	clean(t, p, "the values that are not used")
+}
+
+// Every text as the note of a review of a link.
+//
+// Requirements: 005/FR-004, 007/FR-006
+func TestReviewNotes(t *testing.T) {
+	r, secret := start(t)
+	at := r.Clock.Now()
+	legs := webrig.Transferred("moved")
+	ids := r.PlayLegs(at, legs)
+	r.EndLegs(at, legs)
+	p := browser.Open(t, browser.Options{Height: 2000})
+	signIn(p, r, secret)
+	for _, x := range corpus(t) {
+		if strings.ContainsFunc(x, unicode.IsControl) || strings.TrimSpace(x) != x {
+			continue
+		}
+		r.Clock.Forward(20 * time.Second)
+		p.Go(r.URL + "/calls/" + ids[0])
+		b, _ := json.Marshal(x)
+		p.Do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf(`for (const x of document.querySelectorAll("#legs details")) x.open = true; document.querySelector("#evidence textarea").value = %s; undefined`, b)))
+		p.Follow(`#evidence button[value="rejected"]`)
+		if browser.Eval[int](p, `document.querySelectorAll("#rejected .acknowledged").length`) != 1 {
+			t.Errorf("%q: not rejected", x)
+		}
+		clean(t, p, fmt.Sprintf("%q as a note", x))
+		p.Go(r.URL + "/correlation?last=7d&state=all")
+		clean(t, p, fmt.Sprintf("%q in the list", x))
+		p.Go(r.URL + "/calls/" + ids[0])
+		p.Do(chromedp.Evaluate[chromedp.Void](`document.getElementById("rejected").open = true; undefined`))
+		p.Follow(`#rejected form:not(.form) button`)
 	}
 }

@@ -92,13 +92,16 @@ func TestSetPermissions(t *testing.T) {
 
 // Requirements: 006/FR-037
 func TestEitherPermission(t *testing.T) {
-	r := Rule{Permission: ManageRules, Or: ManageSettings, Whole: true}
+	r := Rule{Permission: ManageRules, Or: []Permission{ManageSettings, ManageCorrelation}, Whole: true}
 	for _, c := range []struct {
 		have []Permission
 		code errcode.Code
 	}{
 		{[]Permission{ViewCalls, ManageRules}, errcode.Code{}},
 		{[]Permission{ManageSettings}, errcode.Code{}},
+		{[]Permission{ViewCalls, ManageCorrelation}, errcode.Code{}},
+		{[]Permission{ManageCorrelation}, errcode.APIPermissionMissing},
+		{[]Permission{ViewCalls, SendPairs}, errcode.APIPermissionMissing},
 		{[]Permission{ViewCalls, ManageNodes}, errcode.APIPermissionMissing},
 		{nil, errcode.APIPermissionMissing},
 	} {

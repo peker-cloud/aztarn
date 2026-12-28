@@ -26,6 +26,7 @@ var dayTables = map[storage.DayType][]string{
 	storage.TypeNonInviteTx:   {"non_invite_tx"},
 	storage.TypeQualityMinute: {"quality_minute"},
 	storage.TypeFindingAck:    {"finding_ack"},
+	storage.TypeLegLink:       {"leg_link"},
 }
 
 var dayColumns = strings.Join([]string{

@@ -10,14 +10,18 @@ import (
 	"crypto/x509"
 	"encoding/binary"
 	"errors"
+	"net/netip"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
 	"github.com/peker-cloud/aztarn/internal/agent/transport"
+	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/clockcorr"
+	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	cpki "github.com/peker-cloud/aztarn/internal/collector/pki"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
@@ -39,6 +43,33 @@ func ackOf(t *testing.T, f *agentv1.Frame) uint64 {
 		t.Fatalf("got %v, want Ack", f)
 	}
 	return f.GetAck().GetUpToSeq()
+}
+
+// Requirements: 007/FR-015
+func TestAddressesOfANode(t *testing.T) {
+	got := make(chan []netip.Addr, 2)
+	f := start(t, 10, func(s *Server) {
+		s.d.Addresses = func(node string, a []netip.Addr) { got <- append(a, netip.MustParseAddr("192.0.2.255")) }
+	})
+	cr := f.enrolled(t, "edge-a")
+	f.connect(t, cr, "an earlier version")
+	if a := <-got; len(a) != 1 {
+		t.Errorf("without addresses: %v", a)
+	}
+	c := f.dial(t, cr)
+	h := hello(cr.NodeID, "b")
+	h.GetHello().Addresses = [][]byte{{192, 0, 2, 50}, {127, 0, 0, 1}, {1, 2}, netip.MustParseAddr("2001:db8::50").AsSlice(), netip.MustParseAddr("::ffff:192.0.2.51").AsSlice()}
+	for range 200 {
+		h.GetHello().Addresses = append(h.GetHello().Addresses, []byte{192, 0, 2, 1})
+	}
+	c.send(h)
+	if c.recv().GetHelloAck() == nil {
+		t.Fatal("no answer")
+	}
+	a := <-got
+	if len(a) != transport.MaxAddresses-2+1 || a[0].String() != "192.0.2.50" || a[1].String() != "2001:db8::50" || a[2].String() != "192.0.2.51" {
+		t.Errorf("%d: %v", len(a), a)
+	}
 }
 
 // Requirements: 002/FR-024, 002/FR-001
@@ -413,4 +444,62 @@ func waitFor(cond func() bool) error {
 		<-tick.C
 	}
 	return nil
+}
+
+// ahead is a clock that the test sets forward.
+type ahead struct {
+	clock.Clock
+	by atomic.Int64
+}
+
+func (a *ahead) Now() time.Time { return a.Clock.Now().Add(time.Duration(a.by.Load())) }
+
+// A call that is answered at once comes in one batch with the fingerprints of
+// its streams, before any shard announced them: they wait 2 seconds, and
+// only then are they without a call.
+//
+// Requirements: 007/FR-015, 002/FR-026
+func TestFingerprintsBeforeTheirCall(t *testing.T) {
+	clk := &ahead{Clock: clock.Real()}
+	f := start(t, 10, func(s *Server) { s.d.Clock = clk })
+	announced := false
+	f.router.refuse = func(it ingest.Item) error {
+		if it.Kind == ingest.KindFingerprint && !(announced && it.Flow.Dst.Port() == 4000) {
+			return ingest.ErrUnmatched
+		}
+		return nil
+	}
+	cr := f.enrolled(t, "edge")
+	a, _ := f.connect(t, cr, "boot-1")
+	unmatched := f.deps.Metrics.Counter("collector_drops_total", ingest.ReasonUnmatchedFlow)
+	send := func(seq uint64, ports ...uint32) {
+		b := sipBatch(cr.NodeID, "boot-1", seq)
+		for _, p := range ports {
+			b.Fingerprints = append(b.Fingerprints, &agentv1.Fingerprint{Hashes: []uint64{1}, Key: &agentv1.FlowKey{
+				Src: &agentv1.Endpoint{Ip: []byte{192, 0, 2, 10}, Port: 3000}, Dst: &agentv1.Endpoint{Ip: []byte{198, 51, 100, 20}, Port: p},
+			}})
+		}
+		a.send(envelope(b))
+		ackOf(t, a.recv())
+	}
+	send(1, 4000, 5000)
+	if f.router.count() != 1 || unmatched.Value() != 0 {
+		t.Errorf("%d items, %d without a call", f.router.count(), unmatched.Value())
+	}
+	f.router.mu.Lock()
+	announced = true
+	f.router.mu.Unlock()
+	send(2, 6000)
+	if f.router.count() != 3 || unmatched.Value() != 0 {
+		t.Errorf("after a batch: %d items, %d without a call", f.router.count(), unmatched.Value())
+	}
+	clk.by.Store(int64(3 * time.Second))
+	send(3, 7000)
+	if f.router.count() != 4 || unmatched.Value() != 2 {
+		t.Errorf("after 3 seconds: %d items, %d without a call", f.router.count(), unmatched.Value())
+	}
+	a.c.Close()
+	if err := waitFor(func() bool { return unmatched.Value() == 3 }); err != nil {
+		t.Errorf("after the session: %d without a call", unmatched.Value())
+	}
 }

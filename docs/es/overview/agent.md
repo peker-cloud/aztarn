@@ -2,7 +2,7 @@
 title: Cómo funciona el agente
 section: 1
 status: complete
-source_sha256: 680c7fdda6e97c1d69dfbd196718f62191e73dded3690c76f8e8095fe3a6b3f4
+source_sha256: 74b83f31bdd071198f41066b1370b24844d4f17006445f120ca4344dd58910bd
 ---
 
 # Cómo funciona el agente
@@ -34,9 +34,10 @@ Todo lo demás nunca sale del kernel. Los paquetes aceptados van a un anillo map
 
 ## La excepción acotada del payload
 
-El payload RTP se queda en el kernel, con dos excepciones que el filtro selecciona y que están limitadas en cantidad y en tiempo:
+El payload RTP se queda en el kernel, con tres excepciones que el filtro selecciona y que están limitadas en cantidad y en tiempo:
 
 - **Huellas del payload.** Para los primeros paquetes de cada flujo de media nuevo (20 por defecto), el agente calcula un hash del payload para que el colector pueda asociar los legs de una misma llamada vistos en distintos nodos. El extremo receptor anunciado en SDP se agrega a un conjunto de longitud completa en el filtro, y se quita después de calcular el hash de esos paquetes o a los 3 segundos. El payload se procesa en su lugar y nunca se copia, guarda ni envía. Como máximo `limits.full_length_fingerprint` extremos (128 por defecto) están en el conjunto con este fin; cuando está lleno, las huellas nuevas se omiten y se cuentan.
+- **Huellas de flujos en curso.** Una llamada que esperó en una cola empezó mucho antes que su segundo leg, así que sus primeros paquetes no son los mismos. Cuando empieza un flujo, el agente calcula además durante un segundo el hash del payload de hasta `rtp.in_progress.streams` (64) flujos en curso del otro lado del host. Solo envía los que comparten al menos cuatro payloads con el flujo nuevo. Usan como máximo tres cuartos del mismo conjunto, así los flujos nuevos conservan sus lugares. `rtp.in_progress.enabled: false` lo desactiva.
 - **Captura y escucha en vivo.** Cuando el operador las habilita y el colector envía una instrucción para una llamada, los extremos de media de esa llamada se agregan al conjunto de longitud completa hasta que la instrucción termina.
 
 ## El pipeline

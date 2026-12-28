@@ -114,6 +114,7 @@ func TestCompareWithKeyboardAndWithoutScript(t *testing.T) {
 	r := withCalls(t)
 	t.Run("keyboard", func(t *testing.T) {
 		p := searching(t, r, browser.Options{})
+		prefer(p, r, map[string]string{"page_size": "200"})
 		p.Go(everything(r, ""))
 		list := p.URL() // with its dates
 		for _, name := range []string{"busy", "early-media"} {
@@ -140,6 +141,7 @@ func TestCompareWithKeyboardAndWithoutScript(t *testing.T) {
 	t.Run("no script", func(t *testing.T) {
 		r.Clock.Forward(10 * time.Second)
 		p := searching(t, r, browser.Options{NoScript: true})
+		prefer(p, r, map[string]string{"page_size": "200"})
 		p.Go(everything(r, ""))
 		p.Follow("#compare-button")
 		if got := p.Text("main"); !strings.Contains(got, "two different calls") {

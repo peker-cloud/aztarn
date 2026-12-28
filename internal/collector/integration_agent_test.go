@@ -90,7 +90,7 @@ type agentProc struct {
 	dir  string
 }
 
-func startAgent(t *testing.T, addr, token, iface string) *agentProc {
+func startAgent(t *testing.T, addr, token, iface string, more ...string) *agentProc {
 	t.Helper()
 	dir := t.TempDir()
 	cfg := fmt.Sprintf(`collector:
@@ -110,7 +110,7 @@ status:
   socket: %s
 run:
   user: root
-`, addr, filepath.Join(dir, "identity"), token, iface, filepath.Join(dir, "agent.sock"))
+`, addr, filepath.Join(dir, "identity"), token, iface, filepath.Join(dir, "agent.sock")) + strings.Join(more, "")
 	path := filepath.Join(dir, "agent.yaml")
 	if err := os.WriteFile(path, []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)

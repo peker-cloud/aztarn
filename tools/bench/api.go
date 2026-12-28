@@ -132,7 +132,7 @@ agents: {listen: "127.0.0.1:0"}
 observe: {listen: "127.0.0.1:0"}
 api: {listen: "127.0.0.1:0", rate: {per_identity: 100000, per_address: 100000}}
 storage:
-  disk: {max_bytes: 1000GiB}
+  disk: {max_bytes: 1000GiB, min_free_pct: 1}
   retention: {calls: %dd, details: %[3]dd}
 %s`, filepath.ToSlash(filepath.Join(dir, "state")), filepath.ToSlash(filepath.Join(dir, "admin.sock")), days+10, yaml)
 	if err := os.WriteFile(path, []byte(y), 0o600); err != nil {

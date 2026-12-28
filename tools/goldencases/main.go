@@ -76,8 +76,9 @@ type dialog struct {
 	callID, fromTag, toTag string
 	a, b                   netip.AddrPort // signalling
 	transport              string
-	hop                    string // sets the branch of a hop between servers apart
-	alice, bob             string // user parts
+	hop                    string   // sets the branch of a hop between servers apart
+	alice, bob             string   // user parts
+	invite                 []string // further headers of its INVITEs
 }
 
 func newDialog(id string) *dialog {
@@ -523,6 +524,7 @@ func main() {
 	}
 	writeMultiNode(root, mnCases)
 	writeMultiNode(root, qualityCases)
+	writeMultiNode(root, legCases)
 }
 
 func fail(err error) {

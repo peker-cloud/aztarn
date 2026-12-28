@@ -26,13 +26,14 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules. 
 ```
 
 - `group` is `null` without links. `kind` and `confidence` of a leg are by its best path from `{uuid}`, and `null` for that one.
+- Of the evidence, the fields that its method does not have are `null`, and the lists empty. `withdrawn` is the reason when the state is `withdrawn`: `shared_value`, `ambiguous`, `lower_score` or `not_enough_signals`.
 - `rejected=true` adds the rejected and withdrawn links; their legs are not in `legs`.
 - `id` is the first leg within reach of the caller; a leg out of reach is never named.
 - `methods` says what was known when the call closed; a method with a link says `linked`. It is `null` when the detail has expired. It works for calls in progress.
 
 ## `GET /calls/{uuid}/group/flow`
 
-`legs` (up to 16 UUIDs; by default the call and those linked to it), `cursor`, `limit` (≤ 200). Gives `messages` without raw SIP, each with `leg`, `seq`, time, addresses, summary and correction; `order_between_legs`: `corrected_time`; `largest_correction_us`; and `without_detail`, the legs whose detail has expired.
+`legs` (up to 16 UUIDs; by default the call and those linked to it), `cursor`, `limit` (≤ 200). The legs have to be of that whole call; any other gives 404, as one out of reach. Gives `messages` without raw SIP, each with `leg`, `at` (the time of its place) and the fields of `GET /calls/{uuid}`, whose `seq` is the position in its leg; `next`; `corrections` of the clocks, by leg; `order_between_legs`: `corrected_time`; `largest_correction_us`; and `without_detail`, the legs whose detail has expired.
 
 ## Review
 
@@ -40,19 +41,19 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules. 
 
 ## `GET /correlation/links`
 
-Range as in 004; `state`: `pending` (default: probable and `automatic`), `confirmed`, `rejected`, `withdrawn`, `all`; `method`; `confidence_below`; `cursor`. One element per link, with both legs as above. Links with a leg out of reach are not listed.
+Range as in 004; `state`: `pending` (default: probable and `automatic`), `confirmed`, `rejected`, `withdrawn`, `all`; `method`; `confidence_below`; `limit` (100 by default, ≤ 1000); `cursor`. The range is that of when the links were found. One element per link: `link`, and `legs` with both as above. Links with a leg out of reach are not listed, so a page can have fewer than `limit` while another one follows.
 
 ## `POST /correlation/pairs`
 
-`{"pairs": [{"a": "call-id-1", "b": "call-id-2"}]}`. 200 with `accepted` (a number) and `refused` (`index`, `reason`: `empty`, `too_long`, `equal`). It never says whether a call exists. Sending a pair again has no effect.
+`{"pairs": [{"a": "call-id-1", "b": "call-id-2"}]}`. 200 with `accepted` (a number) and `refused` (`index`, `reason`: `empty`, `too_long` over 256 bytes, `equal`). More than 500 pairs give 413. It never says whether a call exists. Sending a pair again has no effect.
 
 ## `GET /correlation/status`
 
-`memory_bytes`, `legs`, `queue`; `sources`: `name`, `kind`, `state` (`connected`, `connecting`, `refused`, `off`), `since`, `last_data_at`, `linked`, `unmatched`, `error`; `values_set_aside`: `header`, `trunk`, `value`, `reason` (`many_legs`, `returned`), `at`; `links` by method and `pending`.
+`enabled`, `memory_bytes`, `max_bytes`, `legs`, `queue`, `set_aside`; `sources`: `name`, `kind` (`asterisk`, or `pairs` for each token that sent some since the start), `state` (`connected`, `connecting`, `refused`, `off`; `sends` for `pairs`), `since`, `last_data_at`, `linked`, `unmatched`, `error`; `values_set_aside`: `header`, `trunk`, `value`, `reason` (`many_legs`, `returned`), `at`; `links` found since the start, by method, and `pending`: the probable ones of the last 24 hours without a review, counted every 5 minutes.
 
 ## `POST /correlation/recalibration`
 
-Without a body. Gives `current` and `proposed`, each with `weights`, `threshold`, `precision`, `found`, and `reviewed` with `confirmed`, `rejected`. Changes nothing: the proposal is applied with `PUT /definitions`.
+Without a body. Gives `current` and `proposed`, each with `weights`, `threshold`, `precision`, `found` (percent, `null` when nothing can be divided); `reviewed`, with `confirmed` and `rejected`; and `measured`, the part of them that did not serve to propose and gives those figures. The access record is a `search`. Changes nothing: the proposal is applied with `PUT /definitions`.
 
 ## Changes to what exists
 

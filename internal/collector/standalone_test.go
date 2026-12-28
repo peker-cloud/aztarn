@@ -75,7 +75,7 @@ func sumFiles(t *testing.T, dir, expr, table, where string) (n int) {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(dir, map[string]string{
 		"storage_day": "ops", "call": "calls-*", "call_detail": "details-*", "minute_aggregate": "aggregates-*",
-		"non_invite_aggregate": "noninvite-*", "non_invite_tx": "noninvitetx-*",
+		"non_invite_aggregate": "noninvite-*", "non_invite_tx": "noninvitetx-*", "leg_link": "links-*",
 	}[table]+".db"))
 	if err != nil {
 		t.Fatal(err)

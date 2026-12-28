@@ -69,6 +69,9 @@ type Call struct {
 	Findings        *[]string `json:"findings"`         // rules with a finding, suppressed ones included; null when it was not analyzed
 	FindingSeverity *string   `json:"finding_severity"` // the highest that is not suppressed: `info`, `notice`, `warning` or `critical`
 	AnalysisRef     *string   `json:"analysis_ref"`     // profile and version of the definitions of the analysis; null when it was not analyzed
+
+	Legs     *int `json:"legs"`      // how many legs its whole call has, this one included; null without linked legs
+	LegsMore bool `json:"legs_more"` // there may be others
 }
 
 // RTPTotals are the counters of one direction, from the node that saw most
@@ -319,6 +322,9 @@ func callEndpoints() []endpoint {
 					return err
 				}
 				found, err := c.OpenCall(c.vars["uuid"], raw)
+				if err == nil {
+					err = c.countLegs([]storage.CallRow{found.found.Row}, func(int) *Call { return &found.Call })
+				}
 				if err != nil {
 					return err
 				}
@@ -567,9 +573,9 @@ func text(s string) *string {
 	return new(s)
 }
 
-func array(l []string) []string {
+func array[T any](l []T) []T {
 	if l == nil {
-		return []string{}
+		return []T{}
 	}
 	return l
 }

@@ -1,0 +1,34 @@
+calls:
+  - call_key: c1
+    findings: []
+    segments: []
+    not_evaluated:
+      - rule: media.early-missing
+        reasons:
+          - disabled
+  - call_key: c2
+    findings: []
+    segments: []
+    not_evaluated:
+      - rule: media.one-way
+        reasons:
+          - short
+      - rule: media.none
+        reasons:
+          - short
+      - rule: media.early-missing
+        reasons:
+          - disabled
+  - call_key: c3
+    findings: []
+    segments: []
+    not_evaluated:
+      - rule: media.one-way
+        reasons:
+          - short
+      - rule: media.none
+        reasons:
+          - short
+      - rule: media.early-missing
+        reasons:
+          - disabled

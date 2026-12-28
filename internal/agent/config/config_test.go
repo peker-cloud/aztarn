@@ -53,6 +53,8 @@ func TestDefaults(t *testing.T) {
 		"instructions.live.buffer_bytes": {c.Instructions.Live.BufferBytes, Bytes(1 << 20)},
 		"status.socket":                  {c.Status.Socket, "/run/aztarn/agent.sock"},
 		"log.level":                      {c.Log.Level, "info"},
+		"rtp.in_progress.streams":        {c.RTP.InProgress.Streams, 64},
+		"rtp.in_progress.enabled":        {c.RTP.InProgress.Enabled, true},
 		"limits.full_length_fingerprint": {c.Limits.FullLengthFingerprint, 128},
 	}
 	for k, v := range checks {
@@ -135,6 +137,8 @@ func TestValidationRules(t *testing.T) {
 		{"custom headers", minimal + "sip: {custom_headers: [\"X Bad\"]}\n", "sip.custom_headers[0]", "AZ-1040"},
 		{"full length", minimal + "limits: {full_length: 700}\n", "limits.full_length", "AZ-1041"},
 		{"fingerprint share", minimal + "limits: {full_length: 64, full_length_fingerprint: 128}\n", "limits.full_length_fingerprint", "AZ-1041"},
+		{"streams in progress", minimal + "rtp: {in_progress: {streams: 97}}\n", "rtp.in_progress.streams", "AZ-1041"},
+		{"no stream in progress", minimal + "rtp: {in_progress: {streams: 0}}\n", "rtp.in_progress.streams", "AZ-1041"},
 		{"batch interval", minimal + "batch: {interval: 20s}\n", "batch.interval", "AZ-1041"},
 		{"hep transport", minimal + "hep: {destinations: [{name: h, address: \"192.0.2.1:9060\", transport: sctp}]}\n", "hep.destinations[0].transport", "AZ-1040"},
 		{"hep ca without tls", minimal + "hep: {destinations: [{name: h, address: \"192.0.2.1:9060\", ca_file: /etc/ca.pem}]}\n", "hep.destinations[0].ca_file", "AZ-1040"},
@@ -170,15 +174,25 @@ func TestValidationRules(t *testing.T) {
 	}
 }
 
+// contracts returns those of the features that have keys of the agent.
+func contracts(t *testing.T) (out []byte) {
+	t.Helper()
+	for _, spec := range []string{"001-capture-agent", "007-leg-correlation"} {
+		b, err := os.ReadFile(filepath.Join("..", "..", "..", "specs", spec, "contracts", "configuration.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, b...)
+	}
+	return out
+}
+
 // Every key has a reload class and a doc key, and the contract table
 // lists exactly these keys, defaults and reload classes.
 //
 // Requirements: 001/FR-026
 func TestKeysMatchContract(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", "specs", "001-capture-agent", "contracts", "configuration.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := contracts(t)
 	row := regexp.MustCompile("(?m)^\\| `([^`]+)`(?: / `([^`]+)`)? \\| ([^|]+) \\| (sighup|restart) \\|")
 	contract := map[string][2]string{}
 	for _, m := range row.FindAllStringSubmatch(string(b), -1) {

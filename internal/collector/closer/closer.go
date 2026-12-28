@@ -17,6 +17,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
 	"github.com/peker-cloud/aztarn/internal/storage"
@@ -36,6 +37,7 @@ type Closer struct {
 	analyzer Analyzer
 	enc      *calldetail.Encoder
 	rule     atomic.Pointer[storage.DayRule]
+	outcomes func(assembly.UUID) []correlation.Outcome
 
 	redirected map[string]*metrics.Counter
 }
@@ -57,6 +59,11 @@ func New(push func(writeq.Record), a Analyzer, reg *metrics.Registry) (*Closer, 
 
 // SetDayRule changes when a day counts as complete (SIGHUP).
 func (cl *Closer) SetDayRule(r storage.DayRule) { cl.rule.Store(&r) }
+
+// SetOutcomes gives who knows what correlation did with a call. It is not
+// asked to do more: a link that is found later counts over what it says. It
+// is called before any call closes.
+func (cl *Closer) SetOutcomes(f func(assembly.UUID) []correlation.Outcome) { cl.outcomes = f }
 
 // day returns the storage day of a closed call, the same one for its
 // record and its late additions.
@@ -81,6 +88,11 @@ func (cl *Closer) Record(c *assembly.Call) *writeq.CallRecord {
 	r, d := cl.View(c)
 	if cl.analyzer != nil {
 		cl.analyzer.Analyze(r, d)
+	}
+	if cl.outcomes != nil {
+		for _, o := range cl.outcomes(c.UUID) {
+			d.Correlation = append(d.Correlation, outcomePB(o))
+		}
 	}
 	b, err := cl.enc.Detail(d)
 	if err != nil { // only invalid UTF-8 in a string field; raw bytes are bytes
@@ -242,6 +254,19 @@ func correctionPB(r clockcorr.Record) *callv1.ClockCorrection {
 		p.Source = callv1.CorrectionSource_CORRECTION_SOURCE_ESTIMATED
 	default:
 		p.Source = callv1.CorrectionSource_CORRECTION_SOURCE_NONE
+	}
+	return p
+}
+
+func outcomePB(o correlation.Outcome) *callv1.CorrelationOutcome {
+	p := &callv1.CorrelationOutcome{Method: string(o.Method), Reason: string(o.Reason)}
+	switch o.Result {
+	case correlation.Linked:
+		p.Result = callv1.CorrelationResult_CORRELATION_RESULT_LINKED
+	case correlation.None:
+		p.Result = callv1.CorrelationResult_CORRELATION_RESULT_NONE
+	case correlation.NotEvaluated:
+		p.Result = callv1.CorrelationResult_CORRELATION_RESULT_NOT_EVALUATED
 	}
 	return p
 }

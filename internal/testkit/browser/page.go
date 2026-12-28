@@ -322,10 +322,18 @@ func (p *Page) Press(keys string, modifiers ...chromedp.Modifier) {
 	}
 }
 
-// Text returns the visible text of the first element of a selector.
+// Text returns the visible text of the first element of a selector, once
+// there is one. It finds it and reads it in one step, since a page that is
+// updated can replace it between two.
 func (p *Page) Text(css string) string {
 	p.t.Helper()
-	return strings.TrimSpace(Run(p, chromedp.Text(chromedp.CSS(css), chromedp.NodeReady)))
+	element := fmt.Sprintf("document.querySelector(%q)", css)
+	for {
+		p.Until(element)
+		if text := Eval[*string](p, "(() => { const e = "+element+"; return e ? e.innerText ?? e.textContent : null; })()"); text != nil {
+			return strings.TrimSpace(*text)
+		}
+	}
 }
 
 // Until waits for a JavaScript condition. It works without JavaScript in

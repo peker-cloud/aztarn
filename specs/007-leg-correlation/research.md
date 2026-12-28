@@ -13,6 +13,7 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 
 - **Decision**: Read from the initial INVITE that the collector already keeps, so the agents and HEP sources need nothing. The value is compared exactly after removing surrounding space, at most 256 characters.
 - **Session-ID** (RFC 7989) has two identifiers. Two legs match when any identifier that is not nil is equal.
+- **The Call-ID of the other leg as the value**: a PBX that adds `X-CID` to the call that it makes usually writes there the Call-ID of the one that it received, which has no such header. Every leg counts as having its own Call-ID in each configured header (not in `Session-ID`), and is entered as the first one with that value only when another leg names it. So nothing is kept for the calls that nobody names.
 - **A leg links to the earliest leg with its value**, so N legs have N − 1 links.
 - **Constant values** are detected in two ways, because a small installation never reaches a high count:
   1. more than 64 legs have had it in 24 hours (the limit of a group);
@@ -25,7 +26,7 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 
 ## R-03. Replaces (FR-002)
 
-- **Decision**: `Replaces` (RFC 3891) in an INVITE names the Call-ID and tags of another dialog. When that dialog is known, the link is deterministic and marked as a transfer. A blind transfer (REFER) creates no such reference: the headers, the platform or the media join it, and it is marked only when the REFER was observed in the leg.
+- **Decision**: `Replaces` (RFC 3891) in an INVITE names the Call-ID and tags of another dialog. When that dialog is known, the link is deterministic and marked as a transfer. A blind transfer (REFER) creates no such reference: the headers, the platform or the media join it, and it is marked only when the REFER was observed: in one of the two legs, or in a leg already linked to one of them, at most 32 seconds before the new leg began (B transfers A to C: the REFER is in the leg of B, and the link is between A and C).
 
 ## R-04. Fingerprints: what counts as equal (FR-015)
 
@@ -37,18 +38,22 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 - **Silence**: a payload equal to the one before it in the same stream does not count, in the agent and in the collector. The agent goes on until it has 20 different ones or 3 seconds have passed, so a caller who begins in silence still gets a fingerprint.
 - **Shared recordings**: when the same payloads match more than one pair, FR-005 applies: without a clear best one, none is linked, and the legs say `ambiguous`.
 - **Not evaluated**: `encrypted`, `transcoded` (no codec in common), `no_media`, `silence`, `no_common_node`, `clock`, `limit`, `ambiguous`.
+- **A clear best one, on both sides**: the margin of FR-005 is judged for each stream of the pair. A leg that is already joined to the best one by an identifier does not compete with it: it is the same call. A link by media alone that a later stream makes doubtful is withdrawn.
+- **`delay_ms`** is given only when both lists begin with the same audio. Otherwise the moment of the first equal payload is not known.
 - **Memory**: hashes wait 10 seconds in an index, because both sides of a match are of the same moment. The window of FR-030 is for identifiers and similarity.
 - **Rejected**: Keeping the hashes for the 5 minutes of FR-030 (over 60 MiB at the sustained load, and nothing to gain). Comparing decoded audio (codecs, processor, and payloads kept).
 
 ## R-05. Streams in progress (FR-011, FR-029, decision D22)
 
-- **Decision**: When a stream starts through a host, the agent opens a **window** of 1 second in which it hashes the streams in progress on the other side of that host. Streams that start meanwhile share the window and extend it, to 3 seconds at most. There is one window at a time.
-- **At most 64 streams** by window, half of the 128 places that fingerprints have today, so the kernel filter does not grow and new streams keep their part. When there are more, they take turns: the ones not looked at for longest go first. The new stream then says how many were left out, and its leg has the reason `limit` if nothing matched.
-- **Skipped**: streams of the same call, encrypted ones, and those that already matched while their other half is alive. After a transfer that half ends, and the stream is looked at again.
+- **Decision**: When a stream starts through a host, the agent opens a **window** in which it hashes the streams in progress on the other side of that host. A window belongs to its new stream: it lasts 1 second, and up to 3 while the new stream has no complete fingerprint, for someone who answers in silence. Windows that are open together share the streams they look at.
+- **At most 64 streams** at a time in all the windows, half of the 128 places that fingerprints have today, so the kernel filter does not grow and new streams keep their part. When there are more, they take turns: the ones not looked at for longest go first. The new stream then says how many were left out, and its leg has the reason `limit` if nothing matched.
+- **Skipped**: streams of the same call, encrypted ones, those without packets in the last 2 seconds, and those that began with the new one (less than 100 ms before), whose own fingerprint is enough.
+- **Last in turn**: streams whose other half is known and alive, by an earlier window or by the fingerprints of both. They take only the places that nobody else needs and do not count as left out, because during a transfer the old half can still be alive when the new leg starts. After it ends, they are looked at as any other. Then those that go through a host that is not this node, such as a carrier.
 - **The agent compares first.** Only streams with at least 4 payloads equal to those of a new stream are sent. A caller who waits 10 minutes in a busy queue would otherwise send hundreds of useless lists. The decision (R-04) stays in the collector.
+- **A fingerprint that comes before its call**: a call that is answered at once arrives in one batch with the fingerprints of its streams, and nobody has announced their addresses yet. The collector tries them again after each batch of that agent for 2 seconds, up to 1,024 of them, and counts as `unmatched_flow` only those that are still without a call.
 - **Not stored**: these lists are used and forgotten. The evidence keeps the counts.
 - **Measured**: hashing a payload of 160 bytes takes 0.14 µs. Building and attaching the filter takes 0.42 ms with 128 endpoints, 0.08 ms with 16 and 1.7 ms with 512, and at worst 4.5 ms.
-- **Calculated from it**: a window costs about 3,200 hashes (0.45 ms) and two changes of the filter (0.84 ms), so 1.3 ms. At 100 calls and one new call every 2 seconds that is 0.07 % of a core. The most it can ever cost, with a window every second, is about 0.13 %, whatever the load. The budget is 1 %. The kernel's own work for whole packets is not in this number: `make bench` measures it all, and it decides (FR-029).
+- **Calculated from it**: a window costs about 3,200 hashes (0.45 ms) and two changes of the filter (0.84 ms), so 1.3 ms. At 100 calls and one new call every 2 seconds that is 0.07 % of a core. With windows open all the time, 64 streams are 3,200 hashes a second. Looking for the candidates takes 0.85 ms with 20,000 streams, the most an agent can have, and is done at most every 150 ms then (every 50 ms with few): 0.6 % of a core at that size, and 0.02 % with 400 streams. The budget is 1 %. The kernel's own work for whole packets is not in this number: `make bench` measures it all, and it decides (FR-029).
 - **Limit of the method**: one node must see both legs. When the waiting caller is only seen by one node and the new leg only by another, nobody opens the window on the first; the leg says `no_common_node`. Legs that start together are compared across nodes, as before.
 - **Rejected**: An instruction from the collector to look at a stream (the set of instructions is closed, Principle IV). Hashing every stream all the time (whole packets of every call in user space, against Principle II).
 
@@ -59,9 +64,10 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
   - with `channelvars = CHANNEL(pjsip,call-id)` in the `[general]` section, events carry `ChanVariable: CHANNEL(pjsip,call-id)=…`;
   - `Newchannel` has it empty; `DialBegin`, `Newstate` and `BridgeEnter` have it;
   - both legs had the same `Linkedid`, before the answer (`DialBegin`);
+  - the login takes `Events: call`, and nothing else is sent;
   - `read = call` with an empty `write` is enough, and any action is refused with "Permission denied".
-- **Decision**: Read only `DialBegin`, `Newstate`, `BridgeEnter` and `Hangup`. A link needs two Call-IDs with the same `Linkedid`, or in the same bridge at the same time. The method is `platform`.
-- **Older channel driver** (`chan_sip`, removed in version 21): its variable is `SIPCALLID`. The reader accepts both. **Not tested yet**; it is a task, and the documentation says so until then.
+- **Decision**: Read only `DialBegin`, `Newstate`, `BridgeEnter`, `BridgeLeave` and `Hangup`. A link needs two Call-IDs with the same `Linkedid`, or in the same bridge at the same time. The method is `platform`.
+- **Older channel driver** (`chan_sip`, removed in version 21): its variable is `SIPCALLID`. The reader accepts both. **Tested** with Asterisk 16.30.1 (`tools/asterisk-lab`): it behaves as the other one, and is empty in `Newchannel` as well.
 - **Connection**: by the collector, with TLS unless `insecure: true` is written. It waits 1 s to 60 s between attempts. After connecting, only channels with new events are known, because listing the existing ones needs write permission. A line has at most 1,024 bytes, an event 64 KiB, and a platform 50,000 channels.
 - **Event filters** are documented for the side of the PBX (`eventfilter` in its account). Their syntax changed between versions, so they are advice and not a requirement.
 - **Rejected**: `Getvar` for each channel (needs write permission). CEL or CDR files (late, and need access to the disk or database).
@@ -69,7 +75,7 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 ## R-07. Pairs from other platforms (FR-017, decision D23)
 
 - **Decision**: `POST /api/v1/correlation/pairs`, up to 500 pairs, with the permission `correlation.send`, which needs no other. The answer says which pairs were accepted or refused and why, but **not** whether a Call-ID exists: who may only send must learn nothing about calls.
-- Pairs of calls in memory are linked at once. For a Call-ID that is not there, the storage is searched without waiting, by its index, 20 pairs per second, at most 24 hours back (`correlation.pairs_max_age`), and only while the write queue is under its threshold. What is not found waits 5 minutes for a leg that starts later, and is then counted as unmatched. At most 10,000 pairs wait; beyond that, 429.
+- Pairs of calls in memory are linked at once. For a Call-ID that is not there, the storage is searched without waiting, by its index, 20 pairs per second, at most 24 hours back (`correlation.pairs_max_age`), and only while the write queue is under its threshold. What is not found waits 5 minutes, from the search on, for a leg that starts later, and is then counted as unmatched. At most 10,000 pairs wait; beyond that, 429.
 
 ## R-08. Links in storage (FR-004, FR-006, FR-009, FR-019)
 
@@ -85,7 +91,7 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 
 ## R-10. Similarity (FR-003, FR-005)
 
-- **Decision**: Only pairs through the same host are candidates: the destination of one leg is the source of the other. Legs are indexed by host and moment, and only those that answered or ended within 3 seconds of the leg are compared, 256 at most. With more, the leg is not evaluated, with `limit`: a best candidate among a part of them would mean nothing. Each signal gives 0 to 1. The score is the weighted mean of the signals that were observed, and needs at least 60 % of the total weight to exist.
+- **Decision**: Only pairs through the same host are candidates: the destination of one leg is the source of the other. Legs are indexed by host and moment, and only those that answered or ended within 3 seconds of the leg are compared, 1,024 at most. With more, the leg is not evaluated, with `limit`: a best candidate among a part of them would mean nothing. The labeled set, at several rates of calls through one host, set the number: with 256, legs were left out from 22 calls per second and 75 % of the pairs were found at 44; with 1,024, 83 % at 44 and at 84 calls per second. The media of a candidate is compared only when it could make a difference. Each signal gives 0 to 1. The score is the weighted mean of the signals that were observed, and needs at least 60 % of the total weight to exist.
 
 | Signal | Weight | 1 when | 0 when |
 |---|---|---|---|
@@ -97,13 +103,17 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 | Media ports of the host in one range and close | 5 | ≤ 10 apart | ≥ 1,000 |
 | Silences at the same moments | 10 | all | none |
 
-- Threshold 75 %, margin 10 points. Evaluated at the answer and at the close. After a queue the start says nothing against a pair: beyond 5 s it counts as not observed when the first leg was already answered, and so do ringing and answer.
-- These weights are a starting point, tuned on the labeled set before SC-003 is claimed.
+- Threshold 75 %, margin 10 points. Evaluated at the answer and at the close. After a queue the start says nothing against a pair: beyond 5 s it counts as not observed when the first leg was already answered. Ringing and answer count as not observed whenever the first leg was answered before the second one began, also after a short menu.
+- With one number known in both legs, only that one is compared. Pauses are compared in the time that both sides have, and a side without any says nothing: its equipment can fill them.
+- A leg that is as good as the one of a link, within the margin, takes the link back. A pair that a person rejected is not a candidate.
+- Measured on the labeled set (five seeds, 10,000 pairs at 10 calls per second through one server): 1 false link of 8,337 (0.01 %), and 83.4 % of the pairs found. The table did not need to change. The set is synthetic, and real traffic can give other figures.
 - **Rejected**: A trained model (nobody could read why it linked a pair).
 
 ## R-11. Recalibration (FR-007)
 
-- **Decision**: From the reviewed links, whose rows keep the partial scores, so no call is read again. It needs 50 confirmed and 50 rejected. 70 % propose the weights and 30 % measure them, divided by a hash of the pair, so it gives the same result each time. The search goes over a fixed grid. The proposal is shown with precision and share found, before and after, and is applied as any change of the definitions, with its history.
+- **Decision**: From the reviewed links, whose rows keep the partial scores, so no call is read again. It needs 50 confirmed and 50 rejected. 70 % propose the weights and 30 % measure them, divided by a hash of the pair, so it gives the same result each time. The search goes over a fixed grid: weights in steps of 5 up to 40, one after the other from those in use until none changes, and every threshold from 50 to 99. It looks for the most confirmed links with the fewest rejected ones, and a rejected link counts as much as four confirmed ones. The proposal is shown with precision and share found, before and after, and is applied as any change of the definitions.
+- At most the last 5,000 links of each kind are read. The margin does not change: what the other candidates had is not kept.
+- **History**: the definitions keep the last 10 values of similarity that were in use (`previous`), written by the collector itself with each change, so that anybody can return to them without reading the audit.
 
 ## R-12. Settings (FR-023, decision D23)
 

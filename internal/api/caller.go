@@ -23,6 +23,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/statusview"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/conf"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ladder"
 	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
@@ -146,7 +147,39 @@ func (c *Caller) Search(r SearchRequest) (*Calls, error) {
 	for i := range p.Calls {
 		out.Calls[i] = foundCall(p, i)
 	}
+	if err := c.countLegs(p.Calls, func(i int) *Call { return &out.Calls[i].Call }); err != nil {
+		return nil, err
+	}
 	return &out, nil
+}
+
+// countLegs writes the size of the whole call of each row, with one read for
+// all of them.
+func (c *Caller) countLegs(rows []storage.CallRow, call func(int) *Call) error {
+	if c.s.o.Groups == nil || len(rows) == 0 {
+		return nil
+	}
+	refs := make([]correlation.Ref, len(rows))
+	for i := range rows {
+		refs[i] = search.RefOf(&rows[i])
+	}
+	sizes, err := c.s.o.Groups.Sizes(c.ctx, refs, c.scope)
+	if err != nil {
+		return err
+	}
+	for i, r := range refs {
+		x := call(i)
+		x.Legs, x.LegsMore = legsOf(sizes[r.ID])
+	}
+	return nil
+}
+
+// legsOf is null for a call without linked legs that the caller may see.
+func legsOf(n correlation.Size) (*int, bool) {
+	if n.Legs < 2 {
+		return nil, false
+	}
+	return &n.Legs, n.More
 }
 
 func foundCall(p *search.Page, i int) FoundCall {
@@ -288,11 +321,15 @@ func (c *Caller) open(uuid string, raw bool, read reading) (*Opened, error) {
 	if err != nil {
 		return nil, err
 	}
+	return c.opened(found, withheld, read)
+}
+
+func (c *Caller) opened(found *search.OpenedCall, withheld *string, read reading) (out *Opened, err error) {
 	if found.State == storage.StateNotFound {
 		return nil, errcode.New(errcode.APINotFound)
 	}
 	d := found.Detail
-	out := &Opened{found: found, CallHead: CallHead{
+	out = &Opened{found: found, CallHead: CallHead{
 		State: found.Where, Call: callRow(&found.Row, found.Where == search.CallLive), DetailState: string(found.State), Archived: found.Archived, Rehydrated: found.Rehydrated,
 		OrderConflict: d.GetOrderConflict(), Overflow: counts(d.GetOverflow()), RawWithheld: withheld,
 		Corrections: corrections(d.GetCorrections()), Flows: flows(d.GetFlows()), RTCP: rtcp(d.GetRtcp()),
@@ -303,7 +340,7 @@ func (c *Caller) open(uuid string, raw bool, read reading) (*Opened, error) {
 	if withheld != nil {
 		read = nil
 	}
-	out.Messages, out.Count, err = c.messages(d, found.Additions, read, &accesslog.Object{Call: id.String()})
+	out.Messages, out.Count, err = c.messages(d, found.Additions, read, &accesslog.Object{Call: found.Row.UUID.String()})
 	if err != nil {
 		return nil, err
 	}
@@ -351,8 +388,9 @@ func (c *Caller) LiveCalls(text string) (*LiveCalls, error) {
 	if err := c.LookLive(text, func(q *query.Query, s access.Scope) int {
 		var rows []*live.IndexRow
 		rows, out.More = c.s.o.Live.Query(q, s, live.MaxRows)
+		sizes := c.s.o.Live.Sizes(rows, s)
 		for _, r := range rows {
-			out.Calls = append(out.Calls, liveCall(r))
+			out.Calls = append(out.Calls, liveCall(r, sizes[r.CallUUID]))
 		}
 		return len(rows)
 	}); err != nil {
@@ -367,7 +405,11 @@ func (c *Caller) liveQuery(text string) (*query.Query, error) {
 	if err != nil {
 		return nil, err
 	}
-	return q.WithForms(c.s.o.Forms), nil
+	q = q.WithForms(c.s.o.Forms)
+	if c.s.o.Groups == nil {
+		return q, nil
+	}
+	return q.WithLegs(func(call string) ([]string, error) { return c.s.o.Groups.Legs(c.ctx, call, c.scope) })
 }
 
 // LookLive lets look read the calls in progress that match a query within

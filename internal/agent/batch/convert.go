@@ -99,8 +99,14 @@ func FlowSnapshot(f *flow.Flow, callID []byte) *agentv1.FlowSnapshot {
 func FingerprintOf(f *flow.Flow) *agentv1.Fingerprint {
 	return &agentv1.Fingerprint{
 		Key: FlowKey(f.Key), FirstSeq: uint32(f.Fingerprint.FirstSeq), FirstTimestamp: f.Fingerprint.FirstTimestamp,
-		Hashes: append([]uint64(nil), f.Fingerprint.Hashes()...), Complete: f.Fingerprint.Complete,
+		Hashes: append([]uint64(nil), f.Fingerprint.Hashes()...), Complete: f.Fingerprint.Complete, FirstNs: f.Fingerprint.FirstAt,
+		NotLookedAt: f.Fingerprint.NotLookedAt,
 	}
+}
+
+// InProgressOf converts what was heard of a flow that had already started.
+func InProgressOf(f *flow.Flow, hashes []uint64, first int64) *agentv1.Fingerprint {
+	return &agentv1.Fingerprint{Key: FlowKey(f.Key), Hashes: append([]uint64(nil), hashes...), InProgress: true, FirstNs: first}
 }
 
 // DialogClose converts a closed dialog. The byte fields are copied: the

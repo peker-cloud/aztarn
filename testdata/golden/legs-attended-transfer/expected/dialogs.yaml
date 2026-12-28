@@ -1,0 +1,23 @@
+dialogs:
+  - call_id: "talk-atxf@example.com"
+    to_tag: btalk
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 0
+    answered_at_us: 1000000
+    closed_at_us: 9220000
+    flows: 0
+  - call_id: "asks-atxf@example.com"
+    to_tag: basks
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 4000000
+    answered_at_us: 5000000
+    closed_at_us: 9250000
+    flows: 0
+  - call_id: "last-atxf@example.com"
+    to_tag: blast
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 8100000
+    answered_at_us: 9100000
+    closed_at_us: 14170000
+    flows: 0
+non_invite: []

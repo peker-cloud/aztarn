@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: 829a332399b22e01b311073a7475fc979d7dbe76faa23a31935bf54a85f975c8
+source_sha256: e0cc8e6782d3326c6ad6c3f602af8591b14122cd30bb66010b4ce1dc817d4c66
 ---
 
 # Benchmarks y hardware de referencia
@@ -54,6 +54,10 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `analysis.live_share` | analizar las llamadas en curso usa como máximo el 3 % de un núcleo con la carga sostenida |
 | `quality.view_p95` | menos de 1000 ms en el p95 para 12 horas de 50 troncales, y 30 días de una troncal |
 | `quality.size` | las estadísticas de un día ocupan menos del 5 % del espacio de sus llamadas |
+| `correlation.store_added` | un lote de llamadas se escribe como máximo en 10 ms más con correlación, con 50 llamadas nuevas por segundo |
+| `correlation.link_delay` | un vínculo se avisa como máximo 5000 ms después del segundo leg |
+| `correlation.open_p95` | menos de 500 ms en el p95 para abrir una llamada completa de 4 legs y 200 mensajes |
+| `correlation.similarity_cpu` | la similitud usa como máximo el 5 % de un núcleo con 50 llamadas nuevas por segundo a través de un host |
 
 Los resultados de las últimas mediciones, con el tamaño de sus datos, están en [Planificación de capacidad](../operations/capacity.md). La búsqueda sobre 30 días de 2,4 millones de llamadas, y las búsquedas profundas junto a 5.000 llamadas simultáneas, esperan al hardware de referencia.
 
@@ -135,6 +139,14 @@ make bench-system BENCH_PROFILE=ui-open
 ```
 
 `ui-open` abre cada página en los dos idiomas, y después el panel en vivo y una llamada de 5.000 mensajes cinco veces cada uno, siempre con la caché vacía. Necesita [Chromium](prerequisites.md#chromium-para-la-batería-de-extremo-a-extremo-y-la-documentación), y ningún servidor de base de datos. La red entre una persona y el colector no está en los tiempos.
+
+Uno mide la correlación de legs, en todas las plataformas:
+
+```bash
+make bench-system BENCH_PROFILE=correlation
+```
+
+`correlation` da las mismas llamadas a un colector con correlación y a uno sin ella, durante un minuto a 50 por segundo y después tan rápido como las aceptan. Toma el tiempo hasta que se avisa un vínculo, abre una llamada completa 40 veces en un navegador, y compara los legs de un servidor que no conserva ningún identificador. Necesita Chromium, y ningún servidor de base de datos.
 
 Sin un gestor de usuario de systemd, el colector se fija a 2 CPU y su pico de memoria se compara con el límite.
 

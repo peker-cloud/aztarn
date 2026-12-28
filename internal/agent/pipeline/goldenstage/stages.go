@@ -47,7 +47,7 @@ func Config() pipeline.Config {
 		SIPPorts: []uint16{5060}, WSPorts: []uint16{8080}, RTPRanges: []filter.PortRange{{Lo: 10000, Hi: 60000}},
 		Fragments: true, FragmentTable: 256, MaxMessageBytes: 65535,
 		NonInvite: summary.ModeSummary, SampleEvery: 100, MaxRows: 4096,
-		TCPStreams: 1024, TCPBuffer: 64 << 10, SilenceThreshold: time.Second, FingerprintPackets: 20,
+		TCPStreams: 1024, TCPBuffer: 64 << 10, SilenceThreshold: time.Second, FingerprintPackets: 20, InProgress: 64,
 		Timeouts: dialog.DefaultTimeouts, Dialogs: 5000, Flows: 20000, Candidates: 1024,
 		FullLength: 512, FullLengthFP: 128, BatchInterval: time.Second, BatchMaxBytes: 256 << 10,
 	}
@@ -198,9 +198,13 @@ func countersStage(r *run) golden.Node {
 	var fps golden.List
 	for _, b := range r.batches {
 		for _, f := range b.Fingerprints {
-			fps = append(fps, golden.NewMap().
+			m := golden.NewMap().
 				Set("src", ep(f.Key.Src)).Set("dst", ep(f.Key.Dst)).
-				Set("hashes", golden.Int(int64(len(f.Hashes)))).Set("complete", golden.Bool(f.Complete)))
+				Set("hashes", golden.Int(int64(len(f.Hashes)))).Set("complete", golden.Bool(f.Complete))
+			if f.InProgress {
+				m.Set("in_progress", golden.Bool(true))
+			}
+			fps = append(fps, m)
 		}
 	}
 	return golden.NewMap().Set("calls", calls).Set("fingerprints", fps)

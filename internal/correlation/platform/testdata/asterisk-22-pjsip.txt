@@ -1,0 +1,431 @@
+Asterisk Call Manager/11.0.0
+Response: Success
+Message: Authentication accepted
+
+Event: Newchannel
+Privilege: call,all
+Channel: PJSIP/self-00000000
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: <unknown>
+CallerIDName: <unknown>
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: s
+Priority: 1
+Uniqueid: 1798440094.0
+Linkedid: 1798440094.0
+ChanVariable: CHANNEL(pjsip,call-id)=
+
+Event: DialBegin
+Privilege: call,all
+DestChannel: PJSIP/self-00000000
+DestChannelState: 0
+DestChannelStateDesc: Down
+DestCallerIDNum: <unknown>
+DestCallerIDName: <unknown>
+DestConnectedLineNum: <unknown>
+DestConnectedLineName: <unknown>
+DestLanguage: en
+DestAccountCode: 
+DestContext: in
+DestExten: s
+DestPriority: 1
+DestUniqueid: 1798440094.0
+DestLinkedid: 1798440094.0
+DestChanVariable: CHANNEL(pjsip,call-id)=f03c3f3e-73dc-4b57-a0f1-f004a12b5419
+DialString: 100@self
+
+Event: Newchannel
+Privilege: call,all
+Channel: PJSIP/self-00000001
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440094.1
+Linkedid: 1798440094.1
+ChanVariable: CHANNEL(pjsip,call-id)=
+
+Event: Newchannel
+Privilege: call,all
+Channel: PJSIP/self-00000002
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: <unknown>
+CallerIDName: <unknown>
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: s
+Priority: 1
+Uniqueid: 1798440094.2
+Linkedid: 1798440094.1
+ChanVariable: CHANNEL(pjsip,call-id)=
+
+Event: NewCallerid
+Privilege: call,all
+Channel: PJSIP/self-00000002
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440094.2
+Linkedid: 1798440094.1
+ChanVariable: CHANNEL(pjsip,call-id)=6c127ad1-7cfa-47d1-8016-73cbf27c19ac
+CID-CallingPres: 0 (Presentation Allowed, Not Screened)
+
+Event: NewConnectedLine
+Privilege: call,all
+Channel: PJSIP/self-00000002
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440094.2
+Linkedid: 1798440094.1
+ChanVariable: CHANNEL(pjsip,call-id)=6c127ad1-7cfa-47d1-8016-73cbf27c19ac
+
+Event: DialBegin
+Privilege: call,all
+Channel: PJSIP/self-00000001
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440094.1
+Linkedid: 1798440094.1
+ChanVariable: CHANNEL(pjsip,call-id)=f03c3f3e-73dc-4b57-a0f1-f004a12b5419
+DestChannel: PJSIP/self-00000002
+DestChannelState: 0
+DestChannelStateDesc: Down
+DestCallerIDNum: 100
+DestCallerIDName: <unknown>
+DestConnectedLineNum: anonymous
+DestConnectedLineName: Anonymous
+DestLanguage: en
+DestAccountCode: 
+DestContext: in
+DestExten: 100
+DestPriority: 1
+DestUniqueid: 1798440094.2
+DestLinkedid: 1798440094.1
+DestChanVariable: CHANNEL(pjsip,call-id)=6c127ad1-7cfa-47d1-8016-73cbf27c19ac
+DialString: 200@self
+
+Event: NewConnectedLine
+Privilege: call,all
+Channel: PJSIP/self-00000001
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: 100
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440094.1
+Linkedid: 1798440094.1
+ChanVariable: CHANNEL(pjsip,call-id)=f03c3f3e-73dc-4b57-a0f1-f004a12b5419
+
+Event: Newchannel
+Privilege: call,all
+Channel: PJSIP/self-00000003
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 200
+Priority: 1
+Uniqueid: 1798440094.3
+Linkedid: 1798440094.3
+ChanVariable: CHANNEL(pjsip,call-id)=
+
+Event: Newstate
+Privilege: call,all
+Channel: PJSIP/self-00000003
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 200
+Priority: 1
+Uniqueid: 1798440094.3
+Linkedid: 1798440094.3
+ChanVariable: CHANNEL(pjsip,call-id)=6c127ad1-7cfa-47d1-8016-73cbf27c19ac
+
+Event: DeviceStateChange
+Privilege: call,all
+Device: PJSIP/self
+State: INUSE
+
+Event: Newstate
+Privilege: call,all
+Channel: PJSIP/self-00000002
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440094.2
+Linkedid: 1798440094.1
+ChanVariable: CHANNEL(pjsip,call-id)=6c127ad1-7cfa-47d1-8016-73cbf27c19ac
+
+Event: DialEnd
+Privilege: call,all
+Channel: PJSIP/self-00000001
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: 100
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440094.1
+Linkedid: 1798440094.1
+ChanVariable: CHANNEL(pjsip,call-id)=f03c3f3e-73dc-4b57-a0f1-f004a12b5419
+DestChannel: PJSIP/self-00000002
+DestChannelState: 6
+DestChannelStateDesc: Up
+DestCallerIDNum: 100
+DestCallerIDName: <unknown>
+DestConnectedLineNum: anonymous
+DestConnectedLineName: Anonymous
+DestLanguage: en
+DestAccountCode: 
+DestContext: in
+DestExten: 
+DestPriority: 1
+DestUniqueid: 1798440094.2
+DestLinkedid: 1798440094.1
+DestChanVariable: CHANNEL(pjsip,call-id)=6c127ad1-7cfa-47d1-8016-73cbf27c19ac
+DialStatus: ANSWER
+
+Event: Newstate
+Privilege: call,all
+Channel: PJSIP/self-00000001
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: 100
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440094.1
+Linkedid: 1798440094.1
+ChanVariable: CHANNEL(pjsip,call-id)=f03c3f3e-73dc-4b57-a0f1-f004a12b5419
+
+Event: BridgeCreate
+Privilege: call,all
+BridgeUniqueid: e2998581-2957-400b-adc9-7bd2f1c70686
+BridgeType: basic
+BridgeTechnology: simple_bridge
+BridgeCreator: <unknown>
+BridgeName: <unknown>
+BridgeNumChannels: 0
+BridgeVideoSourceMode: none
+
+Event: Newstate
+Privilege: call,all
+Channel: PJSIP/self-00000000
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: <unknown>
+CallerIDName: <unknown>
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: s
+Priority: 1
+Uniqueid: 1798440094.0
+Linkedid: 1798440094.0
+ChanVariable: CHANNEL(pjsip,call-id)=f03c3f3e-73dc-4b57-a0f1-f004a12b5419
+
+Event: BridgeEnter
+Privilege: call,all
+BridgeUniqueid: e2998581-2957-400b-adc9-7bd2f1c70686
+BridgeType: basic
+BridgeTechnology: simple_bridge
+BridgeCreator: <unknown>
+BridgeName: <unknown>
+BridgeNumChannels: 1
+BridgeVideoSourceMode: none
+Channel: PJSIP/self-00000002
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 
+Priority: 1
+Uniqueid: 1798440094.2
+Linkedid: 1798440094.1
+ChanVariable: CHANNEL(pjsip,call-id)=6c127ad1-7cfa-47d1-8016-73cbf27c19ac
+
+Event: DialEnd
+Privilege: call,all
+DestChannel: PJSIP/self-00000000
+DestChannelState: 6
+DestChannelStateDesc: Up
+DestCallerIDNum: <unknown>
+DestCallerIDName: <unknown>
+DestConnectedLineNum: <unknown>
+DestConnectedLineName: <unknown>
+DestLanguage: en
+DestAccountCode: 
+DestContext: in
+DestExten: s
+DestPriority: 1
+DestUniqueid: 1798440094.0
+DestLinkedid: 1798440094.0
+DestChanVariable: CHANNEL(pjsip,call-id)=f03c3f3e-73dc-4b57-a0f1-f004a12b5419
+DialStatus: ANSWER
+
+Event: BridgeEnter
+Privilege: call,all
+BridgeUniqueid: e2998581-2957-400b-adc9-7bd2f1c70686
+BridgeType: basic
+BridgeTechnology: simple_bridge
+BridgeCreator: <unknown>
+BridgeName: <unknown>
+BridgeNumChannels: 2
+BridgeVideoSourceMode: none
+Channel: PJSIP/self-00000001
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: 100
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 100
+Priority: 1
+Uniqueid: 1798440094.1
+Linkedid: 1798440094.1
+ChanVariable: CHANNEL(pjsip,call-id)=f03c3f3e-73dc-4b57-a0f1-f004a12b5419
+
+Event: SoftHangupRequest
+Privilege: call,all
+Channel: PJSIP/self-00000003
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 200
+Priority: 1
+Uniqueid: 1798440094.3
+Linkedid: 1798440094.3
+ChanVariable: CHANNEL(pjsip,call-id)=6c127ad1-7cfa-47d1-8016-73cbf27c19ac
+Cause: 4
+
+Event: SoftHangupRequest
+Privilege: call,all
+Channel: PJSIP/self-00000002
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 100
+CallerIDName: <unknown>
+ConnectedLineNum: anonymous
+ConnectedLineName: Anonymous
+Language: en
+AccountCode: 
+Context: in
+Exten: 
+Priority: 1
+Uniqueid: 1798440094.2
+Linkedid: 1798440094.1
+ChanVariable: CHANNEL(pjsip,call-id)=6c127ad1-7cfa-47d1-8016-73cbf27c19ac
+Cause: 4
+
+Event: SoftHangupRequest
+Privilege: call,all
+Channel: PJSIP/self-00000003
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: anonymous
+CallerIDName: Anonymous
+ConnectedLineNum: <unknown>
+ConnectedLineName: <unknown>
+Language: en
+AccountCode: 
+Context: in
+Exten: 200
+Priority: 1
+Uniqueid: 1798440094.3
+Linkedid: 1798440094.3
+ChanVariable: CHANNEL(pjsip,call-id)=6c127ad1-7cfa-47d1-8016-73cbf27c19ac
+Cause: 16
+

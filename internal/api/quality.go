@@ -346,18 +346,31 @@ type groupCursor struct {
 
 // NextGroups makes the cursor of the groups that follow a view.
 func NextGroups(v *quality.View) string {
-	b, _ := json.Marshal(groupCursor{v.Asked.From, v.Asked.To, v.Next}) // no such value fails
+	return groupCursor{v.Asked.From, v.Asked.To, v.Next}.text()
+}
+
+func (x groupCursor) text() string {
+	b, _ := json.Marshal(x) // no such value fails
 	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// openCursor reads where a page begins, and its range.
+func openCursor(s string) (*groupCursor, error) {
+	var x groupCursor
+	b, err := base64.RawURLEncoding.Strict().DecodeString(s)
+	if err != nil || json.Unmarshal(b, &x) != nil || x.After == "" || !x.To.After(x.From) || x.From.Year() < 1970 || x.To.Year() > 9998 {
+		return nil, errcode.New(errcode.SearchCursorInvalid)
+	}
+	return &x, nil
 }
 
 // OpenGroups continues a request where a cursor says.
 //
 //aztarn:parser
 func OpenGroups(s string, r *quality.Request) error {
-	var x groupCursor
-	b, err := base64.RawURLEncoding.Strict().DecodeString(s)
-	if err != nil || json.Unmarshal(b, &x) != nil || x.After == "" || !x.To.After(x.From) || x.From.Year() < 1970 || x.To.Year() > 9998 {
-		return errcode.New(errcode.SearchCursorInvalid)
+	x, err := openCursor(s)
+	if err != nil {
+		return err
 	}
 	r.Range = query.RangeText{From: x.From.UTC().Format(time.RFC3339Nano), To: x.To.UTC().Format(time.RFC3339Nano), Zone: r.Range.Zone}
 	r.After = x.After

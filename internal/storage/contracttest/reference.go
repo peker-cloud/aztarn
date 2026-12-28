@@ -174,6 +174,8 @@ func field(c *query.Condition, r *writeq.CallRecord) (values []string, test func
 				number(ptr(int64(a.Port())))
 			}
 		}
+	case "group":
+		return []string{r.UUID.String()}, func(v string) bool { return slices.Contains(c.Legs.All(), v) }
 	case "node":
 		values = r.Nodes
 	case "ua":

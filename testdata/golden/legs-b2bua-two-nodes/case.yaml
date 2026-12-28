@@ -1,0 +1,9 @@
+id: legs-b2bua-two-nodes
+description: "The same, but each leg is seen by one node only, at each phone, and the clock of the second node is 40 ms ahead."
+tags: [legs, multi-node, clock-skew]
+origin: synthetic
+requirements: [007/FR-001, 007/FR-015]
+profiles: [conservative, standard, strict]
+clock_skews: {node-b: 40000}
+reviewed: true
+reviewed_by: "Benjamin Peker"

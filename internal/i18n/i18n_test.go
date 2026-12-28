@@ -6,6 +6,7 @@ package i18n
 import (
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -43,6 +44,17 @@ func TestTranslationsUseTheSameFormatVerbs(t *testing.T) {
 		}
 		if es == "" || en == "" {
 			t.Errorf("key %q has an empty translation", k)
+		}
+	}
+}
+
+// A script writes its values where a {0} is.
+func TestTextsOfScripts(t *testing.T) {
+	for _, lang := range []string{"en", "es"} {
+		for _, k := range Keys(lang) {
+			if s, _ := Lookup(lang, k); strings.HasPrefix(k, "ui.js.") && strings.Contains(s, "%s") {
+				t.Errorf("key %q in %s: %q", k, lang, s)
+			}
 		}
 	}
 }

@@ -80,6 +80,7 @@ message Hello {
   repeated uint32 protocol_versions = 4;
   optional uint64 last_acked_seq_known = 5;
   Capabilities capabilities = 6;
+  repeated bytes addresses = 7; // of the interfaces of the node, 4 or 16 bytes each
 }
 
 message HelloAck {
@@ -271,6 +272,9 @@ message Fingerprint {
   uint32 first_timestamp = 3;
   repeated fixed64 hashes = 4; // FNV-1a 64 of each payload
   bool complete = 5;
+  bool in_progress = 6;   // payloads of a stream that had already started
+  int64 first_ns = 7;     // capture time of the first payload
+  uint32 not_looked_at = 8; // in a new stream: those in progress that were left out
 }
 
 enum CloseReason {

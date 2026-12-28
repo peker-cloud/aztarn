@@ -20,13 +20,17 @@ export function identify(call) {
   const times = new Map();
   for (const m of call.messages) {
     for (const o of m.observations) {
-      const name = JSON.stringify([o.node, o.captured_at, o.src, o.dst, m.method, m.status, m.cseq, m.cseq_method]);
+      const name = (m.leg ?? "") + JSON.stringify([o.node, o.captured_at, o.src, o.dst, m.method, m.status, m.cseq, m.cseq_method]);
       const n = times.get(name) ?? 0;
       times.set(name, n + 1);
       o.id = `${n} ${name}`;
     }
   }
 }
+
+/** place is where a message is in what is shown: in a whole call that is not
+ *  its position in its leg. */
+export const placeOf = (m) => m.place ?? m.seq;
 
 /** what names a message: the method, or the status and what it answers. */
 export const what = (m) => readable(m.method ?? (m.status === null ? m.cseq_method : `${m.status} (${m.cseq_method})`));
@@ -102,7 +106,7 @@ export class Ladder {
   show(call) {
     identify(call);
     this.#messages = call.messages.filter((m) => m.observations.length > 0);
-    this.#sources = new Map(call.corrections.map((c) => [c.node, c]));
+    this.#sources = new Map(call.corrections.map((c) => [(c.leg ?? "") + c.node, c]));
     // An address belongs to the first node that saw it.
     const nodes = new Map();
     const seen = new Set();
@@ -191,6 +195,13 @@ export class Ladder {
     row.tabIndex = i === this.#at ? 0 : -1;
     row.dataset.at = i;
     const when = cell("div", "when");
+    const leg = m.leg ? t("ui.js.legs.leg", m.number) : "";
+    if (leg) {
+      const number = element("span", "leg", String(m.number));
+      number.title = leg;
+      number.setAttribute("aria-hidden", "true");
+      when.append(number);
+    }
     when.append(element("span", "time", this.#format.exact(o.corrected_at)));
     if (!more && m.observations.length > 1) {
       const fold = element("button", "fold", `×${m.observations.length}`);
@@ -200,7 +211,7 @@ export class Ladder {
       fold.setAttribute("aria-label", t("ui.js.call.unfold", m.observations.length));
       when.append(fold);
     }
-    const marks = [this.#correction(o)];
+    const marks = [this.#correction(o, m.leg)];
     if (m.retransmission) marks.push([t("ui.js.call.retransmission")]);
     if (m.late) marks.push([t("ui.js.call.late")]);
     const said = marks.filter(Boolean);
@@ -209,7 +220,7 @@ export class Ladder {
     const way = cell("div", "way");
     way.append(
       this.#arrow(o, m.retransmission, name, said.map(([text]) => text)),
-      element("span", "unseen", [name, t("ui.js.call.from_to", o.src ?? t("ui.js.call.unknown"), o.dst ?? t("ui.js.call.unknown")), node, ...said.map(([text, why]) => why ? `${text}: ${why}` : text)].join(", ")),
+      element("span", "unseen", [...(leg ? [leg] : []), name, t("ui.js.call.from_to", o.src ?? t("ui.js.call.unknown"), o.dst ?? t("ui.js.call.unknown")), node, ...said.map(([text, why]) => why ? `${text}: ${why}` : text)].join(", ")),
     );
     way.title = [node, ...said.map(([text, why]) => why ? `${text}: ${why}` : text)].join("\n");
     row.append(when, way);
@@ -239,13 +250,13 @@ export class Ladder {
   }
 
   /** correction returns how the time was corrected, and why. */
-  #correction(o) {
+  #correction(o, leg = "") {
     const ms = between(o.captured_at, o.corrected_at) / 1e6;
     const size = Math.abs(ms);
     if (size < 0.05) return null;
     const digits = size < 9.95 && this.#format.decimal(size, 1).slice(-1) !== "0" ? 1 : 0;
     const by = `${ms < 0 ? "-" : "+"}${this.#format.decimal(size, digits)} ms`;
-    const c = this.#sources.get(o.node);
+    const c = this.#sources.get((leg ?? "") + o.node);
     if (c?.source !== "estimated") return [by, t("ui.js.call.offset", readable(o.node))];
     const sure = this.#format.percent(Math.round(100 * c.confidence));
     return [t("ui.js.call.estimated", by, sure), t("ui.js.call.estimated_of", readable(o.node), sure)];
@@ -260,7 +271,7 @@ export class Ladder {
   /** find brings a message into sight by its position, without selecting
    *  it. */
   find(seq) {
-    const i = this.#rows.findIndex((r) => r.m.seq === seq);
+    const i = this.#rows.findIndex((r) => placeOf(r.m) === seq);
     if (i >= 0) this.#go(i);
   }
 

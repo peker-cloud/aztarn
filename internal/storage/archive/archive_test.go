@@ -190,7 +190,7 @@ func TestArchiveDay(t *testing.T) {
 			t.Fatalf("uploads %q", got)
 		}
 		for typ, x := range s.days(t, d) {
-			if typ == storage.TypeQualityMinute || typ == storage.TypeFindingAck {
+			if typ == storage.TypeQualityMinute || typ == storage.TypeFindingAck || typ == storage.TypeLegLink {
 				if x.State == storage.DayArchived || x.ArchivedAt != nil || x.Entry != nil {
 					t.Errorf("%s has nothing in the archive: %+v", typ, x)
 				}
@@ -303,7 +303,7 @@ func TestFailedUpload(t *testing.T) {
 				t.Errorf("%s: events %+v", name, s.events)
 			}
 			for typ, x := range s.days(t, d) {
-				if x.State != storage.DayFrozen && typ != storage.TypeFindingAck || x.ArchivedAt != nil {
+				if x.State != storage.DayFrozen && typ != storage.TypeFindingAck && typ != storage.TypeLegLink || x.ArchivedAt != nil {
 					t.Errorf("%s: %s is %s", name, typ, x.State)
 				}
 			}

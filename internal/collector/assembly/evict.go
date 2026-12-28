@@ -195,5 +195,5 @@ func (s *Shard) announceEnd(c *Call, reason string, now time.Time) {
 	row := c.Row()
 	prev := s.part.Delete(row.CallUUID)
 	s.publish(&live.Event{Type: live.CallClosed, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Row: row, Prev: prev, Reason: reason, At: now})
-	s.d.Correlator.Summary(c.summary(PhaseClose))
+	s.d.Correlator.Summary(s.summary(c, PhaseClose, now))
 }
