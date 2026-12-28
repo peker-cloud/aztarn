@@ -259,3 +259,5 @@ Bound: 8 MiB of `encoded` in total; drop oldest.
 | Status connections | 4 | fixed | Close extra |
 | Diag log buffer | 100 lines | fixed | Oldest line overwritten |
 | Go heap soft limit | 20 MiB | `limits.memory_soft` | GC pressure; RSS stays near the cap |
+
+> **Added by 007** ([data model](../007-leg-correlation/data-model.md#agent-protocol-agentv1-additive)): window of streams in progress, 64 streams for 1 to 3 s.

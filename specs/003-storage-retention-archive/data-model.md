@@ -36,7 +36,7 @@ Table `calls.call`, one row per closed call, partitioned by `day`.
 | `corrections`, `overflow` | json ≤ 16 KiB | yes | As in 002 |
 | `trunk`, `mos_x100`, `finding_rules`, `finding_severity`, `analysis_ref` | – | yes | Filled by 006 |
 | `trunk_out`, `mos_estimated`, `media_class`, `count_node`, `destination`, `findings` | – | yes | Added by 006 ([data model](../006-quality-analytics/data-model.md#call-row-callscall)). `trunk` is the incoming one |
-| `correlation_group` | uuid | yes | Filled by 007 |
+| `correlation_group` | uuid | yes | Stays empty: 007 calculates the group from its links ([007 R-08](../007-leg-correlation/research.md#r-08-links-in-storage-fr-004-fr-006-fr-009-fr-019)) |
 | `tenant` | text ≤ 64 | yes | Filled by 008 |
 
 A text over its limit is cut at a character boundary; the detail block keeps the original.
@@ -75,7 +75,7 @@ Table `ops.storage_day`, one row per data type and day. Written by maintenance, 
 
 | Field | Type | Rule |
 |---|---|---|
-| `type` | enum | `call`, `detail` (with additions), `minute`, `non_invite`, `non_invite_tx`; 006 adds `quality_minute` and `finding_ack`, which has the retention of `call`; its quarters are dropped with `minute` |
+| `type` | enum | `call`, `detail` (with additions), `minute`, `non_invite`, `non_invite_tx`; 006 adds `quality_minute` and `finding_ack`, which has the retention of `call`; its quarters are dropped with `minute`; 007 adds `leg_link`, also with the retention of `call` |
 | `day` | date | Unique with `type` |
 | `state` | enum | See below |
 | `origin` | enum | `live`, `rehydrated` |

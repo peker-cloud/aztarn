@@ -167,9 +167,11 @@ calls:
 ```yaml
 links:
   - legs: [c1, c2]
-    method: header-x-cid             # deterministic | media-fingerprint | similarity | external | user
-    certainty: deterministic         # deterministic | probable
-    confidence: null                 # required (0..1) when probable
+    method: header                   # header | replaces | platform | external | media_fingerprint | similarity (007)
+    kind: deterministic              # deterministic | probable
+    confidence: null                 # required (percent, 1..99) when probable
+not_evaluated:
+  - {leg: c3, method: media_fingerprint, reason: encrypted}
 ```
 
 ## Rules enforced by `make check` (golden sub-check)

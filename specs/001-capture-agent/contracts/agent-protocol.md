@@ -36,7 +36,7 @@ The collector's certificate chain on this ALPN includes its CA certificate. The 
 ## Session (ALPN `aztarn-agent/1`)
 
 ```text
-agent → Hello{node_id, boot_id, agent_version, protocol_versions[], last_acked_seq_known, capabilities{capture, live}}
+agent → Hello{node_id, boot_id, agent_version, protocol_versions[], last_acked_seq_known, capabilities{capture, live}, addresses[] (since 007)}
 agent ← HelloAck{protocol_version, server_time, resume_from_seq}
 agent ↔ ClockProbe / ClockReply   ×8, then every clock.offset_interval
 agent → Batch (zstd)              repeated
@@ -71,7 +71,7 @@ The agent records t4 on receipt and reports `offset = ((t2 − t1) + (t3 − t4)
 |---|---|
 | `sip_messages[]` | `raw`, `ts_ns`, `src`, `dst`, `transport`, `interface`, `call_id`, `method` or `status`, `cseq_num`, `cseq_method`, `from_uri`, `from_tag`, `to_uri`, `to_tag`, `via_branch`, `contact`, `user_agent`, `reason`, `custom_headers{}`, `truncated_fields` |
 | `flow_snapshots[]` | flow key, dialog `call_id`, media index, direction, `sdp_origin`, `sdp_address_mismatch`, cumulative RTP statistics, current SSRC, SSRC history |
-| `fingerprints[]` | flow key, `first_seq`, `first_timestamp`, `hashes[]`, `complete` |
+| `fingerprints[]` | flow key, `first_seq`, `first_timestamp`, `hashes[]`, `complete`; since 007 `in_progress`, `first_ns`, `not_looked_at` |
 | `dialog_closes[]` | `call_id`, tags, `close_reason`, `closed_at`, final flow snapshots |
 | `rtcp_reports[]` | `ts_ns`, addresses, flow key when matched, parsed SR/RR/SDES/BYE/XR, `raw`, `encrypted` |
 | `non_invite_summary[]` | rows of [Non-INVITE summary row](../data-model.md#non-invite-summary-row) |

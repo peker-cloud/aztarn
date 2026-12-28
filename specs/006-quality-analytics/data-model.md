@@ -100,6 +100,8 @@ pending ──acknowledge──> acknowledged ──undo──> pending
 | `metrics` | Thresholds of the views, for all or by trunk: `warning`, `critical`, `minimum_calls` (20) | `rules.manage` |
 | `assistance` | `default` (`findings`), `maximum` (`suggestions`), `suggestions` (true) | `rules.manage` |
 
+> **Added by 007**: the section `correlation`, with the permission `correlation.manage` ([data model](../007-leg-correlation/data-model.md#definitions-006-section-correlation)).
+
 - **Rule change**: `enabled`, `severity`, `parameters`; each optional. Only what differs from the default or was confirmed is present.
 - **Trunk**: `name` (`[a-z0-9][a-z0-9._-]{0,63}`, never changes; `none` and `other` are reserved), `label` ≤ 100, `priority` (0–1000, 100; the highest wins), `enabled`, `matches` (1–64: `network`, `ports`, `nodes`, `header` {`name`, `equals` or `prefix`}), `numbers`, `early_media_expected` (bool).
 - **Normalization rule**: `side` (`caller`, `callee`, `both`), `prefix` (digits), `min_length`, `max_length` (1–32), `remove` (0–16), `add` (≤ 16 digits).
