@@ -27,6 +27,8 @@ Related specifications: 002 (enrollment, administrative records), 003 (operation
 - Q: Once users exist, can a person still sign in to the web interface with an API token? → A: Until the first administrator has their account ready. Afterwards a token only opens the monitoring screen, unless an administrator allows it again (FR-016, decision D24).
 - Q: When a call enters by a trunk of one tenant and leaves by a trunk of another, who sees it? → A: Both, whole (FR-020, decision D24).
 - Q: Can a tenant have its own administrator? → A: Not in this feature. Only administrators of the whole installation manage people (FR-022).
+- Q: When a tenant is added to an installation that already has calls, do its people see the earlier ones? → A: No, only calls from that moment on; the screen says since when there is data (FR-014).
+- Q: When an account is deleted, does the name of the person stay in the audit log? → A: Yes, until the records expire by age. Disabling is the recommended action, so that nothing of interest is lost; deleting is a separate step on a disabled account (FR-029).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -44,8 +46,9 @@ Whoever installs Aztarn runs one command on the server and gets a one-time passw
 2. **Given** an account with a one-time password, **When** its owner signs in, **Then** they can do nothing until they choose a password of their own.
 3. **Given** a role that requires a second factor, **When** one of its users signs in without having one, **Then** they enroll it before they reach any other screen, and receive recovery codes that are shown once.
 4. **Given** repeated wrong passwords for an account, **When** the limit is reached, **Then** new sign-ins to it wait for a time, the sessions already open go on, and the answers are the same as for an account that does not exist.
-5. **Given** a team that signs in with tokens, **When** the first administrator finishes setting up their account, **Then** a token opens only the monitoring screen, the sign-in screen explains it, and programs that use the API notice nothing.
-6. **Given** an administrator who lost their password and their second factor, **When** the recovery command runs on the server, **Then** they can sign in again, and the audit log has it.
+5. **Given** a person who leaves, **When** an administrator disables and later deletes their account, **Then** the audit log still says by name what they did, and their shared searches still work.
+6. **Given** a team that signs in with tokens, **When** the first administrator finishes setting up their account, **Then** a token opens only the monitoring screen, the sign-in screen explains it, and programs that use the API notice nothing.
+7. **Given** an administrator who lost their password and their second factor, **When** the recovery command runs on the server, **Then** they can sign in again, and the audit log has it.
 
 ---
 
@@ -79,9 +82,10 @@ An installation observes the traffic of two customers. The administrator defines
 1. **Given** a person limited to tenant A, **When** they ask for a call of B by its address, **Then** the answer is the same as for a call that does not exist.
 2. **Given** a person limited to tenant A with the live panel open, **When** a call of B starts, **Then** nothing of it reaches their browser, and the totals on the screen count only the calls of A.
 3. **Given** a whole call with one leg of A and another of B, **When** a person of A opens it, **Then** they see their leg and are told that there are legs outside their access, without any data of them (007).
-4. **Given** a call that belongs to no tenant, **When** a limited person searches, **Then** it does not appear; an administrator can list those calls to complete the definitions.
-5. **Given** a call that enters by a trunk of A and leaves by a trunk of B, **When** a person of either opens it, **Then** they see it whole, and the names of the other tenant and of its trunks do not appear.
-6. **Given** a person whose limits change while the live panel is open, **When** they are saved, **Then** they apply within 5 seconds.
+4. **Given** a tenant defined today over calls of the last month, **When** one of its people searches the month, **Then** they get the calls since today, and are told since when there is data.
+5. **Given** a call that belongs to no tenant, **When** a limited person searches, **Then** it does not appear; an administrator can list those calls to complete the definitions.
+6. **Given** a call that enters by a trunk of A and leaves by a trunk of B, **When** a person of either opens it, **Then** they see it whole, and the names of the other tenant and of its trunks do not appear.
+7. **Given** a person whose limits change while the live panel is open, **When** they are saved, **Then** they apply within 5 seconds.
 
 ---
 
@@ -139,6 +143,7 @@ A customer asks who looked at a certain call. The administrator opens the audit 
 - The clock of a phone is a little fast or slow: the code of the previous and of the next period is accepted, and a code never works twice.
 - Somebody blocks the account of another person on purpose with wrong passwords: open sessions go on, the wait has a maximum, and an administrator or the server command ends it.
 - The database does not answer: signing in and the live panel go on.
+- Somebody leaves the team: their account is disabled, and their searches, tokens and history remain for whoever takes over. An account whose provider no longer lets it in has no access, and is never deleted by itself.
 - A person has several roles: their permissions add up. Their limits are those of the person, not of each role.
 - Two administrators change the same role or user at the same time: the second one is told, as in 006 FR-027.
 - A person of the provider has the same name as a local account: they are two accounts, and one never takes over the other.
@@ -179,7 +184,7 @@ Numbers FR-001 to FR-014 are stable; later requirements continue the sequence in
 **Limits and tenants**
 
 - **FR-009**: A person or a token MUST be able to be limited to tenants, trunks or nodes; several limits add up, and without any everything is visible. Limits MUST be applied on the server in every path that returns data: search, live calls, call detail, linked legs, aggregates and quality views, concurrency, findings, deep search, totals, suggestions, lists of nodes and trunks, exports and the API. What is outside MUST be answered as if it did not exist. A limit by node shows a whole call when at least one of its nodes observed it (004 FR-035); keeping customers apart is done with tenants, and the screen where limits are set MUST say so.
-- **FR-014**: Tenants MUST be definable with their trunks and nodes. A trunk or a node belongs to at most one tenant. A call takes its tenants (at most two, FR-020) from its trunks and, when none of them has one, from the node that observed it first; they are stored with the call. Definitions apply to new calls; those stored before keep what they have, and calls without a tenant are visible only to people without limits, who MUST be able to list them. An installation without tenants MUST work as today, without any mention of them outside their own screen.
+- **FR-014**: Tenants MUST be definable with their trunks and nodes. A trunk or a node belongs to at most one tenant. A call takes its tenants (at most two, FR-020) from its trunks and, when none of them has one, from the node that observed it first; they are stored with the call. Definitions apply to new calls; those stored before keep what they have. When a limited person asks for a period that begins before their tenant had its first trunk or node, the screens and the API MUST say since when there is data. Calls without a tenant are visible only to people without limits, who MUST be able to list them. An installation without tenants MUST work as today, without any mention of them outside their own screen.
 - **FR-020**: A call whose incoming and outgoing trunks belong to different tenants belongs to both. The people of each one MUST see it whole, because both took part in it, and it MUST count once in the statistics of each tenant and once in the totals, as with trunks (006 FR-022). The names that the administrator gave to the other tenant and to its trunks MUST NOT be shown to them. The screen of tenants and the documentation MUST say that such a call shows to each one the numbers and addresses of the other.
 - **FR-021**: The statistics of 006 MUST be available per tenant, so that a limited person sees totals and rates of their own calls only, and rules MUST accept overrides per tenant, with their place in the documented order (006 FR-009). The bound on combinations (006 FR-019) applies.
 - **FR-022**: Only administrators without limits manage people, roles, tenants, tokens of others and mappings; a tenant has no administrator of its own. Permissions that act on the whole installation (users, nodes, settings, rules, correlation settings, audit log) MUST NOT be combined with a limit in new accounts and tokens; existing tokens keep what they have.
@@ -199,12 +204,13 @@ Numbers FR-001 to FR-014 are stable; later requirements continue the sequence in
 **Operation**
 
 - **FR-026**: What this feature keeps (users, roles, tenants, sessions, waits of sign-in, pending second factors) MUST be bounded, with documented limits. Disabling a person MUST take effect on their next request, and MUST end their sessions, live streams and deep searches within 5 seconds.
+- **FR-029**: An account MUST be able to be disabled and enabled again; disabling keeps everything it has. It is the action that the screens offer first when somebody leaves, and they say why. Deleting MUST only be possible for a disabled account, and MUST say before confirming what is lost (password, second factor, preferences, private searches) and what stays: its records with the name, and its shared searches, which pass to the administrator who deletes it. Its tokens are revoked, unless they were given another owner before. A name can be used again by another person, and the records MUST tell the two apart.
 - **FR-027**: Everything the screens show or change MUST be available in the API under the rules of 004, except signing in and enrolling a second factor. It MUST work in server and standalone modes with the same results, and be included in backups, whose list of secrets (003 FR-023) MUST name password hashes and second-factor secrets.
 - **FR-028**: Metrics of sign-ins by method and result, active sessions, users, and state of each provider MUST be exposed. Names of people, addresses and groups MUST NOT appear in metrics or logs.
 
 ### Key Entities
 
-- **User**: name, kind (local or of a provider), state, roles, limits, second factor, last sign-in, preferences and saved searches.
+- **User**: permanent identifier, name, kind (local or of a provider), state (active, disabled), roles, limits, second factor, last sign-in, preferences and saved searches.
 - **Role**: name, permissions, whether it requires a second factor, built-in or created.
 - **Tenant**: name, trunks, nodes.
 - **Scope**: everything, or a list of tenants, trunks and nodes.
@@ -240,7 +246,7 @@ Numbers FR-001 to FR-014 are stable; later requirements continue the sequence in
 
 ## Documentation Requirements
 
-- First administrator and recovery of access; users and roles, with a reference of permissions; tenants and limits, with an example of two customers and what a limit by node does not do; SSO with OIDC and LDAP, step by step; tokens; reading, exporting and forwarding the audit log; moving a team from tokens to accounts; in English and Spanish.
+- First administrator and recovery of access; what to do when somebody leaves (disable, not delete); users and roles, with a reference of permissions; tenants and limits, with an example of two customers and what a limit by node does not do; SSO with OIDC and LDAP, step by step; tokens; reading, exporting and forwarding the audit log; moving a team from tokens to accounts; in English and Spanish.
 
 ## Assumptions
 
