@@ -24,7 +24,7 @@ Methods, headers and thresholds are not here (decision D23): see [data-model.md]
 | Key | Default | Meaning |
 |---|---|---|
 | `rtp.in_progress.enabled` | `true` | Fingerprints of streams in progress. Reload |
-| `rtp.in_progress.streams` | `64` | 1 – 128, within `limits.full_length_fingerprint`. Reload |
+| `rtp.in_progress.streams` | `64` | 1 – 96, and at most three quarters of `limits.full_length_fingerprint`, so that new streams keep their places. Reload |
 
 ## On the side of Asterisk
 

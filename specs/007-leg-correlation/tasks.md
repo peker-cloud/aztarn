@@ -51,18 +51,18 @@ description: "Task list for leg correlation (007)"
 - [ ] T008 [P] Engine tests with the fake clock in `internal/correlation/engine_test.go`: legs that start, change and close; the window after the close; a full queue drops, counts and gives `pressure` without delaying the caller; the limit of memory frees the oldest hashes, then the oldest closed legs, with `limit`; the most certain method first and the others as evidence; two legs with one Call-ID never linked (FR-001, FR-004, FR-009, FR-016, FR-021, FR-030; R-01, R-18)
 - [ ] T009 [P] Link tests in `internal/storage/contracttest/links.go`, run by SQLite and PostgreSQL: migration of new and existing databases; every field and limit of `Link`; two rows by link, each on the day of its leg; the latest row counts; a group read from any leg, over several days, and with a leg whose day was dropped; `leg_link` days created and dropped whole with `call`; the writer cannot update or delete; backup and restore (FR-004, FR-009, FR-019, FR-028)
 - [ ] T010 [P] Definitions tests in `internal/definitions/correlation_test.go`: defaults, limits and validation of every field of the section with all errors and their path; only differences stored; the permission of the section; `definitions.json` of 006 is read unchanged (FR-002, FR-005, FR-012, FR-015, FR-023)
-- [ ] T011 [P] Summary tests in `internal/collector/assembly/correlate_test.go`: header values of the initial INVITE, `Replaces`, REFER observed, trunk, digits, times of answer and end, and addresses, codec, encryption and node of each flow; the same from an agent and from a HEP source; at most one change per second (FR-001, FR-013)
+- [ ] T011 [P] Summary tests in `internal/collector/assembly/correlate_test.go`: header values of the initial INVITE, `Replaces` as raw text, REFER observed, trunk, digits, times of ringing, answer and end, and addresses, codec, encryption and node of each flow; the same from an agent and from a HEP source; at most one change per second (FR-001, FR-013)
 
 ### Implementation
 
-- [ ] T012 Extend `Summary` and what fills it in `internal/collector/assembly/{correlate,call,shard}.go`, with the fields of `data-model.md` `Leg.call_uuid`, `Leg.call_id`, `Leg.nodes`, `Leg.started_at`, `Leg.answered_at`, `Leg.ended_at`, `Leg.trunk`, `Leg.headers`, `Leg.replaces`, `Leg.transfer` and `Leg.flows` (FR-001, FR-013, R-01) (depends on T011)
+- [ ] T012 Extend `Summary` and what fills it in `internal/collector/assembly/{correlate,call,shard}.go`, with the fields of `data-model.md` `Leg.call_uuid`, `Leg.call_id`, `Leg.nodes`, `Leg.started_at`, `Leg.ringing_at`, `Leg.answered_at`, `Leg.ended_at`, `Leg.trunk`, `Leg.headers`, `Leg.replaces`, `Leg.transfer` and `Leg.flows` (FR-001, FR-013, R-01) (depends on T011)
 - [ ] T013 Implement legs, links, evidence and groups in `internal/correlation/{leg,link,group}.go`, with `data-model.md` `Link.method`, `Link.kind`, `Link.confidence`, `Link.transfer`, `Link.state`, `Link.evidence`, `Link.found_at`, `Group.id`, `Group.legs`, `Group.more` (FR-004, FR-019, R-09) (depends on T007)
-- [ ] T014 Implement the engine with its queue, window, memory limit and the interface of a method in `internal/correlation/engine.go` (FR-001, FR-002, FR-016, FR-021, FR-030) (depends on T008, T012, T013)
+- [ ] T014 Implement the engine with its queue, window, memory limit and the interface of a method in `internal/correlation/engine.go`, with `data-model.md` `Leg.outcomes` (FR-001, FR-002, FR-016, FR-021, FR-030) (depends on T008, T012, T013)
 - [ ] T015 [P] Add the section to the document, its defaults and validation in `internal/definitions/{document,defaults,validate,effective,diff}.go`, with `data-model.md` `CorrelationDefinitions.methods`, `CorrelationDefinitions.headers`, `CorrelationDefinitions.hosts`, `CorrelationDefinitions.fingerprint`, `CorrelationDefinitions.similarity` (FR-012, FR-023, R-12) (depends on T010)
 - [ ] T016 [P] Write the migrations `internal/storage/postgres/migrations/0004_correlation.sql` and that of a new SQLite family in `internal/storage/sqlite/migrations/`, with `data-model.md` `Link.id`, `Link.call_day`, `Link.call_uuid`, `Link.other_uuid`, `Link.other_day`, `Link.first`, `Link.method`, `Link.kind`, `Link.confidence`, `Link.transfer`, `Link.state`, `Link.evidence`, `Link.found_at`, `Link.at`, `Link.by_id`, `Link.by_name`, `Link.note`, its indexes and the storage-day type `leg_link` (FR-004, FR-009, R-08) (depends on T009)
 - [ ] T017 Write and read links and groups in `internal/storage/{storage,links}.go`, `internal/storage/postgres/links.go` and `internal/storage/sqlite/links.go`, level by level through the index, with `data-model.md` `Group.legs_expired`; carry them through `internal/collector/writeq/`, retention and `internal/storage/backup/` (FR-009, FR-019, FR-028, R-08) (depends on T013, T016)
 - [ ] T018 Run the engine beside the shards in `internal/collector/correlate.go` and `run.go`, server and standalone: definitions in use within 5 s, rows written once their leg is stored, order of the stop (FR-009, FR-023, FR-028) (depends on T005, T006, T014, T015, T017)
-- [ ] T019 Add `data-model.md` `CallDetail.correlation` to `internal/proto/call/v1/detail.proto`, generate with `tools/protogen`, and fill it at close in `internal/collector/closer/closer.go` without waiting for the engine; tests in `internal/collector/closer/closer_test.go` and `internal/calldetail/calldetail_test.go`, with a block of 006 read as before (FR-016, R-17) (depends on T014)
+- [ ] T019 Add `data-model.md` `CallDetail.correlation` to `internal/proto/call/v1/detail.proto`, generate with `tools/protogen`, and fill it at close in `internal/collector/closer/closer.go` without waiting for the engine; a link found later counts over it (R-17); tests in `internal/collector/closer/closer_test.go` and `internal/calldetail/calldetail_test.go`, with a block of 006 read as before (FR-016, R-17) (depends on T014)
 
 **Checkpoint**: links given by a test are stored and read as groups in both engines; every existing suite passes; nothing links by itself yet.
 
@@ -77,15 +77,15 @@ description: "Task list for leg correlation (007)"
 ### Tests (write first, see them fail)
 
 - [ ] T020 [P] [US2] Header tests in `internal/correlation/header_test.go`: exact value, spaces, 256 characters, several headers; `Session-ID` with its identifiers in any order, nil, and parameters; N legs give N − 1 links to the earliest; a header ignored by trunk of origin; `FuzzSessionID` (FR-002, FR-012, FR-014, R-02)
-- [ ] T021 [P] [US2] Constant value tests in `internal/correlation/shared_test.go`: more than 64 legs; a value that returns 5 minutes after its legs ended, and one that returns before; links withdrawn, those with another method kept; 24 hours; 65,536 values (FR-014, FR-021, R-02)
+- [ ] T021 [P] [US2] Constant value tests in `internal/correlation/shared_test.go`: more than 64 legs in 24 hours; a value that returns 6 seconds after its legs ended, and one that returns after 4; one call every 2 minutes with the same value leaves no link; a second carrier is not affected; links withdrawn also when their legs are only in storage, those with another method kept; set aside while it is still seen; 65,536 values (FR-014, FR-021, R-02)
 - [ ] T022 [P] [US2] Replaces tests in `internal/correlation/replaces_test.go`: tags in both orders, escaped characters, unknown dialog, dialog closed within the window, transfer mark also by a REFER; `FuzzReplaces` (FR-002, R-03)
 - [ ] T023 [P] [US2] Stage tests in `internal/correlation/goldenstage/stage_test.go` for the format of `expected/correlation.yaml` of 012, with several nodes in a case (FR-002)
 
 ### Implementation
 
 - [ ] T024 [P] [US2] Implement the method `header` in `internal/correlation/header.go` (FR-002, FR-012, FR-013) (depends on T014, T020)
-- [ ] T025 [US2] Implement the detection of constant values and the withdrawal of their links in `internal/correlation/shared.go`, with event AZ-1613 (FR-014) (depends on T021, T024)
-- [ ] T026 [P] [US2] Implement the method `replaces` and the transfer mark in `internal/correlation/replaces.go`, and its text in `internal/sip/` (FR-002, R-03) (depends on T014, T022)
+- [ ] T025 [US2] Implement the detection of constant values and the withdrawal of their links in `internal/correlation/shared.go`, read from their first leg in memory or in storage by `internal/collector/correlate.go`, with event AZ-1613 (FR-014) (depends on T018, T021, T024)
+- [ ] T026 [P] [US2] Implement the method `replaces` and the transfer mark in `internal/correlation/replaces.go`, and the parser of its text in `internal/sip/` (FR-002, R-03) (depends on T014, T022)
 - [ ] T027 [US2] Implement the golden stage in `internal/correlation/goldenstage/stage.go` and register it in `tools/testrun` and `tools/goldenadd` (FR-002) (depends on T023, T025, T026)
 - [ ] T028 [US2] Add with `tools/goldencases` the cases `legs-x-cid`, `legs-session-id`, `legs-constant-header`, `legs-second-carrier`, `legs-attended-transfer`, `legs-proxy-same-call-id` and `legs-conference` of [contracts/methods.md](./contracts/methods.md#golden-cases) in `testdata/golden/` (FR-002, FR-014; SC-001) (depends on T027)
 - [ ] T029 [US2] Integration test in `internal/collector/integration_correlation_test.go`: legs from an agent and from HEP linked in progress at most 5 s after the second one starts, on a new installation; storage slow and down; restart; server and standalone give the same (FR-001, FR-009, FR-012, FR-028; SC-004, SC-006) (depends on T018, T028)
@@ -104,7 +104,7 @@ description: "Task list for leg correlation (007)"
 ### Tests (write first, see them fail)
 
 - [ ] T031 [P] [US1] Ladder tests in `internal/ladder/legs_test.go`: causal order inside each leg kept, also with offsets that would change it; order between legs by corrected time; largest correction; late messages; pages of 200 without repeating or losing any (FR-024, R-13)
-- [ ] T032 [P] [US1] Endpoint tests in `internal/api/group_test.go`: `group` and `group/flow` of [contracts/rest-api.md](./contracts/rest-api.md) with stored calls, in progress and mixed; no links gives `null`; a leg out of reach is only a number, and its link and evidence are absent; expired legs and details; 17 legs give AZ-1605 (FR-004, FR-016, FR-024, FR-027)
+- [ ] T032 [P] [US1] Endpoint tests in `internal/api/group_test.go`: `group` and `group/flow` of [contracts/rest-api.md](./contracts/rest-api.md) with stored calls, in progress and mixed; no links gives `null`; a leg out of reach is only a number, and its identifier, link and evidence are absent, also when it is the first of the group; a link found after the close counts over the result in the block; expired legs and details; 17 legs give AZ-1605 (FR-004, FR-016, FR-024, FR-027)
 
 ### Implementation
 
@@ -141,12 +141,13 @@ description: "Task list for leg correlation (007)"
 
 ### Implementation
 
-- [ ] T045 [US3] Add `data-model.md` `Hello.addresses`, `Fingerprint.in_progress`, `Fingerprint.first_ns` and `Fingerprint.not_looked_at` to `internal/proto/agent/v1/agent.proto`; generate; send the addresses in `internal/agent/transport/` and keep them by node in `internal/collector/agentsrv/`; tests that an older agent and an older collector still work (FR-011, FR-015) (depends on T044)
-- [ ] T046 [US3] Count only different payloads in `internal/agent/flow/fingerprint.go` and `internal/agent/pipeline/media.go`; regenerate the golden results that change and list them for the review of T050 (FR-015, R-04) (depends on T044, T045)
-- [ ] T047 [US3] Implement the index of hashes of 10 s in `internal/correlation/hashes.go` and the method `media_fingerprint` in `internal/correlation/fingerprint.go` (FR-005, FR-015, FR-016, FR-021) (depends on T014, T043, T045)
-- [ ] T048 [US3] Add with `tools/goldencases` the cases `legs-b2bua`, `legs-b2bua-two-nodes`, `legs-b2bua-silence`, `legs-b2bua-only-silence`, `legs-b2bua-two-addresses`, `legs-shared-recording`, `legs-transcoding`, `legs-srtp` and `legs-blind-transfer` in `testdata/golden/` (FR-015, FR-016; SC-002, SC-008) (depends on T046, T047)
-- [ ] T049 [US3] Integration test with two real agents through a B2BUA in `internal/collector/integration_correlation_test.go`: linked in progress within 5 s, also with an offset of 40 ms between nodes (FR-001, FR-015; SC-004) (depends on T048)
-- [ ] T050 [US3] Review by the maintainer of the cases of T048 and of the changes of T046 (depends on T048)
+- [ ] T045 [US3] Before any change of the agent, take the profile `agent` three times with streams that start all the time, added to `tools/bench/agent_linux.go` and `bench/profiles/reference.yaml`, into `bench/reports/007-agent.md` (FR-029)
+- [ ] T046 [US3] Add `data-model.md` `Hello.addresses`, `Fingerprint.in_progress`, `Fingerprint.first_ns` and `Fingerprint.not_looked_at` to `internal/proto/agent/v1/agent.proto`; generate; send the addresses in `internal/agent/transport/` and keep them by node in `internal/collector/agentsrv/`; tests that an older agent and an older collector still work (FR-011, FR-015) (depends on T044, T045)
+- [ ] T047 [US3] Count only different payloads in `internal/agent/flow/fingerprint.go` and `internal/agent/pipeline/media.go`; regenerate the golden results that change and list them for the review of T051 (FR-015, R-04) (depends on T044, T046)
+- [ ] T048 [US3] Implement the index of hashes of 10 s in `internal/correlation/hashes.go` and the method `media_fingerprint` in `internal/correlation/fingerprint.go` (FR-005, FR-015, FR-016, FR-021) (depends on T014, T043, T046)
+- [ ] T049 [US3] Add with `tools/goldencases` the cases `legs-b2bua`, `legs-b2bua-two-nodes`, `legs-b2bua-silence`, `legs-b2bua-only-silence`, `legs-b2bua-two-addresses`, `legs-shared-recording`, `legs-transcoding`, `legs-srtp` and `legs-blind-transfer` in `testdata/golden/` (FR-015, FR-016; SC-002, SC-008) (depends on T047, T048)
+- [ ] T050 [US3] Integration test with two real agents through a B2BUA in `internal/collector/integration_correlation_test.go`: linked in progress within 5 s, also with an offset of 40 ms between nodes (FR-001, FR-015; SC-004) (depends on T049)
+- [ ] T051 [US3] Review by the maintainer of the cases of T049 and of the changes of T047 (depends on T049)
 
 ---
 
@@ -156,13 +157,12 @@ description: "Task list for leg correlation (007)"
 
 **Independent Test**: The golden case with a wait in a queue, and the benchmark of the agent before and after.
 
-- [ ] T051 [P] [US3] Window tests with the fake clock in `internal/agent/flow/window_test.go`: opens with a new stream, shared and extended to 3 s, one at a time; only the other side of the host, never the same call nor encrypted ones; 64 at most, taking turns, with `not_looked_at`; a matched stream is skipped while its other half is alive and looked at again after a transfer; 4 equal payloads to be sent; places of capture and live listening untouched; no allocation by packet (FR-011, FR-029, R-05)
-- [ ] T052 [P] [US3] Configuration tests of `rtp.in_progress.*` in `internal/agent/config/config_test.go`, and the keys with their `doc` tags in `internal/agent/config/{config,validate}.go` (FR-011)
-- [ ] T053 [US3] Take the profile `agent` three times before the change with streams that start all the time, added to `tools/bench/agent_linux.go` and `bench/profiles/reference.yaml`, into `bench/reports/007-agent.md` (FR-029) (depends on T046)
-- [ ] T054 [US3] Implement the window and its table in `internal/agent/flow/window.go`, with the changes of the filter joined at its start and end, and the local comparison (FR-011, R-05) (depends on T051, T052, T053)
-- [ ] T055 [US3] Connect the window in `internal/agent/pipeline/media.go` and `internal/agent/batch/`, reload and metrics; use `in_progress` lists in `internal/correlation/fingerprint.go` without storing them, and give `limit` from `not_looked_at` (FR-010, FR-011, FR-016) (depends on T047, T054)
+- [ ] T052 [P] [US3] Window tests with the fake clock in `internal/agent/flow/window_test.go`: opens with a new stream, shared and extended to 3 s, one at a time; only the other side of the host, never the same call nor encrypted ones; 64 at most, taking turns, with `not_looked_at`; a matched stream is skipped while its other half is alive and looked at again after a transfer; 4 equal payloads to be sent; places of capture and live listening untouched; no allocation by packet (FR-011, FR-029, R-05)
+- [ ] T053 [P] [US3] Configuration tests of `rtp.in_progress.*` in `internal/agent/config/config_test.go`, with the maximum of 96 and of three quarters of the places, and the keys with their `doc` tags in `internal/agent/config/{config,validate}.go` (FR-011)
+- [ ] T054 [US3] Implement the window and its table in `internal/agent/flow/window.go`, with the changes of the filter joined at its start and end, and the local comparison (FR-011, R-05) (depends on T052, T053, T045)
+- [ ] T055 [US3] Connect the window in `internal/agent/pipeline/media.go` and `internal/agent/batch/`, reload and metrics; use `in_progress` lists in `internal/correlation/fingerprint.go` without storing them, and give `limit` from `not_looked_at` (FR-010, FR-011, FR-016) (depends on T048, T054)
 - [ ] T056 [US3] Add the case `legs-b2bua-queue` in `testdata/golden/`, and an integration test with an agent of 006 that has no window (FR-011; SC-002) (depends on T055)
-- [ ] T057 [US3] Measure the agent three times after the change and compare in `bench/reports/007-agent.md`: processor, memory and network against the constitution. If a budget is missed, apply decision D22 and say so (FR-029) (depends on T055)
+- [ ] T057 [US3] Measure the agent three times after the changes of T046, T047 and T055 and compare in `bench/reports/007-agent.md`: processor, memory and network against the constitution. If a budget is missed, apply decision D22 and say so (FR-029) (depends on T055)
 - [ ] T058 [US3] Review by the maintainer of the case of T056 (depends on T056)
 - [ ] T059 [P] [US3] Write `docs/{en,es}/concepts/correlation.md` with diagrams of each method, what it needs and cannot join, and update `docs/{en,es}/operations/agent-limits.md` and `overview/agent.md` (FR-011, FR-015) (depends on T055)
 
@@ -178,7 +178,7 @@ description: "Task list for leg correlation (007)"
 
 ### Tests (write first, see them fail)
 
-- [ ] T060 [P] [US1] Search tests in `internal/query/group_test.go` and `internal/storage/contracttest/fields.go`: `group:` with the identifier of any leg, with other conditions, over several days, live and stored, in both engines; `group:none` gives AZ-1302 with its explanation (FR-019, FR-025, R-14)
+- [ ] T060 [P] [US1] Search tests in `internal/query/group_test.go` and `internal/storage/contracttest/fields.go`: `group:` with the identifier of any leg, with other conditions, over several days, live and stored, in both engines; a leg out of reach finds nothing; `group:none` gives AZ-1302 with its explanation (FR-019, FR-025, R-14)
 - [ ] T061 [P] [US1] List tests in `internal/api/calls_test.go` and `live_test.go`: `legs` and `legs_more` in rows of search and live; one read of links by page, whatever its rows; legs out of reach not counted (FR-025, FR-027)
 - [ ] T062 [P] [US1] Permission tests in `internal/access/permissions_test.go`: `correlation.manage` needs `calls.view`, `correlation.send` needs none and opens nothing else; the section of the definitions with each permission; tokens limited to nodes (FR-017, FR-023, FR-027)
 
@@ -187,7 +187,7 @@ description: "Task list for leg correlation (007)"
 - [ ] T063 [US1] Resolve `group` in `internal/query/catalog.go`, `internal/search/` and both engines, and in the live index (FR-025) (depends on T017, T060)
 - [ ] T064 [US1] Add `legs` to the rows in `internal/api/{calls,live}.go`, and the mark in `internal/ui/{search,live,listed}.go` and their scripts, without reloading (FR-025, FR-026) (depends on T034, T037, T061)
 - [ ] T065 [US1] Add the permissions of `data-model.md` `Token.permissions` in `internal/access/identity.go` and the section `correlation` to `/definitions` in `internal/api/definitions.go` and the commands of 006 (FR-023, FR-027) (depends on T015, T062)
-- [ ] T066 [US1] Implement `GET /correlation/status` in `internal/api/correlation.go`, and `correlation` in `aztarn collector status` (FR-010, FR-014, FR-018) (depends on T018, T025, T065)
+- [ ] T066 [US1] Implement `GET /correlation/status` in `internal/api/correlation.go` and `openapi.json`, and `correlation` in `aztarn collector status` (FR-010, FR-014, FR-018) (depends on T018, T025, T065)
 - [ ] T067 [US1] Write the page of settings in `internal/ui/correlation.go`: methods with what they need, headers with the trunks they are ignored from, hosts, thresholds, values set aside; the version and conflicts of 006 (FR-014, FR-015, FR-023) (depends on T066)
 - [ ] T068 [US1] Browser tests in `internal/ui/e2e/correlation_test.go`: mark and search, live without reloading, a change in use for the next call, two windows that save, a header ignored by trunk; accessibility, both languages and themes; new pages in the security and access tables (FR-014, FR-023, FR-025, FR-026) (depends on T064, T067)
 - [ ] T069 [P] [US1] Write `docs/{en,es}/administration/correlation-settings.md`, and the parts about `group:`, the mark and the permissions in `user-guide/{search,screens}.md` and `administration/sso-and-tokens.md`, with how to make a PBX carry an identifier as the first advice (FR-014, FR-023, FR-025) (depends on T067)
@@ -210,8 +210,8 @@ description: "Task list for leg correlation (007)"
 
 - [ ] T073 [P] [US4] Implement the reader and the source in `internal/correlation/platform/{reader,source,channels}.go` (FR-008, FR-018) (depends on T070, T071)
 - [ ] T074 [US4] Implement the method `platform` in `internal/correlation/platform.go` and run the sources in `internal/collector/correlate.go`, with reload, events AZ-1610 to AZ-1612, metrics and state (FR-002, FR-008, FR-010, FR-018) (depends on T014, T066, T073)
-- [ ] T075 [US4] Implement `POST /correlation/pairs` in `internal/api/correlation.go` and the method `external` in `internal/correlation/external.go` (FR-002, FR-017) (depends on T065, T072)
-- [ ] T076 [US4] Search the storage for pairs of older calls in `internal/collector/pairs.go`: by exact Call-ID, 20 per second, `correlation.pairs_max_age`, waiting while the write queue is over its threshold; tests in both engines (FR-017, FR-030; SC-004) (depends on T017, T075)
+- [ ] T075 [US4] Implement `POST /correlation/pairs` in `internal/api/correlation.go` and `openapi.json` and the method `external` in `internal/correlation/external.go` (FR-002, FR-017) (depends on T065, T072)
+- [ ] T076 [US4] Search the storage in `internal/collector/pairs.go`, without waiting, for the pairs whose calls are not in memory: by exact Call-ID, 20 per second, `correlation.pairs_max_age`, waiting while the write queue is over its threshold; those not found wait 5 minutes; tests in both engines, with a link within 1 minute (FR-017, FR-030; SC-004) (depends on T017, T075)
 - [ ] T077 [US4] Integration test in `internal/collector/integration_correlation_test.go`: scenarios of the story, with a source that stops while calls go on, and pairs of calls that ended 3 hours before (FR-008, FR-009, FR-017) (depends on T074, T076)
 - [ ] T078 [US4] Show the sources and their state in the page of settings in `internal/ui/correlation.go`, with browser tests in `internal/ui/e2e/correlation_test.go` (FR-018) (depends on T067, T074)
 - [ ] T079 [US4] Write `tools/asterisk-lab/main.go`, which starts versions 16 and 22 without ports to the outside, makes the call of the quickstart and removes everything it started, also when it is interrupted; run it, and also try `SIPCALLID` with `chan_sip` in version 16; correct R-06 with the results (FR-008) (depends on T074)
@@ -231,7 +231,7 @@ description: "Task list for leg correlation (007)"
 
 ### Implementation
 
-- [ ] T082 [US5] Implement the review and `GET /correlation/links` in `internal/api/correlation.go` and both engines, with `data-model.md` `Link.state`, `Link.by_id`, `Link.by_name` and `Link.note`, and the rejected pairs in memory in `internal/correlation/engine.go` (FR-006, FR-022) (depends on T017, T065, T081)
+- [ ] T082 [US5] Implement the review and `GET /correlation/links` in `internal/api/correlation.go`, `openapi.json` and both engines, with `data-model.md` `Link.state`, `Link.by_id`, `Link.by_name` and `Link.note`, and the rejected pairs in memory in `internal/correlation/engine.go` (FR-006, FR-022) (depends on T017, T065, T081)
 - [ ] T083 [US5] Write the actions in the call detail and the list of pending links in `internal/ui/{legs,correlation}.go` and the navigation, with both legs side by side (FR-006, FR-022) (depends on T035, T082)
 - [ ] T084 [US5] Browser tests in `internal/ui/e2e/review_test.go`: scenarios 3 and 4 of the story, undo, two sessions, both languages, accessibility; pages in the security and access tables (FR-006, FR-022) (depends on T083)
 
@@ -246,13 +246,13 @@ description: "Task list for leg correlation (007)"
 ### Tests (write first, see them fail)
 
 - [ ] T085 [P] [US5] Labeled set in `internal/synth/legs.go` with its test: 2,000 pairs from a fixed seed, with delays, simultaneous calls to one number and lost messages (FR-003, R-19)
-- [ ] T086 [P] [US5] Similarity tests in `internal/correlation/similarity_test.go`: each signal at its limits; what was not observed counts for nothing; 60 % of the weight; a wait in a queue; threshold and margin; off by default; the result over the labeled set under 1 % of false links, and the share found (FR-003, FR-005; SC-003)
+- [ ] T086 [P] [US5] Similarity tests in `internal/correlation/similarity_test.go`: each signal at its limits; what was not observed counts for nothing; 60 % of the weight; 257 candidates give `limit`; a wait in a queue; threshold and margin; off by default; the result over the labeled set under 1 % of false links, and the share found (FR-003, FR-005; SC-003)
 - [ ] T087 [P] [US5] Recalibration tests in `internal/correlation/recalibrate_test.go`: 50 and 50; the division by pairs; the same result each time; nothing changes by itself; return to the initial and earlier values (FR-007, R-11)
 
 ### Implementation
 
-- [ ] T088 [US5] Implement the signals, the score and the method `similarity` in `internal/correlation/similarity.go`, and tune the weights of R-10 on the labeled set, correcting that table first if they change (FR-003, FR-005) (depends on T014, T085, T086)
-- [ ] T089 [US5] Implement the proposal in `internal/correlation/recalibrate.go` and `POST /correlation/recalibration` in `internal/api/correlation.go` (FR-007) (depends on T082, T087, T088)
+- [ ] T088 [US5] Implement the index by host and moment, the signals, the score and the method `similarity` in `internal/correlation/similarity.go`, and tune the weights of R-10 on the labeled set, correcting that table first if they change (FR-003, FR-005) (depends on T014, T085, T086)
+- [ ] T089 [US5] Implement the proposal in `internal/correlation/recalibrate.go` and `POST /correlation/recalibration` in `internal/api/correlation.go` and `openapi.json` (FR-007) (depends on T082, T087, T088)
 - [ ] T090 [US5] Write the page of similarity in `internal/ui/similarity.go`, with browser tests in `internal/ui/e2e/review_test.go` of scenarios 1, 2 and 5 (FR-003, FR-007) (depends on T083, T089)
 - [ ] T091 [US5] Add the case `legs-same-number` and the results of similarity to `legs-transcoding` in `testdata/golden/` (FR-003, FR-005) (depends on T088)
 - [ ] T092 [US5] Review by the maintainer of the cases of T091 (depends on T091)
@@ -262,7 +262,7 @@ description: "Task list for leg correlation (007)"
 
 ## Phase 12: Polish & Cross-Cutting Concerns
 
-- [ ] T094 [P] Benchmark profile `correlation` in `tools/bench/correlation.go` and `bench/profiles/correlation.yaml`, with budgets in `bench/budgets.yaml`: time to store a call with and without it, delay of a link, whole call of 4 legs and 200 messages (SC-004, SC-007)
+- [ ] T094 [P] Benchmark profile `correlation` in `tools/bench/correlation.go` and `bench/profiles/correlation.yaml`, with budgets in `bench/budgets.yaml`: time to store a call with and without it, delay of a link, whole call of 4 legs and 200 messages, and similarity with every call through one host at the sustained load (FR-021; SC-004, SC-007)
 - [ ] T095 Add legs with identifiers and fingerprints to `internal/synth` and `bench/profiles/collector-sustain.yaml`; run it, `collector-idle`, `ui-panels`, `search` and `storage-size` against their budgets, with the memory of correlation (FR-021; SC-005) (depends on T094)
 - [ ] T096 Test of the whole access matrix in `internal/api/matrix_test.go` and `internal/ui/access_test.go`: every endpoint and page of 007 exists and answers as its contract says, for no identity, no permission, other nodes and another site (FR-027) (depends on T090)
 - [ ] T097 Test in `internal/collector/integration_correlation_test.go` that links do not change the statistics of 006 nor the stored calls, that nothing starts because of one, and that no Call-ID, number, header value or secret reaches logs or metrics (FR-009, FR-010, FR-018, FR-020) (depends on T077)
@@ -283,7 +283,7 @@ description: "Task list for leg correlation (007)"
 - **US1, lists and settings (8)** needs phase 4.
 - **US4 (9)** needs the permissions and state of phase 8.
 - **US5, review (10)** needs phases 4 and 8. **US5, similarity (11)** needs phase 10.
-- **Polish (12)** needs all stories. T094 can start after phase 4.
+- **Polish (12)** needs all stories. T094 can start after phase 4, and its part of similarity after phase 11.
 
 ### Within Each User Story
 
@@ -294,7 +294,7 @@ description: "Task list for leg correlation (007)"
 ### Parallel Opportunities
 
 - Setup: T001, T002, T003, T004 and T006. Foundational tests T007 to T011, then T015 beside T016.
-- US2 tests T020 to T023, then T024 beside T026. US3 tests T043 beside T044, and T051 beside T052.
+- US2 tests T020 to T023, then T024 beside T026. US3 tests T043 beside T044, and T052 beside T053.
 - US4 tests T070 to T072, then T073 beside T075. US5 tests T085 to T087.
 - Phase 6 does not need phase 4: they can go side by side. Benchmarks are written in parallel and run one at a time.
 
@@ -331,5 +331,5 @@ Task: "Method replaces in internal/correlation/replaces.go"
 - [P] tasks touch different files and do not depend on incomplete tasks.
 - Commit after each phase; the maintainer commits.
 - If a task shows that the spec or a contract is wrong, the document is corrected first, then the code.
-- T030, T042, T050, T058, T092 and T100 wait for a person. Work that does not depend on them goes on, except the screens after T042.
+- T030, T042, T051, T058, T092 and T100 wait for a person. Work that does not depend on them goes on, except the screens after T042.
 - Images and tests contain only golden or synthetic data.

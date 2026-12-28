@@ -12,7 +12,7 @@ Rows for the page table of [005](../../005-web-ui/contracts/pages.md). None is o
 
 ## What each screen says
 
-- **Call detail**: a section "Legs of this call" above the flow, only when there are links. One row per leg: number in the order of start, from, to, addresses, duration, final status, and "Deterministic" or "Probable, 82 %" with the method. A button opens the whole call. For a call without links, one closed line, "Linked legs: none", with what each method says inside.
+- **Call detail**: a section "Legs of this call" above the flow, only when there are links. One row per leg: number in the order of start, from, to, addresses, duration, final status, and "Deterministic" or "Probable, 82 %" with the method. A button opens the whole call. For a call without links, one closed line, "Linked legs: none", with what each method says inside, as it was when the call closed.
 - **Whole call**: the same ladder as a call, with the number of its leg on each message, and a filter by leg. Above it: "Order between legs: by time. Largest correction: 1.2 ms". Below: the media table of each leg.
 - **Evidence** of a link: in a line that unfolds, with the values and links to the messages.
 - **Lists**: the mark "3 legs" in a row opens the whole call. It is text with an outline, without color.

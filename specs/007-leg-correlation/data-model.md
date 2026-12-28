@@ -4,7 +4,7 @@ Values that are not known are absent, never 0 (Principle I). Decisions: [researc
 
 ## Leg (memory)
 
-One call of 002. `call_uuid`, `call_id`, `nodes`, `started_at`, `answered_at`, `ended_at`, `trunk`, digits of both numbers (006), `headers` (≤ 16 values), `replaces`, `transfer` (a REFER was observed), `flows` (addresses, codec, encrypted, node), `outcomes` (below). It leaves 5 minutes after its close (`correlation.window`).
+One call of 002. `call_uuid`, `call_id`, `nodes`, `started_at`, `ringing_at`, `answered_at`, `ended_at`, `trunk`, digits of both numbers (006), `headers` (≤ 16 values), `replaces`, `transfer` (a REFER was observed), `flows` (addresses, codec, encrypted, node), `outcomes` (below). It leaves 5 minutes after its close (`correlation.window`).
 
 ## Link (`calls.leg_link`)
 
@@ -51,13 +51,13 @@ automatic ──its header value turned out to be shared──> withdrawn
 
 ## Group (calculated, never stored)
 
-`id` (the leg that started first), `legs` (≤ 64, by start), `legs_hidden`, `legs_expired`, `more` (over the limit). A leg has `kind` and `confidence` by the best path from the leg that is open (R-09), and `transfer`. A call without links has no group.
+`id` (the leg that started first, among those that the person may see), `legs` (≤ 64, by start), `legs_hidden`, `legs_expired`, `more` (over the limit). A leg has `kind` and `confidence` by the best path from the leg that is open (R-09), and `transfer`. A call without links has no group.
 
 ## Detail block (`call.v1.CallDetail`, additive)
 
 | Field | Type | Rule |
 |---|---|---|
-| `correlation` | list ≤ 6 | `method`, `result` (`linked`, `none`, `not_evaluated`), `reason` only for the last |
+| `correlation` | list ≤ 6 | `method`, `result` (`linked`, `none`, `not_evaluated`), `reason` only for the last. Known when the leg closed; a link counts over it |
 
 Reasons: `disabled`, `encrypted`, `transcoded`, `no_media`, `silence`, `no_common_node`, `clock`, `limit`, `ambiguous`, `shared_value`, `source_down`, `not_enough_signals`, `pressure`.
 
@@ -95,7 +95,8 @@ New permissions: `correlation.manage`, which needs `calls.view`; `correlation.se
 | Memory of correlation | 64 MiB (`correlation.max_bytes`) | Oldest hashes, then oldest closed legs; `limit` |
 | Queue of summaries | 65,536 (`correlation.queue`) | The summary is dropped and counted; `pressure` |
 | Legs of a group | 64 | Not linked; `more`, counted |
-| Values seen | 65,536, 24 h | The oldest leaves |
+| Values seen, with their first leg | 65,536, 24 h since last seen | The oldest leaves |
+| Candidates of a leg for similarity | 256 | Not evaluated; `limit`, counted |
 | Streams in progress per window of an agent | 64 (`rtp.in_progress.streams`) | They take turns; `not_looked_at` |
 | Length of a window | 1 s, 3 s at most | The next stream opens another one |
 | Platforms; channels of one | 16; 50,000 | Refused at start; the oldest leaves |

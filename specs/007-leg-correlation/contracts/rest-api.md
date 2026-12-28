@@ -27,7 +27,8 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules. 
 
 - `group` is `null` without links. `kind` and `confidence` of a leg are by its best path from `{uuid}`, and `null` for that one.
 - `rejected=true` adds the rejected and withdrawn links; their legs are not in `legs`.
-- `methods` is `null` when the detail has expired. It works for calls in progress.
+- `id` is the first leg within reach of the caller; a leg out of reach is never named.
+- `methods` says what was known when the call closed; a method with a link says `linked`. It is `null` when the detail has expired. It works for calls in progress.
 
 ## `GET /calls/{uuid}/group/flow`
 

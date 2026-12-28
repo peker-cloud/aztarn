@@ -151,7 +151,7 @@ Numbers FR-001 to FR-010 are stable; later requirements continue the sequence in
 - **FR-015**: A media fingerprint match MUST need payloads that enter a host on one leg and leave it on the other within a time window, and a minimum number of different payloads. Silence, comfort noise and repeated payloads MUST NOT count. A host with several addresses MUST be recognized when an agent runs on it, and an administrator MUST be able to define the others. Its confidence MUST be derived from the payloads compared and equal, by a documented formula.
 - **FR-011**: When a new stream starts through a host, the agent MUST also fingerprint, for a short time, streams already in progress through that host, so that a caller who listened to a menu or waited in a queue is linked with the second leg. The number of streams, packets and time MUST have fixed limits with safe defaults, on-demand capture and live listening MUST have priority over it, what exceeds the limits MUST be counted and reported under FR-016, and payloads MUST NOT be kept. It MUST be possible to turn it off on each agent. A collector MUST accept agents that do not do it yet. It needs one node that sees the media of both legs; otherwise the leg says so (FR-016).
 - **FR-030**: Except for the pairs of FR-017, legs MUST be compared while they are in progress and for a window after they close, 5 minutes by default and configurable.
-- **FR-003**: Similarity scoring MUST combine, with configurable weights: time between the INVITE that enters a host and the one that leaves it, address continuity (the destination of one leg is the source of the other), normalized numbers with the rules of 006, mirrored events (provisional responses, answer and BYE), relation of media ports at the anchoring host, and alignment of media and silence. A value that was not observed MUST NOT count for or against. It MUST be disabled by default.
+- **FR-003**: Similarity MUST only compare legs with address continuity (the destination of one is the source of the other), a limited number for each leg. Its score MUST combine, with configurable weights: time between the INVITE that enters a host and the one that leaves it, normalized numbers with the rules of 006, mirrored events (provisional responses, answer and BYE), relation of media ports at the anchoring host, and alignment of media and silence. A value that was not observed MUST NOT count for or against. It MUST be disabled by default.
 - **FR-005**: A probable link, of either method, MUST only be created when it exceeds its threshold and exceeds the next-best candidate by a configured margin.
 - **FR-016**: When a method that is enabled could not be applied to a leg (encrypted or transcoded media, no media observed, no usable clock, limit reached), the leg MUST say so with the reason. "Not linked" and "could not be evaluated" MUST be distinguishable, on screen and in the API.
 
@@ -188,15 +188,15 @@ Numbers FR-001 to FR-010 are stable; later requirements continue the sequence in
 
 **Operation**
 
-- **FR-010**: Correlation metrics MUST be exposed: links per method, probable links pending review, rejections, legs not evaluated by reason, values over the limit, memory in use, and latency and errors of each source. Numbers, identities and header values MUST NOT appear in metrics or logs.
+- **FR-010**: Correlation metrics MUST be exposed: links per method, probable links pending review, rejections, legs not evaluated by reason, values over the limit, memory in use, and errors and time since the last event of each source. Numbers, identities and header values MUST NOT appear in metrics or logs.
 - **FR-028**: Correlation MUST be available in server and standalone modes with the same results.
 - **FR-029**: The agent MUST stay within its budgets of the constitution, with its cost before and after this feature measured and published.
 
 ### Key Entities
 
 - **Leg**: one call of 002, by its internal identifier.
-- **Correlation group**: identifier, legs, creation time, earlier identifiers that lead to it.
-- **Link**: leg A, leg B, method, kind, confidence, evidence, further evidence, transfer mark, state (automatic, confirmed, rejected), who and when.
+- **Correlation group**: the legs that links join, calculated from them. The identifier of any of its legs leads to it.
+- **Link**: leg A, leg B, method, kind, confidence, evidence, further evidence, transfer mark, state (automatic, confirmed, rejected, withdrawn), who and when.
 - **Evidence**: header and value with both messages; reference to a dialog; channels or bridge; external pair; payloads compared and equal; or the partial scores of similarity.
 - **Source**: name, kind (PBX that Aztarn connects to, or platform that sends pairs), connection settings (secret by reference), limits, state.
 - **Similarity model**: weights, threshold, margin, version, history of recalibrations.

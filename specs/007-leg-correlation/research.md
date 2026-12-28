@@ -15,10 +15,12 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 - **Session-ID** (RFC 7989) has two identifiers. Two legs match when any identifier that is not nil is equal.
 - **A leg links to the earliest leg with its value**, so N legs have N − 1 links.
 - **Constant values** are detected in two ways, because a small installation never reaches a high count:
-  1. more than 64 legs share it at once (the limit of a group);
-  2. it returns after every leg that had it ended more than 5 minutes before.
+  1. more than 64 legs have had it in 24 hours (the limit of a group);
+  2. it returns in a new leg when every leg that had it ended more than 5 seconds before. Those seconds only cover messages that arrive late.
 
-  The value is then set aside for 24 hours, the links it made are withdrawn, and the administrator sees header, trunk and reason. The value itself is shown only on that page.
+  The second rule also covers equipment with a call every few minutes, where the legs would otherwise form a chain. Its cost: a call that a PBX makes with the same identifier after the first one ended is not joined by it.
+- **What it does**: the value is set aside until 24 hours pass without seeing it, the links it made are withdrawn, and the administrator sees header, trunk and reason. The value itself is shown only on that page.
+- **Finding those links**: every link of a value goes to its first leg, so each value keeps that leg and its day, and its links are read from memory or, when it left, with one indexed read of the storage. After a restart the values seen are forgotten: links from before it are not withdrawn.
 - **Rejected**: Reading headers in the agent (its setting would be needed on every node). A list of suspicious values such as `0` (it never ends).
 
 ## R-03. Replaces (FR-002)
@@ -67,13 +69,13 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 ## R-07. Pairs from other platforms (FR-017, decision D23)
 
 - **Decision**: `POST /api/v1/correlation/pairs`, up to 500 pairs, with the permission `correlation.send`, which needs no other. The answer says which pairs were accepted or refused and why, but **not** whether a Call-ID exists: who may only send must learn nothing about calls.
-- Pairs of recent calls are linked at once, and one that waits does so for 5 minutes. After that the storage is searched by its Call-ID index, 20 pairs per second, at most 24 hours back (`correlation.pairs_max_age`), and only while the write queue is under its threshold. At most 10,000 pairs wait; beyond that, 429.
+- Pairs of calls in memory are linked at once. For a Call-ID that is not there, the storage is searched without waiting, by its index, 20 pairs per second, at most 24 hours back (`correlation.pairs_max_age`), and only while the write queue is under its threshold. What is not found waits 5 minutes for a leg that starts later, and is then counted as unmatched. At most 10,000 pairs wait; beyond that, 429.
 
 ## R-08. Links in storage (FR-004, FR-006, FR-009, FR-019)
 
 - **Decision**: Table `leg_link`, insert only, by the day of the leg, with the retention of `call`. Each link has two rows, one on the day of each leg, so any leg finds its links, and days are dropped whole as always. The latest row of a pair counts.
 - Rows are written when their leg has been stored. Links of calls in progress are in memory only, like the calls.
-- **The group is not stored.** It is what the links reach from any leg: at most 64 legs, read level by level through an index. Its identifier is the first leg. Any other leg leads to the same group, so identifiers keep working when groups join or divide.
+- **The group is not stored.** It is what the links reach from any leg: at most 64 legs, read level by level through an index. Its identifier is the first leg. Any other leg leads to the same group, so identifiers keep working when groups join or divide. For a person who may not see that leg, it is the first one that they may see (R-15).
 - `calls.call.correlation_group` stays empty. Filling it would need rewriting rows when a group grows (Principle V).
 - **Rejected**: Updating the row of the call. A table of groups (joining two would rewrite both).
 
@@ -83,18 +85,19 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 
 ## R-10. Similarity (FR-003, FR-005)
 
-- **Decision**: Only pairs through the same host are candidates. Each signal gives 0 to 1. The score is the weighted mean of the signals that were observed, and needs at least 60 % of the total weight to exist.
+- **Decision**: Only pairs through the same host are candidates: the destination of one leg is the source of the other. Legs are indexed by host and moment, and only those that answered or ended within 3 seconds of the leg are compared, 256 at most. With more, the leg is not evaluated, with `limit`: a best candidate among a part of them would mean nothing. Each signal gives 0 to 1. The score is the weighted mean of the signals that were observed, and needs at least 60 % of the total weight to exist.
 
 | Signal | Weight | 1 when | 0 when |
 |---|---|---|---|
 | Numbers equal after normalization | 25 | both | none |
 | Start of one after the other | 15 | ≤ 0.5 s | ≥ 5 s |
-| Answer at the same moment | 20 | ≤ 0.3 s | ≥ 3 s |
-| End at the same moment | 25 | ≤ 0.3 s | ≥ 3 s |
+| Ringing (first 180 or 183) at the same moment | 10 | ≤ 0.3 s | ≥ 3 s |
+| Answer at the same moment | 15 | ≤ 0.3 s | ≥ 3 s |
+| End at the same moment | 20 | ≤ 0.3 s | ≥ 3 s |
 | Media ports of the host in one range and close | 5 | ≤ 10 apart | ≥ 1,000 |
 | Silences at the same moments | 10 | all | none |
 
-- Threshold 75 %, margin 10 points. Evaluated at the answer and at the close. After a queue the start says nothing against a pair: beyond 5 s it counts as not observed when the first leg was already answered.
+- Threshold 75 %, margin 10 points. Evaluated at the answer and at the close. After a queue the start says nothing against a pair: beyond 5 s it counts as not observed when the first leg was already answered, and so do ringing and answer.
 - These weights are a starting point, tuned on the labeled set before SC-003 is claimed.
 - **Rejected**: A trained model (nobody could read why it linked a pair).
 
@@ -121,7 +124,7 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 
 ## R-15. Access (FR-027)
 
-- **Decision**: Each leg passes the decision of 004 on its own. Of the others, only `legs_hidden`, a number. A link to a hidden leg is not listed, nor its evidence. Reviewing needs access to both legs. Settings, sending pairs and sources are not for tokens limited to nodes.
+- **Decision**: Each leg passes the decision of 004 on its own. Of the others, only `legs_hidden`, a number. The identifier of the group is that of a leg within reach, and `group:` with a leg out of reach finds nothing, as if it did not exist. A link to a hidden leg is not listed, nor its evidence. Reviewing needs access to both legs. Settings, sending pairs and sources are not for tokens limited to nodes.
 
 ## R-16. Review (FR-006, FR-022)
 
@@ -130,10 +133,11 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 ## R-17. What a leg says about each method (FR-016)
 
 - **Decision**: At close, the block gains `correlation`: for each method `linked`, `none` or `not_evaluated` with its reason. Six at most. It expires with the detail; links stay.
+- One leg closes before the other, so a method can find the pair after the block was written. The block is not rewritten: a link always counts over it, and `none` is shown as "when the call closed".
 
 ## R-18. Memory and load (FR-021, SC-005)
 
-- **Decision**: One limit for everything, `correlation.max_bytes`, 64 MiB. Calculated at 5,000 calls and 50 new per second: 20,000 legs in progress or closed within 5 minutes at about 700 bytes, 14 MiB; hashes of 10 seconds, 4 MiB, and up to 30 MiB with many nodes with open windows; values already seen, 65,536 entries, 3 MiB. Over the limit, the oldest hashes go first, then the oldest closed legs.
+- **Decision**: One limit for everything, `correlation.max_bytes`, 64 MiB. Calculated at 5,000 calls and 50 new per second: 20,000 legs in progress or closed within 5 minutes at about 700 bytes, 14 MiB; hashes of 10 seconds, 4 MiB, and up to 30 MiB with many nodes with open windows; values already seen with their first leg, 65,536 entries, 5 MiB. Over the limit, the oldest hashes go first, then the oldest closed legs.
 
 ## R-19. Tests, benchmarks and what this machine can prove
 
