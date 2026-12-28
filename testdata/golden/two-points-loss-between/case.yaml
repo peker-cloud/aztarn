@@ -4,5 +4,5 @@ tags: [multi-node]
 origin: synthetic
 requirements: [006/FR-001, 006/FR-007]
 profiles: [conservative, standard, strict]
-reviewed: false
-reviewed_by: ""
+reviewed: true
+reviewed_by: "Benjamin Peker"

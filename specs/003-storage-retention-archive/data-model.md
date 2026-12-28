@@ -18,10 +18,10 @@ Table `calls.call`, one row per closed call, partitioned by `day`.
 | `partial` | bool | no | Start not observed |
 | `close_reason` | text ≤ 32 | no | Values of 002 |
 | `outcome` | text ≤ 16 | yes | `answered` or the final status |
-| `final_status` | int 100–699 | yes | Final response to the INVITE |
+| `final_status` | int 100–699 | yes | Final response to the INVITE; of an answered call, the 2xx ([002 R-08](../002-collector-ingest/research.md)) |
 | `released_by` | enum | yes | `caller`, `callee`, `network` |
 | `release_status`, `q850_cause` | int | yes | |
-| `release_reason` | text ≤ 256 | yes | Reason header |
+| `release_reason` | text ≤ 256 | yes | Reason header; of an answered call, that of its BYE |
 | `caller`, `callee` | text ≤ 256 | yes | User part as captured |
 | `caller_digits`, `callee_digits` | text ≤ 64 | yes | Digits form; absent when not a number |
 | `caller_rev`, `callee_rev` | text ≤ 64 | yes | Reverse of the digits form |

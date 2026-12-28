@@ -233,10 +233,11 @@ type Call struct {
 	named          named
 
 	// FinalStatus is the final response to the initial INVITE (0 when
-	// none); Reason the Reason header of the BYE, CANCEL or final
-	// response that ended the call.
+	// none), which stays when it is a 2xx; Reason the Reason header of the
+	// BYE, CANCEL or final response that ended the call.
 	FinalStatus int
 	Reason      string
+	bye         bool // one was seen
 }
 
 // noteSIP records what the close rules and the summary need from a
@@ -249,23 +250,32 @@ func (c *Call) noteSIP(m *ingest.SIP, nowNS int64) {
 	switch {
 	case m.IsRequest && m.Method == "CANCEL":
 		c.cancelled = true
-		c.setReason(m)
+		if !c.accepted() { // after that, it is for another branch or too late
+			c.setReason(m)
+		}
 	case m.IsRequest && m.Method == "BYE":
+		c.bye = true
 		c.setReason(m)
 	case !m.IsRequest && m.Status >= 200 && (m.CSeqMethod == "INVITE" || m.CSeqMethod == "UPDATE"):
 		if m.SessionExpires > 0 {
 			c.sessionAt, c.sessionExpires = nowNS, m.SessionExpires
 		}
 		// The latest final response to the current initial INVITE: a
-		// challenge followed by a new INVITE is replaced by its answer.
-		if m.CSeqMethod == "INVITE" && (m.CSeq == c.initialCSeq || c.initialCSeq == 0) {
+		// challenge followed by a new INVITE is replaced by its answer. What
+		// another branch of a fork answers after a 2xx changes nothing.
+		if m.CSeqMethod == "INVITE" && (m.CSeq == c.initialCSeq || c.initialCSeq == 0) && !c.accepted() {
 			c.FinalStatus = m.Status
 			if m.Status >= 300 {
 				c.setReason(m)
+			} else if !c.bye {
+				c.Reason = "" // of a branch that failed, or of a CANCEL that came too late
 			}
 		}
 	}
 }
+
+// accepted reports whether a 2xx answered the initial INVITE.
+func (c *Call) accepted() bool { return c.FinalStatus/100 == 2 }
 
 func (c *Call) setReason(m *ingest.SIP) {
 	if len(m.Reason) > 0 && c.Reason == "" {

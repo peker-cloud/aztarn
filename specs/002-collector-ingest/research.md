@@ -89,6 +89,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
 - **Decision**:
   - **Structure.** A call is keyed by Call-ID. Dialogs inside it are keyed by From tag plus To tag; an early dialog without a To tag is attached to its INVITE transaction until a tagged response creates it.
   - **What is tracked:** forks (several To tags), CANCEL, 3xx, 401/407 followed by a new INVITE with a higher CSeq in the same call, re-INVITE, UPDATE, PRACK, BYE, and session timers (`Session-Expires`, refresher).
+  - **Final status:** that of the last final response to the initial INVITE, until a 2xx answers it. What another branch of a fork answers later (487 after its CANCEL, for example) is in the messages and does not replace the 2xx. The Reason header of an answered call is that of its BYE: those of branches that failed or were cancelled do not count.
   - **States:** `trying → early → confirmed → terminating → closed`, plus `failed` for final non-2xx responses.
   - **Timers** live in a per-shard deadline heap with 1 s resolution: one entry per active call, moved when its deadline changes and removed when it closes. Defaults:
 

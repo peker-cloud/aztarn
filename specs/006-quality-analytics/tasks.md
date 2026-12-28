@@ -126,7 +126,7 @@ description: "Task list for quality metrics, call diagnostics and analytics (006
 - [X] T048 [US2] Evaluate at close in `internal/collector/closer/closer.go` with the definitions in memory, skip rules (never metrics, `Call.media_class` included) with the reason `pressure`, fill `Call.findings`, `Call.finding_rules`, `Call.finding_severity`, `Call.media_class` and `Call.analysis_ref`, and `Call.count_node`, with the metrics of FR-040 and the events AZ-1512 and AZ-1513 (FR-014, FR-028, FR-038, FR-040) (depends on T027, T044, T045, T046, T047)
 - [X] T049 [US2] Add the golden stage `findings` with `outcomes` for the three profiles in `internal/analysis/goldenstage/`, and expected files for all present cases (SC-001, SC-006) (depends on T048)
 - [X] T050 [US2] Add the golden cases `no-media` (with an earlier call between the same addresses), `direct-media`, `direct-media-known-phone`, `one-direction-observed`, `signaling-only`, `node-drops-data`, `silence-suppression`, `ack-timeout`, `negotiation-failure`, `auth-loop`, `short-call`, `high-jitter`, `slow-setup` and `transcoding` in `tools/goldencases/` and `testdata/golden/` (SC-001, SC-006) (depends on T049)
-- [ ] T051 [US2] Review by the maintainer of the cases of T050 in `testdata/golden/*/case.yaml` and of the findings of T049 (SC-001) (depends on T049, T050)
+- [X] T051 [US2] Review by the maintainer of the cases of T050 in `testdata/golden/*/case.yaml` and of the findings of T049 (SC-001) (depends on T049, T050)
 - [X] T052 [US2] Change the permissions of a token in `internal/access/tokens.go`, `internal/collector/admin/api_token.go` and `internal/cli/collector_api_token.go`, with `data-model.md` `Token.permissions` and `Token.rights_generation`, the new permissions in `internal/access/identity.go`, and the end of what a removed one allowed (FR-037, FR-043) (depends on T040)
 - [X] T053 [US2] Serve `/definitions`, `/definitions/confirm` and `/rules` in `internal/api/definitions.go`, routes and OpenAPI, with audit before the change in `internal/collector/admin/audit.go` (FR-009, FR-016, FR-027, FR-034, FR-037) (depends on T041, T052)
 - [X] T054 [US2] Add `aztarn collector definitions show|check|apply|reset` in `internal/cli/collector_definitions.go` and `internal/collector/admin/definitions.go`, with tests of every exit code (FR-027) (depends on T053)
@@ -187,7 +187,7 @@ description: "Task list for quality metrics, call diagnostics and analytics (006
 - [X] T077 [US4] Measure `trunk`, `trunk.in`, `trunk.out` and `destination` in `internal/query/`, compared exactly with their indexes, and look for an exact number also as the general rules write it (FR-022, FR-036, R-10, R-15) (depends on T075)
 - [X] T078 [US4] Serve `/definitions/preview`, `/trunks` and `/trunks/candidates` in `internal/api/trunks.go`, routes and OpenAPI (FR-031, FR-032, FR-037) (depends on T053, T072, T075)
 - [X] T079 [US4] Add the golden cases `two-trunks-one-call-id`, `retry-second-carrier` and `early-media-missing` (a trunk that expects it) in `tools/goldencases/` and `testdata/golden/`, with definitions in the case and the expected trunks and findings; extend `specs/012-quality-docs-testing/contracts/golden-case.md` first (FR-022) (depends on T076)
-- [ ] T080 [US4] Review by the maintainer of the cases of T079 in `testdata/golden/*/case.yaml` (depends on T079)
+- [X] T080 [US4] Review by the maintainer of the cases of T079 in `testdata/golden/*/case.yaml` (depends on T079)
 - [X] T081 [US4] Build the pages of trunks, one trunk with preview, numbers and destination groups in `internal/ui/trunks.go`, the trunk in the search, call and live panel, and the trunks with their calls in progress (FR-022, FR-031, FR-032, FR-033) (depends on T077, T078)
 - [X] T082 [US4] Browser and access tests in `internal/ui/e2e/trunks_test.go` and `internal/ui/security/`: the scenarios of the story except the quality view, two editors, a rule disabled for a trunk (scenario 3 of US2) (FR-009, FR-022, FR-031) (depends on T081)
 - [X] T083 [P] [US4] Write `docs/{en,es}/administration/trunks.md`, and trunks and numbers in `user-guide/search.md` (FR-022, FR-023) (depends on T081)
@@ -284,7 +284,7 @@ Measured on the development machine, a virtual machine of 8 cores; the profiles 
 
 | Criterion | State |
 |---|---|
-| SC-001 | Met by the tests over the corpus: no difference with the expected files. **Open**: a person reviews the cases (T030, T051, T080) |
+| SC-001 | Met by the tests over the corpus: no difference with the expected files. The maintainer reviewed 49 of the 50 cases. **Open**: `forked-invite` (T030) |
 | SC-002 | Met: loss, jitter and MOS against the packets and the tables of G.107 |
 | SC-003 | Met in both engines: the views equal a direct sum of the calls |
 | SC-004 | Met here: 0.04 ms per call on average; 2.3 ms with 1,000 messages. **Open**: the reference hardware |
@@ -298,6 +298,8 @@ Measured on the development machine, a virtual machine of 8 cores; the profiles 
 | SC-012 | **Open**: needs a person who has never used Aztarn |
 | SC-013 | Met: 0.1 to 0.4 % of a core |
 | SC-014 | Met: a new installation reports one-way media without configuration |
+
+The review found that an answered call kept the 487 of another branch of its fork as its final status. The 2xx stays now, and the Reason header is that of the BYE ([002 R-08](../002-collector-ingest/research.md)).
 
 Also open: Safari, and the review of the screenshots (T063, T101).
 
