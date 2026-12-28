@@ -116,9 +116,9 @@ A person creates a token for their monitoring script from their account, with fe
 
 **Acceptance Scenarios**:
 
-1. **Given** a person who creates a token, **When** they ask for a permission or a scope that they do not have, **Then** it is refused.
+1. **Given** a person who creates a token, **When** they ask for a permission or a limit wider than theirs, **Then** it is refused.
 2. **Given** a token whose owner loses a permission, **When** it is used, **Then** it no longer has it; if the owner is disabled, the token does not work until it has another owner.
-3. **Given** an installation with tokens, **When** it is upgraded, **Then** every token goes on with the same permissions and nodes, and is listed as without an owner.
+3. **Given** an installation with tokens, **When** it is upgraded, **Then** every token goes on with the same permissions and nodes, media keys apart (FR-010), and is listed as without an owner.
 4. **Given** a token without an owner, **When** an administrator assigns it to a person, **Then** its saved searches and preferences pass to that person.
 
 ---
@@ -171,15 +171,15 @@ Numbers FR-001 to FR-014 are stable; later requirements continue the sequence in
 **Single sign-on**
 
 - **FR-003**: OIDC (authorization code with PKCE) and LDAP over an encrypted connection (including Active Directory) MUST be supported, with groups mapped to roles and limits. A mapping MUST exist for a person to enter; when several match, roles add up and limits add up. An account is created at the first sign-in and is identified by the permanent identifier of the provider, never by its name or mail.
-- **FR-017**: Groups MUST be checked at every sign-in and, when the provider allows it, at least once per hour during a session. When it does not allow it, the sessions of that provider MUST last at most 12 hours by default. If a check finds that access was withdrawn, sessions MUST end; if the provider does not answer, the session goes on until its limit.
-- **FR-018**: Addresses and credentials of a provider stay in the configuration file, and mappings are changed in the UI and the API, as decision D23 does for the sources of 007. Credentials MUST never be shown, logged or included in a diagnostic bundle. An administrator MUST be able to test a provider and see what a person would get, without giving access. Local accounts MUST keep working beside SSO.
+- **FR-017**: Groups MUST be checked at every sign-in and, when the provider allows it, at least once per hour during a session. When it does not allow it, the sessions of that provider MUST last at most 12 hours by default. If a check finds that access was withdrawn, sessions MUST end; if the provider does not answer, the session goes on until its limit. The tokens of a person of a provider MUST stop working when a check finds that access was withdrawn, and when no check has confirmed it for a configurable time (30 days by default); the screens MUST say so before it happens.
+- **FR-018**: Addresses and credentials of a provider stay in the configuration file, and mappings are changed in the UI and the API, as decision D23 does for the sources of 007. Credentials MUST never be shown, logged or included in a diagnostic bundle. An administrator MUST be able to test a provider and see what a person would get, without giving access: by name with LDAP, and by a trial sign-in with OIDC. Local accounts MUST keep working beside SSO.
 
 **Permissions and roles**
 
 - **FR-007**: Permissions are those that exist, with the same names: view calls; view raw SIP; deep search; manage nodes and enrollment; manage settings (state, trunks and normalization); manage analysis rules, profiles and suppressions; acknowledge findings; manage correlation and review links; send correlation pairs (007 FR-017). This feature adds: manage users, roles, tenants, tokens and SSO mappings; view the audit log; and listen to audio, which until 010 only allows seeing media keys (FR-010). Export and RTP captures arrive with 010, and alerts with 009; a permission MUST NOT be offered before what it allows exists (005 FR-021). Deep search needs view raw SIP, and view raw SIP needs view calls (004 FR-035); a role or token without them MUST be refused.
 - **FR-008**: Roles MUST be editable sets of permissions, and a person can have several. Built-in roles: viewer (view calls), operator (viewer plus raw SIP, deep search and acknowledging findings), listener (operator plus listen to audio), administrator (all). Built-in roles can be cloned but not changed or deleted. A later feature MAY add its permissions to the built-in roles, which its documentation says; it MUST NOT add them to a role that somebody created.
-- **FR-019**: Nobody MUST be able to give a permission or a scope that they do not have, to a person, a role, a mapping or a token. At least one active local administrator without limits MUST always exist.
-- **FR-010**: Media keys found in SDP MUST be shown only to those who can listen to audio. For the others, the screens and the API MUST say that a key is present and hidden, in the message and wherever its text is returned, and searching inside messages MUST NOT reveal it. The stored message stays as it was captured.
+- **FR-019**: Nobody MUST be able to give a permission that they do not have, or limits wider than their own, to a person, a role, a mapping or a token. At least one active local administrator without limits, whose setup is complete, MUST always exist; only the commands on the server may reset the last one.
+- **FR-010**: Media keys found in SDP MUST be shown only to those who can listen to audio. For the others, the screens and the API MUST say that a key is present and hidden, in the message and wherever its text is returned, and searching inside messages MUST NOT reveal it. The stored message stays as it was captured. This also applies to the tokens that exist when this feature is installed.
 
 **Limits and tenants**
 
@@ -192,8 +192,8 @@ Numbers FR-001 to FR-014 are stable; later requirements continue the sequence in
 
 **Tokens**
 
-- **FR-011**: People MUST be able to create, renew and revoke their own tokens from the UI and the API, with a name, permissions, scope and expiry, under the rules of 004 FR-034 and 005 FR-032: the secret is shown once and stored only as a hash. What a token can do is never more than what its owner can at that moment. Administrators see and revoke those of everybody and can change their owner. The commands on the server stay.
-- **FR-024**: Tokens that exist when this feature is installed MUST keep working with the same permissions and nodes (004 FR-037). They are listed as without an owner until an administrator assigns one; then their saved searches and preferences pass to that person. Tokens for programs MAY stay without an owner, and only administrators manage those.
+- **FR-011**: People MUST be able to create, renew and revoke their own tokens from the UI and the API, with a name, permissions, limits and expiry, under the rules of 004 FR-034 and 005 FR-032: the secret is shown once and stored only as a hash. What a token can do is never more than what its owner can at that moment. Creating or renewing one's own tokens needs the session of the person: a token MUST NOT be able to obtain another one for its owner. Administrators see and revoke those of everybody and can change their owner. The commands on the server stay.
+- **FR-024**: Tokens that exist when this feature is installed MUST keep working with the same permissions and nodes (004 FR-037), except that media keys are hidden from them (FR-010). They are listed as without an owner until an administrator assigns one; then their saved searches and preferences pass to that person. Tokens for programs MAY stay without an owner, and only administrators manage those.
 
 **Audit**
 
@@ -205,7 +205,7 @@ Numbers FR-001 to FR-014 are stable; later requirements continue the sequence in
 
 - **FR-026**: What this feature keeps (users, roles, tenants, sessions, waits of sign-in, pending second factors) MUST be bounded, with documented limits. Disabling a person MUST take effect on their next request, and MUST end their sessions, live streams and deep searches within 5 seconds.
 - **FR-029**: An account MUST be able to be disabled and enabled again; disabling keeps everything it has. It is the action that the screens offer first when somebody leaves, and they say why. Deleting MUST only be possible for a disabled account, and MUST say before confirming what is lost (password, second factor, preferences, private searches) and what stays: its records with the name, and its shared searches, which pass to the administrator who deletes it. Its tokens are revoked, unless they were given another owner before. A name can be used again by another person, and the records MUST tell the two apart.
-- **FR-027**: Everything the screens show or change MUST be available in the API under the rules of 004, except signing in and enrolling a second factor. It MUST work in server and standalone modes with the same results, and be included in backups, whose list of secrets (003 FR-023) MUST name password hashes and second-factor secrets.
+- **FR-027**: Everything the screens show or change MUST be available in the API under the rules of 004, except signing in, choosing one's own password and enrolling a second factor. It MUST work in server and standalone modes with the same results, and be included in backups, whose list of secrets (003 FR-023) MUST name password hashes and second-factor secrets.
 - **FR-028**: Metrics of sign-ins by method and result, active sessions, users, and state of each provider MUST be exposed. Names of people, addresses and groups MUST NOT appear in metrics or logs.
 
 ### Key Entities
@@ -213,9 +213,9 @@ Numbers FR-001 to FR-014 are stable; later requirements continue the sequence in
 - **User**: permanent identifier, name, kind (local or of a provider), state (active, disabled), roles, limits, second factor, last sign-in, preferences and saved searches.
 - **Role**: name, permissions, whether it requires a second factor, built-in or created.
 - **Tenant**: name, trunks, nodes.
-- **Scope**: everything, or a list of tenants, trunks and nodes.
+- **Limits**: none (everything), or a list of tenants, trunks and nodes.
 - **Session** (005): identity, kind, start, last use, source address.
-- **API token** (004): gains an owner and the scopes by tenant and trunk.
+- **API token** (004): gains an owner and the limits by tenant and trunk.
 - **Identity provider**: kind, address and credentials (configuration file), state.
 - **Mapping**: provider, group, roles, limits.
 - **Audit record**: who, action, object, source address, program used, time, result, values before and after.
@@ -229,7 +229,7 @@ Numbers FR-001 to FR-014 are stable; later requirements continue the sequence in
 - **SC-003**: Every action of FR-012 leaves exactly one record, and 100 % of the alterations made in the tests are detected.
 - **SC-004**: Deciding the access adds under 5 ms on average to a request, and the search and call budgets of the constitution are met with a limit by tenant.
 - **SC-005**: On a new installation, a person reaches the live panel with their own account in under 5 minutes, second factor included, with one command on the server and without editing configuration.
-- **SC-006**: After an upgrade, 100 % of the existing tokens give the same answers as before.
+- **SC-006**: After an upgrade, 100 % of the existing tokens give the same answers as before, media keys apart (FR-010).
 - **SC-007**: What is withdrawn (person, role, permission, limit, token) stops working on the next request, and its live streams end within 5 seconds.
 - **SC-008**: 50 sign-ins at once cause no drop of received messages at the sustained load of 003 SC-007, and the collector stays within its budgets, idle ones included.
 - **SC-009**: In the viewer, an administrator answers "who opened this call?" in under 1 minute, without documentation and without access to the server.

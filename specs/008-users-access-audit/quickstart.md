@@ -64,7 +64,8 @@ Stop the database. Expected: signing in, the live panel and the administration o
 |---|---|
 | Sign in with a person of a mapped group | Account created with its roles and limits |
 | With one of no mapped group | Refused; the audit has the groups that arrived |
-| Remove the person from the group | The session ends at the next check |
+| Remove the person from the group | The session ends at the next check, and so do their tokens with LDAP |
+| Move the clock of the test 31 days without a sign-in (OIDC) | The tokens of the person do not work; a new sign-in brings them back |
 | Stop the provider | Local accounts work; its state is on the page |
 
 ## 9. Budgets

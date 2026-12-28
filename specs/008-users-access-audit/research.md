@@ -6,6 +6,7 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 
 - **Decision**: `access.Identity` gains the kind `user`. `access.Decide` stays the only decision, and API and pages keep declaring their rule in their tables. The permissions and limits of a user are read at each request, as those of a token are today, so a change needs no new sign-in.
 - **A token with an owner** has, at each request, the permissions that both have, and the limit of both (R-07). Without an owner it has its own.
+- **A token and the own account**: a token with an owner can read `/me`, and cannot create, renew or change anything there. Those actions need the session of a person, which the API accepts since 005. Otherwise a token with few permissions could obtain one with all those of its owner, or outlive its revocation.
 - **Rejected**: Writing the permissions into the session (they would be old after a change).
 
 ## R-02. Accounts in the state directory (FR-015, 003 FR-005)
@@ -38,7 +39,7 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 
 ## R-06. Limits of sign-in (FR-005)
 
-- **Decision**: By account, five free attempts and then a wait of 1, 2, 4… minutes up to `sign_in.lock_max` (15). By address, the limit of failures that 005 has. Wrong codes count like wrong passwords. Kept in memory for at most 10,000 names, the oldest one leaving first; a restart forgets them.
+- **Decision**: By account, five free attempts and then a wait of 1, 2, 4… minutes up to `sign_in.lock_max` (15). By address, the limit of failures that 005 has. Wrong codes count like wrong passwords. Kept in memory: the waits of accounts that exist, which are at most as many as the users and never leave before their time, and apart from them at most 10,000 other names, the oldest one leaving first. With one list, trying many invented names would end the wait of a real account. A restart forgets both.
 - A name that does not exist waits in the same way. The answer does not say that there is a wait for that account in particular: it says that sign-in was not accepted and that repeated attempts have to wait.
 - The wait only stops new sign-ins. An administrator or `aztarn collector user unlock` ends it.
 
@@ -57,7 +58,7 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
   | List of trunks | the ones of the tenant | yes | nothing |
 
   Traffic outside calls has no trunk, so it cannot be known whose it is. The screens say it.
-- **Names of others** (FR-020): for a limited person, a trunk or tenant that is not theirs is answered as `hidden`, without a name. A search by such a name finds nothing, as if it did not exist; otherwise trying names would tell which ones there are.
+- **Names of others** (FR-020): for a limited person, a trunk or tenant that is not theirs is answered without its name, with `trunk_hidden` or `tenant_hidden`. A search by such a name finds nothing, as if it did not exist; otherwise trying names would tell which ones there are.
 - **Measured** with 2.4 million calls in one day, narrow rows in memory, first 100 results: 1.6 ms for a tenant with 30 % of the calls; 5 to 15 ms for one with 0.1 %, with an index; 111 ms for it, and 219 ms for one without any calls, without an index. The index by tenant exists since 003; `tenant_out` gets the same one. The benchmark measures it with real rows (SC-004).
 
 ## R-08. Tenants are definitions (FR-014, FR-020)
@@ -72,7 +73,7 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 
 - **Decision**: The rows of 006 gain a column `tenant`, empty in those of today. A call with a tenant also counts in four more combinations for each of its tenants: total, by node, by trunk and by destination of that tenant. A limited person reads only those rows.
 - **Why not filter the rows by trunk**: a trunk that moved to another tenant would show the statistics of the previous one. Why not one row for each pair of tenants: the most calls at once cannot be added.
-- **Counts per minute of 002** (calls today, calls per minute) gain the columns `tenants` and `trunks`, both as the set of the call. A limit adds the rows that share something with it, so each call counts once, whatever the mix.
+- **Counts per minute of 002** (calls today, calls per minute) gain the columns `tenants` and `trunks`, both as the set of the call. A limit adds the rows that share something with it, so each call counts once, whatever the mix. The source address usually decides the incoming trunk, so rows are divided only by the outgoing one: with three possible outgoing trunks for each source, up to three times the rows of calls of today, and never more than one for each call. The limit of combinations of 002 applies; what exceeds it goes to `other`, without tenants or trunks, and a limited person is told that the total is incomplete. T098 measures it.
 - **Limits by several trunks, or mixed**: in the views of 006, a call that is in two of them counts twice, and the screen says it (accepted in the review of this plan). With one tenant it counts once.
 - **Size**, calculated from 006 R-12: with 50 trunks, 10 nodes, 20 groups and 20 tenants, at most 20 + 50 + 20 × (10 + 20) = 670 more rows per minute, over 781. In the worst case 2.4 % of the space of the calls becomes 4.5 %, close to the 5 % of 006 but under it. To be measured with the profile `quality`. `limits.quality_keys` applies.
 - **Rules**: overrides by tenant go after those of the installation and before node and trunk: installation, tenant, node, incoming trunk, outgoing trunk; the last one wins.
@@ -92,6 +93,8 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 - **The cookie of the session is `SameSite=Strict`**, so a browser that arrives from the provider does not send it. The state of the sign-in travels in a second cookie, `Lax`, `HttpOnly`, for 10 minutes and only for the callback path. The callback creates the session and answers with a small page that goes on to Aztarn by itself: a redirection would still count as coming from the other site.
 - **`sso.public_url`** is configured. It is never taken from the request, because the address of return is part of the security of the protocol.
 - **Groups during the session**: with a refresh token, every hour, kept only in memory. Without one, or after a restart of the collector, the session has the limit of `sso.session_max` (12 h).
+- **Tokens of these people**: nothing can be asked to the provider without a session. The account keeps when its groups were last confirmed (a sign-in, or a check during a session), and its tokens stop `sso.token_max_unchecked` (30 days) after it. The account page and the list of tokens say it 14 days before.
+- **Trial**: from the page of SSO, an administrator signs in at the provider as anybody they have the password of. The callback shows the groups, roles and limits, and creates neither account nor session.
 - **Rejected**: Our own verification of signatures. A mistake there lets anybody in.
 
 ## R-12. LDAP (FR-003, FR-017, FR-018)
@@ -99,7 +102,7 @@ Decisions behind [plan.md](./plan.md). Measured values come from the development
 - **Decision**: `go-ldap/ldap`. Search with a read-only account, exactly one result, and then bind with the password of the person. `ldaps` or StartTLS always; without encryption the configuration is refused.
 - **An empty password is refused before asking**: many directories accept it as an anonymous bind and answer that it is right.
 - What the person types is escaped in the filter. Identifier: `entryUUID`, or `objectGUID` in Active Directory. Groups by `memberOf`, or by a search in the groups; nested ones in Active Directory by its own rule.
-- During a session the groups are read again every hour with the read-only account, which also finds a disabled account.
+- During a session the groups are read again every hour with the read-only account, which also finds a disabled account. The same is done for people without a session who own valid tokens. When the directory does not answer, the time of R-11 counts.
 
 ## R-13. New dependencies (Principle XII)
 

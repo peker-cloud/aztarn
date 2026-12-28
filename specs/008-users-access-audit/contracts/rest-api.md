@@ -19,7 +19,7 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules. 
 | `GET /audit` | `audit.view` | access |
 | `GET /audit/export` | `audit.view` | audit |
 
-`any identity` and `any user` are new kinds of rule in the table (`access.Rule`), so that a row still has to say who may use it.
+`any user` means the session of a person; a token with an owner can only read there (AZ-1716 otherwise). `any identity` and `any user` are new kinds of rule in the table (`access.Rule`), so that a row still has to say who may use it.
 
 There is no endpoint to sign in, to choose the own password or to enroll a second factor (FR-027): a program uses a token.
 
@@ -36,9 +36,13 @@ There is no endpoint to sign in, to choose the own password or to enroll a secon
 - `DELETE` only when `disabled` (AZ-1709). The answer counts what was deleted, and the shared searches that changed owner.
 - `reset-password` gives a new `one_time_password` and ends the sessions.
 
+## Test of a provider
+
+`POST /sso/providers/{name}/test` checks the connection, the certificate and, with OIDC, the keys. With LDAP it takes `name` and also answers `found`, `groups`, `mappings`, `roles` and `limits` of that person, without creating anything. With OIDC, that part is the trial of the page `/sso`.
+
 ## Tokens
 
-As in the command of 004, with `owner`, `limits` and `effective` (what it can do now, with its owner). `POST` and `renew` give `token` once. `PUT …/owner` takes `user` (or `null`); saved searches and preferences pass to a user who has none with the same name, otherwise the name gets a number.
+As in the command of 004, with `owner`, `limits`, `effective` (what it can do now, with its owner) and `stops_at` (when the groups of the owner have to be confirmed, or `null`). `POST` and `renew` give `token` once. `PUT …/owner` takes `user` (or `null`); saved searches and preferences pass to a user who has none with the same name, otherwise the name gets a number.
 
 `GET /me/tokens` and the others under `/me` only see one's own; any other ID gives 404.
 
@@ -89,5 +93,6 @@ They are changed with `PUT /definitions` (006), section `tenants`, with `users.m
 | AZ-1713 | 403 | None of your groups gives access |
 | AZ-1714 | 502 | The provider did not answer, or its answer is not valid |
 | AZ-1715 | 422 | Name not valid or in use |
+| AZ-1716 | 403 | This needs the session of a person, not a token |
 
 Events: AZ-1720 (provider does not answer, and when it does again), AZ-1721 (a record was altered or removed from outside), AZ-1722 (records deleted by age or size), AZ-1723 (records not forwarded).

@@ -19,6 +19,8 @@ Decisions: [research.md](./research.md). Files are in the state directory of the
 | `totp` | secret, `last_step`, `enrolled_at` | Absent without a second factor |
 | `recovery` | list ≤ 10 of SHA-256 | |
 | `generation` | integer | Grows with a new password or a removed second factor; ends other sessions |
+| `groups_checked_at` | time | Only of `provider`: when its groups were last confirmed (FR-017) |
+| `version` | integer | A change based on an older one gives AZ-1705 |
 | `created_at`, `created_by`, `changed_at` | | |
 
 `last_sign_in_at` is in `account-use.json`.
@@ -38,7 +40,15 @@ Decisions: [research.md](./research.md). Files are in the state directory of the
 
 ## Mapping (`accounts.json`)
 
-`id`, `provider` (name in the configuration), `group` (text ≤ 512, exact), `roles` (1–16), `limits`. Someone with several gets the sum. When one of them has no limits, there is none.
+`id`, `provider` (name in the configuration), `group` (text ≤ 512, exact), `roles` (1–16), `limits`, `version` (as that of a role). Someone with several gets the sum. When one of them has no limits, there is none.
+
+## Sign-in with tokens (`accounts.json`)
+
+`state`: `until_first_admin` (the start), `monitoring`, `always` (R-14).
+
+## Saved search (004, additive)
+
+`roles`: list of role IDs, 0–16, beside `shared`. A role that is deleted leaves the list.
 
 ## Tenant (`definitions.json`, section `tenants`)
 
@@ -91,7 +101,7 @@ Passwords, codes, secrets and their hashes are never in a record.
 
 ## Access record (004, additive)
 
-`who.kind` also `user`; `who.token`; `client`. `session.begin` gains `object.method` (`password`, `token`, `oidc`, `ldap`), `object.provider` and, for a provider, `object.groups` (≤ 50) and the roles that they gave. A sign-in that is not accepted is `access.denied` with its code; the name that was typed is recorded only when the account exists, because people type passwords there by mistake.
+`who.kind` also `user`; `who.token`; `client`. `session.begin` gains `object.method` (`password`, `token`, `oidc`, `ldap`), `object.provider` and, for a provider, `object.groups` (≤ 50) and the roles that they gave. A sign-in that is not accepted is `access.denied` with its code and `object.method`, and for a provider `object.provider` and `object.groups`, so that a refusal for lack of a mapping can be explained; the name that was typed is recorded only when the account exists, because people type passwords there by mistake.
 
 ## Bounds
 
@@ -101,7 +111,9 @@ Passwords, codes, secrets and their hashes are never in a record.
 | Tokens | 200 valid | `api.max_tokens` |
 | Tokens of one person | 20 | fixed |
 | Password checks at once; waiting | 2; 100 for 5 s | fixed |
-| Names with a wait | 10,000 | fixed |
+| Accounts with a wait; other names with a wait | as many as users; 10,000 | fixed |
+| Sessions `setup` | 3 by person, 500 in all | fixed |
+| Refresh tokens in memory | one by session | that of the sessions |
 | Sign-ins at a provider in progress | 1,000 | fixed |
 | Requests to a provider | 10 at once, 10 s, answers ≤ 1 MiB | fixed |
 | Groups of a person that are read | 1,000 | fixed |

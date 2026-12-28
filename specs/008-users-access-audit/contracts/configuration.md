@@ -9,6 +9,7 @@
 | `sso.public_url` | – | restart | `https`, or `http` on this host. Required with OIDC |
 | `sso.session_max` | `12h` | sighup | 1 hour to 7 days |
 | `sso.check_every` | `1h` | sighup | 5 minutes to 24 hours |
+| `sso.token_max_unchecked` | `720h` | sighup | 1 day to 365 days. Tokens of people of a provider stop when their groups were not confirmed for this time |
 | `sso.oidc[]` | – | restart | `name`, `label`, `issuer` (`https`), `client_id`, `client_secret_file`, `scopes` (`openid profile groups`), `groups_claim` (`groups`), `name_claim` (`preferred_username`), `ca_file` |
 | `sso.ldap[]` | – | restart | `name`, `label`, `url` (`ldaps://`, or `ldap://` with `starttls: true`), `ca_file`, `bind_dn`, `bind_password_file`, `user_base`, `user_filter` (with `{name}` once), `id_attribute`, `name_attribute`, `groups` (`member_of` or `search`), `group_base`, `group_filter`, `nested` |
 | `audit.max_bytes` | `256MiB` | sighup | At least 32 MiB |

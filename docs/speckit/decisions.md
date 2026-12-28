@@ -154,3 +154,11 @@ Short records of the main decisions behind the constitution and specifications. 
 - **Trade-off**: The team needs accounts from that moment on. Each tenant sees the numbers and addresses of the other in the calls between them. When a PBX makes two legs of the call, each tenant sees only its own.
 - **Specifications reviewed**: 003 (its call row holds one tenant, and the plan of 008 extends it), 004 (FR-037, unchanged), 005 (FR-009, which left this choice to 008), 006 (FR-022, the same way of counting), 007 (FR-027, unchanged).
 - **Revisit if**: Two tenants of one installation must not see each other's data even in the calls between them.
+
+## D25. Who may do what is changed in the web interface, and tokens follow their owner (constitution 1.0.7)
+
+- **Decision**: Accounts, roles, limits, tenants, API tokens and the mapping of provider groups are changed in the UI and the API, as D20 and D23 do for other definitions. Addresses and credentials of providers stay in the configuration file. The tokens of a person of a provider stop when nobody has confirmed the groups of that person for 30 days (configurable).
+- **Why**: People and customers change every week, and editing a file on the server for each one is not practical. Without the second rule, the tokens of somebody who left the organization would work until they expire.
+- **Trade-off**: With OIDC only a sign-in or an open session confirms the groups, so a person who only uses tokens has to sign in once a month. A program that must not depend on a person uses a token without an owner.
+- **Specifications reviewed**: 003 (FR-005), 004 (FR-034, FR-037, unchanged), 008 (FR-011, FR-017, FR-018).
+- **Revisit if**: Providers offer a standard way to say that an account was withdrawn that most of them support.

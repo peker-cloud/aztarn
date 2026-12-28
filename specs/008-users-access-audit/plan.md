@@ -50,7 +50,7 @@ Decisions are in [research.md](./research.md) (R-01 to R-17).
 | VI | Test-First with Golden Captures | No new golden case: how calls are read does not change. The suites of R-17 come before the code. | Pass |
 | VII | One Language, One Binary | Go only; the QR is drawn on the server. | Pass |
 | VIII | English First, Localized Always | Permissions, reasons and pages by key, in en and es. | Pass |
-| IX | Configurable with Safe Defaults | Local accounts need no setting. Addresses and secrets in the file; users, roles and tenants are operational data (003 FR-005), with one home. | Pass |
+| IX | Configurable with Safe Defaults | Local accounts need no setting. Addresses and secrets in the file; accounts, roles, tenants, tokens and mappings are changed in the UI and the API, by the exception of 1.0.7 (D25), with one home. | Pass |
 | X | Documentation Is Part of Done | Each part ends with its pages in en and es. | Pass |
 | XI | Simplicity and Deferred Options | No table of audit, no administrators by tenant, no mail, no SAML. | Pass |
 | XII | Neutral and Independent | Licenses in R-13, all accepted. Public images only in `tools/sso-lab`, never in `make test` nor shipped. | Pass |
@@ -58,7 +58,7 @@ Decisions are in [research.md](./research.md) (R-01 to R-17).
 | XIV | Measure, Explain, Never Decide | Nothing acts on calls or on the network. Waits only protect the sign-in of Aztarn. | Pass |
 | XV | Professional Vocabulary | "Tenant", "limit", "administrative record", "access record". | Pass |
 
-**Gate result (pre-research)**: PASS. No exception needed.
+**Gate result (pre-research)**: PASS, after the constitution PATCH 1.0.7: Principle IX did not name accounts, roles, tenants and mappings among what is changed in the interface.
 
 **Gate result (post-design)**: PASS. Notes under Complexity Tracking.
 
@@ -110,21 +110,22 @@ docs/{en,es}/
 
 ## Delivery order
 
-1. **Accounts**: file, passwords, first administrator, sign-in, second factor, waits, own account (User Story 1).
+1. **Accounts**: file, passwords, first administrator and protection of the last one, sign-in, second factor, waits, own account, and what a token opens from then on (User Story 1).
 2. **Roles** and administration of users; disable and delete; media keys (User Story 2).
 3. **Stop for a review of the look** with real screenshots.
 4. **Limits and tenants**: type of the limit, definitions, calls, live, search, isolation suite (User Story 3).
 5. **Statistics by tenant**, overrides of rules.
 6. **Audit**: retention of the administrative record, viewer, export, syslog (User Story 6).
-7. **Tokens** with owner, from the screens; signing in with a token (User Story 5).
+7. **Tokens** with owner, from the screens (User Story 5).
 8. **SSO**: OIDC, then LDAP, mappings (User Story 4).
 9. Benchmarks, screenshots, documentation that was not written with its part.
 
-Tenants are not offered before step 5 is complete: until then a limited person would see totals of everybody or none.
+Steps 4 and 5 are released together: between them, a person limited by tenant or trunk sees no totals.
 
 ## Changes to other specifications
 
-- **This spec**: the assumption about the records.
+- **Constitution** 1.0.7, Principle IX, and decision D25 (already changed).
+- **This spec**: the assumption about the records; and, after the analysis, FR-010, FR-011, FR-017 to FR-019, FR-024, FR-027 and SC-006.
 - **003** FR-005 (accounts and records of users in the state directory; already changed with this plan), `data-model.md` (`tenant_out`, statistics).
 - **004** `contracts/rest-api.md`, `contracts/query-language.md` (`tenant`), `contracts/cli.md`, `data-model.md` (scope, access record).
 - **002** `data-model.md` (administrative record and its retention; counts per minute), `contracts/live-events.md`.
@@ -141,7 +142,7 @@ No constitution violations. Notes, recorded so the gates are honest:
 |---|---|---|
 | Statistics by tenant are additional rows | A customer's totals cannot come from everybody's rows, and the most calls at once cannot be added | Filtering by trunk: a trunk that changes hands shows the past of another customer |
 | Limits by several trunks can count a call twice | Exact totals need rows for each mix of trunks | Accepted in the review of the plan; the screen says it |
-| Four new dependencies | Signatures of identity, directory protocol | Our own: a mistake lets anybody in |
+| Five new direct dependencies | Signatures of identity, directory protocol | Our own: a mistake lets anybody in |
 | Two limits kept side by side for a token and its owner | A tenant and a node cannot be compared | Calculating one: it would be wider or narrower than both |
 | Search by tenant was measured with narrow rows in memory | The real rows and disk are in the benchmark | Step 9 measures it before the feature is accepted (SC-004) |
 | Reference hardware, Safari, SC-005 and SC-009 with people are not verified yet | Not available here | They stay open, stated in the state of the success criteria |

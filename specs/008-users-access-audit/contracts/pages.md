@@ -9,12 +9,12 @@ Additions to [005](../../005-web-ui/contracts/pages.md), inside its frame and ru
 | `/sign-in/password` | session `setup` | Choose a password |
 | `/sign-in/enroll` | session `setup` | QR and key, code to confirm, recovery codes once |
 | `/sso/{name}`, `/sso/{name}/callback` | public | Goes to the provider and returns |
-| `/account` | any user | Password, second factor, open sessions, own tokens. The preferences of 005 stay on their page |
+| `/account` | any user | Password, second factor, open sessions, own tokens and when they stop without a new sign-in. The preferences of 005 stay on their page |
 | `/users`, `/users/{id}` | `users.manage` | List with search and state; roles, limits, sessions, tokens; the actions |
 | `/roles`, `/roles/{id}` | `users.manage` | Permissions grouped with what each allows; who has the role; clone |
 | `/tenants` | `users.manage` | Tenants with trunks and nodes, preview, calls without a tenant |
 | `/tokens` | `users.manage` | All tokens, those without an owner first |
-| `/sso` | `users.manage` | State of each provider, mappings, test |
+| `/sso` | `users.manage` | State of each provider, mappings, test: by name with LDAP, trial sign-in with OIDC |
 | `/audit` | `audit.view` | Filters, list, record in full, export, state of the chain |
 
 The navigation gains one entry, "Access", which leads to these pages, and "Audit". Without permission neither is shown.
