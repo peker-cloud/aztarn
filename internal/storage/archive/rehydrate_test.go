@@ -151,7 +151,7 @@ func TestRehydrateDay(t *testing.T) {
 			t.Errorf("the rows differ:\n%v\n%v", got, rows)
 		}
 		for typ, x := range s.days(t, d) {
-			if typ == storage.TypeQualityMinute || typ == storage.TypeFindingAck {
+			if typ == storage.TypeQualityMinute || typ == storage.TypeFindingAck || typ == storage.TypeLegLink {
 				continue // the archive has none
 			}
 			if x.Origin != storage.OriginRehydrated || x.ExpiresAt == nil || !x.ExpiresAt.Equal(res.ExpiresAt) || !bytes.Equal(x.Checksum, sums[typ].Checksum) {
@@ -181,7 +181,7 @@ func TestRehydrateDay(t *testing.T) {
 			t.Fatal(err)
 		}
 		for typ, x := range s.days(t, d) {
-			if typ == storage.TypeQualityMinute || typ == storage.TypeFindingAck {
+			if typ == storage.TypeQualityMinute || typ == storage.TypeFindingAck || typ == storage.TypeLegLink {
 				continue // the archive has none
 			}
 			if x.State != storage.DayDropped || x.DropReason != storage.DropExpired {

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"net/netip"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -74,6 +75,8 @@ type Deps struct {
 	Clock clock.Clock
 	// Events receives collector events (node_replaced); nil drops them.
 	Events func(observe.Event)
+	// Addresses receives those of a node when it connects; nil drops them.
+	Addresses func(node string, addresses []netip.Addr)
 }
 
 // Server is the agent listener (contracts/collector-session.md).

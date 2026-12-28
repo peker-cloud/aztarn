@@ -81,6 +81,8 @@ func Run(t *testing.T, f Factory) {
 		{"Analysis_EveryValue", analysis},
 		{"Analysis_Days", analysisDays},
 		{"Findings_Acknowledgements", acknowledgements},
+		{"Links_Pairs", links},
+		{"Links_List", linkList},
 		{"Quality_Rows", qualityRows},
 		{"Quality_Week", qualityWeek},
 		{"Search_1_7_EveryField", searchFields},
@@ -116,6 +118,9 @@ type suite struct {
 	*Backend
 	t   *testing.T
 	enc *calldetail.Encoder
+	// legs of the whole call of a call, for `group:`. One that is not here
+	// has only itself.
+	legs map[string][]string
 }
 
 func (s *suite) ok(err error) {

@@ -130,3 +130,19 @@ Short records of the main decisions behind the constitution and specifications. 
 - **Trade-off**: More lines in the diagnostics panel. An administrator can disable each rule.
 - **Specifications reviewed**: 006 (FR-010 already says this, unchanged), 009 (an alert chooses its severities, unchanged), 014 (its rules follow the same limit).
 - **Revisit if**: People report that findings at Info distract them.
+
+## D22. Fingerprints of flows in progress (constitution 1.0.6)
+
+- **Decision**: When a new RTP flow starts, the agent also hashes, for a moment, the next packets of the flows already in progress through the same host. The limits in count and time of D15 stay: the kernel filter selects these packets, and they are never stored or forwarded.
+- **Why**: A caller who listened to a menu or waited in a queue sent the first packets long before the second leg existed. With fingerprints of new flows only, those calls can never be matched, and they are the usual ones in a contact center.
+- **Trade-off**: More whole packets reach user space for short periods, and the agent does more work on a busy host. The amount has a fixed limit; what exceeds it is not fingerprinted, and is counted. The cost is measured before the feature is accepted (007 FR-029).
+- **Specifications reviewed**: 001 (FR-012 amended), 007 (FR-011), 010 (its captures have priority in the same limit, unchanged).
+- **Revisit if**: The measured cost takes the agent out of its budgets; the agent then returns to the first packets of new flows.
+
+## D23. Correlation settings in the web interface, external pairs through the API (constitution 1.0.6)
+
+- **Decision**: Correlation methods, headers, limits, thresholds, margins and weights are changed in the UI and the API, as D20 does for rules and trunks. Addresses and credentials of platforms stay in the configuration file. Pairs of identifiers known by other platforms are sent by them to the API; Aztarn does not query their databases.
+- **Why**: A threshold is adjusted while looking at the links it created. Receiving pairs works with any platform, without a driver for each database, a stored password or access to its network.
+- **Trade-off**: Somebody writes a small script on the side of the platform.
+- **Specifications reviewed**: 005 (FR-016, unchanged), 007 (FR-017, FR-023), 008 (FR-007 names the permission to send pairs).
+- **Revisit if**: A platform cannot send anything and only allows queries.

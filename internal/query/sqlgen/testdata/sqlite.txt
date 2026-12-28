@@ -341,8 +341,8 @@ calls: -mos:3..4
 	((((CAST(mos_x100 AS REAL) / 100) IS NOT NULL) AND (((CAST(mos_x100 AS REAL) / 100) >= ?1 AND (CAST(mos_x100 AS REAL) / 100) <= ?2)) IS NOT TRUE))
 	[3 4]
 calls: group:00000000-0000-0000-0000-000000000001
-	((lower((CASE WHEN correlation_group IS NOT NULL THEN lower(substr(hex(correlation_group), 1, 8) || '-' || substr(hex(correlation_group), 9, 4) || '-' || substr(hex(correlation_group), 13, 4) || '-' || substr(hex(correlation_group), 17, 4) || '-' || substr(hex(correlation_group), 21)) END)) = ?1))
-	[00000000-0000-0000-0000-000000000001]
+	((call_uuid IN (?1, ?2)))
+	[[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1] [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 255]]
 calls: tenant:a*
 	((instr(lower(tenant), ?1) = 1))
 	[a]

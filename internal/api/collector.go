@@ -4,11 +4,13 @@
 package api
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/statusview"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 )
 
 // Collector shows the state of the collector.
@@ -18,6 +20,14 @@ type Collector interface {
 	RecentEvents(n int) []observe.Event
 	Notices() statusview.Notices
 	SetupView() statusview.Setup
+	CorrelationStatus() statusview.CorrelationStatus
+	ValuesSetAside() []correlation.Value
+	// PairsRoom is how many pairs can be sent now, and SendPairs takes them.
+	// It answers at once.
+	PairsRoom() int
+	SendPairs(source string, pairs [][2]string)
+	// ReviewLink stores a link with the state that a person gave it.
+	ReviewLink(ctx context.Context, l correlation.Link) error
 }
 
 // Events is the answer of GET /collector/events.

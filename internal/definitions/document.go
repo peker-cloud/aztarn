@@ -34,6 +34,7 @@ type Document struct {
 	Overrides    []Override            `json:"overrides,omitempty"`
 	Metrics      Metrics               `json:"metrics,omitzero"`
 	Assistance   Assistance            `json:"assistance,omitzero"`
+	Correlation  Correlation           `json:"correlation,omitzero"`
 }
 
 // Trunk is a carrier or customer connection, known by its addresses.
@@ -147,16 +148,18 @@ const (
 // Section is a part of the document that is changed with one permission.
 type Section string
 
-// Sections that need settings.manage, and those that need rules.manage.
+// Sections that need settings.manage, those that need rules.manage and those
+// that need correlation.manage.
 var (
-	SettingsSections = []Section{"trunks", "destinations", "numbers"}
-	RulesSections    = []Section{"profile", "profiles", "rules", "overrides", "metrics", "assistance"}
+	SettingsSections    = []Section{"trunks", "destinations", "numbers"}
+	RulesSections       = []Section{"profile", "profiles", "rules", "overrides", "metrics", "assistance"}
+	CorrelationSections = []Section{"correlation"}
 )
 
 func (d *Document) sections() map[Section]any {
 	return map[Section]any{
 		"trunks": d.Trunks, "destinations": d.Destinations, "numbers": d.Numbers, "profile": d.Profile, "profiles": d.Profiles,
-		"rules": d.Rules, "overrides": d.Overrides, "metrics": d.Metrics, "assistance": d.Assistance,
+		"rules": d.Rules, "overrides": d.Overrides, "metrics": d.Metrics, "assistance": d.Assistance, "correlation": d.Correlation,
 	}
 }
 
@@ -165,7 +168,7 @@ func (d *Document) sections() map[Section]any {
 func Changed(a, b *Document) (out []Section) {
 	// As they are written: an empty list is the same as none.
 	x, y := a.Clone().sections(), b.Clone().sections()
-	for _, list := range [][]Section{SettingsSections, RulesSections} {
+	for _, list := range [][]Section{SettingsSections, RulesSections, CorrelationSections} {
 		for _, s := range list {
 			if !reflect.DeepEqual(x[s], y[s]) {
 				out = append(out, s)

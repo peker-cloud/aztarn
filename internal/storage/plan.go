@@ -97,7 +97,7 @@ func MakePlan(days []Day, p Policy, now time.Time) Plan {
 		if expired {
 			out.Waiting = append(out.Waiting, td)
 		}
-		if d.State == DayPrepared && d.Type != TypeFindingAck { // a call can be acknowledged on any day
+		if d.State == DayPrepared && !d.Type.neverFrozen() {
 			out.Freeze = append(out.Freeze, td)
 		}
 		if missing {
@@ -117,6 +117,10 @@ func MakePlan(days []Day, p Policy, now time.Time) Plan {
 	}
 	return out
 }
+
+// neverFrozen tells the types that get rows on any day: a call can be
+// acknowledged or linked long after it ended.
+func (t DayType) neverFrozen() bool { return t == TypeFindingAck || t == TypeLegLink }
 
 // dropOrder puts older days first, and the detail of a day before its rows:
 // a row without detail can be read, detail without its row cannot be found.

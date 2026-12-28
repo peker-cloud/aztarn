@@ -125,7 +125,7 @@ func TestAnalysisFields(t *testing.T) {
 		old[n], raw = true, raw[size:]
 	}
 	for n := range old {
-		if n > 10 && n != 11 && n != 12 && n != 13 && n != 14 && n != 15 {
+		if n > 15 {
 			t.Errorf("field %d is not in the data model", n)
 		}
 	}
@@ -141,6 +141,36 @@ func TestAnalysisFields(t *testing.T) {
 	want.Flows = []*callv1.Flow{{NodeId: "edge-a"}}
 	if !proto.Equal(reused, want) {
 		t.Errorf("what 005 wrote changed: %v", reused)
+	}
+}
+
+// What the methods of spec 007 did is kept; a block of 006 has none of it and
+// reads as before.
+//
+// Requirements: 007/FR-016
+func TestCorrelationField(t *testing.T) {
+	e := encoder(t, current())
+	b, _ := e.Detail(analyzed())
+	if d, err := DecodeDetail(b); err != nil || d.Correlation != nil || !proto.Equal(d, analyzed()) {
+		t.Errorf("a block of 006: %v %v", d, err)
+	}
+	want := analyzed()
+	want.Correlation = []*callv1.CorrelationOutcome{
+		{Method: "header", Result: callv1.CorrelationResult_CORRELATION_RESULT_LINKED},
+		{Method: "similarity", Result: callv1.CorrelationResult_CORRELATION_RESULT_NOT_EVALUATED, Reason: "disabled"},
+	}
+	b, err := e.Detail(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := DecodeDetail(b)
+	if err != nil || !proto.Equal(got, want) {
+		t.Errorf("%v %v", got, err)
+	}
+	// The reader of 006 keeps everything else: 16 is a new number.
+	got.ProtoReflect().Clear(got.ProtoReflect().Descriptor().Fields().ByNumber(16))
+	if !proto.Equal(got, analyzed()) {
+		t.Errorf("what 006 wrote changed: %v", got)
 	}
 }
 

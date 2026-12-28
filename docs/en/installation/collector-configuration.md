@@ -197,6 +197,10 @@ The collector starts only when its storage can be used, before it opens any port
 - **Analysis**: nothing has to be configured. `analysis.series_step` and `analysis.series_max_bytes` are the detail and the memory of the loss and jitter over time, `limits.quality_keys` the combinations counted per minute, and `storage.retention.quality_minute` how long the values per minute stay. Trunks and rules are not in this file: administrators change them in the web interface or the API, without a restart. See [Trunks](../administration/trunks.md) and [Analysis rules](../administration/analysis-rules.md).
 - **SIP outside calls**: these messages are counted per minute. With `non_invite.store_full`, requests of HEP sources are also stored in full with their responses, up to `storage.non_invite_tx.max_per_day`. Agents send these requests as counts only.
 
+## The legs of calls
+
+Nothing has to be configured to link the [legs of a call](../concepts/correlation.md). In this file are only its limits (`correlation.window`, `correlation.max_bytes`) and the [platforms](../integrations/correlation-sources.md#asterisk) to ask. The methods and headers are in the [correlation settings](../administration/correlation-settings.md), without a restart.
+
 ## Reloading
 
 `systemctl reload aztarn-collector` (or `SIGHUP`) reads the file again. Calls in progress and connections stay. Keys marked `SIGHUP` in the reference apply at once, also to open calls:

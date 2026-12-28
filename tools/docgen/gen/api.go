@@ -468,7 +468,7 @@ func apiDocument(a *apiTypes, list []api.Described) ([]byte, error) {
 			op = append(op, member{"security", []object{}})
 		} else {
 			op = append(op, member{"x-aztarn-permission", d.Rule.Permission})
-			if d.Rule.Or != "" {
+			if len(d.Rule.Or) > 0 {
 				op = append(op, member{"x-aztarn-permission-or", d.Rule.Or})
 			}
 			op = append(op, member{"x-aztarn-node-tokens", !d.Rule.Whole})
@@ -594,8 +594,8 @@ func apiBody(src Sources, a *apiTypes, lang string) (string, error) {
 			b.WriteString(" " + t["api.public"])
 		} else {
 			fmt.Fprintf(&b, " "+t["api.permission"], d.Rule.Permission)
-			if d.Rule.Or != "" {
-				fmt.Fprintf(&b, " "+t["api.or"], d.Rule.Or)
+			for _, p := range d.Rule.Or {
+				fmt.Fprintf(&b, " "+t["api.or"], p)
 			}
 		}
 		if d.Rule.Whole {

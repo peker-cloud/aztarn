@@ -2,7 +2,7 @@
 title: Detalle de llamada y diagrama de flujo SIP
 section: 6
 status: complete
-source_sha256: 7b898b5925d4e789f5baa419d75d5a0ce9e8a9fd8be7bd4d7ead389229c3495b
+source_sha256: 12296d20fcbe6a2f5524b1f0ebfd15d8b2d39f2e025afa02d260b52aeab93107
 ---
 
 # Detalle de llamada y diagrama de flujo SIP
@@ -59,9 +59,35 @@ Su token necesita el permiso `calls.view_raw`. Sin él verá el diagrama y las m
 | `r` | Mostrar y ocultar el texto capturado |
 | `Esc` | Cerrar el texto capturado; después, volver a la lista |
 
+## Los legs de una llamada
+
+Después del resumen están los otros [legs](../concepts/calls-legs-hops.md) de la misma llamada, cuando los hay, en el orden en que empezaron. El número de un leg lo abre.
+
+![Los legs de una llamada, con cómo se conoce cada vínculo](../images/call-legs.png)
+
+- **Vínculo** dice cómo se sabe que el leg es parte de esta llamada: *Determinístico*, o *Probable* con su puntaje. Debajo está el método y, cuando el vínculo no es con la llamada abierta, con qué leg es.
+- **Cómo se conocen los vínculos** tiene en qué se basa cada vínculo: el encabezado y su valor, cuánto del audio es igual, o cada señal que se comparó.
+- **Qué observó cada método** dice, de cada método, si vinculó la llamada, si la comparó sin vínculo o si no se pudo evaluar, con el motivo.
+- Los legs en nodos que su token no puede ver son solo un número.
+
+En una llamada en curso, un leg aparece solo cuando se vincula.
+
+### La llamada completa
+
+**Abrir la llamada completa** pone los mensajes de todos los legs en un solo diagrama, y debajo la media de cada leg, uno tras otro, para que pueda ver en qué leg aparece una pérdida.
+
+![Los mensajes de los cuatro legs de una llamada en un solo diagrama](../images/whole-call.png)
+
+- El número junto a la hora de cada mensaje es el de su leg.
+- Dentro de un leg el orden es el que tuvieron las cosas al ocurrir. Entre legs es por hora corregida. La página dice de cuánto fue la mayor corrección.
+- Marque los legs que quiera y seleccione **Mostrar los legs marcados** para ver solo esos. El flujo tiene hasta 16 legs.
+- Al seleccionar un mensaje se muestra su texto capturado, como en una llamada. Deja una lectura en el registro de acceso por cada leg que lee.
+
+Para leer la confianza de un vínculo, y para confirmarlo o rechazarlo, vea [Legs vinculados](correlation.md).
+
 ## Diagnóstico
 
-Después del resumen está lo que encontraron las [reglas de análisis](../concepts/analysis.md) cuando terminó la llamada. Cada hallazgo tiene el valor medido, el umbral y si es predeterminado, cuándo y dónde fue, y enlaces a aquello en lo que se basa: un mensaje, un flujo o un momento del gráfico.
+Luego está lo que encontraron las [reglas de análisis](../concepts/analysis.md) cuando terminó la llamada. Cada hallazgo tiene el valor medido, el umbral y si es predeterminado, cuándo y dónde fue, y enlaces a aquello en lo que se basa: un mensaje, un flujo o un momento del gráfico.
 
 Debajo, en dos listas que se abren con un clic, están las reglas cuya condición no se cumplió, y las que no se pudieron evaluar, con el motivo. Así se sabe qué significa una llamada sin hallazgos.
 
@@ -149,5 +175,4 @@ Los mensajes son una tabla, en páginas de 200, y cada uno se abre en una págin
 
 ## Todavía no disponible
 
-- Los otros tramos de la misma llamada: especificación 007.
 - Exportar a pcap, y audio: especificación 010.

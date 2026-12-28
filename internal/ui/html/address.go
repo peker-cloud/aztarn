@@ -36,6 +36,21 @@ func (a Address) With(name, value string) Address {
 	return Address{s}
 }
 
+// And returns the address with one more value of a parameter that can have
+// several.
+func (a Address) And(name, value string) Address {
+	rest, fragment, marked := strings.Cut(a.s, "#")
+	sign := "?"
+	if strings.Contains(rest, "?") {
+		sign = "&"
+	}
+	s := rest + sign + url.QueryEscape(name) + "=" + url.QueryEscape(value)
+	if marked {
+		s += "#" + fragment
+	}
+	return Address{s}
+}
+
 // At returns the address of an element of the page.
 func (a Address) At(id string) Address {
 	s, _, _ := strings.Cut(a.s, "#")

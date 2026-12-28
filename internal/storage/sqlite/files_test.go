@@ -557,7 +557,7 @@ func TestEmbeddedMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, family := range []string{opsFamily, "calls", "details", "aggregates", "noninvite", "noninvitetx", "quality", "acknowledgements"} {
+	for _, family := range []string{opsFamily, "calls", "details", "aggregates", "noninvite", "noninvitetx", "quality", "acknowledgements", "links"} {
 		if len(m[family]) == 0 {
 			t.Errorf("no migrations of %s", family)
 		}

@@ -1,0 +1,20 @@
+links:
+  - legs:
+      - c1
+      - c2
+    method: media_fingerprint
+    kind: probable
+    confidence: 99
+  - legs:
+      - c1
+      - c3
+    method: media_fingerprint
+    kind: probable
+    confidence: 99
+    transfer: true
+    in_progress: true
+groups:
+  - - c1
+    - c2
+    - c3
+not_evaluated: []

@@ -120,7 +120,7 @@ func (r *IndexRow) Values() *query.Values {
 	if v := r.values.Load(); v != nil {
 		return v
 	}
-	v := &query.Values{From: query.NewParty(r.Caller), To: query.NewParty(r.Callee), CallID: &r.CallID, Nodes: r.NodeIDs, Partial: &r.Partial, State: new(string(r.State))}
+	v := &query.Values{Call: r.CallUUID, From: query.NewParty(r.Caller), To: query.NewParty(r.Callee), CallID: &r.CallID, Nodes: r.NodeIDs, Partial: &r.Partial, State: new(string(r.State))}
 	if r.CallerDigits != "" {
 		v.From.Digits = &r.CallerDigits
 	}
@@ -185,6 +185,16 @@ type Counters struct {
 	RTCPReports int    `json:"rtcp_reports"`
 }
 
+// Linked is a link of the call with another one, as it is now.
+type Linked struct {
+	Other      string   `json:"other"`      // call_uuid
+	Method     string   `json:"method"`     // the most certain that found it
+	Kind       string   `json:"kind"`       // deterministic or probable
+	Confidence int      `json:"confidence"` // percent; 0 when it is not probable
+	State      string   `json:"state"`      // automatic, confirmed, rejected or withdrawn
+	Nodes      []string `json:"-"`          // that observed the other call
+}
+
 // Event is one live event. Every subscriber shares it, so nobody changes it.
 type Event struct {
 	Type     EventType    `json:"type"`
@@ -195,6 +205,7 @@ type Event struct {
 	Hops     []HopSummary `json:"hops,omitempty"`
 	Counters *Counters    `json:"counters,omitempty"`
 	Reason   string       `json:"reason,omitempty"` // call_closed
+	Linked   *Linked      `json:"linked,omitempty"` // call_linked
 	Lost     uint64       `json:"lost,omitempty"`   // gap
 	At       time.Time    `json:"at"`
 	// CaptureNS is the capture time (collector clock) of the newest data in
@@ -230,10 +241,13 @@ type Subscription struct {
 	c      chan Delivery
 	query  *query.Query
 	scope  access.Scope
+	groups []*query.Legs // of the query
 	hub    *Hub
 	mu     sync.Mutex
 	lost   uint64
 	closed bool
+
+	groupMu sync.Mutex // while groups are looked at again
 }
 
 // Close ends the subscription.
@@ -249,6 +263,7 @@ type Hub struct {
 	reg     *metrics.Registry
 	nowFunc func() time.Time
 	seq     atomic.Uint64
+	legs    Legs // nil without them
 }
 
 // NewHub returns a hub for at most maxSubs subscribers with rings of ring
@@ -274,7 +289,14 @@ func (h *Hub) Subscribe(q *query.Query, s access.Scope) (*Subscription, error) {
 	}
 	c := make(chan Delivery, h.ring)
 	sub := &Subscription{C: c, c: c, query: q, scope: s, hub: h}
+	if q != nil {
+		sub.groups = q.Legs()
+	}
 	h.subs[sub] = struct{}{}
+	for _, l := range sub.groups { // a link can have come since the query was resolved
+		now, _ := h.reached(l, false)
+		l.Set(now)
+	}
 	h.gauge()
 	return sub, nil
 }
@@ -324,6 +346,12 @@ func (h *Hub) Publish(e *Event) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for s := range h.subs {
+		if e.Linked != nil && len(s.groups) > 0 {
+			h.follow(s, e)
+		}
+		if e.Linked != nil && !s.scope.Allows(e.Linked.Nodes) {
+			continue // who may not see the other leg does not know of the link
+		}
 		is := e.Row.matches(s.query, s.scope)
 		if is || e.Prev.matches(s.query, s.scope) {
 			s.deliver(Delivery{Event: e, Left: !is && e.Type != CallClosed})

@@ -1,0 +1,8 @@
+id: legs-srtp
+description: "The side of A is encrypted with SRTP and the other one is not: the payloads cannot be compared."
+tags: [legs]
+origin: synthetic
+requirements: [007/FR-016]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

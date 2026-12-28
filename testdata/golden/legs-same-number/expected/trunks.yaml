@@ -1,0 +1,37 @@
+calls:
+  - call_key: c1
+    trunk_in: null
+    trunk_out: null
+    caller_digits: "5550101"
+    callee_digits: "5550102"
+    destination: null
+  - call_key: c2
+    trunk_in: null
+    trunk_out: null
+    caller_digits: "5550101"
+    callee_digits: "5550102"
+    destination: null
+  - call_key: c3
+    trunk_in: null
+    trunk_out: null
+    caller_digits: "5550101"
+    callee_digits: "5550102"
+    destination: null
+  - call_key: c4
+    trunk_in: null
+    trunk_out: null
+    caller_digits: "5550101"
+    callee_digits: "5550102"
+    destination: null
+  - call_key: c5
+    trunk_in: null
+    trunk_out: null
+    caller_digits: "5550101"
+    callee_digits: "5550102"
+    destination: null
+  - call_key: c6
+    trunk_in: null
+    trunk_out: null
+    caller_digits: "5550101"
+    callee_digits: "5550102"
+    destination: null

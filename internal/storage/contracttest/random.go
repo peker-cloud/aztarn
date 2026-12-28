@@ -40,7 +40,7 @@ func (s *suite) goldenCalls() []*writeq.CallRecord {
 		calls, _ := goldenstage.Assemble(r)
 		for _, call := range calls {
 			rec := cl.Record(call)
-			at := day1.Time().Add(time.Duration(len(out)) * 30 * time.Minute) // within the two days
+			at := day1.Time().Add(time.Duration(len(out)) * 15 * time.Minute) // within the two days
 			move := at.Sub(rec.FirstAt)
 			rec.Day, rec.FirstAt, rec.LastAt = storage.DateOf(at), at, rec.LastAt.Add(move)
 			if rec.AnswerAt != nil {
@@ -205,6 +205,8 @@ func (w *writer) text(field string, op query.Operator) string {
 		}
 	case "callid":
 		l = []string{r.CallID}
+	case "group":
+		l = []string{r.UUID.String()}
 	case "node":
 		l = r.Nodes
 	case "ua":

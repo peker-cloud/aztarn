@@ -1,0 +1,193 @@
+messages:
+  - at_us: 0
+    src: 192.0.2.10:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: INVITE
+    call_id: "one-conf@example.com"
+    cseq: 1 INVITE
+    bytes: 313
+  - at_us: 98000
+    src: 203.0.113.10:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "180"
+    call_id: "one-conf@example.com"
+    cseq: 1 INVITE
+    bytes: 281
+  - at_us: 998000
+    src: 203.0.113.10:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "one-conf@example.com"
+    cseq: 1 INVITE
+    bytes: 276
+  - at_us: 1030000
+    src: 192.0.2.10:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: ACK
+    call_id: "one-conf@example.com"
+    cseq: 1 ACK
+    bytes: 290
+  - at_us: 2000000
+    src: 198.51.100.20:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: INVITE
+    call_id: "two-conf@example.com"
+    cseq: 1 INVITE
+    bytes: 319
+  - at_us: 2098000
+    src: 203.0.113.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: "180"
+    call_id: "two-conf@example.com"
+    cseq: 1 INVITE
+    bytes: 287
+  - at_us: 2998000
+    src: 203.0.113.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: "200"
+    call_id: "two-conf@example.com"
+    cseq: 1 INVITE
+    bytes: 282
+  - at_us: 3030000
+    src: 198.51.100.20:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: ACK
+    call_id: "two-conf@example.com"
+    cseq: 1 ACK
+    bytes: 296
+  - at_us: 4000000
+    src: 198.51.100.21:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: INVITE
+    call_id: "three-conf@example.com"
+    cseq: 1 INVITE
+    bytes: 321
+  - at_us: 4098000
+    src: 203.0.113.10:5060
+    dst: 198.51.100.21:5060
+    transport: udp
+    message: "180"
+    call_id: "three-conf@example.com"
+    cseq: 1 INVITE
+    bytes: 289
+  - at_us: 4998000
+    src: 203.0.113.10:5060
+    dst: 198.51.100.21:5060
+    transport: udp
+    message: "200"
+    call_id: "three-conf@example.com"
+    cseq: 1 INVITE
+    bytes: 284
+  - at_us: 5030000
+    src: 198.51.100.21:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: ACK
+    call_id: "three-conf@example.com"
+    cseq: 1 ACK
+    bytes: 298
+  - at_us: 6000000
+    src: 192.0.2.14:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: INVITE
+    call_id: "four-conf@example.com"
+    cseq: 1 INVITE
+    bytes: 314
+  - at_us: 6098000
+    src: 203.0.113.10:5060
+    dst: 192.0.2.14:5060
+    transport: udp
+    message: "180"
+    call_id: "four-conf@example.com"
+    cseq: 1 INVITE
+    bytes: 282
+  - at_us: 6998000
+    src: 203.0.113.10:5060
+    dst: 192.0.2.14:5060
+    transport: udp
+    message: "200"
+    call_id: "four-conf@example.com"
+    cseq: 1 INVITE
+    bytes: 277
+  - at_us: 7030000
+    src: 192.0.2.14:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: ACK
+    call_id: "four-conf@example.com"
+    cseq: 1 ACK
+    bytes: 291
+  - at_us: 13040000
+    src: 192.0.2.10:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: BYE
+    call_id: "one-conf@example.com"
+    cseq: 2 BYE
+    bytes: 290
+  - at_us: 13068000
+    src: 203.0.113.10:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "one-conf@example.com"
+    cseq: 2 BYE
+    bytes: 270
+  - at_us: 14040000
+    src: 198.51.100.20:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: BYE
+    call_id: "two-conf@example.com"
+    cseq: 2 BYE
+    bytes: 296
+  - at_us: 14068000
+    src: 203.0.113.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: "200"
+    call_id: "two-conf@example.com"
+    cseq: 2 BYE
+    bytes: 276
+  - at_us: 15040000
+    src: 198.51.100.21:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: BYE
+    call_id: "three-conf@example.com"
+    cseq: 2 BYE
+    bytes: 298
+  - at_us: 15068000
+    src: 203.0.113.10:5060
+    dst: 198.51.100.21:5060
+    transport: udp
+    message: "200"
+    call_id: "three-conf@example.com"
+    cseq: 2 BYE
+    bytes: 278
+  - at_us: 16040000
+    src: 192.0.2.14:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: BYE
+    call_id: "four-conf@example.com"
+    cseq: 2 BYE
+    bytes: 291
+  - at_us: 16068000
+    src: 203.0.113.10:5060
+    dst: 192.0.2.14:5060
+    transport: udp
+    message: "200"
+    call_id: "four-conf@example.com"
+    cseq: 2 BYE
+    bytes: 271

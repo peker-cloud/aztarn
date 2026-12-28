@@ -1,0 +1,6 @@
+links: []
+groups: []
+not_evaluated:
+  - leg: c1
+    method: media_fingerprint
+    reason: no_media

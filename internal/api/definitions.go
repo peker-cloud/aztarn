@@ -99,7 +99,7 @@ type MetricRule struct {
 }
 
 func definitionEndpoints() []endpoint {
-	either := access.Rule{Permission: access.ManageRules, Or: access.ManageSettings, Whole: true}
+	either := access.Rule{Permission: access.ManageRules, Or: []access.Permission{access.ManageSettings, access.ManageCorrelation}, Whole: true}
 	return []endpoint{
 		{
 			method: http.MethodGet, path: "/rules", doc: "The analysis rules and the thresholds of the quality views, with the values in use and their origin.",
@@ -107,7 +107,7 @@ func definitionEndpoints() []endpoint {
 			serve: func(c *call) error { return c.answer(http.StatusOK, c.Rules()) },
 		},
 		{
-			method: http.MethodGet, path: "/definitions", doc: "What an administrator defined: trunks, numbers, rules and thresholds. The ETag of the answer is its version.",
+			method: http.MethodGet, path: "/definitions", doc: "What an administrator defined: trunks, numbers, rules, thresholds and the correlation of legs. The ETag of the answer is its version.",
 			rule: either, answer: Definitions{},
 			params: []param{{name: "effective", doc: "true to add the values in use with their origin.", kind: "boolean"}},
 			serve: func(c *call) error {
@@ -126,7 +126,7 @@ func definitionEndpoints() []endpoint {
 			},
 		},
 		{
-			method: http.MethodPut, path: "/definitions", doc: "Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, and the rest rules.manage. It leaves an audit record with the values before and after.",
+			method: http.MethodPut, path: "/definitions", doc: "Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, and the rest rules.manage. It leaves an audit record with the values before and after.",
 			rule: either, body: definitions.Document{}, most: 2 * definitions.MaxBytes, answer: Definitions{},
 			params: []param{{name: "dry_run", doc: "true to look whether they are valid and change nothing.", kind: "boolean"}},
 			serve: func(c *call) error {
@@ -206,8 +206,11 @@ func (c *Caller) changeDefinitions(version int64, next *definitions.Document, dr
 	// If they change after this, Change refuses the version.
 	for _, s := range definitions.Changed(store.Current().Document(), next) {
 		need := access.ManageRules
-		if slices.Contains(definitions.SettingsSections, s) {
+		switch {
+		case slices.Contains(definitions.SettingsSections, s):
 			need = access.ManageSettings
+		case slices.Contains(definitions.CorrelationSections, s):
+			need = access.ManageCorrelation
 		}
 		if m := access.Missing(c.who.Permissions, need); len(m) > 0 {
 			return nil, errcode.New(errcode.APIPermissionMissing, string(m[0]))

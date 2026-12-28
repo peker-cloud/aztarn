@@ -68,6 +68,7 @@ var statuses = map[errcode.Code]int{
 	errcode.APIRequestInvalid:   http.StatusBadRequest,
 	errcode.APINotEncrypted:     http.StatusBadRequest,
 	errcode.DefinitionsInvalid:  http.StatusBadRequest,
+	errcode.TooManyLegs:         http.StatusBadRequest,
 
 	errcode.DefinitionsChanged: http.StatusPreconditionFailed,
 
@@ -77,6 +78,7 @@ var statuses = map[errcode.Code]int{
 	errcode.APIPermissionMissing: http.StatusForbidden,
 	errcode.APINotForNodeTokens:  http.StatusForbidden,
 	errcode.APINotFound:          http.StatusNotFound,
+	errcode.NotLinked:            http.StatusNotFound,
 	errcode.DefinitionNotFound:   http.StatusNotFound,
 
 	errcode.SignInRefused:     http.StatusUnauthorized,
@@ -93,8 +95,11 @@ var statuses = map[errcode.Code]int{
 	errcode.NoDetailToEvaluate:  http.StatusConflict,
 	errcode.NoSuchFinding:       http.StatusConflict,
 	errcode.NotAcknowledged:     http.StatusConflict,
+	errcode.LinkInProgress:      http.StatusConflict,
+	errcode.FewReviewedLinks:    http.StatusConflict,
 
 	errcode.APIRateLimit:        http.StatusTooManyRequests,
+	errcode.TooManyPairs:        http.StatusTooManyRequests,
 	errcode.APITooManyStreams:   http.StatusTooManyRequests,
 	errcode.DeepSearchQueueFull: http.StatusTooManyRequests,
 

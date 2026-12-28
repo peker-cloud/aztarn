@@ -34,7 +34,7 @@ type Subscription struct{ C <-chan Delivery; /* Lost(), Close() */ }
 | `hop_added` | Coalesced, ≤ 1 per call per second | New hops (seq, node, corrected time, summary line, method or status), and the counters when they changed |
 | `counters_updated` | Coalesced, ≤ 1 per call per second | Flow counters changed since the last event |
 | `call_closed` | At once | Close reason, final index row |
-| `call_linked` | When 007 links legs | Linked call UUIDs, method, confidence (probable links labeled as such) |
+| `call_linked` | When 007 links legs, or withdraws a link | Both call UUIDs, method, kind (`deterministic`, `probable`), confidence of a probable one, state |
 | `gap` | When the subscriber's ring overflowed, once there is room for it; `Lost()` tells it before | Number of events lost; the client should re-query |
 
 Every event carries `call_uuid`, `node_ids`, `trunk` (the incoming one; empty until 006 is built and a trunk matches) and the collector time it was emitted. Out-of-scope events are never delivered (008 scope evaluated in the hub).
@@ -44,5 +44,7 @@ Every event carries `call_uuid`, `node_ids`, `trunk` (the incoming one; empty un
 `call_uuid`, `call_id`, `state`, `partial`, `caller`, `callee`, `from_uri`, `to_uri`, `node_ids`, `src`, `dst` (as in a stored call: the first sender and the last receiver), `first_at` (corrected), `hops`, `flows`. The same field names as the 004 search API, so one filter expression serves both.
 
 > **Added by 006** ([R-07](../../006-quality-analytics/research.md#r-07-findings-while-the-call-is-in-progress-fr-026-sc-013)): `trunk_out`, and `provisional`, the findings so far, in the row and in the events. At most two rules are evaluated during a call.
+
+> **Added by 007** ([R-14](../../007-leg-correlation/research.md#r-14-lists-live-and-search-fr-025)): `legs`, how many the group of the call has.
 
 > **Added by 005** ([R-07](../../005-web-ui/research.md#r-07-live-panel-one-board-per-filter-fr-003-fr-010-fr-030-sc-002-sc-009)): `media`, with `from_caller` and `from_callee`: the RTP totals (`packets`, `lost`) of each direction by the rule of a stored call, `null` while the direction is not known. They change with the counters of the call, at most once per second.

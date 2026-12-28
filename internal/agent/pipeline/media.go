@@ -84,6 +84,10 @@ func flowOwner(f *flow.Flow) uint64 {
 // fingerprint hashes payloads while the flow's destination is in the
 // full-length set (R-03).
 func (p *Pipeline) fingerprint(f *flow.Flow, h *rtp.Header, isNew bool) {
+	whole := !h.HeaderCut && h.HeaderLen < len(p.pkt.payload) // else cut by the kernel
+	if whole {
+		p.window.Hear(f, p.pkt.payload[h.HeaderLen:], p.at)
+	}
 	fp := &f.Fingerprint
 	if !fp.Active() {
 		return
@@ -99,12 +103,9 @@ func (p *Pipeline) fingerprint(f *flow.Flow, h *rtp.Header, isNew bool) {
 			p.m.fingerprint("refused")
 			return
 		}
+		p.window.Open(f, p.at)
 	}
-	payload := p.pkt.payload
-	if h.HeaderCut || h.HeaderLen >= len(payload) {
-		return // cut by the kernel before the set was attached
-	}
-	if fp.Add(h, payload[h.HeaderLen:]) {
+	if whole && fp.Add(h, p.pkt.payload[h.HeaderLen:], p.at) {
 		p.reportFingerprint(f, "complete")
 	}
 }
@@ -141,7 +142,9 @@ func (p *Pipeline) promoted(f *flow.Flow) {
 		if err != nil {
 			f.Fingerprint.Reported = true
 			p.m.fingerprint("refused")
+			return
 		}
+		p.window.Open(f, p.at)
 	}
 }
 
@@ -151,6 +154,7 @@ func (p *Pipeline) dialogClosed(d *dialog.Dialog) {
 	snaps := p.closeSnap[:0]
 	callID := p.builder.Copy(d.CallID())
 	p.flows.CloseDialog(d.Ref, func(f *flow.Flow) {
+		p.window.End(f, p.at)
 		if f.Fingerprint.Active() {
 			p.reportFingerprint(f, "partial")
 		}

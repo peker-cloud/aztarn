@@ -34,7 +34,7 @@ const (
 
 // Tags is the fixed tag vocabulary (data-model.md, Golden case.tags).
 var Tags = []string{
-	"b2bua", "clock-skew", "forked", "fragmented", "hep", "ipv6", "multi-node",
+	"b2bua", "clock-skew", "forked", "fragmented", "hep", "ipv6", "legs", "multi-node",
 	"one-way-media", "registration", "rtcp", "scanner", "srtp", "tcp", "tls",
 	"transfer", "vlan",
 }

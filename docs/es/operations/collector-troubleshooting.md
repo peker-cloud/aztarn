@@ -2,7 +2,7 @@
 title: Diagnóstico del colector
 section: 8
 status: complete
-source_sha256: 475bbbb8da312a08c4bbb1366f023260c643570c0d72b9efe8804734066c445c
+source_sha256: 34cdb05aad6f3d7f262fd72e73f2d333f646ae41304e428d4a39c6800f6a4949
 ---
 
 # Diagnóstico del colector
@@ -94,6 +94,18 @@ Si un host se captura dos veces, con un agente y con HEP, cuenta como dos nodos 
 - **AZ-1513**: la cola de escritura se está llenando, así que las llamadas se guardan sin evaluar las reglas. Abra una de ellas y use **Evaluar de nuevo** cuando el almacenamiento esté al día.
 - **Una llamada no tiene troncal**: su dirección no está en ninguna red de una troncal habilitada. [Troncales](../administration/trunks.md) lista las direcciones con muchas llamadas y sin troncal. Las llamadas que terminaron antes de que la troncal existiera conservan lo que tenían.
 - **Una regla nunca se evalúa**: abra **No evaluadas** en el diagnóstico de una llamada. Dice qué faltó, por ejemplo audio que ningún nodo capturó.
+
+## Legs que no se vinculan
+
+Abra una de las llamadas. **Qué observó cada método** dice por qué cada método no creó un vínculo; [los motivos](../concepts/correlation.md#cuando-no-hay-vínculo) explican qué hacer.
+
+- **AZ-1610**: una plataforma rechazó la cuenta, o su certificado no es válido. Corrija `correlation.platforms` o `manager.conf` y recargue.
+- **AZ-1611**: una plataforma no responde. El colector vuelve a intentarlo por sí solo, y los otros métodos siguen.
+- **AZ-1612**: una plataforma envía eventos sin Call-ID. Agregue `channelvars = CHANNEL(pjsip,call-id)` a su `manager.conf`: vea [Asterisk](../integrations/correlation-sources.md#del-lado-de-asterisk).
+- **AZ-1613**: llamadas sin relación tienen el mismo valor en un encabezado. No se usa, y sus vínculos se retiraron. La [configuración](../administration/correlation-settings.md#valores-de-encabezados-que-no-se-usan) muestra el valor.
+- **AZ-1614**: se alcanzó `correlation.max_bytes` y se olvidaron los legs más antiguos. Si vuelve, auméntelo.
+
+Si se vinculan legs que no van juntos, rechace el vínculo y mire en qué se basa: suele ser un encabezado.
 
 ## Obtener un paquete de diagnóstico
 

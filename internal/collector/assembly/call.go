@@ -16,6 +16,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/query"
 )
@@ -211,8 +212,12 @@ type Call struct {
 	initialCSeq uint32                      // CSeq of the latest initial INVITE
 	byKey       map[HopKey][]*Hop
 	dirty       bool // changed since the last live emission
-	media       bool // SDP or flows changed since the last correlation summary
-	countersNew bool // flows changed since the last live emission
+	media       bool // there is something that the last correlation summary did not say
+	signals     signals
+	told        told
+	streams     map[netip.AddrPort]stream
+	prints      []correlation.Print // fingerprints since the last correlation summary
+	countersNew bool                // flows changed since the last live emission
 	lastEmitNS  int64
 	newestNS    int64 // corrected capture time of the newest data
 

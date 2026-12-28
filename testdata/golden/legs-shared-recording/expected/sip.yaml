@@ -1,0 +1,193 @@
+messages:
+  - at_us: 0
+    src: 192.0.2.10:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: INVITE
+    call_id: "in-rec1@example.com"
+    cseq: 1 INVITE
+    bytes: 430
+  - at_us: 2000
+    src: 203.0.113.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: INVITE
+    call_id: "out-rec1@example.com"
+    cseq: 1 INVITE
+    bytes: 439
+  - at_us: 10000
+    src: 192.0.2.10:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: INVITE
+    call_id: "in-rec2@example.com"
+    cseq: 1 INVITE
+    bytes: 430
+  - at_us: 12000
+    src: 203.0.113.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: INVITE
+    call_id: "out-rec2@example.com"
+    cseq: 1 INVITE
+    bytes: 439
+  - at_us: 100000
+    src: 198.51.100.20:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: "180"
+    call_id: "out-rec1@example.com"
+    cseq: 1 INVITE
+    bytes: 282
+  - at_us: 102000
+    src: 203.0.113.10:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "180"
+    call_id: "in-rec1@example.com"
+    cseq: 1 INVITE
+    bytes: 277
+  - at_us: 110000
+    src: 198.51.100.20:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: "180"
+    call_id: "out-rec2@example.com"
+    cseq: 1 INVITE
+    bytes: 282
+  - at_us: 112000
+    src: 203.0.113.10:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "180"
+    call_id: "in-rec2@example.com"
+    cseq: 1 INVITE
+    bytes: 277
+  - at_us: 1000000
+    src: 198.51.100.20:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: "200"
+    call_id: "out-rec1@example.com"
+    cseq: 1 INVITE
+    bytes: 431
+  - at_us: 1002000
+    src: 203.0.113.10:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "in-rec1@example.com"
+    cseq: 1 INVITE
+    bytes: 424
+  - at_us: 1010000
+    src: 198.51.100.20:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: "200"
+    call_id: "out-rec2@example.com"
+    cseq: 1 INVITE
+    bytes: 431
+  - at_us: 1012000
+    src: 203.0.113.10:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "in-rec2@example.com"
+    cseq: 1 INVITE
+    bytes: 424
+  - at_us: 1030000
+    src: 192.0.2.10:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: ACK
+    call_id: "in-rec1@example.com"
+    cseq: 1 ACK
+    bytes: 283
+  - at_us: 1032000
+    src: 203.0.113.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: ACK
+    call_id: "out-rec1@example.com"
+    cseq: 1 ACK
+    bytes: 288
+  - at_us: 1040000
+    src: 192.0.2.10:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: ACK
+    call_id: "in-rec2@example.com"
+    cseq: 1 ACK
+    bytes: 283
+  - at_us: 1042000
+    src: 203.0.113.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: ACK
+    call_id: "out-rec2@example.com"
+    cseq: 1 ACK
+    bytes: 288
+  - at_us: 6040000
+    src: 192.0.2.10:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: BYE
+    call_id: "in-rec1@example.com"
+    cseq: 2 BYE
+    bytes: 283
+  - at_us: 6042000
+    src: 203.0.113.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: BYE
+    call_id: "out-rec1@example.com"
+    cseq: 2 BYE
+    bytes: 288
+  - at_us: 6050000
+    src: 192.0.2.10:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: BYE
+    call_id: "in-rec2@example.com"
+    cseq: 2 BYE
+    bytes: 283
+  - at_us: 6052000
+    src: 203.0.113.10:5060
+    dst: 198.51.100.20:5060
+    transport: udp
+    message: BYE
+    call_id: "out-rec2@example.com"
+    cseq: 2 BYE
+    bytes: 288
+  - at_us: 6070000
+    src: 198.51.100.20:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: "200"
+    call_id: "out-rec1@example.com"
+    cseq: 2 BYE
+    bytes: 271
+  - at_us: 6072000
+    src: 203.0.113.10:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "in-rec1@example.com"
+    cseq: 2 BYE
+    bytes: 266
+  - at_us: 6080000
+    src: 198.51.100.20:5060
+    dst: 203.0.113.10:5060
+    transport: udp
+    message: "200"
+    call_id: "out-rec2@example.com"
+    cseq: 2 BYE
+    bytes: 271
+  - at_us: 6082000
+    src: 203.0.113.10:5060
+    dst: 192.0.2.10:5060
+    transport: udp
+    message: "200"
+    call_id: "in-rec2@example.com"
+    cseq: 2 BYE
+    bytes: 266

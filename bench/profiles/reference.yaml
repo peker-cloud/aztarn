@@ -11,5 +11,5 @@ schema: 1
 name: reference
 hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
 collector_limits: {cpus: 2, memory_gb: 4}
-rates: {agent_concurrent_calls: 100, agent_rtp_pps: 10000, collector_concurrent_calls: 5000, collector_new_cps: 50, steady_window_s: 120, duration_s: 600}
+rates: {agent_concurrent_calls: 100, agent_rtp_pps: 10000, agent_new_cps: 5, collector_concurrent_calls: 5000, collector_new_cps: 50, steady_window_s: 120, duration_s: 600}
 dataset: {days: 30, calls_target_day: 2400000, density_other_days: 0.10, detail_sample: 100000}

@@ -28,6 +28,7 @@ File: `/etc/aztarn/agent.yaml` (override with `--config`). Unknown keys are erro
 | `sip.tcp.max_buffer_bytes` | `65536` | sighup | |
 | `rtp.silence_threshold` | `1s` | sighup | |
 | `rtp.fingerprint_packets` | `20` | sighup | `0` disables fingerprints |
+| `rtp.in_progress.enabled`, `rtp.in_progress.streams` | `true`, `64` | sighup | Since 007. 1–96, at most three quarters of `limits.full_length_fingerprint` |
 | `dialog.timeouts.no_media` | `5m` | sighup | |
 | `dialog.timeouts.session_timer_grace` | `32s` | sighup | Added to `Session-Expires` |
 | `dialog.timeouts.max_duration` | `24h` | sighup | |

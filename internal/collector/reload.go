@@ -64,6 +64,7 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 	rt.Aggregates.SetKeyCap(next.Limits.AggregateKeys)
 	rt.Quality.SetLimit(next.Limits.QualityKeys)
 	rt.cfg.Store(next)
+	rt.correlator.set()
 	if rt.maintenance != nil {
 		rt.maintenance.Kick()
 	}

@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
 	"os/signal"
 	"strconv"
@@ -123,6 +124,7 @@ type Runtime struct {
 	Names        *assembly.Names
 	Aggregates   *aggregate.Aggregator
 	Quality      *quality.Collector
+	correlator   *correlator
 	lateLimits   *closer.LateLimits
 
 	cfg     atomic.Pointer[config.Config]
@@ -198,11 +200,14 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 		return nil, err
 	}
 	rt.Closer.SetDayRule(DayRule(cfg))
+	rt.correlator = rt.newCorrelator()
+	rt.Closer.SetOutcomes(rt.correlator.Outcomes)
 	rt.Aggregates = aggregate.New(rt.Queue.Push, cfg.Limits.AggregateKeys, clk, rt.Metrics)
 	rt.Quality = rt.newQuality(cfg.Limits.QualityKeys)
 	rt.lateLimits = closer.NewLateLimits(cfg.Assembly.LateWindow.D(), cfg.Limits.LateIndex, cfg.Assembly.Shards)
 	rt.Index = live.NewIndex(cfg.Assembly.Shards)
 	rt.Hub = live.NewHub(cfg.Live.MaxSubscribers, cfg.Live.Ring, rt.Index, rt.Metrics, clk.Now)
+	rt.Hub.SetLegs(rt.correlator.engine)
 	rt.Series = assembly.NewSeriesBudget(int64(cfg.Analysis.SeriesMaxBytes), rt.Metrics)
 	rt.Coverage = assembly.NewCoverage(assembly.CoverageEntries, rt.Metrics)
 	rt.Drops = nodes.NewDropLog(rt.Metrics)
@@ -215,7 +220,8 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 			Late: rt.Closer.NewLate(rt.lateLimits, rt.Metrics), Closed: rt.closed,
 			NonInvite: func(it ingest.Item) { rt.Aggregates.Item(it); tx.Item(it) },
 			Evicted:   rt.Aggregates.Call, Dropped: rt.Aggregates.Dropped, Events: rt.Events.Add,
-			Series: rt.Series, Coverage: rt.Coverage, Drops: rt.Drops.Between, Heard: rt.Drops.Heard, Looks: looks, Names: names,
+			Correlator: rt.correlator,
+			Series:     rt.Series, Coverage: rt.Coverage, Drops: rt.Drops.Between, Heard: rt.Drops.Heard, Looks: looks, Names: names,
 			Moved: func(before, after *assembly.Presence) {
 				rt.Quality.Moved((*quality.Presence)(before), (*quality.Presence)(after))
 			},
@@ -225,6 +231,7 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	rt.Agents = agentsrv.New(agentsrv.Deps{
 		Authority: rt.Authority, Tokens: rt.Tokens, Store: rt.NodeStore, Nodes: rt.Nodes, Drops: rt.Drops, Corrector: rt.Corrector,
 		Router: rt.Router, Metrics: rt.Metrics, Log: rt.Log, Clock: clk, Events: rt.Events.Add, NonInvite: rt.Aggregates.Item,
+		Addresses: func(node string, a []netip.Addr) { rt.correlator.engine.SetNode(node, a) },
 	}, cfg.Agents.MaxConnections)
 	if rt.HEP, err = hepsrv.New(hepsrv.Deps{Router: rt.Router, Nodes: rt.Nodes, Metrics: rt.Metrics, Log: rt.Log, Clock: clk}, cfg.HEP.Sources, cfg.HEP.Queue); err != nil {
 		return nil, err
@@ -380,6 +387,9 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	rt.Quality.Begin()
 	flush.Go(func() { rt.runQuality(ctx, aggCtx) })
 
+	correlated := make(chan struct{})
+	go func() { defer close(correlated); rt.correlator.run(ctx) }()
+
 	var shards sync.WaitGroup
 	for i := range rt.Router.Shards() {
 		shards.Go(func() { rt.Shard(ctx, rt, i) })
@@ -462,6 +472,9 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 			// counted as dropped.
 			rt.Router.Close()
 			shards.Wait()
+			// The links of the calls that just closed follow them.
+			rt.correlator.queue.Close()
+			<-correlated
 			for _, tx := range rt.transactions {
 				tx.Flush()
 			}
@@ -529,6 +542,7 @@ func (rt *Runtime) gauges(ctx context.Context) {
 			}
 			rt.Nodes.Sweep(now)
 			rt.hepClocks()
+			rt.correlator.gauges()
 		}
 	}
 }

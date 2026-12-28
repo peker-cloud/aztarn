@@ -2,7 +2,7 @@
 title: Lenguaje de búsqueda
 section: 6
 status: complete
-source_sha256: f0374bad5e11a0c123caa1791fb3e5bb42a650265c31fe00bc08cce140bf8808
+source_sha256: c92921a64eca9d8b409c0de00e0fc3ee66c85ab3add42cc3ba2907584f3c29bd
 ---
 
 # Lenguaje de búsqueda
@@ -91,6 +91,16 @@ code:200 codec:none
 ```
 
 Algunos campos están definidos y esta versión no los mide, como `mos`. Un filtro sobre ellos no encuentra nada, y la respuesta los nombra en `not_measured`, para que un resultado vacío no se tome por una ausencia de llamadas.
+
+## Los legs de una llamada completa
+
+`group:` con el identificador de cualquier leg, como está en la dirección de su página, encuentra todos los [legs](../concepts/calls-legs-hops.md) vinculados con él, también los que están en curso. Se puede combinar con otras condiciones, y abarcar varios días:
+
+```text
+group:0198c2de-7a10-7b31-9f6e-2d1f6a3b5c40 code:>=500
+```
+
+Cuando su token no puede ver el leg que nombra, no se encuentra nada, como si no existiera. `group:none` se rechaza: para saber que una llamada no tiene vínculos habría que leer todas las del intervalo.
 
 ## Solicitudes fuera de llamadas
 

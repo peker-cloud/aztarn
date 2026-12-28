@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package sip
+package sip_test
 
 import (
 	"bytes"
@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/peker-cloud/aztarn/internal/golden"
+	"github.com/peker-cloud/aztarn/internal/sip"
 )
 
 // goldenSeeds adds every payload of one kind from the golden captures.
@@ -25,22 +26,22 @@ func goldenSeeds(f *testing.F, kind string) {
 	}
 }
 
-// FuzzSIP checks that Parse never panics, never reads past its input and
+// FuzzSIP checks that sip.Parse never panics, never reads past its input and
 // returns slices inside it, and that a parsed message parses again to the
 // same length.
 //
 // Requirements: 001/FR-006
 func FuzzSIP(f *testing.F) {
 	goldenSeeds(f, golden.SeedSIP)
-	f.Add(crlf(invite))
-	f.Add(crlf("SIP/2.0 200 OK\ni: x\nCSeq: 1 BYE\nl: 0\n\n"))
-	f.Add(crlf("SIP/2.0 200 OK\nf: \"a\\\"<\" <sip:a>;tag=1\ni: x\nCSeq: 1 BYE\n\n"))
+	f.Add(sip.CRLF(sip.Invite))
+	f.Add(sip.CRLF("SIP/2.0 200 OK\ni: x\nCSeq: 1 BYE\nl: 0\n\n"))
+	f.Add(sip.CRLF("SIP/2.0 200 OK\nf: \"a\\\"<\" <sip:a>;tag=1\ni: x\nCSeq: 1 BYE\n\n"))
 	f.Fuzz(func(t *testing.T, b []byte) {
-		var m Message
+		var m sip.Message
 		for _, stream := range []bool{false, true} {
-			n, err := Parse(b, &m, Limits{}, stream)
+			n, err := sip.Parse(b, &m, sip.Limits{}, stream)
 			if err != nil {
-				FindCallID(b)
+				sip.FindCallID(b)
 				continue
 			}
 			if n <= 0 || n > len(b) || !bytes.Equal(m.Raw, b[:n]) {
@@ -51,8 +52,8 @@ func FuzzSIP(f *testing.F) {
 					t.Fatalf("slice %q is outside the input", s)
 				}
 			}
-			var again Message
-			if n2, err := Parse(b[:n], &again, Limits{}, stream); err != nil || n2 != n {
+			var again sip.Message
+			if n2, err := sip.Parse(b[:n], &again, sip.Limits{}, stream); err != nil || n2 != n {
 				t.Fatalf("reparse: n=%d err=%v, first n=%d", n2, err, n)
 			}
 		}

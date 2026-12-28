@@ -426,7 +426,12 @@ func (q *request) callTable(c *api.Calls) html.Node {
 		}},
 		{html.T("ui.call.caller"), false, func(c *api.FoundCall) html.Node { return or(c.Caller) }},
 		{html.T("ui.call.callee"), false, func(c *api.FoundCall) html.Node { return or(c.Callee) }},
-		{html.T("ui.call.outcome"), false, func(c *api.FoundCall) html.Node { return outcome(&c.Call) }},
+		{html.T("ui.call.outcome"), false, func(c *api.FoundCall) html.Node {
+			if c.Legs != nil {
+				return html.Group(outcome(&c.Call), data(" "), q.legsMark(c.CallUUID, *c.Legs, c.LegsMore))
+			}
+			return outcome(&c.Call)
+		}},
 		{html.T("ui.call.duration"), true, func(c *api.FoundCall) html.Node {
 			return known(c.DurationMS, func(ms int64) string { return f.Duration(time.Duration(ms) * time.Millisecond) })
 		}},
@@ -521,6 +526,15 @@ func endedBy(who *string) html.Node {
 		}
 	}
 	return absent()
+}
+
+// legsMark says how many legs the whole call of a row has, and opens it.
+func (q *request) legsMark(uuid string, legs int, more bool) html.Node {
+	n := q.format.Number(int64(legs))
+	if more {
+		n += "+"
+	}
+	return html.A(html.Class("badge legs"), html.Href(q.to("/calls/{uuid}/whole", uuid)), html.Title(html.T("ui.call.legs.about")), html.T("ui.call.legs", n))
 }
 
 // marks say what is not usual about the row of a call.

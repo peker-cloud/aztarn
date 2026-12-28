@@ -40,9 +40,9 @@ calls:
 fingerprints:
   - src: 192.0.2.10:40000
     dst: 192.0.2.20:30000
-    hashes: 5
+    hashes: 1
     complete: false
   - src: 192.0.2.20:30000
     dst: 192.0.2.10:40000
-    hashes: 5
+    hashes: 1
     complete: false

@@ -108,6 +108,12 @@ func (f *follower) next() string {
 				Reason string  `json:"reason"`
 				Calls  *int    `json:"calls"`
 				Lost   *uint64 `json:"lost"`
+
+				Other      string `json:"other"`
+				Method     string `json:"method"`
+				Kind       string `json:"kind"`
+				Confidence *int   `json:"confidence"`
+				State      string `json:"state"`
 			}
 			if err := json.Unmarshal([]byte(data), &d); err != nil {
 				f.r.t.Fatal(err)
@@ -117,6 +123,9 @@ func (f *follower) next() string {
 				if s != "" {
 					out = append(out, s)
 				}
+			}
+			if d.Other != "" {
+				out = append(out, d.Other, d.Method, d.Kind, fmt.Sprint(*d.Confidence), d.State)
 			}
 			if d.Change != nil && len(d.Change.Messages) > 0 {
 				out = append(out, fmt.Sprint(d.Change.Messages[0].Status))
@@ -278,6 +287,24 @@ func TestLiveEvents(t *testing.T) {
 	if got := r.actions(); got != "live.subscribe refused mos:<3" {
 		t.Errorf("records %s", got)
 	}
+}
+
+// Requirements: 007/FR-001, 007/FR-027
+func TestLinkedEvent(t *testing.T) {
+	r := newRig(t)
+	addr := r.listen()
+	r.change("one", live.Confirmed, "edge-a")
+	all, mine := r.follow(addr, "all", ""), r.follow(addr, "calls", "")
+	all.want("call one confirmed", "ready 1")
+	mine.want("call one confirmed", "ready 1")
+	row, _, _ := r.ix.Find("one")
+	link := func(state string, nodes ...string) {
+		r.hub.Publish(&live.Event{Type: live.CallLinked, CallUUID: "one", Row: row, Prev: row, Linked: &live.Linked{Other: "two", Method: "similarity", Kind: "probable", Confidence: 82, State: state, Nodes: nodes}})
+	}
+	link("automatic", "edge-b")
+	link("withdrawn", "edge-a")
+	all.want("call_linked one two similarity probable 82 automatic", "call_linked one two similarity probable 82 withdrawn")
+	mine.want("call_linked one two similarity probable 82 withdrawn")
 }
 
 // Requirements: 004/FR-036, 004/FR-028

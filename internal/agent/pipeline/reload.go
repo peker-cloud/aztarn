@@ -37,6 +37,7 @@ func (p *Pipeline) Reload(cfg Config) {
 	}
 	p.flows.SilenceThresh = cfg.SilenceThreshold
 	p.flows.FingerprintN = cfg.FingerprintPackets
+	p.limitWindow()
 	p.dialogs.Timeouts = cfg.Timeouts
 	if cfg.BatchInterval > 0 {
 		p.builder.Interval = cfg.BatchInterval

@@ -338,6 +338,511 @@
         }
       }
     },
+    "/calls/{uuid}/group": {
+      "get": {
+        "operationId": "getCallsByUuidGroup",
+        "summary": "The legs of the whole call that a call belongs to, their links and what each method did.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "description": "UUID, as a search returns it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rejected",
+            "in": "query",
+            "description": "true adds the links that a person rejected and those that were withdrawn. false by default.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/calls/{uuid}/group/flow": {
+      "get": {
+        "operationId": "getCallsByUuidGroupFlow",
+        "summary": "The messages of several legs of a whole call in one order.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "description": "UUID, as a search returns it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legs",
+            "in": "query",
+            "description": "call_uuid of a leg. May be repeated, up to 16. By default the whole call, or in a larger one this call and those linked to it.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Messages per page, 1 to 200. 200 by default.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The value of next of the page before, with the same legs.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupFlow"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/calls/{uuid}/links/{other}/review": {
+      "put": {
+        "operationId": "putCallsByUuidLinksByOtherReview",
+        "summary": "Confirms or rejects the link of two stored calls. A rejected one joins them no more, and no probable method links them again. It leaves an audit record.",
+        "x-aztarn-permission": "correlation.manage",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "description": "UUID, as a search returns it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "other",
+            "in": "path",
+            "required": true,
+            "description": "`call_uuid` of the other call of a link.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Link"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCallsByUuidLinksByOtherReview",
+        "summary": "Undoes the review of a link, which is automatic again. It leaves an audit record.",
+        "x-aztarn-permission": "correlation.manage",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "description": "UUID, as a search returns it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "other",
+            "in": "path",
+            "required": true,
+            "description": "`call_uuid` of the other call of a link.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Link"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/correlation/links": {
+      "get": {
+        "operationId": "getCorrelationLinks",
+        "summary": "The links that need or had a review, the last one that was found first, with both legs.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "search"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start of the range: a time with its offset, or a local time with tz.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End of the range, which is not included. Now by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "description": "A duration before now, such as 15m, 24h or 7d, instead of from and to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA name of the time zone of times without an offset. UTC by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "`pending`, by default: the probable ones that nobody reviewed. `confirmed`, `rejected`, `withdrawn` or `all`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "description": "Only those whose first evidence is of this method.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confidence_below",
+            "in": "query",
+            "description": "Only probable ones under this percentage, 1 to 100.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Links per page, 1 to 1000. 100 by default. A page can have fewer, also when another one follows.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The value of next of the page before. The other parameters must be the same.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Links"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/correlation/status": {
+      "get": {
+        "operationId": "getCorrelationStatus",
+        "summary": "The state of the correlation of legs: its memory, links and sources, and the header values that are not used.",
+        "x-aztarn-permission": "correlation.manage",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrelationState"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/correlation/pairs": {
+      "post": {
+        "operationId": "postCorrelationPairs",
+        "summary": "Takes pairs of Call-IDs that another platform knows to be of one call. The answer never says whether a call exists, and sending a pair again has no effect.",
+        "x-aztarn-permission": "correlation.send",
+        "x-aztarn-node-tokens": false,
+        "x-aztarn-access-record": [
+          "correlation.pairs"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairsAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/correlation/recalibration": {
+      "post": {
+        "operationId": "postCorrelationRecalibration",
+        "summary": "Proposes a threshold and weights of similarity from the links that people reviewed, and says what they and those in use would do with links that did not serve to propose. It changes nothing: PUT /definitions applies them. It needs 50 confirmed and 50 rejected links.",
+        "x-aztarn-permission": "correlation.manage",
+        "x-aztarn-node-tokens": false,
+        "x-aztarn-access-record": [
+          "search"
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recalibration"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
     "/findings": {
       "get": {
         "operationId": "getFindings",
@@ -1600,6 +2105,12 @@
               "$ref": "#/components/schemas/LiveClosed"
             }
           },
+          "call_linked": {
+            "description": "A call that matches was linked with another one, or its link changed.",
+            "schema": {
+              "$ref": "#/components/schemas/LiveLinked"
+            }
+          },
           "call_left": {
             "description": "A call goes on but no longer matches.",
             "schema": {
@@ -2308,9 +2819,12 @@
     "/definitions": {
       "get": {
         "operationId": "getDefinitions",
-        "summary": "What an administrator defined: trunks, numbers, rules and thresholds. The ETag of the answer is its version.",
+        "summary": "What an administrator defined: trunks, numbers, rules, thresholds and the correlation of legs. The ETag of the answer is its version.",
         "x-aztarn-permission": "rules.manage",
-        "x-aztarn-permission-or": "settings.manage",
+        "x-aztarn-permission-or": [
+          "settings.manage",
+          "correlation.manage"
+        ],
         "x-aztarn-node-tokens": false,
         "parameters": [
           {
@@ -2355,9 +2869,12 @@
       },
       "put": {
         "operationId": "putDefinitions",
-        "summary": "Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, and the rest rules.manage. It leaves an audit record with the values before and after.",
+        "summary": "Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, and the rest rules.manage. It leaves an audit record with the values before and after.",
         "x-aztarn-permission": "rules.manage",
-        "x-aztarn-permission-or": "settings.manage",
+        "x-aztarn-permission-or": [
+          "settings.manage",
+          "correlation.manage"
+        ],
         "x-aztarn-node-tokens": false,
         "parameters": [
           {
@@ -3242,7 +3759,9 @@
           "count_node",
           "findings",
           "finding_severity",
-          "analysis_ref"
+          "analysis_ref",
+          "legs",
+          "legs_more"
         ],
         "properties": {
           "call_uuid": {
@@ -3462,6 +3981,16 @@
             "type": "string",
             "nullable": true,
             "description": "Profile and version of the definitions of the analysis; null when it was not analyzed."
+          },
+          "legs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "How many legs its whole call has, this one included; null without linked legs."
+          },
+          "legs_more": {
+            "type": "boolean",
+            "description": "There may be others."
           }
         }
       },
@@ -3609,6 +4138,8 @@
           "count_node",
           "finding_severity",
           "analysis_ref",
+          "legs",
+          "legs_more",
           "detail",
           "rehydrated",
           "findings"
@@ -3824,6 +4355,16 @@
             "nullable": true,
             "description": "Profile and version of the definitions of the analysis; null when it was not analyzed."
           },
+          "legs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "How many legs its whole call has, this one included; null without linked legs."
+          },
+          "legs_more": {
+            "type": "boolean",
+            "description": "There may be others."
+          },
           "detail": {
             "type": "string",
             "description": "`stored`, or `expired` when only this row is left."
@@ -3838,6 +4379,32 @@
               "$ref": "#/components/schemas/ListedFinding"
             },
             "description": "GET /calls/{uuid}/analysis has their evidence."
+          }
+        }
+      },
+      "CallGroup": {
+        "type": "object",
+        "description": "The answer of GET /calls/{uuid}/group.",
+        "required": [
+          "group",
+          "methods"
+        ],
+        "properties": {
+          "group": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Group"
+              }
+            ],
+            "nullable": true,
+            "description": "Null without links."
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MethodOutcome"
+            },
+            "description": "What each method did with this call until it closed; null when its detail has expired."
           }
         }
       },
@@ -4121,6 +4688,176 @@
             "type": "string",
             "nullable": true,
             "description": "Node with which it was estimated."
+          }
+        }
+      },
+      "Correlation": {
+        "type": "object",
+        "description": "How the legs of a call are found. What nobody set is absent, and the product decides it.",
+        "properties": {
+          "methods": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "That are on or off, by name."
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentifierHeader"
+            },
+            "description": "Replaces the list of the product, also with an empty one."
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Host"
+            }
+          },
+          "fingerprint": {
+            "$ref": "#/components/schemas/MediaLimits"
+          },
+          "similarity": {
+            "$ref": "#/components/schemas/SimilarityLimits"
+          }
+        }
+      },
+      "CorrelationState": {
+        "type": "object",
+        "description": "The answer of GET /correlation/status.",
+        "required": [
+          "enabled",
+          "legs",
+          "memory_bytes",
+          "max_bytes",
+          "queue",
+          "links",
+          "set_aside",
+          "sources",
+          "values_set_aside"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "legs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In memory: in progress, and those that ended a moment ago."
+          },
+          "memory_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In use."
+          },
+          "max_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Limit of that memory."
+          },
+          "queue": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Summaries that wait to be compared."
+          },
+          "links": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Found, by method; a method without any is absent."
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Counts the probable links of the last 24 hours that nobody reviewed. It is absent until it is counted, and without a database."
+          },
+          "set_aside": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Header values that are not used, because calls that are not related have them."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlatformStatus"
+            },
+            "description": "Platforms of the configuration, and those that sent pairs."
+          },
+          "values_set_aside": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValueSetAside"
+            },
+            "description": "The last one that was noticed first."
+          }
+        }
+      },
+      "CorrelationStatus": {
+        "type": "object",
+        "description": "The correlation part of the status view. The counts of links are since the start.",
+        "required": [
+          "enabled",
+          "legs",
+          "memory_bytes",
+          "max_bytes",
+          "queue",
+          "links",
+          "set_aside",
+          "sources"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "legs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In memory: in progress, and those that ended a moment ago."
+          },
+          "memory_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In use."
+          },
+          "max_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Limit of that memory."
+          },
+          "queue": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Summaries that wait to be compared."
+          },
+          "links": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Found, by method; a method without any is absent."
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Counts the probable links of the last 24 hours that nobody reviewed. It is absent until it is counted, and without a database."
+          },
+          "set_aside": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Header values that are not used, because calls that are not related have them."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlatformStatus"
+            },
+            "description": "Platforms of the configuration, and those that sent pairs."
           }
         }
       },
@@ -4560,6 +5297,9 @@
           "assistance": {
             "$ref": "#/components/schemas/Assistance"
           },
+          "correlation": {
+            "$ref": "#/components/schemas/Correlation"
+          },
           "effective": {
             "type": "array",
             "items": {
@@ -4651,6 +5391,9 @@
           },
           "assistance": {
             "$ref": "#/components/schemas/Assistance"
+          },
+          "correlation": {
+            "$ref": "#/components/schemas/Correlation"
           }
         }
       },
@@ -4963,7 +5706,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`."
+            "description": "Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`, `header_value_set_aside`, `correlation_memory`, `platform_refused`, `platform_silent`, `platform_no_call_id`."
           },
           "subject": {
             "type": "string",
@@ -5417,6 +6160,72 @@
           }
         }
       },
+      "FlowMessage": {
+        "type": "object",
+        "description": "A message of a leg. Its captured text is in GET /calls/{uuid}.",
+        "required": [
+          "leg",
+          "at",
+          "seq",
+          "method",
+          "status",
+          "cseq",
+          "cseq_method",
+          "retransmission",
+          "late",
+          "observations"
+        ],
+        "properties": {
+          "leg": {
+            "type": "string",
+            "description": "Call_uuid."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Of its place in the flow."
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Position in the answer, from 1."
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of a request."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Of an answer."
+          },
+          "cseq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Number of the CSeq header."
+          },
+          "cseq_method": {
+            "type": "string",
+            "description": "Method of the CSeq header."
+          },
+          "retransmission": {
+            "type": "boolean"
+          },
+          "late": {
+            "type": "boolean",
+            "description": "It arrived after the call was stored."
+          },
+          "observations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            }
+          }
+        }
+      },
       "FoundCall": {
         "type": "object",
         "description": "A call of a search.",
@@ -5461,6 +6270,8 @@
           "findings",
           "finding_severity",
           "analysis_ref",
+          "legs",
+          "legs_more",
           "detail",
           "rehydrated"
         ],
@@ -5683,6 +6494,16 @@
             "nullable": true,
             "description": "Profile and version of the definitions of the analysis; null when it was not analyzed."
           },
+          "legs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "How many legs its whole call has, this one included; null without linked legs."
+          },
+          "legs_more": {
+            "type": "boolean",
+            "description": "There may be others."
+          },
           "detail": {
             "type": "string",
             "description": "`stored`, or `expired` when only this row is left."
@@ -5690,6 +6511,114 @@
           "rehydrated": {
             "type": "boolean",
             "description": "Brought back from the archive."
+          }
+        }
+      },
+      "Group": {
+        "type": "object",
+        "description": "A whole call: the legs that links join.",
+        "required": [
+          "id",
+          "more",
+          "legs_hidden",
+          "legs_expired",
+          "legs",
+          "links"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Call_uuid of its first leg within reach; the same from every leg."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "The limit of 64 legs was reached."
+          },
+          "legs_hidden": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Legs that only nodes out of reach observed."
+          },
+          "legs_expired": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Legs that are not stored any more."
+          },
+          "legs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Leg"
+            },
+            "description": "By their start."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        }
+      },
+      "GroupFlow": {
+        "type": "object",
+        "description": "The answer of GET /calls/{uuid}/group/flow.",
+        "required": [
+          "legs",
+          "order_between_legs",
+          "largest_correction_us",
+          "without_detail",
+          "corrections",
+          "total",
+          "messages",
+          "next"
+        ],
+        "properties": {
+          "legs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Call_uuid of those in the flow, by their start."
+          },
+          "order_between_legs": {
+            "type": "string",
+            "description": "`corrected_time`; inside a leg the order is that of SIP."
+          },
+          "largest_correction_us": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of the clocks in use: how far the order between legs could be from the real one."
+          },
+          "without_detail": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Legs whose messages have expired."
+          },
+          "corrections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegCorrection"
+            },
+            "description": "Of the clocks, for each leg."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Messages of all pages."
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowMessage"
+            }
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next page; null after the last one."
           }
         }
       },
@@ -5730,6 +6659,482 @@
           },
           "prefix": {
             "type": "string"
+          }
+        }
+      },
+      "Host": {
+        "type": "object",
+        "description": "Has several addresses.",
+        "required": [
+          "name",
+          "addresses"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "IdentifierHeader": {
+        "type": "object",
+        "description": "A header whose value names a call.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "compare": {
+            "type": "string",
+            "description": "Text (the default) or session_id."
+          },
+          "ignore_trunks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Leg": {
+        "type": "object",
+        "description": "A call of a group. What is not known is null.",
+        "required": [
+          "call_uuid",
+          "call_id",
+          "open",
+          "state",
+          "caller",
+          "callee",
+          "src",
+          "dst",
+          "node_ids",
+          "started_at",
+          "duration_ms",
+          "final_status",
+          "outcome",
+          "kind",
+          "confidence",
+          "transfer"
+        ],
+        "properties": {
+          "call_uuid": {
+            "type": "string"
+          },
+          "call_id": {
+            "type": "string"
+          },
+          "open": {
+            "type": "boolean",
+            "description": "It is the call of the request."
+          },
+          "state": {
+            "type": "string",
+            "description": "`live`, `closing` or `stored`."
+          },
+          "caller": {
+            "type": "string",
+            "nullable": true
+          },
+          "callee": {
+            "type": "string",
+            "nullable": true
+          },
+          "src": {
+            "type": "string",
+            "nullable": true,
+            "description": "First sender, as address:port."
+          },
+          "dst": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last receiver, as address:port."
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "From the answer to the end."
+          },
+          "final_status": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "outcome": {
+            "type": "string",
+            "nullable": true,
+            "description": "`answered`, or the final status."
+          },
+          "kind": {
+            "type": "string",
+            "nullable": true,
+            "description": "How sure it is by the links from the call of the request: `deterministic` or `probable`; null for that call."
+          },
+          "confidence": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Percent, of a probable one: that of the weakest link on the way."
+          },
+          "transfer": {
+            "type": "boolean",
+            "description": "It comes from a transfer."
+          }
+        }
+      },
+      "LegCorrection": {
+        "type": "object",
+        "description": "How a clock was corrected in a leg.",
+        "required": [
+          "leg",
+          "node",
+          "offset_ns",
+          "source",
+          "confidence",
+          "estimated_against"
+        ],
+        "properties": {
+          "leg": {
+            "type": "string",
+            "description": "Call_uuid."
+          },
+          "node": {
+            "type": "string"
+          },
+          "offset_ns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Clock of the node minus that of the collector."
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "description": "`measured`, `estimated` or `none`."
+          },
+          "confidence": {
+            "type": "number",
+            "description": "From 0 to 1."
+          },
+          "estimated_against": {
+            "type": "string",
+            "nullable": true,
+            "description": "Node with which it was estimated."
+          }
+        }
+      },
+      "Link": {
+        "type": "object",
+        "description": "Joins two legs.",
+        "required": [
+          "legs",
+          "method",
+          "kind",
+          "confidence",
+          "transfer",
+          "state",
+          "evidence",
+          "found_at",
+          "review"
+        ],
+        "properties": {
+          "legs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Call_uuid of both; the first one started first."
+          },
+          "method": {
+            "type": "string",
+            "description": "`header`, `replaces`, `platform`, `external`, `media_fingerprint` or `similarity`."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`deterministic` or `probable`."
+          },
+          "confidence": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Percent, of a probable one."
+          },
+          "transfer": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "description": "`automatic`, `confirmed`, `rejected` or `withdrawn`."
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkEvidence"
+            },
+            "description": "Of every method that found it, the most certain first."
+          },
+          "found_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "review": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LinkReview"
+              }
+            ],
+            "nullable": true,
+            "description": "Null when nobody reviewed it."
+          }
+        }
+      },
+      "LinkEvidence": {
+        "type": "object",
+        "description": "What a method saw. The fields that it does not have are null, and its lists are empty.",
+        "required": [
+          "method",
+          "header",
+          "value",
+          "messages",
+          "message",
+          "call_id",
+          "source",
+          "basis",
+          "at",
+          "host",
+          "nodes",
+          "equal",
+          "compared",
+          "delay_ms",
+          "in_progress",
+          "score",
+          "next_best",
+          "signals",
+          "version",
+          "withdrawn"
+        ],
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "header": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of `header`."
+          },
+          "value": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of that header."
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Where it was, by seq, in the first leg and in the second."
+          },
+          "message": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Of `replaces`: that with the Replaces, in the new leg."
+          },
+          "call_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of `replaces`: that it names; of `header`: when the value is the Call-ID of a leg."
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of `platform` and `external`: who said it."
+          },
+          "basis": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of `platform`: what joins the channels there."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Of `platform` and `external`."
+          },
+          "host": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of `media_fingerprint` and `similarity`: through which both legs pass."
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "That observed the media."
+          },
+          "equal": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Payloads that are in both legs."
+          },
+          "compared": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Payloads that both could share."
+          },
+          "delay_ms": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Of the media between the legs."
+          },
+          "in_progress": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Of `media_fingerprint`: found by comparing calls that already went on."
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Of `similarity`, percent."
+          },
+          "next_best": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Score of the next candidate."
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkSignal"
+            },
+            "description": "Of `similarity`."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Of the definitions with its weights."
+          },
+          "withdrawn": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the link was withdrawn: `shared_value`, `ambiguous` (another leg resembles as much or more), `lower_score` or `not_enough_signals`."
+          }
+        }
+      },
+      "LinkReview": {
+        "type": "object",
+        "description": "The last thing that a person said about a link.",
+        "required": [
+          "by",
+          "at",
+          "note"
+        ],
+        "properties": {
+          "by": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "LinkSignal": {
+        "type": "object",
+        "description": "One part of a similarity.",
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "nullable": true,
+            "description": "From 0 to 1; null when it was not observed."
+          }
+        }
+      },
+      "LinkedLegs": {
+        "type": "object",
+        "description": "A link with both of its legs.",
+        "required": [
+          "link",
+          "legs"
+        ],
+        "properties": {
+          "link": {
+            "$ref": "#/components/schemas/Link"
+          },
+          "legs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Leg"
+            },
+            "description": "Two: the first one started first."
+          }
+        }
+      },
+      "Links": {
+        "type": "object",
+        "description": "The answer of GET /correlation/links.",
+        "required": [
+          "range",
+          "links",
+          "next"
+        ],
+        "properties": {
+          "range": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              }
+            ],
+            "description": "When the links were found."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkedLegs"
+            }
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next page; null after the last one."
           }
         }
       },
@@ -5852,7 +7257,9 @@
           "rtp_from_callee",
           "trunk_in",
           "trunk_out",
-          "provisional"
+          "provisional",
+          "legs",
+          "legs_more"
         ],
         "properties": {
           "call_uuid": {
@@ -5955,6 +7362,16 @@
               "$ref": "#/components/schemas/LiveFinding"
             },
             "description": "Findings so far; those of the end of the call replace them."
+          },
+          "legs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "How many legs its whole call has, this one included; null without linked legs."
+          },
+          "legs_more": {
+            "type": "boolean",
+            "description": "There may be others."
           }
         }
       },
@@ -6140,6 +7557,45 @@
         "properties": {
           "call_uuid": {
             "type": "string"
+          }
+        }
+      },
+      "LiveLinked": {
+        "type": "object",
+        "description": "A link between a call that matches and another one that the subscriber may see.",
+        "required": [
+          "call_uuid",
+          "other",
+          "method",
+          "kind",
+          "confidence",
+          "state"
+        ],
+        "properties": {
+          "call_uuid": {
+            "type": "string"
+          },
+          "other": {
+            "type": "string",
+            "description": "Call_uuid of the other leg."
+          },
+          "method": {
+            "type": "string",
+            "description": "The most certain that found it, as in GET /calls/{uuid}/group."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`deterministic` or `probable`."
+          },
+          "confidence": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Percent, of a probable one."
+          },
+          "state": {
+            "type": "string",
+            "description": "`automatic`, `confirmed`, `rejected` or `withdrawn`; only with the first two they are legs of one call."
           }
         }
       },
@@ -6379,6 +7835,24 @@
           }
         }
       },
+      "MediaLimits": {
+        "type": "object",
+        "description": "Of the comparison of media.",
+        "properties": {
+          "threshold": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "minimum": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "margin": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Message": {
         "type": "object",
         "description": "A SIP message, once for every node that captured it.",
@@ -6431,6 +7905,29 @@
             "items": {
               "$ref": "#/components/schemas/Observation"
             }
+          }
+        }
+      },
+      "MethodOutcome": {
+        "type": "object",
+        "description": "What a method did with a call.",
+        "required": [
+          "method",
+          "result",
+          "reason"
+        ],
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string",
+            "description": "`linked`, `none` or `not_evaluated`."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why it was not evaluated."
           }
         }
       },
@@ -6730,6 +8227,55 @@
           }
         }
       },
+      "Pair": {
+        "type": "object",
+        "description": "Says that the calls with two Call-IDs belong to one call.",
+        "required": [
+          "a",
+          "b"
+        ],
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          }
+        }
+      },
+      "PairsAnswer": {
+        "type": "object",
+        "description": "Says which pairs were accepted. It never says whether Aztarn knows a call.",
+        "required": [
+          "accepted",
+          "refused"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "refused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefusedPair"
+            }
+          }
+        }
+      },
+      "PairsRequest": {
+        "type": "object",
+        "description": "The body of POST /correlation/pairs.",
+        "properties": {
+          "pairs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Pair"
+            },
+            "description": "1 to 500."
+          }
+        }
+      },
       "Phase": {
         "type": "object",
         "description": "Has what a node counted in a part of the call. What cannot be told for a part is null.",
@@ -6822,6 +8368,57 @@
           "silence_longest_ms": {
             "type": "number",
             "nullable": true
+          }
+        }
+      },
+      "PlatformStatus": {
+        "type": "object",
+        "description": "A platform that says which channels belong together.",
+        "required": [
+          "name",
+          "kind",
+          "state",
+          "since",
+          "linked",
+          "unmatched"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`asterisk`, or `pairs` of who sent pairs since the start."
+          },
+          "state": {
+            "type": "string",
+            "description": "`connected`, `connecting`, `refused` or `off`; `sends` of `pairs`."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Of that state."
+          },
+          "last_data_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Absent while it said nothing."
+          },
+          "linked": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Links that it gave."
+          },
+          "unmatched": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Pairs with a call that is not in memory."
+          },
+          "error": {
+            "type": "string",
+            "description": "Why it is not connected."
           }
         }
       },
@@ -7064,6 +8661,43 @@
               "$ref": "#/components/schemas/PreviewNumber"
             },
             "description": "Some of them, all different."
+          }
+        }
+      },
+      "PreviousSimilarity": {
+        "type": "object",
+        "description": "Values that were in use.",
+        "required": [
+          "threshold",
+          "margin",
+          "weights",
+          "version",
+          "until"
+        ],
+        "properties": {
+          "threshold": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "margin": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "weights": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The last one with these values."
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -7775,6 +9409,91 @@
           "default": {
             "type": "boolean",
             "description": "Whether the request had none."
+          }
+        }
+      },
+      "Recalibration": {
+        "type": "object",
+        "description": "A proposal of new values of similarity.",
+        "required": [
+          "current",
+          "proposed",
+          "reviewed",
+          "measured"
+        ],
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/SimilarityMeasured"
+          },
+          "proposed": {
+            "$ref": "#/components/schemas/SimilarityMeasured"
+          },
+          "reviewed": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReviewedLinks"
+              }
+            ],
+            "description": "The links that were read."
+          },
+          "measured": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReviewedLinks"
+              }
+            ],
+            "description": "Those of them that did not serve to propose, and give the figures."
+          }
+        }
+      },
+      "RefusedPair": {
+        "type": "object",
+        "description": "A pair that cannot be of two calls.",
+        "required": [
+          "index",
+          "reason"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In the request, from 0."
+          },
+          "reason": {
+            "type": "string",
+            "description": "`empty`, `too_long` or `equal`."
+          }
+        }
+      },
+      "ReviewRequest": {
+        "type": "object",
+        "description": "The body of PUT /calls/{uuid}/links/{other}/review.",
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "`confirmed` or `rejected`."
+          },
+          "note": {
+            "type": "string",
+            "description": "At most 500 characters."
+          }
+        }
+      },
+      "ReviewedLinks": {
+        "type": "object",
+        "description": "Counts links that people reviewed.",
+        "required": [
+          "confirmed",
+          "rejected"
+        ],
+        "properties": {
+          "confirmed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rejected": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -8536,6 +10255,68 @@
           }
         }
       },
+      "SimilarityLimits": {
+        "type": "object",
+        "description": "Of the comparison of behavior.",
+        "properties": {
+          "threshold": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "margin": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "weights": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "previous": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviousSimilarity"
+            },
+            "description": "The values that were in use before, the last one first. The collector writes it: what a request sends here is ignored."
+          }
+        }
+      },
+      "SimilarityMeasured": {
+        "type": "object",
+        "description": "Values of similarity and what they would do.",
+        "required": [
+          "threshold",
+          "weights",
+          "precision",
+          "found"
+        ],
+        "properties": {
+          "threshold": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "weights": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "By the name of the signal."
+          },
+          "precision": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percent of the links that they would make which were confirmed; null when they would make none."
+          },
+          "found": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percent of the confirmed links that they would make."
+          }
+        }
+      },
       "Status": {
         "type": "object",
         "description": "The status view of `aztarn collector status`. JSON field names are stable and never translated.",
@@ -8550,6 +10331,7 @@
           "write_queue",
           "storage",
           "analysis",
+          "correlation",
           "events"
         ],
         "properties": {
@@ -8623,6 +10405,14 @@
               }
             ],
             "description": "What calls are analyzed with."
+          },
+          "correlation": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CorrelationStatus"
+              }
+            ],
+            "description": "How the legs of the same call are being joined."
           },
           "events": {
             "type": "array",
@@ -9201,6 +10991,38 @@
           "message": {
             "type": "string",
             "description": "In English."
+          }
+        }
+      },
+      "ValueSetAside": {
+        "type": "object",
+        "description": "A value of a header that calls which are not related have in common, so it links none.",
+        "required": [
+          "header",
+          "value",
+          "trunk",
+          "reason",
+          "at"
+        ],
+        "properties": {
+          "header": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "trunk": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the call with which it was noticed; null without one."
+          },
+          "reason": {
+            "type": "string",
+            "description": "`many_legs`: more than a call can have; `returned`: it came back after its calls ended."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

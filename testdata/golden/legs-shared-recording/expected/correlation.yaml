@@ -1,0 +1,15 @@
+links: []
+groups: []
+not_evaluated:
+  - leg: c1
+    method: media_fingerprint
+    reason: ambiguous
+  - leg: c2
+    method: media_fingerprint
+    reason: ambiguous
+  - leg: c3
+    method: media_fingerprint
+    reason: ambiguous
+  - leg: c4
+    method: media_fingerprint
+    reason: ambiguous

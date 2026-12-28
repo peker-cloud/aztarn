@@ -120,6 +120,8 @@ type Options struct {
 	Clock   clock.Clock
 	Metrics *metrics.Registry
 	Forms   query.Forms // of the numbers; nil without other ones
+	// Legs resolves `group:`; without it that condition finds nothing.
+	Legs func(ctx context.Context, call string, s access.Scope) ([]string, error)
 }
 
 // New returns a searcher.
@@ -311,6 +313,18 @@ func (s *Searcher) prepare(r *Request, place query.Place, now time.Time) (*walk,
 	return w, nil
 }
 
+// resolve finds the calls of each `group:`.
+func (w *walk) resolve(ctx context.Context) error {
+	if w.s.o.Legs == nil {
+		return nil
+	}
+	q, err := w.query.WithLegs(func(call string) ([]string, error) { return w.s.o.Legs(ctx, call, w.scope) })
+	if err == nil {
+		w.query = q
+	}
+	return err
+}
+
 // look reads which days are stored: little is searched where no call
 // starts.
 func (w *walk) look(ctx context.Context) error {
@@ -416,7 +430,11 @@ func (w *walk) run(ctx context.Context, deadline time.Time) (*Page, error) {
 	// The storage applies the limit of a step; this one covers the rest.
 	ctx, cancel := context.WithTimeout(ctx, max(left, 0))
 	defer cancel()
-	if err := w.look(ctx); err != nil {
+	err := w.resolve(ctx)
+	if err == nil {
+		err = w.look(ctx)
+	}
+	if err != nil {
 		return w.stopped(ctx, err, ReasonTimeout)
 	}
 	for {

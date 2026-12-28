@@ -1,0 +1,8 @@
+id: legs-same-number
+description: "Three calls to one number through a server that copies nothing, with similarity on. The first two are of one caller and begin at the same moment: each leg resembles two others as much, and none is linked. The third one, of the same caller two seconds and a half later, is linked."
+tags: [legs]
+origin: synthetic
+requirements: [007/FR-003, 007/FR-005]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

@@ -131,14 +131,30 @@ function finding(td, all) {
 /** mark writes the state, and what is to know about the row. */
 function mark(x, state) {
   const td = cellOf(x.tr, 3);
-  const text = x.row.partial ? `${state} ${t("ui.js.live.partial")}` : state;
-  if (td.textContent === text) return;
-  td.replaceChildren(state);
-  if (!x.row.partial) return;
-  const badge = document.createElement("span");
-  badge.className = "badge";
-  badge.textContent = t("ui.js.live.partial");
-  td.append(" ", badge);
+  const { partial, legs } = x.row;
+  const linked = legs ? t("ui.js.live.legs", `${format.number(legs)}${x.row.legs_more ? "+" : ""}`) : "";
+  if (td.textContent === [state, partial ? t("ui.js.live.partial") : "", linked].filter(Boolean).join(" ")) return;
+  // Somebody can be on the link: it stays the same one.
+  const link = td.querySelector("a") ?? document.createElement("a");
+  if (td.firstChild?.nodeType === Node.TEXT_NODE) write(td.firstChild, state);
+  else td.prepend(state);
+  const badge = td.querySelector("span") ?? document.createElement("span");
+  if (partial && !badge.parentNode) {
+    badge.className = "badge";
+    badge.textContent = t("ui.js.live.partial");
+    td.firstChild.after(" ", badge);
+  }
+  if (!linked) {
+    link.previousSibling?.remove();
+    link.remove();
+    return;
+  }
+  write(link, linked);
+  if (link.parentNode) return;
+  link.className = "badge legs";
+  link.href = `${page.call.replace(/-$/, x.row.id)}/whole`;
+  link.title = t("ui.js.live.legs.about");
+  td.append(" ", link);
 }
 
 function elapsed(x) {

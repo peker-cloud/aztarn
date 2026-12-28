@@ -234,6 +234,58 @@ func (RuleResult) EnumDescriptor() ([]byte, []int) {
 	return file_call_v1_detail_proto_rawDescGZIP(), []int{3}
 }
 
+type CorrelationResult int32
+
+const (
+	CorrelationResult_CORRELATION_RESULT_UNSPECIFIED   CorrelationResult = 0
+	CorrelationResult_CORRELATION_RESULT_LINKED        CorrelationResult = 1
+	CorrelationResult_CORRELATION_RESULT_NONE          CorrelationResult = 2
+	CorrelationResult_CORRELATION_RESULT_NOT_EVALUATED CorrelationResult = 3
+)
+
+// Enum value maps for CorrelationResult.
+var (
+	CorrelationResult_name = map[int32]string{
+		0: "CORRELATION_RESULT_UNSPECIFIED",
+		1: "CORRELATION_RESULT_LINKED",
+		2: "CORRELATION_RESULT_NONE",
+		3: "CORRELATION_RESULT_NOT_EVALUATED",
+	}
+	CorrelationResult_value = map[string]int32{
+		"CORRELATION_RESULT_UNSPECIFIED":   0,
+		"CORRELATION_RESULT_LINKED":        1,
+		"CORRELATION_RESULT_NONE":          2,
+		"CORRELATION_RESULT_NOT_EVALUATED": 3,
+	}
+)
+
+func (x CorrelationResult) Enum() *CorrelationResult {
+	p := new(CorrelationResult)
+	*p = x
+	return p
+}
+
+func (x CorrelationResult) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CorrelationResult) Descriptor() protoreflect.EnumDescriptor {
+	return file_call_v1_detail_proto_enumTypes[4].Descriptor()
+}
+
+func (CorrelationResult) Type() protoreflect.EnumType {
+	return &file_call_v1_detail_proto_enumTypes[4]
+}
+
+func (x CorrelationResult) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CorrelationResult.Descriptor instead.
+func (CorrelationResult) EnumDescriptor() ([]byte, []int) {
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{4}
+}
+
 type RtcpForm int32
 
 const (
@@ -267,11 +319,11 @@ func (x RtcpForm) String() string {
 }
 
 func (RtcpForm) Descriptor() protoreflect.EnumDescriptor {
-	return file_call_v1_detail_proto_enumTypes[4].Descriptor()
+	return file_call_v1_detail_proto_enumTypes[5].Descriptor()
 }
 
 func (RtcpForm) Type() protoreflect.EnumType {
-	return &file_call_v1_detail_proto_enumTypes[4]
+	return &file_call_v1_detail_proto_enumTypes[5]
 }
 
 func (x RtcpForm) Number() protoreflect.EnumNumber {
@@ -280,7 +332,7 @@ func (x RtcpForm) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RtcpForm.Descriptor instead.
 func (RtcpForm) EnumDescriptor() ([]byte, []int) {
-	return file_call_v1_detail_proto_rawDescGZIP(), []int{4}
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{5}
 }
 
 type CallDetail struct {
@@ -297,11 +349,14 @@ type CallDetail struct {
 	OrderConflict bool                   `protobuf:"varint,10,opt,name=order_conflict,json=orderConflict,proto3" json:"order_conflict,omitempty"` // contradictory causal edges were dropped
 	// What the analysis of spec 006 needs to tell something that did not
 	// happen from something that could not be seen (R-04).
-	Coverage      []*Coverage    `protobuf:"bytes,11,rep,name=coverage,proto3" json:"coverage,omitempty"`                           // at most 64
-	NodeDrops     []*NodeDrop    `protobuf:"bytes,12,rep,name=node_drops,json=nodeDrops,proto3" json:"node_drops,omitempty"`        // at most 64, on the collector's clock
-	Outcomes      []*RuleOutcome `protobuf:"bytes,13,rep,name=outcomes,proto3" json:"outcomes,omitempty"`                           // absent: the call was not analyzed
-	CoverageCut   bool           `protobuf:"varint,14,opt,name=coverage_cut,json=coverageCut,proto3" json:"coverage_cut,omitempty"` // there were more than 64 entries of coverage
-	FlowsCut      bool           `protobuf:"varint,15,opt,name=flows_cut,json=flowsCut,proto3" json:"flows_cut,omitempty"`          // a flow beyond the per-call cap was not kept
+	Coverage    []*Coverage    `protobuf:"bytes,11,rep,name=coverage,proto3" json:"coverage,omitempty"`                           // at most 64
+	NodeDrops   []*NodeDrop    `protobuf:"bytes,12,rep,name=node_drops,json=nodeDrops,proto3" json:"node_drops,omitempty"`        // at most 64, on the collector's clock
+	Outcomes    []*RuleOutcome `protobuf:"bytes,13,rep,name=outcomes,proto3" json:"outcomes,omitempty"`                           // absent: the call was not analyzed
+	CoverageCut bool           `protobuf:"varint,14,opt,name=coverage_cut,json=coverageCut,proto3" json:"coverage_cut,omitempty"` // there were more than 64 entries of coverage
+	FlowsCut    bool           `protobuf:"varint,15,opt,name=flows_cut,json=flowsCut,proto3" json:"flows_cut,omitempty"`          // a flow beyond the per-call cap was not kept
+	// What each method of spec 007 did until the call closed (R-17). A link
+	// that was found later counts over it.
+	Correlation   []*CorrelationOutcome `protobuf:"bytes,16,rep,name=correlation,proto3" json:"correlation,omitempty"` // absent: closed before 007
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -439,6 +494,13 @@ func (x *CallDetail) GetFlowsCut() bool {
 		return x.FlowsCut
 	}
 	return false
+}
+
+func (x *CallDetail) GetCorrelation() []*CorrelationOutcome {
+	if x != nil {
+		return x.Correlation
+	}
+	return nil
 }
 
 // HopKey identifies one SIP message across nodes (research R-11).
@@ -1171,6 +1233,67 @@ func (x *RuleOutcome) GetReasons() []string {
 	return nil
 }
 
+// CorrelationOutcome is what one method did with a leg (spec 007 FR-016).
+type CorrelationOutcome struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Method        string                 `protobuf:"bytes,1,opt,name=method,proto3" json:"method,omitempty"`
+	Result        CorrelationResult      `protobuf:"varint,2,opt,name=result,proto3,enum=aztarn.call.v1.CorrelationResult" json:"result,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"` // only when it was not evaluated
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CorrelationOutcome) Reset() {
+	*x = CorrelationOutcome{}
+	mi := &file_call_v1_detail_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CorrelationOutcome) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CorrelationOutcome) ProtoMessage() {}
+
+func (x *CorrelationOutcome) ProtoReflect() protoreflect.Message {
+	mi := &file_call_v1_detail_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CorrelationOutcome.ProtoReflect.Descriptor instead.
+func (*CorrelationOutcome) Descriptor() ([]byte, []int) {
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *CorrelationOutcome) GetMethod() string {
+	if x != nil {
+		return x.Method
+	}
+	return ""
+}
+
+func (x *CorrelationOutcome) GetResult() CorrelationResult {
+	if x != nil {
+		return x.Result
+	}
+	return CorrelationResult_CORRELATION_RESULT_UNSPECIFIED
+}
+
+func (x *CorrelationOutcome) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type RtcpReport struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
@@ -1182,7 +1305,7 @@ type RtcpReport struct {
 
 func (x *RtcpReport) Reset() {
 	*x = RtcpReport{}
-	mi := &file_call_v1_detail_proto_msgTypes[10]
+	mi := &file_call_v1_detail_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1194,7 +1317,7 @@ func (x *RtcpReport) String() string {
 func (*RtcpReport) ProtoMessage() {}
 
 func (x *RtcpReport) ProtoReflect() protoreflect.Message {
-	mi := &file_call_v1_detail_proto_msgTypes[10]
+	mi := &file_call_v1_detail_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1207,7 +1330,7 @@ func (x *RtcpReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RtcpReport.ProtoReflect.Descriptor instead.
 func (*RtcpReport) Descriptor() ([]byte, []int) {
-	return file_call_v1_detail_proto_rawDescGZIP(), []int{10}
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RtcpReport) GetNodeId() string {
@@ -1247,7 +1370,7 @@ type LateAddition struct {
 
 func (x *LateAddition) Reset() {
 	*x = LateAddition{}
-	mi := &file_call_v1_detail_proto_msgTypes[11]
+	mi := &file_call_v1_detail_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1259,7 +1382,7 @@ func (x *LateAddition) String() string {
 func (*LateAddition) ProtoMessage() {}
 
 func (x *LateAddition) ProtoReflect() protoreflect.Message {
-	mi := &file_call_v1_detail_proto_msgTypes[11]
+	mi := &file_call_v1_detail_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1272,7 +1395,7 @@ func (x *LateAddition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LateAddition.ProtoReflect.Descriptor instead.
 func (*LateAddition) Descriptor() ([]byte, []int) {
-	return file_call_v1_detail_proto_rawDescGZIP(), []int{11}
+	return file_call_v1_detail_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *LateAddition) GetSchema() Schema {
@@ -1314,7 +1437,7 @@ var File_call_v1_detail_proto protoreflect.FileDescriptor
 
 const file_call_v1_detail_proto_rawDesc = "" +
 	"\n" +
-	"\x14call/v1/detail.proto\x12\x0eaztarn.call.v1\x1a\x14agent/v1/agent.proto\"\x8f\x06\n" +
+	"\x14call/v1/detail.proto\x12\x0eaztarn.call.v1\x1a\x14agent/v1/agent.proto\"\xd5\x06\n" +
 	"\n" +
 	"CallDetail\x12.\n" +
 	"\x06schema\x18\x01 \x01(\x0e2\x16.aztarn.call.v1.SchemaR\x06schema\x12\x1b\n" +
@@ -1333,7 +1456,8 @@ const file_call_v1_detail_proto_rawDesc = "" +
 	"node_drops\x18\f \x03(\v2\x18.aztarn.call.v1.NodeDropR\tnodeDrops\x127\n" +
 	"\boutcomes\x18\r \x03(\v2\x1b.aztarn.call.v1.RuleOutcomeR\boutcomes\x12!\n" +
 	"\fcoverage_cut\x18\x0e \x01(\bR\vcoverageCut\x12\x1b\n" +
-	"\tflows_cut\x18\x0f \x01(\bR\bflowsCut\x1a;\n" +
+	"\tflows_cut\x18\x0f \x01(\bR\bflowsCut\x12D\n" +
+	"\vcorrelation\x18\x10 \x03(\v2\".aztarn.call.v1.CorrelationOutcomeR\vcorrelation\x1a;\n" +
 	"\rOverflowEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xe7\x01\n" +
@@ -1408,7 +1532,11 @@ const file_call_v1_detail_proto_rawDesc = "" +
 	"\x04rule\x18\x01 \x01(\tR\x04rule\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\rR\aversion\x122\n" +
 	"\x06result\x18\x03 \x01(\x0e2\x1a.aztarn.call.v1.RuleResultR\x06result\x12\x18\n" +
-	"\areasons\x18\x04 \x03(\tR\areasons\"\x88\x01\n" +
+	"\areasons\x18\x04 \x03(\tR\areasons\"\x7f\n" +
+	"\x12CorrelationOutcome\x12\x16\n" +
+	"\x06method\x18\x01 \x01(\tR\x06method\x129\n" +
+	"\x06result\x18\x02 \x01(\x0e2!.aztarn.call.v1.CorrelationResultR\x06result\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"\x88\x01\n" +
 	"\n" +
 	"RtcpReport\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12,\n" +
@@ -1437,7 +1565,12 @@ const file_call_v1_detail_proto_rawDesc = "" +
 	"\x17RULE_RESULT_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13RULE_RESULT_FINDING\x10\x01\x12\x17\n" +
 	"\x13RULE_RESULT_NOT_MET\x10\x02\x12\x1d\n" +
-	"\x19RULE_RESULT_NOT_EVALUATED\x10\x03*S\n" +
+	"\x19RULE_RESULT_NOT_EVALUATED\x10\x03*\x99\x01\n" +
+	"\x11CorrelationResult\x12\"\n" +
+	"\x1eCORRELATION_RESULT_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19CORRELATION_RESULT_LINKED\x10\x01\x12\x1b\n" +
+	"\x17CORRELATION_RESULT_NONE\x10\x02\x12$\n" +
+	" CORRELATION_RESULT_NOT_EVALUATED\x10\x03*S\n" +
 	"\bRtcpForm\x12\x19\n" +
 	"\x15RTCP_FORM_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10RTCP_FORM_BINARY\x10\x01\x12\x16\n" +
@@ -1455,69 +1588,73 @@ func file_call_v1_detail_proto_rawDescGZIP() []byte {
 	return file_call_v1_detail_proto_rawDescData
 }
 
-var file_call_v1_detail_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_call_v1_detail_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_call_v1_detail_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_call_v1_detail_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_call_v1_detail_proto_goTypes = []any{
-	(Schema)(0),             // 0: aztarn.call.v1.Schema
-	(CorrectionSource)(0),   // 1: aztarn.call.v1.CorrectionSource
-	(CoverageBasis)(0),      // 2: aztarn.call.v1.CoverageBasis
-	(RuleResult)(0),         // 3: aztarn.call.v1.RuleResult
-	(RtcpForm)(0),           // 4: aztarn.call.v1.RtcpForm
-	(*CallDetail)(nil),      // 5: aztarn.call.v1.CallDetail
-	(*HopKey)(nil),          // 6: aztarn.call.v1.HopKey
-	(*Hop)(nil),             // 7: aztarn.call.v1.Hop
-	(*Observation)(nil),     // 8: aztarn.call.v1.Observation
-	(*ClockCorrection)(nil), // 9: aztarn.call.v1.ClockCorrection
-	(*Flow)(nil),            // 10: aztarn.call.v1.Flow
-	(*StreamSeries)(nil),    // 11: aztarn.call.v1.StreamSeries
-	(*Coverage)(nil),        // 12: aztarn.call.v1.Coverage
-	(*NodeDrop)(nil),        // 13: aztarn.call.v1.NodeDrop
-	(*RuleOutcome)(nil),     // 14: aztarn.call.v1.RuleOutcome
-	(*RtcpReport)(nil),      // 15: aztarn.call.v1.RtcpReport
-	(*LateAddition)(nil),    // 16: aztarn.call.v1.LateAddition
-	nil,                     // 17: aztarn.call.v1.CallDetail.OverflowEntry
-	(*v1.Fingerprint)(nil),  // 18: aztarn.agent.v1.Fingerprint
-	(*v1.Endpoint)(nil),     // 19: aztarn.agent.v1.Endpoint
-	(v1.Transport)(0),       // 20: aztarn.agent.v1.Transport
-	(*v1.FlowSnapshot)(nil), // 21: aztarn.agent.v1.FlowSnapshot
-	(*v1.SsrcEntry)(nil),    // 22: aztarn.agent.v1.SsrcEntry
-	(*v1.RtpStats)(nil),     // 23: aztarn.agent.v1.RtpStats
-	(*v1.RtcpReport)(nil),   // 24: aztarn.agent.v1.RtcpReport
+	(Schema)(0),                // 0: aztarn.call.v1.Schema
+	(CorrectionSource)(0),      // 1: aztarn.call.v1.CorrectionSource
+	(CoverageBasis)(0),         // 2: aztarn.call.v1.CoverageBasis
+	(RuleResult)(0),            // 3: aztarn.call.v1.RuleResult
+	(CorrelationResult)(0),     // 4: aztarn.call.v1.CorrelationResult
+	(RtcpForm)(0),              // 5: aztarn.call.v1.RtcpForm
+	(*CallDetail)(nil),         // 6: aztarn.call.v1.CallDetail
+	(*HopKey)(nil),             // 7: aztarn.call.v1.HopKey
+	(*Hop)(nil),                // 8: aztarn.call.v1.Hop
+	(*Observation)(nil),        // 9: aztarn.call.v1.Observation
+	(*ClockCorrection)(nil),    // 10: aztarn.call.v1.ClockCorrection
+	(*Flow)(nil),               // 11: aztarn.call.v1.Flow
+	(*StreamSeries)(nil),       // 12: aztarn.call.v1.StreamSeries
+	(*Coverage)(nil),           // 13: aztarn.call.v1.Coverage
+	(*NodeDrop)(nil),           // 14: aztarn.call.v1.NodeDrop
+	(*RuleOutcome)(nil),        // 15: aztarn.call.v1.RuleOutcome
+	(*CorrelationOutcome)(nil), // 16: aztarn.call.v1.CorrelationOutcome
+	(*RtcpReport)(nil),         // 17: aztarn.call.v1.RtcpReport
+	(*LateAddition)(nil),       // 18: aztarn.call.v1.LateAddition
+	nil,                        // 19: aztarn.call.v1.CallDetail.OverflowEntry
+	(*v1.Fingerprint)(nil),     // 20: aztarn.agent.v1.Fingerprint
+	(*v1.Endpoint)(nil),        // 21: aztarn.agent.v1.Endpoint
+	(v1.Transport)(0),          // 22: aztarn.agent.v1.Transport
+	(*v1.FlowSnapshot)(nil),    // 23: aztarn.agent.v1.FlowSnapshot
+	(*v1.SsrcEntry)(nil),       // 24: aztarn.agent.v1.SsrcEntry
+	(*v1.RtpStats)(nil),        // 25: aztarn.agent.v1.RtpStats
+	(*v1.RtcpReport)(nil),      // 26: aztarn.agent.v1.RtcpReport
 }
 var file_call_v1_detail_proto_depIdxs = []int32{
 	0,  // 0: aztarn.call.v1.CallDetail.schema:type_name -> aztarn.call.v1.Schema
-	7,  // 1: aztarn.call.v1.CallDetail.hops:type_name -> aztarn.call.v1.Hop
-	10, // 2: aztarn.call.v1.CallDetail.flows:type_name -> aztarn.call.v1.Flow
-	15, // 3: aztarn.call.v1.CallDetail.rtcp:type_name -> aztarn.call.v1.RtcpReport
-	9,  // 4: aztarn.call.v1.CallDetail.corrections:type_name -> aztarn.call.v1.ClockCorrection
-	17, // 5: aztarn.call.v1.CallDetail.overflow:type_name -> aztarn.call.v1.CallDetail.OverflowEntry
-	18, // 6: aztarn.call.v1.CallDetail.fingerprints:type_name -> aztarn.agent.v1.Fingerprint
-	12, // 7: aztarn.call.v1.CallDetail.coverage:type_name -> aztarn.call.v1.Coverage
-	13, // 8: aztarn.call.v1.CallDetail.node_drops:type_name -> aztarn.call.v1.NodeDrop
-	14, // 9: aztarn.call.v1.CallDetail.outcomes:type_name -> aztarn.call.v1.RuleOutcome
-	6,  // 10: aztarn.call.v1.Hop.key:type_name -> aztarn.call.v1.HopKey
-	8,  // 11: aztarn.call.v1.Hop.observations:type_name -> aztarn.call.v1.Observation
-	9,  // 12: aztarn.call.v1.Observation.correction:type_name -> aztarn.call.v1.ClockCorrection
-	19, // 13: aztarn.call.v1.Observation.src:type_name -> aztarn.agent.v1.Endpoint
-	19, // 14: aztarn.call.v1.Observation.dst:type_name -> aztarn.agent.v1.Endpoint
-	20, // 15: aztarn.call.v1.Observation.transport:type_name -> aztarn.agent.v1.Transport
-	1,  // 16: aztarn.call.v1.ClockCorrection.source:type_name -> aztarn.call.v1.CorrectionSource
-	21, // 17: aztarn.call.v1.Flow.snapshot:type_name -> aztarn.agent.v1.FlowSnapshot
-	22, // 18: aztarn.call.v1.Flow.ssrc_history:type_name -> aztarn.agent.v1.SsrcEntry
-	23, // 19: aztarn.call.v1.Flow.at_answer:type_name -> aztarn.agent.v1.RtpStats
-	11, // 20: aztarn.call.v1.Flow.series:type_name -> aztarn.call.v1.StreamSeries
-	2,  // 21: aztarn.call.v1.Coverage.basis:type_name -> aztarn.call.v1.CoverageBasis
-	3,  // 22: aztarn.call.v1.RuleOutcome.result:type_name -> aztarn.call.v1.RuleResult
-	4,  // 23: aztarn.call.v1.RtcpReport.form:type_name -> aztarn.call.v1.RtcpForm
-	24, // 24: aztarn.call.v1.RtcpReport.report:type_name -> aztarn.agent.v1.RtcpReport
-	0,  // 25: aztarn.call.v1.LateAddition.schema:type_name -> aztarn.call.v1.Schema
-	7,  // 26: aztarn.call.v1.LateAddition.hops:type_name -> aztarn.call.v1.Hop
-	15, // 27: aztarn.call.v1.LateAddition.rtcp:type_name -> aztarn.call.v1.RtcpReport
-	28, // [28:28] is the sub-list for method output_type
-	28, // [28:28] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	8,  // 1: aztarn.call.v1.CallDetail.hops:type_name -> aztarn.call.v1.Hop
+	11, // 2: aztarn.call.v1.CallDetail.flows:type_name -> aztarn.call.v1.Flow
+	17, // 3: aztarn.call.v1.CallDetail.rtcp:type_name -> aztarn.call.v1.RtcpReport
+	10, // 4: aztarn.call.v1.CallDetail.corrections:type_name -> aztarn.call.v1.ClockCorrection
+	19, // 5: aztarn.call.v1.CallDetail.overflow:type_name -> aztarn.call.v1.CallDetail.OverflowEntry
+	20, // 6: aztarn.call.v1.CallDetail.fingerprints:type_name -> aztarn.agent.v1.Fingerprint
+	13, // 7: aztarn.call.v1.CallDetail.coverage:type_name -> aztarn.call.v1.Coverage
+	14, // 8: aztarn.call.v1.CallDetail.node_drops:type_name -> aztarn.call.v1.NodeDrop
+	15, // 9: aztarn.call.v1.CallDetail.outcomes:type_name -> aztarn.call.v1.RuleOutcome
+	16, // 10: aztarn.call.v1.CallDetail.correlation:type_name -> aztarn.call.v1.CorrelationOutcome
+	7,  // 11: aztarn.call.v1.Hop.key:type_name -> aztarn.call.v1.HopKey
+	9,  // 12: aztarn.call.v1.Hop.observations:type_name -> aztarn.call.v1.Observation
+	10, // 13: aztarn.call.v1.Observation.correction:type_name -> aztarn.call.v1.ClockCorrection
+	21, // 14: aztarn.call.v1.Observation.src:type_name -> aztarn.agent.v1.Endpoint
+	21, // 15: aztarn.call.v1.Observation.dst:type_name -> aztarn.agent.v1.Endpoint
+	22, // 16: aztarn.call.v1.Observation.transport:type_name -> aztarn.agent.v1.Transport
+	1,  // 17: aztarn.call.v1.ClockCorrection.source:type_name -> aztarn.call.v1.CorrectionSource
+	23, // 18: aztarn.call.v1.Flow.snapshot:type_name -> aztarn.agent.v1.FlowSnapshot
+	24, // 19: aztarn.call.v1.Flow.ssrc_history:type_name -> aztarn.agent.v1.SsrcEntry
+	25, // 20: aztarn.call.v1.Flow.at_answer:type_name -> aztarn.agent.v1.RtpStats
+	12, // 21: aztarn.call.v1.Flow.series:type_name -> aztarn.call.v1.StreamSeries
+	2,  // 22: aztarn.call.v1.Coverage.basis:type_name -> aztarn.call.v1.CoverageBasis
+	3,  // 23: aztarn.call.v1.RuleOutcome.result:type_name -> aztarn.call.v1.RuleResult
+	4,  // 24: aztarn.call.v1.CorrelationOutcome.result:type_name -> aztarn.call.v1.CorrelationResult
+	5,  // 25: aztarn.call.v1.RtcpReport.form:type_name -> aztarn.call.v1.RtcpForm
+	26, // 26: aztarn.call.v1.RtcpReport.report:type_name -> aztarn.agent.v1.RtcpReport
+	0,  // 27: aztarn.call.v1.LateAddition.schema:type_name -> aztarn.call.v1.Schema
+	8,  // 28: aztarn.call.v1.LateAddition.hops:type_name -> aztarn.call.v1.Hop
+	17, // 29: aztarn.call.v1.LateAddition.rtcp:type_name -> aztarn.call.v1.RtcpReport
+	30, // [30:30] is the sub-list for method output_type
+	30, // [30:30] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_call_v1_detail_proto_init() }
@@ -1533,8 +1670,8 @@ func file_call_v1_detail_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_call_v1_detail_proto_rawDesc), len(file_call_v1_detail_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   13,
+			NumEnums:      6,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -52,6 +52,7 @@ No permission includes another. `calls.view_raw` needs `calls.view`, and `deep_s
 - **Text**: `aztapi_<id>_<secret>`, both in hexadecimal.
 - **Restore over an installation**: a token revoked there stays revoked.
 - **Changed by 005**: a restored token that the server does not know comes back expired until it is renewed.
+- **Added by 007**: permissions `correlation.manage`, which needs `calls.view`, and `correlation.send`, which needs none.
 - **Added by 006**: permissions `rules.manage` and `findings.acknowledge`, which need `calls.view`; the permissions of a token can change ([data model](../006-quality-analytics/data-model.md#token-004)).
 - **Added by 005**: renewal, which gives the same identity a new secret and expiry ([data model](../005-web-ui/data-model.md#api-token-what-005-adds-api-tokensjson)). Private saved searches are then deleted when the token is revoked or no longer listed, not when it expires.
 

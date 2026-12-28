@@ -6,6 +6,7 @@ package closer
 import (
 	"bytes"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/live"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
+	"github.com/peker-cloud/aztarn/internal/correlation"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
 )
@@ -42,7 +44,7 @@ type countCorrelator struct{ close map[string]int }
 
 func (c *countCorrelator) Summary(s assembly.Summary) {
 	if s.Phase == assembly.PhaseClose {
-		c.close[s.CallUUID]++
+		c.close[s.Leg.ID.String()]++
 	}
 }
 
@@ -207,6 +209,35 @@ func TestRecord(t *testing.T) {
 	}
 	if e.an.n[assembly.UUID(r.UUID)] != 1 || e.corr.close[r.UUID.String()] != 1 {
 		t.Errorf("analyzer %d, correlator close %d", e.an.n[assembly.UUID(r.UUID)], e.corr.close[r.UUID.String()])
+	}
+}
+
+// Requirements: 007/FR-016
+func TestRecordOfCorrelation(t *testing.T) {
+	e := newEnv(t, 100)
+	var asked []assembly.UUID
+	e.cl.SetOutcomes(func(id assembly.UUID) []correlation.Outcome {
+		asked = append(asked, id)
+		return []correlation.Outcome{
+			{Method: correlation.ByHeader, Result: correlation.Linked},
+			{Method: correlation.ByReplaces, Result: correlation.None},
+			{Method: correlation.BySimilarity, Result: correlation.NotEvaluated, Reason: correlation.Disabled},
+		}
+	})
+	e.answeredCall("")
+	e.sh.CloseAll(assembly.CloseBye, e.clk.Now())
+	r := e.records()[0].(*writeq.CallRecord)
+	d, err := calldetail.DecodeDetail(calldetail.Block{DictID: r.DetailDictID, Data: r.Detail})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, o := range d.GetCorrelation() {
+		got = append(got, o.GetMethod()+" "+o.GetResult().String()+" "+o.GetReason())
+	}
+	want := []string{"header CORRELATION_RESULT_LINKED ", "replaces CORRELATION_RESULT_NONE ", "similarity CORRELATION_RESULT_NOT_EVALUATED disabled"}
+	if !slices.Equal(got, want) || !slices.Equal(asked, []assembly.UUID{assembly.UUID(r.UUID)}) {
+		t.Errorf("%q of %v", got, asked)
 	}
 }
 

@@ -4,6 +4,7 @@
 package sqlgen
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"net/netip"
 	"strings"
@@ -106,6 +107,18 @@ func (d *sqlite) real(x sql) sql     { return "CAST(" + x + " AS REAL)" }
 
 func (d *sqlite) nodes(col sql, names []string) sql {
 	return "EXISTS (SELECT 1 FROM json_each(" + col + ") WHERE " + d.node("value", names) + ")"
+}
+
+func (d *sqlite) calls(col sql, uuids []string) sql {
+	out := col + " IN ("
+	for i, u := range uuids {
+		if i > 0 {
+			out += ", "
+		}
+		b, _ := hex.DecodeString(strings.ReplaceAll(u, "-", ""))
+		out += d.arg(b)
+	}
+	return out + ")"
 }
 
 func (d *sqlite) node(col sql, names []string) sql {

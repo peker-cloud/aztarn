@@ -283,6 +283,21 @@ func run(in golden.Input) (golden.Node, error) {
 // Assemble feeds a replay to one collector shard and returns its calls,
 // all closed after the last input.
 func Assemble(r *Replay) ([]*assembly.Call, *clockcorr.Corrector) {
+	return assemble(r, Watch{})
+}
+
+// Watch sees the calls of a replay while they go on.
+type Watch struct {
+	Correlator assembly.Correlator
+	Tick       func(now time.Time) // each second
+	Closed     func(c *assembly.Call)
+}
+
+// AssembleLive is Assemble as time goes by: calls also close by themselves,
+// and w is told each second.
+func AssembleLive(r *Replay, w Watch) { assemble(r, w) }
+
+func assemble(r *Replay, w Watch) ([]*assembly.Call, *clockcorr.Corrector) {
 	clk := clock.NewFake(time.Unix(0, r.Start))
 	reg := metrics.New()
 	corr := clockcorr.New(ClockConfig, nil, reg)
@@ -290,7 +305,13 @@ func Assemble(r *Replay) ([]*assembly.Call, *clockcorr.Corrector) {
 	sh := assembly.NewShard(0, ShardConfig, assembly.Deps{
 		Names: assembly.NewNames(func() *definitions.Set { return r.Definitions }),
 		Clock: clk, Corrector: corr, Flows: ingest.NewFlowIndex(100000), Index: live.NewIndex(1), Metrics: reg,
-		Closed: func(c *assembly.Call) { closed = append(closed, c) },
+		Correlator: w.Correlator,
+		Closed: func(c *assembly.Call) {
+			closed = append(closed, c)
+			if w.Closed != nil {
+				w.Closed(c)
+			}
+		},
 		Drops: func(node string, from, to int64) (out []nodes.Drop) {
 			for _, x := range r.Drops {
 				if x.Node == node && x.FromNS <= to && x.ToNS >= from {
@@ -300,10 +321,18 @@ func Assemble(r *Replay) ([]*assembly.Call, *clockcorr.Corrector) {
 			return out
 		},
 	})
-	for i, in := range r.Inputs {
-		if t := time.Unix(0, in.At); t.After(clk.Now()) {
+	advance := func(t time.Time) {
+		for next := clk.Now().Add(time.Second); w.Tick != nil && !next.After(t); next = next.Add(time.Second) {
+			clk.AdvanceTo(next)
+			sh.Tick(next)
+			w.Tick(next)
+		}
+		if t.After(clk.Now()) {
 			clk.AdvanceTo(t)
 		}
+	}
+	for i, in := range r.Inputs {
+		advance(time.Unix(0, in.At))
 		if in.Clock != nil {
 			corr.Measured(in.Clock.Node, clk.Now(), in.Clock.OffsetNS)
 			continue
@@ -311,6 +340,9 @@ func Assemble(r *Replay) ([]*assembly.Call, *clockcorr.Corrector) {
 		it := *in.Item
 		it.Arrival = uint64(i + 1)
 		sh.Handle(it)
+	}
+	if w.Tick != nil {
+		advance(clk.Now().Add(10 * time.Second)) // the calls that ended close
 	}
 	calls := sh.Calls()
 	slices.SortFunc(calls, func(a, b *assembly.Call) int {

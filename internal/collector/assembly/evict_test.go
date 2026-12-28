@@ -83,7 +83,7 @@ func TestEvictionOrder(t *testing.T) {
 	if len(evs) != 2 || evs[0].Type != live.CallClosed || evs[0].Reason != CloseEvicted || evs[1].Type != live.CallStarted {
 		t.Errorf("live events %+v", evs)
 	}
-	if last := e.sums.got[len(e.sums.got)-2]; last.Phase != PhaseClose || last.CallID != "trying-1" {
+	if last := e.sums.got[len(e.sums.got)-2]; last.Phase != PhaseClose || last.Leg.CallID != "trying-1" || !last.Leg.Discarded {
 		t.Errorf("correlation summary %+v", last)
 	}
 

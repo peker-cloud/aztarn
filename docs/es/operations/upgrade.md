@@ -2,7 +2,7 @@
 title: Actualización y vuelta atrás
 section: 8
 status: complete
-source_sha256: c1d1db44d2c34282b0984930a431d6a3e8518494fb474663a568439dda68e430
+source_sha256: 79def11ae37d15dda9eac3ace80d5db87580762b7ddf50960a8c17243b81deb5
 ---
 
 # Actualización y vuelta atrás
@@ -61,6 +61,14 @@ sudo aztarn collector api-token set-permissions TOKEN_ID --permission calls.view
 La lista reemplaza a la que tenía el token: escriba también los permisos que conserva. Vea [SSO y tokens](../administration/sso-and-tokens.md#cambiar-los-permisos-de-un-token).
 
 No hace falta actualizar los agentes para esto.
+
+## Después de la actualización que agrega los legs de las llamadas
+
+Las llamadas que empiezan después de la actualización se [vinculan](../concepts/correlation.md) sin configurar nada. Las guardadas antes quedan sin vínculos. La migración agrega una tabla y no cambia ninguna llamada guardada.
+
+- Ningún token recibe un permiso nuevo por sí solo. Dé `correlation.manage` a quienes revisan vínculos, como arriba.
+- **Actualice también los agentes.** Los de la versión anterior siguen funcionando, y los medios vinculan las llamadas cuyos dos legs empiezan juntos. Solo un agente nuevo une además una llamada que esperó en una cola. Usa un poco más de procesador cuando empiezan llamadas todo el tiempo: vea [Capacidad](capacity.md#la-correlación-de-legs).
+- Con roles o permisos de la base de datos que administra usted, ejecute otra vez las sentencias de [Restablecer los permisos](../installation/database.md#restablecer-los-permisos): hay una tabla nueva, `calls.leg_link`.
 
 ## Volver a la versión anterior
 

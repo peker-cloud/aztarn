@@ -167,10 +167,19 @@ calls:
 ```yaml
 links:
   - legs: [c1, c2]
-    method: header-x-cid             # deterministic | media-fingerprint | similarity | external | user
-    certainty: deterministic         # deterministic | probable
-    confidence: null                 # required (0..1) when probable
+    method: header                   # header | replaces | platform | external | media_fingerprint | similarity (007)
+    kind: deterministic              # deterministic | probable
+    confidence: null                 # required (percent, 1..99) when probable
+    transfer: true                   # only of a transfer
+    in_progress: true                # only when it was found while both calls went on, from their media
+    also: [media_fingerprint]        # only when other methods found it too
+groups:
+  - [c1, c2]                         # each whole call, its legs by start
+not_evaluated:
+  - {leg: c3, method: media_fingerprint, reason: encrypted}
 ```
+
+Only cases with the tag `legs` have this file. `links` are those left at the end, without the withdrawn ones; `not_evaluated` is what each call says when it closes, without the methods that are off.
 
 ## Rules enforced by `make check` (golden sub-check)
 

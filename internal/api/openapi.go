@@ -50,9 +50,10 @@ type DescribedEvent struct {
 
 // pathDocs describe the parts of paths that vary.
 var pathDocs = map[string]string{
-	"rule": "ID of a rule.",
-	"uuid": "UUID, as a search returns it.",
-	"id":   "ID, as a list returns it.",
+	"other": "`call_uuid` of the other call of a link.",
+	"rule":  "ID of a rule.",
+	"uuid":  "UUID, as a search returns it.",
+	"id":    "ID, as a list returns it.",
 }
 
 // Describe returns every endpoint, in the order of the table.

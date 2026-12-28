@@ -21,7 +21,7 @@ func TestDecide(t *testing.T) {
 	}
 	complete := map[Permission][]Permission{
 		ViewCalls: {ViewCalls}, ViewRaw: {ViewCalls, ViewRaw}, DeepSearch: {ViewCalls, ViewRaw, DeepSearch}, ManageNodes: {ManageNodes}, ManageSettings: {ManageSettings},
-		ManageRules: {ViewCalls, ManageRules}, Acknowledge: {ViewCalls, Acknowledge},
+		ManageRules: {ViewCalls, ManageRules}, Acknowledge: {ViewCalls, Acknowledge}, ManageCorrelation: {ViewCalls, ManageCorrelation}, SendPairs: {SendPairs},
 	}
 	for set := range 1 << len(Permissions) {
 		var have []Permission

@@ -16,6 +16,7 @@ Every table and buffer of the agent has a bound, so its memory stays fixed whate
 | Followed media flows | 20,000 | `limits.flows` | The oldest idle flow is evicted; without one, the new flow is refused |
 | Flow candidates | 1,024, for 2 s | `limits.candidates` | New candidates are dropped and counted |
 | Full-length set | 512 endpoints, 128 for fingerprints | `limits.full_length`, `limits.full_length_fingerprint` | Fingerprints are skipped; capture and live instructions are refused |
+| Streams in progress compared with a new one | 64, for 1 s | `rtp.in_progress.streams` | The others are left out; counted in `fingerprints_in_progress_total` with the result `not_looked_at` |
 | SIP message size | 65,535 bytes | `sip.max_message_bytes` | The message is counted and not forwarded |
 | TCP streams | 1,024 | `sip.tcp.max_streams` | New streams are dropped |
 | Buffer per TCP stream | 64 KiB | `sip.tcp.max_buffer_bytes` | The stream resynchronizes on the next message start; counted |

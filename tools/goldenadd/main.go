@@ -21,6 +21,7 @@ import (
 	_ "github.com/peker-cloud/aztarn/internal/agent/pipeline/goldenstage"     // registers the 001 stages
 	_ "github.com/peker-cloud/aztarn/internal/analysis/goldenstage"           // registers the 006 stages
 	_ "github.com/peker-cloud/aztarn/internal/collector/assembly/goldenstage" // registers the 002 assembly stage
+	_ "github.com/peker-cloud/aztarn/internal/correlation/goldenstage"        // registers the 007 stage
 	"github.com/peker-cloud/aztarn/internal/golden"
 	"github.com/peker-cloud/aztarn/tools/reqcov"
 )

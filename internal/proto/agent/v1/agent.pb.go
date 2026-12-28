@@ -1003,6 +1003,7 @@ type Hello struct {
 	ProtocolVersions  []uint32               `protobuf:"varint,4,rep,packed,name=protocol_versions,json=protocolVersions,proto3" json:"protocol_versions,omitempty"`
 	LastAckedSeqKnown *uint64                `protobuf:"varint,5,opt,name=last_acked_seq_known,json=lastAckedSeqKnown,proto3,oneof" json:"last_acked_seq_known,omitempty"`
 	Capabilities      *Capabilities          `protobuf:"bytes,6,opt,name=capabilities,proto3" json:"capabilities,omitempty"`
+	Addresses         [][]byte               `protobuf:"bytes,7,rep,name=addresses,proto3" json:"addresses,omitempty"` // of the interfaces of the node, 4 or 16 bytes each
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1075,6 +1076,13 @@ func (x *Hello) GetLastAckedSeqKnown() uint64 {
 func (x *Hello) GetCapabilities() *Capabilities {
 	if x != nil {
 		return x.Capabilities
+	}
+	return nil
+}
+
+func (x *Hello) GetAddresses() [][]byte {
+	if x != nil {
+		return x.Addresses
 	}
 	return nil
 }
@@ -2494,6 +2502,9 @@ type Fingerprint struct {
 	FirstTimestamp uint32                 `protobuf:"varint,3,opt,name=first_timestamp,json=firstTimestamp,proto3" json:"first_timestamp,omitempty"`
 	Hashes         []uint64               `protobuf:"fixed64,4,rep,packed,name=hashes,proto3" json:"hashes,omitempty"` // FNV-1a 64 of each payload
 	Complete       bool                   `protobuf:"varint,5,opt,name=complete,proto3" json:"complete,omitempty"`
+	InProgress     bool                   `protobuf:"varint,6,opt,name=in_progress,json=inProgress,proto3" json:"in_progress,omitempty"`      // payloads of a stream that had already started
+	FirstNs        int64                  `protobuf:"varint,7,opt,name=first_ns,json=firstNs,proto3" json:"first_ns,omitempty"`               // capture time of the first payload
+	NotLookedAt    uint32                 `protobuf:"varint,8,opt,name=not_looked_at,json=notLookedAt,proto3" json:"not_looked_at,omitempty"` // in a new stream: those in progress that were left out
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -2561,6 +2572,27 @@ func (x *Fingerprint) GetComplete() bool {
 		return x.Complete
 	}
 	return false
+}
+
+func (x *Fingerprint) GetInProgress() bool {
+	if x != nil {
+		return x.InProgress
+	}
+	return false
+}
+
+func (x *Fingerprint) GetFirstNs() int64 {
+	if x != nil {
+		return x.FirstNs
+	}
+	return 0
+}
+
+func (x *Fingerprint) GetNotLookedAt() uint32 {
+	if x != nil {
+		return x.NotLookedAt
+	}
+	return 0
 }
 
 type DialogClose struct {
@@ -4395,14 +4427,15 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"<\n" +
 	"\fCapabilities\x12\x18\n" +
 	"\acapture\x18\x01 \x01(\bR\acapture\x12\x12\n" +
-	"\x04live\x18\x02 \x01(\bR\x04live\"\x9d\x02\n" +
+	"\x04live\x18\x02 \x01(\bR\x04live\"\xbb\x02\n" +
 	"\x05Hello\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x17\n" +
 	"\aboot_id\x18\x02 \x01(\tR\x06bootId\x12#\n" +
 	"\ragent_version\x18\x03 \x01(\tR\fagentVersion\x12+\n" +
 	"\x11protocol_versions\x18\x04 \x03(\rR\x10protocolVersions\x124\n" +
 	"\x14last_acked_seq_known\x18\x05 \x01(\x04H\x00R\x11lastAckedSeqKnown\x88\x01\x01\x12A\n" +
-	"\fcapabilities\x18\x06 \x01(\v2\x1d.aztarn.agent.v1.CapabilitiesR\fcapabilitiesB\x17\n" +
+	"\fcapabilities\x18\x06 \x01(\v2\x1d.aztarn.agent.v1.CapabilitiesR\fcapabilities\x12\x1c\n" +
+	"\taddresses\x18\a \x03(\fR\taddressesB\x17\n" +
 	"\x15_last_acked_seq_known\"\x83\x01\n" +
 	"\bHelloAck\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12$\n" +
@@ -4551,13 +4584,17 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x15ssrc_history_overflow\x18\t \x01(\x04R\x13ssrcHistoryOverflow\x121\n" +
 	"\x04rtcp\x18\n" +
 	" \x01(\v2\x1d.aztarn.agent.v1.RtcpCountersR\x04rtcpB\x17\n" +
-	"\x15_sdp_address_mismatch\"\xb3\x01\n" +
+	"\x15_sdp_address_mismatch\"\x93\x02\n" +
 	"\vFingerprint\x12*\n" +
 	"\x03key\x18\x01 \x01(\v2\x18.aztarn.agent.v1.FlowKeyR\x03key\x12\x1b\n" +
 	"\tfirst_seq\x18\x02 \x01(\rR\bfirstSeq\x12'\n" +
 	"\x0ffirst_timestamp\x18\x03 \x01(\rR\x0efirstTimestamp\x12\x16\n" +
 	"\x06hashes\x18\x04 \x03(\x06R\x06hashes\x12\x1a\n" +
-	"\bcomplete\x18\x05 \x01(\bR\bcomplete\"\xd2\x02\n" +
+	"\bcomplete\x18\x05 \x01(\bR\bcomplete\x12\x1f\n" +
+	"\vin_progress\x18\x06 \x01(\bR\n" +
+	"inProgress\x12\x19\n" +
+	"\bfirst_ns\x18\a \x01(\x03R\afirstNs\x12\"\n" +
+	"\rnot_looked_at\x18\b \x01(\rR\vnotLookedAt\"\xd2\x02\n" +
 	"\vDialogClose\x12\x17\n" +
 	"\acall_id\x18\x01 \x01(\fR\x06callId\x12\x19\n" +
 	"\bfrom_tag\x18\x02 \x01(\fR\afromTag\x12\x15\n" +

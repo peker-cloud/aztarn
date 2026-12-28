@@ -6,6 +6,7 @@ package agentsrv
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -50,6 +51,11 @@ type session struct {
 
 	skip, routed int // items of the current batch: already applied, handled
 
+	// Fingerprints of streams that no call had announced yet. A call that is
+	// answered at once comes in one batch with them, and the shard may not
+	// have read its INVITE. They are tried again after each batch.
+	waiting []waiting
+
 	mu    sync.Mutex // held while one frame is handled
 	once  sync.Once
 	ended bool
@@ -71,6 +77,17 @@ func (ss *session) end(code errcode.Code, msg string) {
 		_ = ss.c.send(reject(code, msg))
 		_ = ss.c.c.Close()
 	})
+}
+
+// addresses are those of the interfaces of a node. An agent of an earlier
+// version says none.
+func addresses(h *agentv1.Hello) (out []netip.Addr) {
+	for _, b := range h.GetAddresses()[:min(len(h.GetAddresses()), transport.MaxAddresses)] {
+		if a, ok := netip.AddrFromSlice(b); ok && !a.IsLoopback() && !a.IsUnspecified() {
+			out = append(out, a.Unmap())
+		}
+	}
+	return out
 }
 
 func (s *Server) session(ctx context.Context, c *conn, node string) {
@@ -120,6 +137,9 @@ func (s *Server) session(ctx context.Context, c *conn, node string) {
 		old.end(errcode.CollectorNodeReplaced, "replaced by a newer session")
 	}
 	defer s.closed(ss)
+	if s.d.Addresses != nil {
+		s.d.Addresses(node, addresses(h))
+	}
 
 	resume := s.d.Store.Resume(node, ss.boot)
 	if resume > 0 {
@@ -174,6 +194,7 @@ func (s *Server) session(ctx context.Context, c *conn, node string) {
 // closed removes an ended session.
 func (s *Server) closed(ss *session) {
 	_ = ss.c.c.Close()
+	s.d.Metrics.Counter("collector_drops_total", ingest.ReasonUnmatchedFlow).Add(uint64(len(ss.waiting)))
 	s.mu.Lock()
 	current := s.sessions[ss.node] == ss
 	if current {
@@ -428,6 +449,40 @@ func (ss *session) route(ctx context.Context, b *agentv1.Batch) error {
 			ss.s.d.NonInvite(it)
 		}
 	}
+	return ss.again(ctx)
+}
+
+// maxWaiting is how many fingerprints wait for their call, and waitTime how
+// long: a busy agent sends several batches in a second.
+const (
+	maxWaiting = 1024
+	waitTime   = 2 * time.Second
+)
+
+// waiting is a fingerprint without a call yet.
+type waiting struct {
+	it    ingest.Item
+	since time.Time
+}
+
+// again routes the fingerprints that waited since an earlier batch.
+func (ss *session) again(ctx context.Context) error {
+	now := ss.s.d.Clock.Now()
+	for i := 0; i < len(ss.waiting); {
+		w := &ss.waiting[i]
+		err := ss.s.d.Router.Route(ctx, w.it)
+		switch {
+		case errors.Is(err, ingest.ErrUnmatched):
+			if now.Sub(w.since) < waitTime {
+				i++
+				continue
+			}
+			ss.s.d.Metrics.Counter("collector_drops_total", ingest.ReasonUnmatchedFlow).Inc()
+		case err != nil && !errors.Is(err, ingest.ErrNotOwned):
+			return err
+		}
+		ss.waiting = slices.Delete(ss.waiting, i, i+1)
+	}
 	return nil
 }
 
@@ -454,6 +509,9 @@ func (ss *session) send(ctx context.Context, it ingest.Item, convErr error) (err
 	switch {
 	case err == nil:
 		return nil // counted by the shard
+	case errors.Is(err, ingest.ErrUnmatched) && it.Kind == ingest.KindFingerprint && len(ss.waiting) < maxWaiting:
+		ss.waiting = append(ss.waiting, waiting{it, ss.s.d.Clock.Now()})
+		return nil
 	case errors.Is(err, ingest.ErrUnmatched):
 		m.Counter("collector_drops_total", ingest.ReasonUnmatchedFlow).Inc()
 		return nil

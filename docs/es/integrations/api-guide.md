@@ -2,7 +2,7 @@
 title: Guía de la API
 section: 10
 status: complete
-source_sha256: df8d53fb2fb9a170df81994c8aa9c1d0662d69509168a5ee4fc8a565f6c665b4
+source_sha256: a12c4ae8cf31c64a08dc9c5aa45eeb8ec9333d3b7c911285369ebc727f0eca3c
 ---
 
 # Guía de la API
@@ -87,6 +87,20 @@ api -G http://127.0.0.1:9063/api/v1/calls/CALL_UUID -d raw=false
 ```
 
 Para encontrar un texto dentro de los mensajes de muchas llamadas, inicie una [búsqueda profunda](../user-guide/deep-search.md).
+
+## Seguir una llamada a través de una PBX
+
+Una llamada que pasa por una PBX son varias, sus [legs](../concepts/calls-legs-hops.md). Pídalos todos desde cualquiera de ellos:
+
+```bash
+api http://127.0.0.1:9063/api/v1/calls/CALL_UUID/group
+```
+
+`group.legs` tiene una entrada por cada leg, y `group.links` dice qué los une: el `method`, si es `deterministic` o `probable`, la `confidence` de uno probable, y la `evidence`. `methods`, junto a `group`, dice qué hizo cada método con la llamada que pidió, con el motivo cuando no pudo comparar. `/calls/CALL_UUID/group/flow` da los mensajes de todos los legs en un solo orden.
+
+- `group:CALL_UUID` en una búsqueda encuentra los mismos legs.
+- `legs` en una lista de llamadas es cuántos legs tiene su llamada completa, y null sin vínculos.
+- Un programa que sabe qué Call-ID van juntos puede [enviarlos](correlation-sources.md#enviar-pares).
 
 ## Leer todas las páginas
 

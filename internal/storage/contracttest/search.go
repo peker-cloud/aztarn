@@ -25,6 +25,13 @@ func (s *suite) parse(text string) *query.Query {
 	if err != nil {
 		s.t.Fatalf("%s: %v", text, err)
 	}
+	q, err = q.WithLegs(func(call string) ([]string, error) {
+		if l, ok := s.legs[call]; ok {
+			return l, nil
+		}
+		return []string{call}, nil
+	})
+	s.ok(err)
 	return q
 }
 

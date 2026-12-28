@@ -20,6 +20,7 @@ type Values struct {
 	Aggregate    func(*writeq.AggregateRow, storage.Date) []any
 	Quality      func(*writeq.QualityRow, storage.Date) []any
 	Tx           func(*writeq.NonInviteTx, storage.Date) []any
+	Link         func(*storage.Link, storage.Date) []any
 	// PerDay makes a Table for each day; otherwise one holds every day.
 	PerDay bool
 }
@@ -59,6 +60,8 @@ func Days(batch []writeq.Record, today storage.Date) []storage.Date {
 			add(r.Day)
 		case *writeq.NonInviteTx:
 			add(r.Day)
+		case *writeq.Link:
+			add(r.Call.Day)
 		case *writeq.AggregateRows:
 			for i := range r.Rows {
 				add(storage.DateOf(r.Rows[i].Minute))
@@ -150,6 +153,11 @@ func NewPlan(batch []writeq.Record, today storage.Date, open map[storage.TypeDay
 			d := dayFor(r.Day, storage.TypeNonInviteTx)
 			add("non_invite_tx", storage.TypeNonInviteTx, d, TxColumns, v.Tx(r, d))
 			large(r.Detail)
+		case *writeq.Link:
+			// Under another day nobody would find it.
+			if open[storage.TypeDay{Type: storage.TypeLegLink, Day: r.Call.Day}] {
+				add("leg_link", storage.TypeLegLink, r.Call.Day, LinkColumns, v.Link(r, r.Call.Day))
+			}
 		default:
 			return nil, fmt.Errorf("storage: unknown record %T", r)
 		}

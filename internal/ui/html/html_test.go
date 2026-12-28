@@ -87,13 +87,14 @@ func TestElements(t *testing.T) {
 // Requirements: 005/FR-004
 func TestAddresses(t *testing.T) {
 	for want, a := range map[string]Address{
-		"/calls/a%2Fb%3Fc":          paths.To("/calls/{uuid}", "a/b?c"),
-		"/search?q=ua%3A%22%26%22":  paths.To("/search").With("q", `ua:"&"`),
-		"/search?from=1&q=b":        paths.To("/search").With("q", "a").With("from", "1").With("q", "b"),
-		"/search?q=a#row":           paths.To("/search").With("q", "a").At("row"),
-		"https://peker.cloud":       External("https://peker.cloud"),
-		"":                          External("javascript:alert(1)"),
-		"/calls/x/messages/3?all=1": paths.To("/calls/{uuid}/messages/{seq}", "x", "3").With("all", "1"),
+		"/calls/a%2Fb%3Fc":                paths.To("/calls/{uuid}", "a/b?c"),
+		"/search?q=ua%3A%22%26%22":        paths.To("/search").With("q", `ua:"&"`),
+		"/search?from=1&q=b":              paths.To("/search").With("q", "a").With("from", "1").With("q", "b"),
+		"/search?call=a&call=%26&x=1#row": paths.To("/search").And("call", "a").And("call", "&").And("x", "1").At("row"),
+		"/search?q=a#row":                 paths.To("/search").With("q", "a").At("row"),
+		"https://peker.cloud":             External("https://peker.cloud"),
+		"":                                External("javascript:alert(1)"),
+		"/calls/x/messages/3?all=1":       paths.To("/calls/{uuid}/messages/{seq}", "x", "3").With("all", "1"),
 	} {
 		if a.String() != want {
 			t.Errorf("%s, want %s", a, want)
@@ -138,7 +139,7 @@ func TestNoWayAround(t *testing.T) {
 	texts := map[string]bool{ // functions that take a text, looked at one by one
 		"T": true, "Data": true, "Class": true, "ID": true, "For": true, "Name": true, "Value": true, "Type": true, "DataAttr": true, "Aria": true, "Role": true,
 		"Icon": true, "NewPaths": true, "To": true, "With": true, "At": true, "Parse": true, "Match": true, "External": true, "Method": true, "AutoComplete": true,
-		"Lang": true, "Scope": true, "InputMode": true, "DateTime": true, "Step": true, "List": true, "Of": true,
+		"Lang": true, "Scope": true, "InputMode": true, "DateTime": true, "And": true, "Step": true, "List": true, "Of": true,
 	}
 	n := 0
 	for _, f := range files {

@@ -72,7 +72,7 @@ A field with two sides (`number`, `ip`, `port`, `loss`, `jitter`) or a list (`no
 | `media` | enum `both`, `one_way`, `no_media` | C | no | Since 006. `media:none` finds the calls where it could not be observed, or that were not answered |
 | `mos` | decimal | C | no | Since 006 |
 | `finding`, `severity` | text, enum | C L | yes | Since 006. In calls in progress, the findings so far. `severity` means at least that one, without suppressed ones |
-| `group` | text | C | no | Since 007 |
+| `group` | text | C L | yes | Since 007. Identifier of any call of the group, written complete; `none` is refused (AZ-1302) |
 | `tenant` | text | C, later L | since 008 | Since 008 |
 | `header` | see below | deep search | – | `header:X-Campaign` (present), `header:"X-Campaign=7731"` (contains) |
 

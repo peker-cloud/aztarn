@@ -42,6 +42,10 @@ message CallDetail {
   repeated RuleOutcome outcomes = 13; // absent: the call was not analyzed
   bool coverage_cut = 14; // there were more than 64 entries of coverage
   bool flows_cut = 15; // a flow beyond the per-call cap was not kept
+
+  // What each method of spec 007 did until the call closed (R-17). A link
+  // that was found later counts over it.
+  repeated CorrelationOutcome correlation = 16; // absent: closed before 007
 }
 
 // HopKey identifies one SIP message across nodes (research R-11).
@@ -145,6 +149,20 @@ message RuleOutcome {
   uint32 version = 2;
   RuleResult result = 3;
   repeated string reasons = 4; // only when it was not evaluated
+}
+
+enum CorrelationResult {
+  CORRELATION_RESULT_UNSPECIFIED = 0;
+  CORRELATION_RESULT_LINKED = 1;
+  CORRELATION_RESULT_NONE = 2;
+  CORRELATION_RESULT_NOT_EVALUATED = 3;
+}
+
+// CorrelationOutcome is what one method did with a leg (spec 007 FR-016).
+message CorrelationOutcome {
+  string method = 1;
+  CorrelationResult result = 2;
+  string reason = 3; // only when it was not evaluated
 }
 
 enum RtcpForm {

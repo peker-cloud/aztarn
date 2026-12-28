@@ -18,7 +18,7 @@ import (
 )
 
 // values are the rows of COPY.
-var values = rows.Values{Call: callValues, Detail: detailValues, Addition: additionValues, Aggregate: aggregateValues, Quality: qualityValues, Tx: txValues}
+var values = rows.Values{Call: callValues, Detail: detailValues, Addition: additionValues, Aggregate: aggregateValues, Quality: qualityValues, Tx: txValues, Link: linkValues}
 
 func pgUUID(u writeq.UUID) pgtype.UUID { return pgtype.UUID{Bytes: u, Valid: true} }
 

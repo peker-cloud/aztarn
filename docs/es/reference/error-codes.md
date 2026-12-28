@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: 0683358919ea125c60341dabe740c7ca3a9693302e26104e1488266808a5be6d
+source_sha256: 63a499b734e4ff43de0d6190efce1c8f430ffa2fb1705aaf81b0d8035c05d18b
 ---
 
 # Códigos de error
@@ -127,6 +127,16 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1511` | más combinaciones de nodo, troncal y destino que limits.quality_keys en un minuto | Las combinaciones sobre el límite se cuentan juntas en other. Ninguna llamada falta en los totales. | Suba limits.quality_keys si la memoria lo permite, o defina menos grupos de destino. |
 | `AZ-1512` | la regla … falló en una llamada: … | La llamada se guardó con los otros hallazgos, y esta regla indica que no se evaluó. | Infórmelo con la versión y la regla. Es un error del programa. |
 | `AZ-1513` | las llamadas se guardan sin evaluar las reglas, porque la cola de escritura se está llenando | Guardar las llamadas está primero. Estas llamadas indican que las reglas no se evaluaron, y se pueden evaluar después. | Mire el almacenamiento: las llamadas llegan más rápido de lo que se escriben. |
+| `AZ-1601` | estas dos llamadas no están vinculadas | Solo se puede confirmar o rechazar un vínculo que existe. | Abra una de las llamadas y mire sus legs. |
+| `AZ-1602` | una de las llamadas está en curso | Un vínculo se revisa cuando las dos llamadas terminaron y están guardadas. | Revíselo cuando las llamadas terminen. |
+| `AZ-1603` | no hay suficientes vínculos revisados para proponer valores: … | Una propuesta necesita 50 vínculos confirmados y 50 rechazados, para que su precisión signifique algo. | Revise más vínculos y pídala de nuevo. |
+| `AZ-1604` | hay demasiados pares en espera | Los pares de llamadas que todavía no se conocen las esperan, hasta un límite. | Envíe los pares de nuevo en unos minutos, y compruebe que sus Call-ID son los que Aztarn observa. |
+| `AZ-1605` | demasiados legs para un flujo: … | Un flujo muestra hasta 16 legs, para que se abra en un tiempo conocido. | Elija menos legs. |
+| `AZ-1610` | la plataforma … rechazó la conexión: … | La cuenta fue rechazada, o el certificado no es válido. Los demás métodos siguen. | Compruebe el usuario, el secreto y el certificado de la plataforma en la configuración. |
+| `AZ-1611` | la plataforma … no responde: … | Las llamadas se siguen recibiendo y guardando, y los demás métodos siguen. El colector vuelve a intentarlo solo. | Compruebe que la plataforma funciona y que se llega a su dirección desde el colector. |
+| `AZ-1612` | la plataforma … envía canales sin su Call-ID | Sin el Call-ID, sus canales no se pueden relacionar con llamadas. | Agregue channelvars = CHANNEL(pjsip,call-id) a la sección general de manager.conf, y recargue la plataforma. |
+| `AZ-1613` | se apartó un valor constante del encabezado … (troncal: …) | El mismo valor llegó en llamadas que no tienen relación, así que no vincula nada y sus vínculos se retiraron. | Mire los ajustes de correlación, que muestran el valor, y corrija el equipo que lo envía si quiere usar ese encabezado. |
+| `AZ-1614` | la correlación llegó a su límite de memoria | Las llamadas más antiguas ya no se comparan. Las llamadas se reciben y se guardan como siempre. | Suba correlation.max_bytes si el servidor tiene memoria libre. |
 | `AZ-2100` | argumentos no válidos para … | Falta una opción o un argumento, o tiene un formato incorrecto. Ejecute el comando con -h para ver sus opciones. | Ejecute el comando con -h y compare las opciones y argumentos que pasó. |
 | `AZ-2101` | comando desconocido … | El primer argumento debe ser el nombre de un comando. Ejecute 'aztarn --help' para ver la lista de comandos. | Ejecute 'aztarn --help' y revise cómo escribió el comando. |
 | `AZ-2110` | no se puede interpretar la captura … | La entrada no es un archivo pcap o pcapng válido, o usa un tipo de enlace no admitido (Ethernet, 802.1Q, Linux SLL y SLL2, IPv4 e IPv6 sin encapsulado). | Abra el archivo en un visor de capturas para confirmar que es pcap o pcapng, y revise su tipo de enlace. |

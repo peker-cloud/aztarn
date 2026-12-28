@@ -1,0 +1,17 @@
+links:
+  - legs:
+      - c1
+      - c2
+    method: similarity
+    kind: probable
+    confidence: 99
+groups:
+  - - c1
+    - c2
+not_evaluated:
+  - leg: c1
+    method: media_fingerprint
+    reason: transcoded
+  - leg: c2
+    method: media_fingerprint
+    reason: transcoded

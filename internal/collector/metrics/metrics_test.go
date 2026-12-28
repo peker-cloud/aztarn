@@ -12,7 +12,7 @@ import (
 )
 
 // contractNames is the metric table of contracts/metrics.md of 002 to 005
-// and contracts/configuration.md of 006, in order.
+// and contracts/configuration.md of 006 and 007, in order.
 var contractNames = []string{
 	"collector_ingest_items_total", "collector_drops_total", "collector_agent_drops_total", "collector_hep_refused_total",
 	"collector_active_calls", "collector_calls_closed_total", "collector_evicted_total", "collector_shard_inbox_items",
@@ -45,6 +45,20 @@ var contractNames = []string{
 	"collector_quality_keys",
 	"collector_quality_folded_total",
 	"collector_definitions_version",
+	"collector_links_total",
+	"collector_links_withdrawn_total",
+	"collector_links_rejected_total",
+	"collector_links_pending",
+	"collector_correlation_not_evaluated_total",
+	"collector_correlation_seconds",
+	"collector_correlation_bytes",
+	"collector_correlation_legs",
+	"collector_correlation_dropped_total",
+	"collector_correlation_values_set_aside",
+	"collector_platform_up",
+	"collector_platform_last_event_seconds",
+	"collector_platform_errors_total",
+	"collector_pairs_total",
 }
 
 // The labels of search, API and web UI have fixed sets of values: none of them can
@@ -100,7 +114,32 @@ func TestAnalysisLabels(t *testing.T) {
 	}
 }
 
-// Requirements: 002/FR-022, 003/FR-024, 004/FR-031, 005/FR-031, 006/FR-040
+// The name of a platform is from the configuration, 16 at most. No label can
+// hold a Call-ID, a number or the value of a header.
+//
+// Requirements: 007/FR-010
+func TestCorrelationLabels(t *testing.T) {
+	fixed := map[string]bool{"method": true, "reason": true, "platform": true, "result": true}
+	n := 0
+	for _, f := range Families {
+		for _, p := range []string{"collector_links_", "collector_correlation_", "collector_platform_", "collector_pairs_"} {
+			if !strings.HasPrefix(f.Name, p) {
+				continue
+			}
+			n++
+			for _, l := range f.Labels {
+				if !fixed[l] {
+					t.Errorf("%s has the label %s", f.Name, l)
+				}
+			}
+		}
+	}
+	if n != 14 {
+		t.Errorf("%d metrics, want 14", n)
+	}
+}
+
+// Requirements: 002/FR-022, 003/FR-024, 004/FR-031, 005/FR-031, 006/FR-040, 007/FR-010
 func TestFamiliesMatchContract(t *testing.T) {
 	if len(Families) != len(contractNames) {
 		t.Fatalf("%d families, contract lists %d", len(Families), len(contractNames))

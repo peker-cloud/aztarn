@@ -2,7 +2,7 @@
 title: Monitoreo del propio Aztarn
 section: 8
 status: stub
-source_sha256: df3e9683fae4335e2277823793900913efc71fdaf9e8f431ade9e99063b29994
+source_sha256: e42c9f8fe609b8ed0d84c16f9431b044803c225a12d9e3a9ff04e2b39ba8f2d3
 ---
 
 # Monitoreo del propio Aztarn
@@ -62,6 +62,28 @@ curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(analysis|findings|se
 | `collector_definitions_version` | Versión de las troncales y reglas en uso. 0 son los valores por defecto |
 
 Ninguna métrica tiene un número, un nombre ni un Call-ID. Las troncales tampoco son etiquetas; sus valores están en [Calidad](../user-guide/quality.md) y en la [API](../integrations/api-guide.md#calidad-y-hallazgos).
+
+## Los legs de las llamadas
+
+```bash
+curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(links|correlation|platform|pairs)_'
+```
+
+| Métrica | Qué dice |
+|---|---|
+| `collector_links_total` | Vínculos encontrados, por método |
+| `collector_links_withdrawn_total`, `collector_links_rejected_total` | Vínculos retirados porque el valor de un encabezado era compartido, y los que las personas rechazaron |
+| `collector_links_pending` | Vínculos probables de las últimas 24 horas sin revisar, contados cada 5 minutos |
+| `collector_correlation_not_evaluated_total` | Legs que un método no pudo comparar, por motivo. Muchos `transcoded` o `encrypted` significan que solo un [identificador](../administration/correlation-settings.md#que-la-pbx-lleve-un-identificador) puede unir esas llamadas |
+| `collector_correlation_seconds` | Tiempo de comparar un leg |
+| `collector_correlation_bytes`, `collector_correlation_legs` | Memoria en uso, y los legs que hay en ella |
+| `collector_correlation_dropped_total` | Lo que no se comparó, porque se alcanzó la cola u otro límite. Las llamadas se guardan igual |
+| `collector_correlation_values_set_aside` | Valores de encabezados que no se usan |
+| `collector_platform_up`, `collector_platform_last_event_seconds` | Si cada plataforma está conectada, y el tiempo desde su último evento |
+| `collector_platform_errors_total` | Errores de cada plataforma, por motivo |
+| `collector_pairs_total` | Pares de Call-ID de otros programas, por resultado |
+
+Ninguna métrica tiene un número, un Call-ID ni el valor de un encabezado.
 
 ## Conteos por nodo
 

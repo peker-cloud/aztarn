@@ -6,19 +6,23 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -373,19 +377,47 @@ type benchCall struct {
 	up, down time.Time
 	a, b     *agentv1.Endpoint // media
 	oneWay   bool              // only from a to b
+	heard    [2][]uint64       // the first payloads of each direction, equal in both legs
+}
+
+// audioOf is where a message says that its sender receives audio.
+func audioOf(msg []byte) *agentv1.Endpoint {
+	addr, err := netip.ParseAddr(sipHeader(msg, "c=IN IP4 "))
+	port, _, _ := strings.Cut(sipHeader(msg, "m=audio "), " ")
+	n, _ := strconv.Atoi(port)
+	if err != nil || n == 0 {
+		return nil
+	}
+	return &agentv1.Endpoint{Ip: addr.AsSlice(), Port: uint32(n)}
+}
+
+// leg gives a call the audio of its pair, that the PBX between both receives
+// and sends on.
+func (c *benchCall) leg(pair int) {
+	for d := range c.heard {
+		for i := range 20 {
+			c.heard[d] = append(c.heard[d], uint64(pair<<8|d<<7|i)*0x9E3779B97F4A7C15+1)
+		}
+	}
 }
 
 // benchLoad generates the calls of the run and their messages. A share of
-// them, oneWay, has media in one direction.
-func benchLoad(calls int, hold time.Duration, shape loadShape, cps, oneWay float64) ([]*benchCall, error) {
+// them, oneWay, has media in one direction. With legs 2, every two of them are
+// one call through a PBX, and half of these keep an identifier.
+func benchLoad(calls int, hold time.Duration, shape loadShape, cps, oneWay float64, legs int) ([]*benchCall, error) {
 	prof := &synth.Profile{
 		Seed: 1, CallMix: synth.CallMix{AnswerRatio: 1}, Duration: synth.Duration{Mu: math.Log(hold.Seconds()), CapS: hold.Seconds()},
-		Codecs: []synth.Codec{{Name: "PCMU", PayloadType: 0, Bytes: 160, Weight: 1}}, Topology: synth.Topology{B2BUALegs: 1},
+		Codecs: []synth.Codec{{Name: "PCMU", PayloadType: 0, Bytes: 160, Weight: 1}}, Topology: synth.Topology{Nodes: 1, B2BUALegs: max(legs, 1), Identifier: "X-CID", RelayMedia: legs == 2},
 		Quality: synth.Quality{NoMedia: 1}, // media reaches the collector as snapshots
 	}
 	origin := synth.Epoch
+	if legs == 2 {
+		calls, cps = calls/2, cps/2
+	} else {
+		prof.Topology.Identifier = ""
+	}
 	frames, _ := synth.Generate(prof, synth.Options{Calls: calls, CPS: cps, Start: origin})
-	byID := map[string]*benchCall{}
+	byID, pairs := map[string]*benchCall{}, map[string]int{}
 	var out []*benchCall
 	for _, f := range frames {
 		p, err := netpkt.Decode(netpkt.LinkEthernet, f.Data)
@@ -401,8 +433,26 @@ func benchLoad(calls int, hold time.Duration, shape loadShape, cps, oneWay float
 				a: &agentv1.Endpoint{Ip: []byte{192, 0, 2, byte(1 + n%250)}, Port: uint32(10000 + 2*(n/250%20000))},
 				b: &agentv1.Endpoint{Ip: []byte{198, 51, 100, byte(1 + n%250)}, Port: uint32(10000 + 2*(n/250%20000))},
 			}
+			if v := sipHeader(p.Payload, "X-CID: "); v != "" {
+				pair, second := pairs[v]
+				if !second {
+					pair = len(pairs)
+					pairs[v] = pair
+				}
+				c.leg(pair)
+			}
 			byID[id] = c
 			out = append(out, c)
+		}
+		if v := sipHeader(p.Payload, "X-CID: "); v != "" && pairs[v]%2 == 1 {
+			p.Payload = bytes.Replace(p.Payload, []byte("X-CID: "), []byte("X-Bench: "), 1) // the media alone joins these
+		}
+		if e := audioOf(p.Payload); legs == 2 && e != nil {
+			if sipHeader(p.Payload, "INVITE ") != "" {
+				c.a = e
+			} else {
+				c.b = e
+			}
 		}
 		at := shape.at(f.Time.Sub(origin))
 		switch sipHeader(p.Payload, "CSeq: ") {
@@ -522,6 +572,9 @@ func (a *benchAgent) tick(now time.Time) error {
 							ExtHighestSeq: packets, BaseSeq: 1, Expected: packets, Received: packets, ClockRate: 8000,
 						},
 					})
+					if c.heard[d] != nil && now.Sub(c.up) <= time.Second {
+						b.Fingerprints = append(b.Fingerprints, &agentv1.Fingerprint{Key: k, FirstSeq: 1, Hashes: c.heard[d], Complete: true, FirstNs: c.up.Add(v.offset).UnixNano()})
+					}
 				}
 			}
 			if len(b.FlowSnapshots) >= flowsPerBatch {
@@ -668,7 +721,7 @@ func sustain(ctx context.Context, env *SystemEnv, clients followers) ([]Measurem
 	// same clock. With the monotonic one, a host whose wall clock is being
 	// corrected would show the correction as live delay.
 	shape := loadShape{Start: time.Now().Add(5 * time.Second).Round(0), Hold: hold, Ramp: benchRamp}
-	calls, err := benchLoad(total, hold, shape, float64(r.CollectorNewCPS), r.OneWay)
+	calls, err := benchLoad(total, hold, shape, float64(r.CollectorNewCPS), r.OneWay, r.Legs)
 	if err != nil {
 		return nil, err
 	}
@@ -762,7 +815,10 @@ func sustain(ctx context.Context, env *SystemEnv, clients followers) ([]Measurem
 		return nil, err
 	}
 	const spent = "collector_analysis_seconds_sum"
-	share := 100 * (ended.sum(spent, live) - began.sum(spent, live)) / time.Since(measured).Seconds()
+	span := time.Since(measured).Seconds()
+	share := 100 * (ended.sum(spent, live) - began.sum(spent, live)) / span
+	const comparing = "collector_correlation_seconds_sum"
+	compared := 100 * (ended.sum(comparing) - began.sum(comparing)) / span
 	c.cmd.Process.Signal(syscall.SIGUSR2)
 	if clients != nil {
 		clients.measure(false)
@@ -811,8 +867,23 @@ func sustain(ctx context.Context, env *SystemEnv, clients followers) ([]Measurem
 		window, lowest, m.sum("collector_ingest_items_total"), cpu, peak>>20, lr.Events, lr.P50, lr.P95, lr.P99, lr.Gaps, sessions.Load(), benchAgents, lr.Clock)
 	fmt.Fprintf(os.Stderr, "bench: collector-sustain: %d trunks, %.1f %% of the calls with media in one direction; evaluating the calls in progress took %.2f %% of one core, %.0f findings stored, series at most %.1f MiB, %.0f streams without one\n",
 		r.Trunks, 100*r.OneWay, share, m.sum("collector_findings_total"), series/(1<<20), m.sum("collector_series_refused_total"))
+	links := map[string]float64{}
+	for _, method := range []string{"header", "media_fingerprint"} {
+		links[method] = m.sum("collector_links_total", `method="`+method+`"`)
+	}
+	if r.Legs == 2 {
+		fmt.Fprintf(os.Stderr, "bench: collector-sustain: every two calls are the legs of one: %.0f linked by header and %.0f by media, which took %.2f %% of one core; correlation has %.0f legs in %.1f MiB, and %.0f summaries were lost\n",
+			links["header"], links["media_fingerprint"], compared, m.sum("collector_correlation_legs"), m.sum("collector_correlation_bytes")/(1<<20), m.sum("collector_correlation_dropped_total"))
+	}
+	for k, v := range m {
+		if strings.HasPrefix(k, "collector_drops_total{") && v > 0 {
+			fmt.Fprintf(os.Stderr, "bench: collector-sustain: %s %.0f\n", k, v)
+		}
+	}
 	// The result counts only when the load was there.
 	switch {
+	case r.Legs == 2 && (links["header"] == 0 || links["media_fingerprint"] == 0):
+		return nil, errors.New("no legs were linked")
 	case lowest < 0.95*float64(r.CollectorConcurrentCalls):
 		return nil, fmt.Errorf("the load was not reached: %.0f active calls, want %d", lowest, r.CollectorConcurrentCalls)
 	case lost > 0:

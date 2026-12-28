@@ -90,7 +90,7 @@ func analysisDays(t *testing.T, s *suite) {
 	}
 	r := s.full(1, day1, day1.Time())
 	s.write(r)
-	for _, typ := range []storage.DayType{storage.TypeQualityMinute, storage.TypeFindingAck} {
+	for _, typ := range []storage.DayType{storage.TypeQualityMinute, storage.TypeFindingAck, storage.TypeLegLink} {
 		if got := state(typ, day1); got != storage.DayPrepared {
 			t.Errorf("%s: %q after preparing the day", typ, got)
 		}

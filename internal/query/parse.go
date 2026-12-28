@@ -58,6 +58,7 @@ type Condition struct {
 	Int    [2]int64     // integer; duration in microseconds; [1] ends a range
 	Dec    [2]float64   // decimal
 	Block  netip.Prefix // address; a single one has all its bits
+	Legs   *Legs        // of `group`, once it was resolved; without them nothing matches
 
 	Position, Length int // in the text of the query
 
@@ -370,6 +371,9 @@ func (x *parser) value(c *Condition) *Error {
 		return err
 	}
 	if !t.quoted && lower(t.text) == "none" && c.Op == OpEqual {
+		if f.Name == "group" {
+			return t.bad(say(i18n.Key("query.error.group_none")))
+		}
 		if !slices.Contains(f.Operators, OpNone) {
 			return t.bad(say(i18n.Key("query.error.never_none"), f.Name), operators(f)...)
 		}
@@ -388,8 +392,11 @@ func (x *parser) value(c *Condition) *Error {
 	case TypeEnum:
 		return enum(c, t)
 	}
-	if f.Name == "header" {
+	switch f.Name {
+	case "header":
 		return header(c, t)
+	case "group":
+		return group(c, t)
 	}
 	return match(c, t)
 }

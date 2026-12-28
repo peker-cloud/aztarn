@@ -192,6 +192,8 @@ type Options struct {
 	Metrics      *metrics.Registry
 	Log          *slog.Logger
 	Forms        query.Forms // of the numbers; nil without other ones
+	// Legs resolves `group:` (search.Options).
+	Legs func(ctx context.Context, call string, s access.Scope) ([]string, error)
 }
 
 // Manager keeps the jobs and runs them.
@@ -214,6 +216,7 @@ type job struct {
 	size int64 // of the file of matches that readers may see
 
 	query   *query.Query
+	legs    bool // its `group:` were resolved, by the worker
 	scope   access.Scope
 	match   *matcher
 	ctx     context.Context // ends with the job

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/netip"
+	"sync/atomic"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/agent/batch"
@@ -49,6 +50,7 @@ type Config struct {
 
 	SilenceThreshold   time.Duration
 	FingerprintPackets int
+	InProgress         int // streams looked at when others start (007 R-05)
 	Timeouts           dialog.Timeouts
 
 	Dialogs, Flows, Candidates int
@@ -67,6 +69,8 @@ type Pipeline struct {
 
 	dialogs *dialog.Table
 	flows   *flow.Table
+	window  *flow.Window
+	own     *[]netip.Addr // in the window
 	summary *summary.Table
 	tcp     *stream.Table
 	frags   *netpkt.Reassembler
@@ -103,6 +107,8 @@ type Pipeline struct {
 	// for the HEP destinations (R-15); offering never waits.
 	HEP    *hepout.Set
 	hepRec hepout.Record
+	// Addresses are those of this node, set at any time from any goroutine.
+	Addresses atomic.Pointer[[]netip.Addr]
 }
 
 // offerHEP offers one record to the HEP destinations, if any.
@@ -145,6 +151,7 @@ func New(cfg Config, q *transport.Queue, reg *metrics.Registry, now int64) (*Pip
 	}
 	p.flows.SilenceThresh = cfg.SilenceThreshold
 	p.flows.FingerprintN = cfg.FingerprintPackets
+	p.openWindow()
 	for _, x := range cfg.SIPPorts {
 		p.sipPort.add(x)
 	}
@@ -279,6 +286,7 @@ func (p *Pipeline) Tick(now int64) {
 	if p.instr != nil {
 		p.instr.Tick()
 	}
+	p.window.Tick(now)
 	if now-p.lastTick >= int64(time.Second) {
 		p.lastTick = now
 		p.dialogs.Tick(now, p.onClose)
@@ -287,6 +295,7 @@ func (p *Pipeline) Tick(now int64) {
 		p.fingerprintTimeouts(now)
 		p.full.Expire(time.Unix(0, now))
 		p.gauges()
+		p.addresses()
 	}
 	if p.builder.Due(now) {
 		p.Flush(now)
@@ -398,6 +407,7 @@ type prevCounters struct {
 	flowRefused, flowEvicted, candExp, candOver uint64
 	tcp                                         stream.Counters
 	nonInvite                                   uint64
+	lookSent, lookNoMatch, notLookedAt          uint64
 }
 
 func delta(prev *uint64, cur uint64) uint64 {
@@ -416,6 +426,9 @@ func (p *Pipeline) tableDrops() {
 	p.m.evict("flows", delta(&pc.flowEvicted, fc.Evicted))
 	p.drop("expired", "candidate", delta(&pc.candExp, fc.CandidatesExpired))
 	p.drop("table_full", "candidate", delta(&pc.candOver, fc.CandidatesOverflow))
+	p.m.inProgress("sent", delta(&pc.lookSent, p.window.Sent))
+	p.m.inProgress("no_match", delta(&pc.lookNoMatch, p.window.NoMatch))
+	p.m.inProgress("not_looked_at", delta(&pc.notLookedAt, p.window.NotLookedAt))
 	tc := p.tcp.Counters
 	p.drop("tcp_buffer", "segment", delta(&pc.tcp.BufferOverflow, tc.BufferOverflow))
 	p.drop("tcp_held", "segment", delta(&pc.tcp.HeldOverflow, tc.HeldOverflow))

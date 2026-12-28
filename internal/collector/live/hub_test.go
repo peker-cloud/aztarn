@@ -72,6 +72,27 @@ func TestQueryAndScopeInHub(t *testing.T) {
 	}
 }
 
+// Whoever may not see one of the legs does not know of the link.
+//
+// Requirements: 007/FR-027
+func TestLinkOnlyWithinScope(t *testing.T) {
+	h := NewHub(10, 16, NewIndex(1), nil, now)
+	both, _ := h.Subscribe(nil, only(t, "node-a", "node-b"))
+	one, _ := h.Subscribe(nil, only(t, "node-a"))
+	other, _ := h.Subscribe(parse(t, "node:node-b"), access.Everything())
+	r := row("c1", "node-a")
+	h.Publish(&Event{Type: CallLinked, CallUUID: "c1", Row: r, Prev: r, Linked: &Linked{Other: "c2", Method: "header", State: "automatic", Nodes: []string{"node-b"}}})
+	if got := drain(both); len(got) != 1 || got[0].Linked.Other != "c2" || got[0].Left {
+		t.Errorf("both nodes: %v", ids(got))
+	}
+	if got := drain(one); len(got) != 0 {
+		t.Errorf("one node: %v", ids(got))
+	}
+	if got := drain(other); len(got) != 0 {
+		t.Errorf("another query: %v", ids(got))
+	}
+}
+
 // A call begins to match, changes, stops matching and closes; and a node
 // that arrives later brings it into a scope.
 //

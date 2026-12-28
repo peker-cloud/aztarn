@@ -17,7 +17,7 @@ import (
 // values are the rows of the day files. They have every column of the
 // shared lists except the day, which is the file. Each value is nil, an
 // int64, a string or bytes: the journal keeps them as they are.
-var values = rows.Values{Call: callValues, Detail: detailValues, Addition: additionValues, Aggregate: aggregateValues, Quality: qualityValues, Tx: txValues, PerDay: true}
+var values = rows.Values{Call: callValues, Detail: detailValues, Addition: additionValues, Aggregate: aggregateValues, Quality: qualityValues, Tx: txValues, Link: linkValues, PerDay: true}
 
 // Times are stored in microseconds.
 func micros(t time.Time) int64 { return t.UnixMicro() }

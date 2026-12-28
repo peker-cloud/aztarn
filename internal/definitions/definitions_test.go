@@ -39,7 +39,8 @@ const every = `{"format": 1, "version": 3,
  "overrides": [{"scope": {"trunk": "carrier-a"}, "rules": {"media.loss": {"severity": "critical", "parameters": {"source": "endpoint", "min_packets": 500}}}},
   {"scope": {"node": "edge-a"}, "rules": {"media.loss": {"severity": "info"}}}],
  "metrics": {"all": {"ner": {"warning": 95, "critical": 85, "minimum_calls": 50}, "asr": {"warning": 40}}, "trunks": {"carrier-a": {"ner": {"warning": 97}}}},
- "assistance": {"default": "metrics", "maximum": "findings", "suggestions": false}}`
+ "assistance": {"default": "metrics", "maximum": "findings", "suggestions": false},
+ "correlation": {"methods": {"similarity": true}}}`
 
 func parse(t *testing.T, text string) *Document {
 	t.Helper()
@@ -71,7 +72,7 @@ func TestDocument(t *testing.T) {
 	if got := Changed(&Document{Format: Format}, empty); got != nil {
 		t.Errorf("nothing is the same as an empty list: %q", got)
 	}
-	all := append(slices.Clone(SettingsSections), RulesSections...)
+	all := slices.Concat(SettingsSections, RulesSections, CorrelationSections)
 	if got := Changed(&Document{}, d); !slices.Equal(got, all) || len(d.sections()) != len(all) {
 		t.Errorf("sections %q", got)
 	}

@@ -56,6 +56,7 @@ var Families = []Family{
 	{"tcp_resync_total", KindCounter, nil},
 	{"non_invite_overflow_total", KindCounter, nil},
 	{"fingerprints_total", KindCounter, []string{"result"}},
+	{"fingerprints_in_progress_total", KindCounter, []string{"result"}},
 	{"instructions_total", KindCounter, []string{"type", "status"}},
 	{"hep_sent_total", KindCounter, []string{"destination"}},
 	{"hep_dropped_total", KindCounter, []string{"destination"}},

@@ -1,0 +1,17 @@
+links:
+  - legs:
+      - c1
+      - c2
+    method: header
+    kind: deterministic
+    confidence: null
+groups:
+  - - c1
+    - c2
+not_evaluated:
+  - leg: c1
+    method: media_fingerprint
+    reason: no_media
+  - leg: c2
+    method: media_fingerprint
+    reason: no_media

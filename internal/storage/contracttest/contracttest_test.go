@@ -28,6 +28,7 @@ type reference struct {
 	rows     map[string]writeq.AggregateRow
 	quality  map[writeq.UUID]writeq.QualityRow
 	acks     []storage.Acknowledgement
+	links    []storage.Link
 	days     map[storage.DayType]map[storage.Date]*storage.Day
 	failAt   int // -1: never
 	slow     time.Duration
@@ -88,6 +89,103 @@ func (r *reference) Acknowledgements(_ context.Context, calls []storage.CallRef,
 	return out, nil
 }
 
+func (r *reference) AddLinks(_ context.Context, l []storage.Link) ([]bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.isPaused {
+		return nil, storage.ErrPaused
+	}
+	return r.addLinks(l), nil
+}
+
+func (r *reference) addLinks(l []storage.Link) []bool {
+	kept := make([]bool, len(l))
+	for i := range l {
+		kept[i] = r.stored(storage.TypeLegLink, l[i].Call.Day)
+		if kept[i] && !slices.ContainsFunc(r.links, func(x storage.Link) bool { return x.ID == l[i].ID }) {
+			r.links = append(r.links, l[i])
+		}
+	}
+	return kept
+}
+
+// current are the links that count, by the pair.
+func (r *reference) current() (out []storage.Link) {
+	list := slices.Clone(r.links)
+	slices.SortFunc(list, func(a, b storage.Link) int {
+		return cmp.Or(bytes.Compare(a.Call.UUID[:], b.Call.UUID[:]), bytes.Compare(a.Other.UUID[:], b.Other.UUID[:]), bytes.Compare(b.ID[:], a.ID[:]))
+	})
+	for _, l := range list {
+		if n := len(out); r.stored(storage.TypeLegLink, l.Call.Day) && (n == 0 || out[n-1].Call != l.Call || out[n-1].Other != l.Other) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func (r *reference) Links(_ context.Context, calls []storage.CallRef, _ time.Duration) (map[writeq.UUID][]storage.Link, error) {
+	if len(calls) > storage.MaxList {
+		return nil, storage.ErrInvalid
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[writeq.UUID][]storage.Link{}
+	for _, l := range r.current() {
+		if slices.Contains(calls, l.Call) {
+			out[l.Call.UUID] = append(out[l.Call.UUID], l)
+		}
+	}
+	return out, nil
+}
+
+func (r *reference) ReadRows(_ context.Context, calls []storage.CallRef, _ time.Duration) (out []storage.CallRow, err error) {
+	if len(calls) > storage.MaxList {
+		return nil, storage.ErrInvalid
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, rec := range r.recs {
+		if c, ok := rec.(*writeq.CallRecord); ok && r.stored(storage.TypeCall, c.Day) && slices.Contains(calls, storage.CallRef{UUID: c.UUID, Day: c.Day}) {
+			row := *c
+			row.Detail, row.DetailDictID = nil, 0
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
+func (r *reference) CountLinks(ctx context.Context, q storage.LinkRange, timeout time.Duration) (n int64, err error) {
+	q.After, q.Limit = nil, storage.MaxList
+	for {
+		l, next, err := r.ListLinks(ctx, q, timeout)
+		if n += int64(len(l)); err != nil || next == nil {
+			return n, err
+		}
+		q.After = next
+	}
+}
+
+func (r *reference) ListLinks(_ context.Context, q storage.LinkRange, _ time.Duration) (out []storage.Link, next *storage.LinkCursor, err error) {
+	if err := q.Validate(); err != nil {
+		return nil, nil, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	order := func(a storage.LinkCursor, b storage.Link) int {
+		return cmp.Or(b.FoundAt.Compare(a.FoundAt), bytes.Compare(b.ID[:], a.ID[:]))
+	}
+	for _, l := range r.current() {
+		if l.First && (l.Confidence != 0 || l.State != "automatic") && !l.FoundAt.Before(q.From) && l.FoundAt.Before(q.To) &&
+			(q.State == "" || l.State == q.State) && (q.Method == "" || l.Method == q.Method) &&
+			(q.ConfidenceBelow == 0 || l.Confidence != 0 && l.Confidence < q.ConfidenceBelow) && (q.After == nil || order(*q.After, l) < 0) {
+			out = append(out, l)
+		}
+	}
+	slices.SortFunc(out, func(a, b storage.Link) int { return order(storage.LinkCursor{FoundAt: a.FoundAt, ID: a.ID}, b) })
+	out, next = storage.CutLinks(out, q.Limit)
+	return out, next, nil
+}
+
 func (r *reference) stored(t storage.DayType, d storage.Date) bool {
 	day := r.days[t][d]
 	return day != nil && day.State != storage.DayDropped
@@ -107,6 +205,10 @@ func (r *reference) Write(_ context.Context, batch []writeq.Record) error {
 		}
 		if i == len(batch) {
 			break
+		}
+		if l, ok := batch[i].(*writeq.Link); ok {
+			r.addLinks([]storage.Link{*l})
+			continue
 		}
 		if a, ok := batch[i].(*writeq.AggregateRows); ok {
 			for _, row := range a.Rows {

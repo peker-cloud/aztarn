@@ -4,7 +4,7 @@ title: Referencia de configuración
 section: 5
 status: complete
 generated: docgen:config
-source_sha256: 3501f85ce4536427ce7071c79e9f7c1e6e61c3aca9025bbfa2b993356395ffb3
+source_sha256: 38649d953d53b59444efa585b91f087687d1449bf540918af8cb003318aecc9c
 ---
 
 # Referencia de configuración
@@ -41,6 +41,8 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `sip.tcp.max_buffer_bytes` | `AZTARN_AGENT_SIP_TCP_MAX_BUFFER_BYTES` | size | `65536` | `SIGHUP` | Búfer de reensamblado por conexión TCP. |
 | `rtp.silence_threshold` | `AZTARN_AGENT_RTP_SILENCE_THRESHOLD` | duration | `1s` | `SIGHUP` | Intervalo entre paquetes RTP que se cuenta como período de silencio. |
 | `rtp.fingerprint_packets` | `AZTARN_AGENT_RTP_FINGERPRINT_PACKETS` | integer | `20` | `SIGHUP` | Cargas útiles con hash por flujo nuevo para la correlación de legs; 0 desactiva las huellas. |
+| `rtp.in_progress.enabled` | `AZTARN_AGENT_RTP_IN_PROGRESS_ENABLED` | bool | `true` | `SIGHUP` | Calcular también por un momento los hashes de los flujos en curso cuando empieza uno nuevo, para enlazar a quien esperó. |
+| `rtp.in_progress.streams` | `AZTARN_AGENT_RTP_IN_PROGRESS_STREAMS` | integer | `64` | `SIGHUP` | Máximo de flujos en curso que se observan a la vez; se usan como mucho tres cuartos de limits.full_length_fingerprint. |
 | `dialog.timeouts.no_media` | `AZTARN_AGENT_DIALOG_TIMEOUTS_NO_MEDIA` | duration | `5m` | `SIGHUP` | Un diálogo contestado sin RTP ni RTCP durante este tiempo se cierra. |
 | `dialog.timeouts.session_timer_grace` | `AZTARN_AGENT_DIALOG_TIMEOUTS_SESSION_TIMER_GRACE` | duration | `32s` | `SIGHUP` | Tiempo que se suma a Session-Expires antes de cerrar un diálogo sin renovación. |
 | `dialog.timeouts.max_duration` | `AZTARN_AGENT_DIALOG_TIMEOUTS_MAX_DURATION` | duration | `24h` | `SIGHUP` | Duración máxima absoluta de un diálogo. |
@@ -201,6 +203,12 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `ui.session_max` | `AZTARN_COLLECTOR_UI_SESSION_MAX` | duration | `7d` | `SIGHUP` | Tiempo máximo que una persona permanece con la sesión iniciada. |
 | `analysis.series_step` | `AZTARN_COLLECTOR_ANALYSIS_SERIES_STEP` | duration | `5s` | `SIGHUP` | Tiempo entre dos puntos de los paquetes, la pérdida y el jitter de un flujo. Se aplica a los flujos que empiezan después. |
 | `analysis.series_max_bytes` | `AZTARN_COLLECTOR_ANALYSIS_SERIES_MAX_BYTES` | size | `96MiB` | `SIGHUP` | Memoria para los puntos de todos los flujos en curso; 0 no guarda ninguno. |
+| `correlation.enabled` | `AZTARN_COLLECTOR_CORRELATION_ENABLED` | bool | `true` | `SIGHUP` | Encuentra los legs de una llamada. false: no se compara nada, y los vínculos ya guardados siguen visibles. |
+| `correlation.window` | `AZTARN_COLLECTOR_CORRELATION_WINDOW` | duration | `5m` | `SIGHUP` | Tiempo después de su cierre en que una llamada todavía puede vincularse con otra. |
+| `correlation.max_bytes` | `AZTARN_COLLECTOR_CORRELATION_MAX_BYTES` | size | `64MiB` | `SIGHUP` | Memoria para los legs, identificadores y huellas que se comparan. |
+| `correlation.queue` | `AZTARN_COLLECTOR_CORRELATION_QUEUE` | integer | `65536` | restart | Resúmenes de llamadas que pueden esperar a ser comparados. El que no entra se cuenta, y nunca demora una llamada. |
+| `correlation.pairs_max_age` | `AZTARN_COLLECTOR_CORRELATION_PAIRS_MAX_AGE` | duration | `24h` | `SIGHUP` | Antigüedad de las llamadas cuyos pares se aceptan de otras plataformas. |
+| `correlation.platforms` | `AZTARN_COLLECTOR_CORRELATION_PLATFORMS` | list of objects | - | `SIGHUP` | Centrales que el colector lee, con una cuenta que solo puede leer. Cada una tiene name, address, user, secret_env o secret_file, y opcionalmente ca_file o insecure. |
 | `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Dirección del código fuente de esta versión. El valor predeterminado lleva a la versión o al commit que se ejecuta. Quien sirve una versión modificada debe apuntarla al código modificado. |
 | `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Dirección de /healthz, /readyz y /metrics. |
 | `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Ocupación de la cola de escritura, en porcentaje, por encima de la cual /readyz informa que no está listo. |

@@ -1,0 +1,30 @@
+dialogs:
+  - call_id: "one-conf@example.com"
+    to_tag: bone-
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 0
+    answered_at_us: 998000
+    closed_at_us: 13068000
+    flows: 0
+  - call_id: "two-conf@example.com"
+    to_tag: btwo-
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 2000000
+    answered_at_us: 2998000
+    closed_at_us: 14068000
+    flows: 0
+  - call_id: "three-conf@example.com"
+    to_tag: bthre
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 4000000
+    answered_at_us: 4998000
+    closed_at_us: 15068000
+    flows: 0
+  - call_id: "four-conf@example.com"
+    to_tag: bfour
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 6000000
+    answered_at_us: 6998000
+    closed_at_us: 16068000
+    flows: 0
+non_invite: []

@@ -1,0 +1,87 @@
+flows:
+  - transport: udp
+    src: 192.0.2.10:5060
+    dst: 203.0.113.10:5060
+    packets: 3
+    payload_bytes: 996
+    first_t_us: 0
+    last_t_us: 12040000
+  - transport: udp
+    src: 203.0.113.10:5060
+    dst: 198.51.100.20:5060
+    packets: 4
+    payload_bytes: 1298
+    first_t_us: 2000
+    last_t_us: 7238000
+  - transport: udp
+    src: 198.51.100.20:5060
+    dst: 203.0.113.10:5060
+    packets: 4
+    payload_bytes: 1317
+    first_t_us: 100000
+    last_t_us: 7270000
+  - transport: udp
+    src: 203.0.113.10:5060
+    dst: 192.0.2.10:5060
+    packets: 3
+    payload_bytes: 967
+    first_t_us: 102000
+    last_t_us: 12072000
+  - transport: udp
+    src: 203.0.113.10:30002
+    dst: 198.51.100.20:20000
+    packets: 300
+    payload_bytes: 51600
+    first_t_us: 1039000
+    last_t_us: 7019000
+  - transport: udp
+    src: 192.0.2.10:10000
+    dst: 203.0.113.10:30000
+    packets: 550
+    payload_bytes: 94600
+    first_t_us: 1040000
+    last_t_us: 12020000
+  - transport: udp
+    src: 203.0.113.10:30000
+    dst: 192.0.2.10:10000
+    packets: 550
+    payload_bytes: 94600
+    first_t_us: 1044000
+    last_t_us: 12021000
+  - transport: udp
+    src: 198.51.100.20:20000
+    dst: 203.0.113.10:30002
+    packets: 300
+    payload_bytes: 51600
+    first_t_us: 1045000
+    last_t_us: 7025000
+  - transport: udp
+    src: 203.0.113.10:5060
+    dst: 198.51.100.21:5060
+    packets: 3
+    payload_bytes: 1030
+    first_t_us: 5138000
+    last_t_us: 12042000
+  - transport: udp
+    src: 198.51.100.21:5060
+    dst: 203.0.113.10:5060
+    packets: 3
+    payload_bytes: 993
+    first_t_us: 5240000
+    last_t_us: 12070000
+  - transport: udp
+    src: 203.0.113.10:30004
+    dst: 198.51.100.21:20000
+    packets: 250
+    payload_bytes: 43000
+    first_t_us: 7039000
+    last_t_us: 12019000
+  - transport: udp
+    src: 198.51.100.21:20000
+    dst: 203.0.113.10:30004
+    packets: 250
+    payload_bytes: 43000
+    first_t_us: 7042000
+    last_t_us: 12022000
+undecoded: 0
+incomplete_fragments: 0

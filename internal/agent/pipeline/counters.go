@@ -83,6 +83,12 @@ func (c *counters) fingerprint(result string) {
 	c.reg.Counter("fingerprints_total", result).Inc()
 }
 
+func (c *counters) inProgress(result string, n uint64) {
+	if n > 0 {
+		c.reg.Counter("fingerprints_in_progress_total", result).Add(n)
+	}
+}
+
 func (c *counters) nonInviteOverflow(n uint64) {
 	if n > 0 {
 		c.reg.Counter("non_invite_overflow_total").Add(n)

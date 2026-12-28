@@ -33,9 +33,10 @@ Everything else never leaves the kernel. Accepted packets go to a memory-mapped 
 
 ## The bounded payload exception
 
-RTP payload stays in the kernel, with two exceptions that are selected by the filter and limited in count and time:
+RTP payload stays in the kernel, with three exceptions that are selected by the filter and limited in count and time:
 
 - **Payload fingerprints.** For the first packets of each new media flow (default 20), the agent hashes the payload so the collector can match legs of the same call seen on different nodes. The receiving endpoint announced in SDP is added to a full-length set in the filter, and removed after the packets are hashed or after 3 seconds. The payload is hashed in place and never copied, stored or sent. At most `limits.full_length_fingerprint` endpoints (default 128) are in the set for this purpose; when it is full, new fingerprints are skipped and counted.
+- **Fingerprints of streams in progress.** A call that waited in a queue began long before its second leg, so their first packets are not the same. When a stream starts, the agent also hashes for one second the payloads of up to `rtp.in_progress.streams` (64) streams in progress on the other side of the host. It sends only those that share four payloads or more with the new stream. They use at most three quarters of the same set, so new streams keep their places. `rtp.in_progress.enabled: false` turns this off.
 - **Capture and live listening.** When the operator enables them and the collector sends an instruction for a call, that call's media endpoints are added to the full-length set until the instruction ends.
 
 ## The pipeline

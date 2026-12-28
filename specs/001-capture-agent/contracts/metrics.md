@@ -23,6 +23,7 @@ Sent every 60 s in `Batch.metrics` (FR-029). The collector exposes them per node
 | `tcp_resync_total` | counter | | |
 | `non_invite_overflow_total` | counter | | |
 | `fingerprints_total` | counter | `result` (`complete`, `partial`, `skipped`) | |
+| `fingerprints_in_progress_total` | counter | `result` (`sent`, `no_match`, `not_looked_at`) | Since 007 |
 | `instructions_total` | counter | `type`, `status` | |
 | `hep_sent_total` / `hep_dropped_total` | counter | `destination` | Destination names from configuration; dropped counts a full queue |
 | `hep_errors_total` | counter | `destination` | Failed connections and writes; the packet of a failed write is lost |

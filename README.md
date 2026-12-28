@@ -16,9 +16,9 @@ Aztarn is an open-source tool for monitoring SIP calls. It shows calls in progre
 >
 > | | |
 > | --- | --- |
-> | **Works today** | Capture agent (001), collector with HEP input (002), storage with retention, S3 archive, backup and standalone mode (003), search and API (004), web UI in English and Spanish: live panel, search, call flow, raw SIP, deep search, nodes and call comparison (005), quality metrics, media path analysis, findings with configurable rules, trunks, and quality and concurrent calls over time (006) |
-> | **Next** | Leg correlation (007), to see the legs of a call through a PBX or an SBC as one: specified, about to start |
-> | **Specified, not built** | Users and roles (008), alerts and integrations (009), exports, on-demand capture and listening (010), packages and installers (011), investigation workspace (013), registrations and signaling security (014) |
+> | **Works today** | Capture agent (001), collector with HEP input (002), storage with retention, S3 archive, backup and standalone mode (003), search and API (004), web UI in English and Spanish: live panel, search, call flow, raw SIP, deep search, nodes and call comparison (005), quality metrics, media path analysis, findings with configurable rules, trunks, and quality and concurrent calls over time (006), leg correlation: the legs of a call through a PBX or an SBC as one, by headers, transfers, Asterisk, other programs, media and similarity (007) |
+> | **Next** | Users, roles and single sign-on (008): specified, about to start |
+> | **Specified, not built** | Alerts and integrations (009), exports, on-demand capture and listening (010), packages and installers (011), investigation workspace (013), registrations and signaling security (014) |
 >
 > Until 008, people sign in with API tokens. Until 011, Aztarn is built from source. Some performance targets are still to be confirmed on the reference hardware, and the web UI has not been tested in Safari. The highlights below describe the complete product. Code, plans and tasks follow the Spec Kit workflow described in [docs/speckit/README.md](docs/speckit/README.md).
 

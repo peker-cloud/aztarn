@@ -1,0 +1,44 @@
+dialogs:
+  - call_id: "out-one1@example.com"
+    to_tag: bout-
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 2000
+    answered_at_us: 1000000
+    closed_at_us: 6070000
+    flows: 0
+  - call_id: "in-one1@example.com"
+    to_tag: bin-o
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 0
+    answered_at_us: 1002000
+    closed_at_us: 6072000
+    flows: 0
+  - call_id: "out-two2@example.com"
+    to_tag: bout-
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 12000
+    answered_at_us: 1010000
+    closed_at_us: 6080000
+    flows: 0
+  - call_id: "in-two2@example.com"
+    to_tag: bin-t
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 10000
+    answered_at_us: 1012000
+    closed_at_us: 6082000
+    flows: 0
+  - call_id: "out-six6@example.com"
+    to_tag: bout-
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 2502000
+    answered_at_us: 3500000
+    closed_at_us: 8570000
+    flows: 0
+  - call_id: "in-six6@example.com"
+    to_tag: bin-s
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 2500000
+    answered_at_us: 3502000
+    closed_at_us: 8572000
+    flows: 0
+non_invite: []

@@ -2,7 +2,7 @@
 title: Configuración del colector
 section: 4
 status: complete
-source_sha256: 72f93206185d46b5db97adc703dcc3f93a909080198ba3fda64ff528e5204e1f
+source_sha256: fb480384473c8463405017f2c64f97dc6bf8f02a040715a8dd6e408c72c17678
 ---
 
 # Configuración del colector
@@ -197,6 +197,10 @@ El colector inicia solo cuando su almacenamiento puede usarse, antes de abrir ni
 - **Almacenamiento**: las retenciones, el límite de disco y la hora del mantenimiento se describen en [Retención y archivo](../administration/retention.md), y la subida de días viejos en [Archivo en S3](../administration/archive.md).
 - **Análisis**: no hace falta configurar nada. `analysis.series_step` y `analysis.series_max_bytes` son el detalle y la memoria de la pérdida y el jitter a lo largo del tiempo, `limits.quality_keys` las combinaciones que se cuentan por minuto, y `storage.retention.quality_minute` cuánto se conservan los valores por minuto. Las troncales y las reglas no están en este archivo: los administradores las cambian en la interfaz web o en la API, sin reiniciar. Vea [Troncales](../administration/trunks.md) y [Reglas de análisis](../administration/analysis-rules.md).
 - **SIP fuera de llamadas**: estos mensajes se cuentan por minuto. Con `non_invite.store_full`, las solicitudes de fuentes HEP también se guardan completas con sus respuestas, hasta `storage.non_invite_tx.max_per_day`. Los agentes envían estas solicitudes solo como cantidades.
+
+## Los legs de las llamadas
+
+No hay que configurar nada para vincular los [legs de una llamada](../concepts/correlation.md). En este archivo están solo sus límites (`correlation.window`, `correlation.max_bytes`) y las [plataformas](../integrations/correlation-sources.md#asterisk) a las que preguntar. Los métodos y los encabezados están en la [configuración de la correlación](../administration/correlation-settings.md), sin reiniciar.
 
 ## Recargar
 

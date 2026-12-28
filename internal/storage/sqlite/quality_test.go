@@ -4,6 +4,7 @@
 package sqlite
 
 import (
+	"bytes"
 	"database/sql"
 	"fmt"
 	"os"
@@ -81,7 +82,7 @@ func older(t *testing.T, from, to string) {
 		for _, table := range names("SELECT name FROM main.sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'schema_version'") {
 			where := ""
 			if table == `"storage_day"` {
-				where = " WHERE type NOT IN ('quality_minute', 'finding_ack')"
+				where = " WHERE type NOT IN ('quality_minute', 'finding_ack', 'leg_link')"
 			}
 			cols := strings.Join(names("SELECT name FROM pragma_table_info('"+strings.Trim(table, `"`)+"')"), ", ")
 			exec("INSERT OR REPLACE INTO main." + table + " (" + cols + ") SELECT " + cols + " FROM new." + table + where)
@@ -195,13 +196,15 @@ func insertQuality(table string) string {
 
 const insertAck = "INSERT INTO finding_ack (id, call_uuid, rule, state, by_id, by_name, at) VALUES (?, ?, 'media.none', 'acknowledged', '1', 'person', ?)"
 
-// Requirements: 003/FR-023, 006/FR-041
+const insertLink = "INSERT INTO leg_link (id, call_uuid, other_uuid, other_day, first, method, kind, transfer, state, evidence, found_at, at) VALUES (?, ?, ?, ?, 1, 'header', 'deterministic', 0, 'automatic', '[]', ?, ?)"
+
+// Requirements: 003/FR-023, 006/FR-041, 007/FR-009
 func TestBackupOfTheAnalysis(t *testing.T) {
 	t.Parallel()
 	o := testOptions(t)
 	today := storage.DateOf(time.Now())
 	s := openStore(t, o)
-	tables := map[string]storage.DayType{"quality_minute": storage.TypeQualityMinute, "quality_quarter": storage.TypeMinute, "finding_ack": storage.TypeFindingAck}
+	tables := map[string]storage.DayType{"quality_minute": storage.TypeQualityMinute, "quality_quarter": storage.TypeMinute, "finding_ack": storage.TypeFindingAck, "leg_link": storage.TypeLegLink}
 	for table, typ := range tables {
 		f, err := s.files.acquire(t.Context(), storage.TypeDay{Type: typ, Day: today}, toCreate)
 		if err != nil {
@@ -210,6 +213,9 @@ func TestBackupOfTheAnalysis(t *testing.T) {
 		text, args := insertQuality(table), []any{make([]byte, 16), today.Time().UnixMicro()}
 		if table == "finding_ack" {
 			text, args = insertAck, []any{make([]byte, 16), make([]byte, 16), today.Time().UnixMicro()}
+		}
+		if table == "leg_link" {
+			text, args = insertLink, []any{make([]byte, 16), make([]byte, 16), bytes.Repeat([]byte{1}, 16), today.String(), today.Time().UnixMicro(), today.Time().UnixMicro()}
 		}
 		if _, err := f.write.Exec(text, args...); err != nil {
 			t.Fatal(err)

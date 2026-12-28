@@ -1,0 +1,8 @@
+id: legs-b2bua-two-addresses
+description: "The server has one address towards A and another towards B. An administrator defined both as one host."
+tags: [legs]
+origin: synthetic
+requirements: [007/FR-015]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

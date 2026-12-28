@@ -57,6 +57,7 @@ type Flow struct {
 	Mismatch  bool
 	Announced netip.AddrPort
 	Observed  netip.AddrPort
+	Encrypted bool // as its description said when it began
 
 	Stats       rtp.Stats
 	RTCP        [rtcpKinds]uint64
@@ -65,6 +66,11 @@ type Flow struct {
 	index uint32
 	gen   uint32
 	inUse bool
+
+	// Of the window (007 R-05).
+	look    *slot
+	turn    uint64
+	partner Ref // the stream that has the same audio on the other side
 }
 
 // Ref identifies a flow slot and generation.
@@ -82,6 +88,7 @@ type expectation struct {
 	origin dialog.Origin
 	rtcp   bool
 	peer   netip.AddrPort // the other side's endpoint of the same section
+	secure bool
 }
 
 // Errors of Match.
@@ -184,12 +191,13 @@ func (t *Table) Expect(d *dialog.Dialog, now int64, promoted func(*Flow)) {
 		if m.Closed {
 			continue
 		}
+		secure := m.Secure != dialog.SecureNone
 		// Packets sent to the answerer's endpoint go from offerer to answerer.
-		add(m.Answer, expectation{d.Ref, i, OffererToAnswerer, m.Origin, false, m.Offer})
-		add(m.Offer, expectation{d.Ref, i, AnswererToOfferer, m.Origin, false, m.Answer})
+		add(m.Answer, expectation{d.Ref, i, OffererToAnswerer, m.Origin, false, m.Offer, secure})
+		add(m.Offer, expectation{d.Ref, i, AnswererToOfferer, m.Origin, false, m.Answer, secure})
 		if !m.RTCPMux() {
-			add(m.AnswerRTCP, expectation{d.Ref, i, OffererToAnswerer, m.Origin, true, m.OfferRTCP})
-			add(m.OfferRTCP, expectation{d.Ref, i, AnswererToOfferer, m.Origin, true, m.AnswerRTCP})
+			add(m.AnswerRTCP, expectation{d.Ref, i, OffererToAnswerer, m.Origin, true, m.OfferRTCP, secure})
+			add(m.OfferRTCP, expectation{d.Ref, i, AnswererToOfferer, m.Origin, true, m.AnswerRTCP, secure})
 		}
 	}
 	t.byDialog[d.Ref] = eps
@@ -310,7 +318,7 @@ func (t *Table) create(k Key, e expectation, announced, observed netip.AddrPort,
 	}
 	f := t.at(idx)
 	*f = Flow{
-		Key: k, Dialog: e.dialog, MediaIndex: e.media, Direction: e.toward, Origin: e.origin,
+		Key: k, Dialog: e.dialog, MediaIndex: e.media, Direction: e.toward, Origin: e.origin, Encrypted: e.secure,
 		index: idx, gen: f.gen + 1, inUse: true,
 	}
 	f.Stats.SilenceThreshold = t.SilenceThresh

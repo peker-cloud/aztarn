@@ -95,7 +95,7 @@ func TestMigrateFromBeforeTheAnalysis(t *testing.T) {
 	// The writer adds to every new table of an older day, and the reader
 	// only reads.
 	w, r := d.as(t, d.Writer), d.as(t, d.Reader)
-	for _, table := range []string{"quality_quarter", "finding_ack"} {
+	for _, table := range []string{"quality_quarter", "finding_ack", "leg_link"} {
 		if _, err := w.Exec(t.Context(), insertRaw(table), pgDate(yesterday)); err != nil {
 			t.Errorf("%s: %v", table, err)
 		}
@@ -115,17 +115,20 @@ func insertRaw(table string) string {
 	if table == "finding_ack" {
 		return "INSERT INTO calls.finding_ack (id, call_uuid, at, call_day, rule, state, by_id, by_name) VALUES (gen_random_uuid(), gen_random_uuid(), now(), $1, 'media.none', 'acknowledged', '1', 'person')"
 	}
+	if table == "leg_link" {
+		return "INSERT INTO calls.leg_link (id, call_uuid, other_uuid, found_at, at, call_day, other_day, first, transfer, method, kind, state, evidence) VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), now(), now(), $1, $1, true, false, 'header', 'deterministic', 'automatic', '[]')"
+	}
 	return `INSERT INTO calls.` + table + ` (row_id, at, day, correction, scope, node_id, trunk, destination, "values") VALUES (gen_random_uuid(), now(), $1, false, 'total', '', '', '', '\x01')`
 }
 
-// Requirements: 003/FR-023, 006/FR-041
+// Requirements: 003/FR-023, 006/FR-041, 007/FR-009
 func TestBackupOfTheAnalysis(t *testing.T) {
 	t.Parallel()
 	from, to := newDatabase(t), newDatabase(t)
 	today := storage.DateOf(time.Now())
 	from.open(t).Close()
 	w := from.as(t, from.Writer)
-	tables := []string{"quality_minute", "quality_quarter", "finding_ack"}
+	tables := []string{"quality_minute", "quality_quarter", "finding_ack", "leg_link"}
 	for _, table := range tables {
 		if _, err := w.Exec(t.Context(), insertRaw(table), pgDate(today)); err != nil {
 			t.Fatal(err)

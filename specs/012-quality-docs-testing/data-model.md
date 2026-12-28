@@ -12,7 +12,7 @@ One directory under `testdata/golden/<case-id>/`. Schema: [contracts/golden-case
 |---|---|---|
 | `id` | string | Same as the directory name; `^[a-z0-9][a-z0-9-]{2,63}$`; unique |
 | `description` | string | 1–500 characters, English, neutral vocabulary (Principle XV) |
-| `tags` | list of string | From a fixed vocabulary (`multi-node`, `forked`, `b2bua`, `one-way-media`, `clock-skew`, `tcp`, `fragmented`, `hep`, `registration`, `scanner`, …) |
+| `tags` | list of string | From a fixed vocabulary (`multi-node`, `forked`, `b2bua`, `one-way-media`, `clock-skew`, `tcp`, `fragmented`, `hep`, `legs`, `registration`, `scanner`, …) |
 | `origin` | enum | `field-anonymized`, `synthetic`, `lab` |
 | `anonymized` | object | Required when `origin=field-anonymized`: `tool_version`, `options` (rtp-payload, time-shift, scrub-agents), `verified: true` |
 | `requirements` | list of req ID | Qualified IDs (`002/FR-005`); each must exist in the requirement catalog |

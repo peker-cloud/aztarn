@@ -49,6 +49,10 @@ func callPage(q *request) error {
 	if err != nil {
 		return err
 	}
+	g, err := q.Group(c, true)
+	if err != nil {
+		return err
+	}
 	uuid := c.Call.CallUUID
 	data := []html.Part{
 		html.ID("call"), html.Class("card"), html.DataAttr("uuid", uuid), html.DataAttr("zone", q.location().String()),
@@ -71,6 +75,7 @@ func callPage(q *request) error {
 			})),
 		)...),
 		html.Div(html.ID("notices"), html.Each(q.remarks(c), func(r remark) html.Node { return notice(r.Class, r.Class, html.P(html.Data(r.Text))) })),
+		q.legsCard(q.legs(g, uuid)),
 		q.diagnostics(c, a),
 	}
 	if c.DetailState == string(storage.StateFound) {
@@ -103,16 +108,21 @@ func callState(q *request) error {
 	if err != nil {
 		return err
 	}
+	g, err := q.Group(c, false)
+	if err != nil {
+		return err
+	}
 	out := struct {
 		State   string             `json:"state"`
 		Values  map[string]*string `json:"values"`
 		Remarks []remark           `json:"remarks"`
 		Media   []stream           `json:"media"`
 		Path    []string           `json:"path"`
+		Legs    *shownLegs         `json:"legs"`
 
 		Analyzed bool           `json:"analyzed"` // the findings are those of the close
 		Findings []shownFinding `json:"findings"`
-	}{c.State, map[string]*string{}, q.remarks(c), q.media(c, a), q.path(a), a.Analyzed, q.listed(a)}
+	}{c.State, map[string]*string{}, q.remarks(c), q.media(c, a), q.path(a), q.legs(g, c.Call.CallUUID), a.Analyzed, q.listed(a)}
 	for _, f := range q.summary(c) {
 		out.Values[f.name] = f.value
 	}
@@ -339,7 +349,7 @@ func (q *request) messageCard(c *api.Opened, page, chosen int, raw bool) html.No
 		if m.Seq > first+messagesPerPage {
 			break
 		}
-		rows = append(rows, q.messageRow(c, &m, chosen, raw))
+		rows = append(rows, q.messageRow(c, &m, m.Seq == chosen, raw))
 	}
 	head := html.Header(
 		html.H2(html.ID("messages"), html.T("ui.detail.messages")),
@@ -350,7 +360,6 @@ func (q *request) messageCard(c *api.Opened, page, chosen int, raw bool) html.No
 		return html.Div(html.Class("card"), html.ID("flow"), head, html.Div(html.Class("empty"), html.P(html.T("ui.detail.messages.none"))))
 	}
 	at := func(n int) html.Address { return q.to("/calls/{uuid}", uuid).With("page", strconv.Itoa(n)) }
-	last := (c.Count + messagesPerPage - 1) / messagesPerPage
 	columns := []html.Part{
 		html.Th(html.Scope("col"), html.T("ui.detail.time", q.format.Date(c.Call.FirstAt), q.format.Zone(c.Call.FirstAt))), html.Th(html.Scope("col"), html.T("ui.detail.message")),
 		html.Th(html.Scope("col"), html.T("ui.detail.sender")), html.Th(html.Scope("col"), html.T("ui.detail.receiver")), html.Th(html.Scope("col"), html.T("ui.call.nodes")), html.Th(html.Scope("col"), html.T("ui.call.marks")),
@@ -364,19 +373,29 @@ func (q *request) messageCard(c *api.Opened, page, chosen int, raw bool) html.No
 			html.Div(
 				html.ID("list"),
 				html.Div(html.Class("scroll"), html.Role("region"), html.Reached(), html.Aria("labelledby", "messages"), html.Table(html.Aria("labelledby", "messages"), html.THead(html.Tr(columns...)), html.TBody(rows...))),
-				html.If(last > 1, html.P(
-					html.Class("body actions"),
-					html.If(page > 1, html.A(html.Class("button"), html.Href(at(page-1)), html.Icon("left"), html.T("ui.detail.page.previous"))),
-					html.Span(html.Class("caption"), html.T("ui.detail.page", q.format.Number(int64(page)), q.format.Number(int64(last)))),
-					html.If(page < last, html.A(html.Class("button"), html.Href(at(page+1)), html.T("ui.detail.page.next"), html.Icon("right"))),
-				)),
+				q.parts(c.Count, page, at),
 			),
 			html.If(raw, html.Section(html.ID("raw"), html.Class("reader"), html.Hidden, html.AriaLabel(html.T("ui.detail.raw")))),
 		),
 	)
 }
 
-func (q *request) messageRow(c *api.Opened, m *api.Message, chosen int, raw bool) html.Node {
+// parts leads to the other pages of a list of messages.
+func (q *request) parts(messages, page int, at func(int) html.Address) html.Node {
+	last := (messages + messagesPerPage - 1) / messagesPerPage
+	if last <= 1 {
+		return html.Group()
+	}
+	return html.P(
+		html.Class("body actions"),
+		html.If(page > 1, html.A(html.Class("button"), html.Href(at(page-1)), html.Icon("left"), html.T("ui.detail.page.previous"))),
+		html.Span(html.Class("caption"), html.T("ui.detail.page", q.format.Number(int64(page)), q.format.Number(int64(last)))),
+		html.If(page < last, html.A(html.Class("button"), html.Href(at(page+1)), html.T("ui.detail.page.next"), html.Icon("right"))),
+	)
+}
+
+// messageRow is a message of a list. lead goes before it.
+func (q *request) messageRow(c *api.Opened, m *api.Message, chosen, raw bool, lead ...html.Node) html.Node {
 	if len(m.Observations) == 0 {
 		return html.Group()
 	}
@@ -394,7 +413,7 @@ func (q *request) messageRow(c *api.Opened, m *api.Message, chosen int, raw bool
 	}
 	badge := func(t html.Text) html.Node { return html.Group(html.Span(html.Class("badge"), t), html.Data(" ")) }
 	return html.Tr(
-		html.If(m.Seq == chosen, html.Aria("current", "true")),
+		html.If(chosen, html.Aria("current", "true")), html.Group(lead...),
 		html.Td(html.Class("time"), html.Time(html.DateTime(o.CorrectedAt.Format(time.RFC3339Nano)), html.Data(q.format.Exact(o.CorrectedAt)))),
 		html.Td(name), html.Td(or(o.Src)), html.Td(or(o.Dst)), html.Td(html.Data(strings.Join(nodes, ", "))),
 		html.Td(

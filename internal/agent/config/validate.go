@@ -177,6 +177,7 @@ func Validate(c *Config, sys System) Errors {
 
 	rng("rtp.silence_threshold", c.RTP.SilenceThreshold.D() >= 100*time.Millisecond, "must be at least 100ms")
 	rng("rtp.fingerprint_packets", c.RTP.FingerprintPackets >= 0 && c.RTP.FingerprintPackets <= 64, "must be 0–64")
+	rng("rtp.in_progress.streams", c.RTP.InProgress.Streams >= 1 && c.RTP.InProgress.Streams <= 96, "must be 1–96")
 
 	t := c.Dialog.Timeouts
 	for _, d := range []struct {

@@ -40,6 +40,8 @@ Every configuration key, generated from the configuration structs. Every key can
 | `sip.tcp.max_buffer_bytes` | `AZTARN_AGENT_SIP_TCP_MAX_BUFFER_BYTES` | size | `65536` | `SIGHUP` | Reassembly buffer per TCP connection. |
 | `rtp.silence_threshold` | `AZTARN_AGENT_RTP_SILENCE_THRESHOLD` | duration | `1s` | `SIGHUP` | Gap between RTP packets counted as a silence period. |
 | `rtp.fingerprint_packets` | `AZTARN_AGENT_RTP_FINGERPRINT_PACKETS` | integer | `20` | `SIGHUP` | Payloads hashed per new flow for leg correlation; 0 disables fingerprints. |
+| `rtp.in_progress.enabled` | `AZTARN_AGENT_RTP_IN_PROGRESS_ENABLED` | bool | `true` | `SIGHUP` | Also hash streams in progress for a moment when a new one starts, to link a caller who waited. |
+| `rtp.in_progress.streams` | `AZTARN_AGENT_RTP_IN_PROGRESS_STREAMS` | integer | `64` | `SIGHUP` | Most streams in progress that are looked at together; at most three quarters of limits.full_length_fingerprint are used. |
 | `dialog.timeouts.no_media` | `AZTARN_AGENT_DIALOG_TIMEOUTS_NO_MEDIA` | duration | `5m` | `SIGHUP` | An answered dialog without RTP or RTCP for this long closes. |
 | `dialog.timeouts.session_timer_grace` | `AZTARN_AGENT_DIALOG_TIMEOUTS_SESSION_TIMER_GRACE` | duration | `32s` | `SIGHUP` | Time added to Session-Expires before a dialog without refresh closes. |
 | `dialog.timeouts.max_duration` | `AZTARN_AGENT_DIALOG_TIMEOUTS_MAX_DURATION` | duration | `24h` | `SIGHUP` | Absolute maximum length of a dialog. |
@@ -200,6 +202,12 @@ Every configuration key, generated from the configuration structs. Every key can
 | `ui.session_max` | `AZTARN_COLLECTOR_UI_SESSION_MAX` | duration | `7d` | `SIGHUP` | Longest time that a person stays signed in. |
 | `analysis.series_step` | `AZTARN_COLLECTOR_ANALYSIS_SERIES_STEP` | duration | `5s` | `SIGHUP` | Time between two points of the packets, loss and jitter of a stream. It applies to streams that begin afterwards. |
 | `analysis.series_max_bytes` | `AZTARN_COLLECTOR_ANALYSIS_SERIES_MAX_BYTES` | size | `96MiB` | `SIGHUP` | Memory for the points of all the streams in progress; 0 keeps none. |
+| `correlation.enabled` | `AZTARN_COLLECTOR_CORRELATION_ENABLED` | bool | `true` | `SIGHUP` | Finds the legs of a call. false: nothing is compared, and the links already stored stay visible. |
+| `correlation.window` | `AZTARN_COLLECTOR_CORRELATION_WINDOW` | duration | `5m` | `SIGHUP` | Time after its close in which a call can still be linked with another one. |
+| `correlation.max_bytes` | `AZTARN_COLLECTOR_CORRELATION_MAX_BYTES` | size | `64MiB` | `SIGHUP` | Memory for the legs, identifiers and fingerprints that are compared. |
+| `correlation.queue` | `AZTARN_COLLECTOR_CORRELATION_QUEUE` | integer | `65536` | restart | Summaries of calls that can wait to be compared. One that does not fit is counted, and never delays a call. |
+| `correlation.pairs_max_age` | `AZTARN_COLLECTOR_CORRELATION_PAIRS_MAX_AGE` | duration | `24h` | `SIGHUP` | Age of the calls whose pairs are accepted from other platforms. |
+| `correlation.platforms` | `AZTARN_COLLECTOR_CORRELATION_PLATFORMS` | list of objects | - | `SIGHUP` | PBXs that the collector reads, with an account that can only read. Each has name, address, user, secret_env or secret_file, and optionally ca_file or insecure. |
 | `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Address of the source code of this version. The default leads to the release or commit that runs. Who serves a modified version must point it to the modified source. |
 | `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Address of /healthz, /readyz and /metrics. |
 | `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Write queue fill, in percent, above which /readyz reports not ready. |

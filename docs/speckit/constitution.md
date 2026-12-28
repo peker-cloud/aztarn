@@ -24,7 +24,7 @@ The product exists to show what really happened on the wire. Every feature MUST 
 Heavy work happens where the packets are. The central components receive less, already-digested data.
 
 - Agents parse SIP and SDP, follow only the RTP flows announced in SDP, count and measure RTP, parse RTCP and send compact batched summaries. Agents MUST NOT forward RTP payload except for explicit, bounded on-demand capture or live listening.
-- Packet filtering MUST happen in the kernel. RTP MUST reach user space truncated to its headers, with two bounded exceptions: packets of calls under an explicit on-demand capture or live listening, and the first packets of a new flow needed to compute a payload fingerprint for leg correlation, which are hashed in place and never stored or forwarded. Both exceptions MUST be limited in count and time and selected in the kernel filter.
+- Packet filtering MUST happen in the kernel. RTP MUST reach user space truncated to its headers, with two bounded exceptions: packets of calls under an explicit on-demand capture or live listening, and the packets needed to compute a payload fingerprint for leg correlation, which are hashed in place and never stored or forwarded: the first packets of a new flow, and, when a new flow starts, the next packets of flows already in progress through the same host. Both exceptions MUST be limited in count and time and selected in the kernel filter.
 - The agent runs on production telephony hosts. Under any pressure (CPU, memory, network, collector outage) the agent MUST drop monitoring data and record the drop, and MUST NEVER degrade the host or the telephony service.
 - Resource budgets in the "Performance and Resource Budgets" section are requirements, not aspirations. A phase that misses them is not done.
 
@@ -86,7 +86,7 @@ Storage is designed so that writing is sequential and searching never touches ra
 
 - Every behavior that an operator may reasonably want to change (retention per data type, archive on/off and contents, capture interfaces and ports, limits, flush intervals, correlation methods, thresholds, alert rules, resources) is configurable.
 - Configuration lives in one YAML file per binary, every key can be overridden by an environment variable, configuration is validated at startup (`--check-config`), and safe parameters reload on `SIGHUP`.
-- One exception: definitions that people tune while they look at calls (analysis rules, profiles, thresholds and scope overrides, trunks, destination groups and number normalization) are changed in the UI and the API. They require a permission, are validated, audited and backed up, and are readable and writable as one document through the API. A setting has one home: it is never in both places.
+- One exception: definitions that people tune while they look at calls (analysis rules, profiles, thresholds and scope overrides, trunks, destination groups, number normalization, and the methods, headers, thresholds and weights of leg correlation) are changed in the UI and the API. They require a permission, are validated, audited and backed up, and are readable and writable as one document through the API. A setting has one home: it is never in both places.
 - Defaults are conservative, secure and documented. A fresh install works without editing configuration beyond what the installer generates.
 
 ### X. Documentation Is Part of Done
@@ -201,4 +201,4 @@ These targets MUST be verified by benchmarks and load tests on the reference har
 - Amendments require a written rationale, an updated version number and a review of affected specifications. Versioning of this document: MAJOR for removed or redefined principles, MINOR for new principles or sections, PATCH for clarifications.
 - Every plan's Constitution Check is the compliance review. Unjustified complexity is rejected.
 
-**Version**: 1.0.5 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-27
+**Version**: 1.0.6 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-27

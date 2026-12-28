@@ -1,0 +1,217 @@
+calls:
+  - call_key: c1
+    call_ids:
+      - "talk-atxf@example.com"
+    state: terminating
+    hops:
+      - seq: 1
+        t_us: 0
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "INVITE sip:bob@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKatalk1INVITE
+        merged_duplicates: 1
+      - seq: 2
+        t_us: 100000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bKatalk1INVITE
+        merged_duplicates: 1
+      - seq: 3
+        t_us: 1000000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKatalk1INVITE
+        merged_duplicates: 1
+      - seq: 4
+        t_us: 1030000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "ACK sip:bob@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKatalk1ACK
+        merged_duplicates: 1
+      - seq: 5
+        t_us: 8040000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "REFER sip:bob@example.com"
+        cseq: 2 REFER
+        branch: z9hG4bKatalk2REFER
+        merged_duplicates: 1
+      - seq: 6
+        t_us: 8060000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 202 Accepted
+        cseq: 2 REFER
+        branch: z9hG4bKatalk2REFER
+        merged_duplicates: 1
+      - seq: 7
+        t_us: 9190000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: "BYE sip:bob@example.com"
+        cseq: 3 BYE
+        branch: z9hG4bKatalk3BYE
+        merged_duplicates: 1
+      - seq: 8
+        t_us: 9220000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 3 BYE
+        branch: z9hG4bKatalk3BYE
+        merged_duplicates: 1
+  - call_key: c2
+    call_ids:
+      - "asks-atxf@example.com"
+    state: terminating
+    hops:
+      - seq: 1
+        t_us: 4000000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 198.51.100.21:5060
+        transport: udp
+        message: "INVITE sip:carol@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKaasks1INVITE
+        merged_duplicates: 1
+      - seq: 2
+        t_us: 4100000
+        node: node-b
+        src: 198.51.100.21:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bKaasks1INVITE
+        merged_duplicates: 1
+      - seq: 3
+        t_us: 5000000
+        node: node-b
+        src: 198.51.100.21:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKaasks1INVITE
+        merged_duplicates: 1
+      - seq: 4
+        t_us: 5030000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 198.51.100.21:5060
+        transport: udp
+        message: "ACK sip:carol@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKaasks1ACK
+        merged_duplicates: 1
+      - seq: 5
+        t_us: 9220000
+        node: node-a
+        src: 192.0.2.10:5060
+        dst: 198.51.100.21:5060
+        transport: udp
+        message: "BYE sip:carol@example.com"
+        cseq: 2 BYE
+        branch: z9hG4bKaasks2BYE
+        merged_duplicates: 1
+      - seq: 6
+        t_us: 9250000
+        node: node-b
+        src: 198.51.100.21:5060
+        dst: 192.0.2.10:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKaasks2BYE
+        merged_duplicates: 1
+  - call_key: c3
+    call_ids:
+      - "last-atxf@example.com"
+    state: terminating
+    hops:
+      - seq: 1
+        t_us: 8100000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 198.51.100.21:5060
+        transport: udp
+        message: "INVITE sip:carol@example.com"
+        cseq: 1 INVITE
+        branch: z9hG4bKalast1INVITE
+      - seq: 2
+        t_us: 8200000
+        node: node-b
+        src: 198.51.100.21:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: 180 Ringing
+        cseq: 1 INVITE
+        branch: z9hG4bKalast1INVITE
+      - seq: 3
+        t_us: 9100000
+        node: node-b
+        src: 198.51.100.21:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: 200 OK
+        cseq: 1 INVITE
+        branch: z9hG4bKalast1INVITE
+      - seq: 4
+        t_us: 9130000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 198.51.100.21:5060
+        transport: udp
+        message: "ACK sip:carol@example.com"
+        cseq: 1 ACK
+        branch: z9hG4bKalast1ACK
+      - seq: 5
+        t_us: 14140000
+        node: node-b
+        src: 198.51.100.20:5060
+        dst: 198.51.100.21:5060
+        transport: udp
+        message: "BYE sip:carol@example.com"
+        cseq: 2 BYE
+        branch: z9hG4bKalast2BYE
+      - seq: 6
+        t_us: 14170000
+        node: node-b
+        src: 198.51.100.21:5060
+        dst: 198.51.100.20:5060
+        transport: udp
+        message: 200 OK
+        cseq: 2 BYE
+        branch: z9hG4bKalast2BYE
+corrections:
+  - node: node-a
+    offset_us: 0
+    source: measured
+  - node: node-b
+    offset_us: 0
+    source: measured

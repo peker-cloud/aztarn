@@ -26,10 +26,14 @@ const (
 	ManageSettings Permission = "settings.manage"
 	ManageRules    Permission = "rules.manage"
 	Acknowledge    Permission = "findings.acknowledge"
+	// ManageCorrelation is for the settings of 007 and the review of links;
+	// SendPairs, for programs that say which calls belong together.
+	ManageCorrelation Permission = "correlation.manage"
+	SendPairs         Permission = "correlation.send"
 )
 
 // Permissions lists them all.
-var Permissions = []Permission{ViewCalls, ViewRaw, DeepSearch, ManageNodes, ManageSettings, ManageRules, Acknowledge}
+var Permissions = []Permission{ViewCalls, ViewRaw, DeepSearch, ManageNodes, ManageSettings, ManageRules, Acknowledge, ManageCorrelation, SendPairs}
 
 // Identity is who asks (data-model.md Identity). The zero value has no
 // permission and no data.

@@ -84,6 +84,9 @@ func Plain(s string) string {
 	return s
 }
 
+// CallID is the query of the stored calls with exactly this Call-ID.
+func CallID(id string) (*Query, error) { return Parse("callid:"+quote(id), Calls) }
+
 // dialed tells whether s is one number, with or without separators.
 func dialed(s string) bool {
 	d, ok := Digits(s)

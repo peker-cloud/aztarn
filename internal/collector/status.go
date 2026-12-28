@@ -29,6 +29,7 @@ type (
 	StorageStatus   = statusview.StorageStatus
 	MaintenanceDone = statusview.MaintenanceDone
 	AnalysisStatus  = statusview.AnalysisStatus
+	PlatformStatus  = statusview.PlatformStatus
 )
 
 // StatusEvents is the number of recent events in the status view.
@@ -64,6 +65,7 @@ func (rt *Runtime) StatusView() Status {
 	if err := rt.Definitions.Unreadable(); err != nil {
 		s.Analysis.Unreadable = err.Error()
 	}
+	s.Correlation = rt.correlator.status()
 	s.Failing = rt.failing()
 	s.Ready = len(s.Failing) == 0
 	s.WriteQ = WriteQueue{

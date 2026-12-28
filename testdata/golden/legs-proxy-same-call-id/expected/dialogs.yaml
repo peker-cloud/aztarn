@@ -1,0 +1,9 @@
+dialogs:
+  - call_id: "prox@example.com"
+    to_tag: bprox
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 0
+    answered_at_us: 1000000
+    closed_at_us: 6070000
+    flows: 0
+non_invite: []

@@ -1,0 +1,40 @@
+calls:
+  - call_key: c1
+    session:
+      ring_us: 102000
+      answer_us: 1002000
+      srd_us: 102000
+      sdd_us: 32000
+      duration_us: 8222000
+      released_by: caller
+      final_status: 200
+    media_class: null
+    scores: []
+    streams: []
+    reports: []
+  - call_key: c2
+    session:
+      ring_us: 102000
+      answer_us: 1002000
+      srd_us: 102000
+      sdd_us: 32000
+      duration_us: 4252000
+      released_by: caller
+      final_status: 200
+    media_class: null
+    scores: []
+    streams: []
+    reports: []
+  - call_key: c3
+    session:
+      ring_us: 100000
+      answer_us: 1000000
+      srd_us: 100000
+      sdd_us: 30000
+      duration_us: 5070000
+      released_by: caller
+      final_status: 200
+    media_class: null
+    scores: []
+    streams: []
+    reports: []

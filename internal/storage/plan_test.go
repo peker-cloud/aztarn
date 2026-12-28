@@ -15,7 +15,7 @@ const d24 = 24 * time.Hour
 func testPolicy() Policy {
 	return Policy{
 		Rule:        DayRule{MaxDuration: d24, CloseGrace: 30 * time.Second, LateWindow: 5 * time.Minute},
-		Retention:   map[DayType]time.Duration{TypeCall: 30 * d24, TypeDetail: 15 * d24, TypeMinute: 396 * d24, TypeNonInvite: 7 * d24, TypeNonInviteTx: 3 * d24, TypeQualityMinute: 30 * d24, TypeFindingAck: 30 * d24},
+		Retention:   map[DayType]time.Duration{TypeCall: 30 * d24, TypeDetail: 15 * d24, TypeMinute: 396 * d24, TypeNonInvite: 7 * d24, TypeNonInviteTx: 3 * d24, TypeQualityMinute: 30 * d24, TypeFindingAck: 30 * d24, TypeLegLink: 30 * d24},
 		PrepareDays: 7,
 	}
 }
@@ -54,7 +54,7 @@ func TestPlanPerType(t *testing.T) {
 	}
 	// A day expires at its end plus the retention: with 30 days, day -31
 	// ended 30 days and 12 hours ago.
-	for typ, newest := range map[DayType]int{TypeCall: -31, TypeDetail: -16, TypeNonInvite: -8, TypeNonInviteTx: -4, TypeQualityMinute: -31, TypeFindingAck: -31} {
+	for typ, newest := range map[DayType]int{TypeCall: -31, TypeDetail: -16, TypeNonInvite: -8, TypeNonInviteTx: -4, TypeQualityMinute: -31, TypeFindingAck: -31, TypeLegLink: -31} {
 		if l := drops[typ]; len(l) != 40+newest+1 || l[0] != today.Add(-40) || l[len(l)-1] != today.Add(newest) {
 			t.Errorf("%s: dropped %v, want until %s", typ, l, today.Add(newest))
 		}
@@ -62,8 +62,8 @@ func TestPlanPerType(t *testing.T) {
 	if len(drops[TypeMinute]) != 0 || len(p.Archive)+len(p.Waiting) != 0 {
 		t.Errorf("minutes %v, archive %v, waiting %v", drops[TypeMinute], p.Archive, p.Waiting)
 	}
-	// A call can be acknowledged on any day: those days are never frozen.
-	if len(p.Freeze) != 38*len(DayTypes)-len(p.Drop)-(38-len(drops[TypeFindingAck])) || slices.ContainsFunc(p.Freeze, func(d TypeDay) bool { return d.Type == TypeFindingAck }) {
+	// A call can be acknowledged or linked on any day: those days are never frozen.
+	if len(p.Freeze) != 38*len(DayTypes)-len(p.Drop)-(38-len(drops[TypeFindingAck]))-(38-len(drops[TypeLegLink])) || slices.ContainsFunc(p.Freeze, func(d TypeDay) bool { return d.Type.neverFrozen() }) {
 		t.Errorf("%d days to freeze and %d to drop of %d", len(p.Freeze), len(p.Drop), len(days))
 	}
 	if again := MakePlan(days, testPolicy(), planNow); !reflect.DeepEqual(p, again) {

@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -126,11 +127,10 @@ func Start(durable bool) (admin string, stop func(), err error) {
 		}
 		return startCluster(c.Detail, args)
 	case Container:
-		args := []string{"-c", "fsync=off"}
 		if durable {
-			args = nil
+			return startContainer(c.Detail, durableLife, nil)
 		}
-		return startContainer(c.Detail, args)
+		return startContainer(c.Detail, testLife, []string{"-c", "fsync=off"})
 	}
 	return "", nil, ErrNone
 }
@@ -163,10 +163,58 @@ func startCluster(bin string, args []string) (string, func(), error) {
 	return dsn, stop, nil
 }
 
-func startContainer(engine string, args []string) (string, func(), error) {
-	out, err := exec.Command(engine, append([]string{
-		"run", "-d", "--rm", "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "-p", "127.0.0.1::5432", Image,
-	}, args...)...).Output()
+// A container ends by itself after its life, so that a test process that is
+// killed leaves none behind.
+const (
+	testLife    = time.Hour
+	durableLife = 6 * time.Hour // benchmarks
+)
+
+// expiresLabel marks the containers of the tests with the Unix time of
+// their end.
+const expiresLabel = "aztarn.test.expires"
+
+// runArgs are the arguments that start a container for at most life.
+func runArgs(now time.Time, life time.Duration, args []string) []string {
+	return append([]string{
+		"run", "-d", "--rm", "--label", fmt.Sprintf("%s=%d", expiresLabel, now.Add(life).Unix()),
+		"-e", "POSTGRES_HOST_AUTH_METHOD=trust", "-p", "127.0.0.1::5432",
+		"--entrypoint", "timeout", Image,
+		"-s", "INT", strconv.Itoa(int(life.Seconds())), "docker-entrypoint.sh", "postgres",
+	}, args...)
+}
+
+// expired returns the containers of a listing ("id expires" by line) that
+// should have ended a minute ago or more.
+func expired(listing string, now time.Time) []string {
+	var ids []string
+	for l := range strings.Lines(listing) {
+		f := strings.Fields(l)
+		if len(f) != 2 {
+			continue
+		}
+		if at, err := strconv.ParseInt(f[1], 10, 64); err == nil && now.Unix() >= at+60 {
+			ids = append(ids, f[0])
+		}
+	}
+	return ids
+}
+
+// sweep removes the containers of earlier tests that are past their end. It
+// looks at nothing without the label.
+func sweep(engine string) {
+	out, err := exec.Command(engine, "ps", "-a", "--filter", "label="+expiresLabel, "--format", `{{.ID}} {{.Label "`+expiresLabel+`"}}`).Output()
+	if err != nil {
+		return
+	}
+	for _, id := range expired(string(out), time.Now()) {
+		_ = exec.Command(engine, "rm", "-f", "-v", id).Run()
+	}
+}
+
+func startContainer(engine string, life time.Duration, args []string) (string, func(), error) {
+	sweep(engine)
+	out, err := exec.Command(engine, runArgs(time.Now(), life, args)...).Output()
 	if err != nil {
 		return "", nil, fmt.Errorf("%s run: %w", engine, err)
 	}

@@ -1,0 +1,8 @@
+id: legs-proxy-same-call-id
+description: "A proxy keeps the Call-ID: it is one call, also with an X-CID, and there is nothing to link."
+tags: [legs]
+origin: synthetic
+requirements: [007/FR-002]
+profiles: [conservative, standard, strict]
+reviewed: true
+reviewed_by: "Benjamin Peker"

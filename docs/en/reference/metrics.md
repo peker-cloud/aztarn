@@ -25,6 +25,7 @@ Every metric Aztarn exports, generated from the metric registry.
 | `aztarn_agent_dialogs_closed_total` | counter | `reason` | Dialogs closed, by close reason. |
 | `aztarn_agent_drops_total` | counter | `reason`, `kind` | Items dropped, by reason and kind. |
 | `aztarn_agent_evictions_total` | counter | `table` | Entries evicted from a full table, by table. |
+| `aztarn_agent_fingerprints_in_progress_total` | counter | `result` | Streams in progress compared with a new one, by result: sent, no_match or not_looked_at. |
 | `aztarn_agent_fingerprints_total` | counter | `result` | Media fingerprints, by result: complete, partial or skipped. |
 | `aztarn_agent_flows_active` | gauge | - | Media flows being followed. |
 | `aztarn_agent_full_length_entries` | gauge | `purpose` | Media endpoints whose RTP the kernel returns whole, by purpose. |
@@ -66,6 +67,12 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_archive_bytes_total` | counter | - | Bytes uploaded to the archive. |
 | `collector_archive_pending_age_seconds` | gauge | - | Age of the oldest complete day that is not archived; 0 when none waits or the archive is off. |
 | `collector_calls_closed_total` | counter | `reason` | Calls closed, by close reason. |
+| `collector_correlation_bytes` | gauge | - | Memory in use by correlation. |
+| `collector_correlation_dropped_total` | counter | `reason` | What correlation left out because of a limit, by reason. |
+| `collector_correlation_legs` | gauge | - | Calls that are being compared. |
+| `collector_correlation_not_evaluated_total` | counter | `method`, `reason` | Calls that a method could not compare, by method and reason. |
+| `collector_correlation_seconds` | histogram | - | Time to compare one summary of a call. |
+| `collector_correlation_values_set_aside` | gauge | - | Header values that link nothing, because they are constant. |
 | `collector_coverage_entries` | gauge | - | Pairs of addresses that a node was seen to observe. |
 | `collector_coverage_evicted_total` | counter | - | Pairs of addresses forgotten because the table was full. |
 | `collector_deep_search_busy_seconds_total` | counter | - | Time that deep searches were busy. |
@@ -82,11 +89,19 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_go_heap_bytes` | gauge | - | Bytes allocated on the Go heap. |
 | `collector_hep_refused_total` | counter | `reason` | HEP packets refused, by reason. |
 | `collector_ingest_items_total` | counter | `kind`, `source` | Input items routed to the assembly shards, by kind and source. |
+| `collector_links_pending` | gauge | - | Probable links that nobody has reviewed. |
+| `collector_links_rejected_total` | counter | `method` | Links that a person rejected, by method. |
+| `collector_links_total` | counter | `method` | Links made between two calls, by method. |
+| `collector_links_withdrawn_total` | counter | `method` | Links withdrawn because the value of their header is constant, or because what was observed later made them doubtful, by method. |
 | `collector_live_event_delay_seconds` | histogram | - | Time from capture to live event emission. |
 | `collector_live_subscribers` | gauge | - | Live event subscribers. |
 | `collector_node_clock_confidence` | gauge | `node` | Confidence, 0 to 1, of estimated node offsets. |
 | `collector_node_clock_offset_seconds` | gauge | `node`, `source` | Clock offset of each node to the collector's clock, by correction source. |
 | `collector_node_drop_intervals_joined_total` | counter | - | Times when a node lost data that were joined with others, because the list was full. |
+| `collector_pairs_total` | counter | `result` | Pairs of Call-IDs from other platforms, by result. |
+| `collector_platform_errors_total` | counter | `platform`, `reason` | Errors of the connection to a platform, by reason. |
+| `collector_platform_last_event_seconds` | gauge | `platform` | Time since the last event of the platform. |
+| `collector_platform_up` | gauge | `platform` | 1 when the connection to the platform works. |
 | `collector_process_cpu_seconds_total` | counter | - | CPU time used by the collector process. |
 | `collector_process_resident_bytes` | gauge | - | Resident memory of the collector process. |
 | `collector_quality_folded_total` | counter | - | Combinations counted under other, because limits.quality_keys was reached. |

@@ -11,6 +11,7 @@ import (
 	_ "github.com/peker-cloud/aztarn/internal/agent/pipeline/goldenstage"
 	_ "github.com/peker-cloud/aztarn/internal/analysis/goldenstage"
 	_ "github.com/peker-cloud/aztarn/internal/collector/assembly/goldenstage"
+	_ "github.com/peker-cloud/aztarn/internal/correlation/goldenstage"
 	"github.com/peker-cloud/aztarn/internal/golden"
 	// Features that register golden stages are imported here, so the
 	// suite runs every stage on every case.

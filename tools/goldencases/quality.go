@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"net/netip"
@@ -30,6 +31,10 @@ type voice struct {
 	lost   func(i int) bool // between the first node and the next
 	skip   func(i int) bool // never sent: a pause of the speaker
 	jitter func(i int) time.Duration
+	talk   uint32           // who speaks: the audio is only of that one, else all have the same
+	from   int              // the first packet of it
+	sent   int              // packets that the stream already had
+	quiet  func(i int) bool // sent, always with the same payload
 }
 
 var (
@@ -53,9 +58,26 @@ func (s *mnScenario) voice(t time.Time, src, dst netip.AddrPort, v voice, length
 			continue
 		}
 		s.lost = v.lost != nil && v.lost(i)
-		s.send(at, src, dst, rtpPacket(uint16(1000+i), uint32(16000+i*v.ptime*8), v.ssrc, v.pt, payload(v.size, byte(i))))
+		s.send(at, src, dst, rtpPacket(uint16(1000+v.sent+v.from+i), uint32(16000+(v.sent+v.from+i)*v.ptime*8), v.ssrc, v.pt, v.payload(v.from+i)))
 		s.lost = false
 	}
+}
+
+func (v voice) payload(i int) []byte {
+	if v.quiet != nil && v.quiet(i) {
+		return bytes.Repeat([]byte{0xFF}, v.size)
+	}
+	if v.talk == 0 {
+		return payload(v.size, byte(i))
+	}
+	b, x := make([]byte, v.size), v.talk<<16|uint32(i+1)
+	for k := range b {
+		x ^= x << 13
+		x ^= x >> 17
+		x ^= x << 5
+		b[k] = byte(x >> 11)
+	}
+	return b
 }
 
 // both sends media in both directions, B a little later.
@@ -78,6 +100,9 @@ func (s *mnScenario) reply(t time.Time, d *dialog, status, method string, cseq i
 }
 
 func (s *mnScenario) ask(t time.Time, d *dialog, method string, cseq int, body string, extra ...string) {
+	if method == "INVITE" {
+		extra = append(extra, d.invite...)
+	}
 	s.say(t, d, true, d.msg(method+" sip:"+d.bob+"@example.com SIP/2.0", method, cseq, true, method != "INVITE" || cseq > 1 && d.hop != "again", extra, body))
 }
 

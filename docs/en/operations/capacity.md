@@ -89,6 +89,21 @@ Opening a call reads by its key in one day, so the time depends on the size of a
 | Open 30 days of one trunk, compared with four weeks | The same | p95 305 ms, 407 ms |
 | Concurrent calls of 50 trunks at once over 30 days | The same | p95 1.8 s, 2.0 s. The first time, with nothing in memory, 6.4 s with SQLite |
 
+## Leg correlation
+
+| Operation | Data set | Measured |
+|---|---|---|
+| Collector with every call in two legs | More than 5,000 simultaneous legs, 50 new ones per second. Half of the pairs have a header in common, the others only their media | 25 % of one core, of which correlation 0.8 %; 389 MiB, and nothing dropped. The legs of correlation took 17 MiB |
+| Tell a link after the second leg | 200 pairs in progress, one after another | At most 8 ms |
+| Write a batch of calls | 50 calls per second with SQLite, half of the calls with a link | 3.4 ms more than without correlation |
+| Similarity, with every call through one host | 50 and 100 calls per second | 2.2 and 7.6 % of one core, 38 and 47 MiB |
+| Open a whole call of 4 legs and 200 messages, in the browser | 40 times | p95 301 ms |
+| The agent, with 5 new calls per second and streams in progress all the time | 100 simultaneous calls | A tenth more processor, and no more memory or network that can be measured |
+
+A leg stays in memory while it is in progress and 5 minutes more, and takes about 1 KB, or 2 KB with its media. The limit of 64 MiB (`correlation.max_bytes`) is enough for this load. For several times as many calls per second, watch `collector_correlation_bytes` and raise it.
+
+Similarity compares each leg with those that began or ended close to it in the same host, so its cost grows faster than the calls. It is off at first.
+
 ## Searches and the API
 
 | First page, one day (p95) | PostgreSQL, 2.4 million calls | SQLite, 500,000 calls |

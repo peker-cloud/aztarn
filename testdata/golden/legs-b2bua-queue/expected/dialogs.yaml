@@ -1,0 +1,16 @@
+dialogs:
+  - call_id: "out-queu@example.com"
+    to_tag: bout-
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 7998000
+    answered_at_us: 9000000
+    closed_at_us: 14070000
+    flows: 2
+  - call_id: "in-queu@example.com"
+    to_tag: bin-q
+    close_reason: CLOSE_REASON_BYE
+    created_at_us: 0
+    answered_at_us: 998000
+    closed_at_us: 14072000
+    flows: 2
+non_invite: []

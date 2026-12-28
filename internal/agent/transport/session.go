@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -83,12 +84,14 @@ func LoadTLS(dir, serverName string) (*tls.Config, string, error) {
 
 // Config of one session.
 type Config struct {
-	Address        string
-	TLS            *tls.Config
-	NodeID         string
-	BootID         string
-	AgentVersion   string
-	Capture, Live  bool // capabilities from local configuration
+	Address       string
+	TLS           *tls.Config
+	NodeID        string
+	BootID        string
+	AgentVersion  string
+	Capture, Live bool // capabilities from local configuration
+	// Addresses are those of the node, sent in each Hello; nil sends none.
+	Addresses      func() []netip.Addr
 	Queue          *Queue
 	OffsetInterval time.Duration
 	// Now is the agent's wall clock; Dial defaults to a TCP dialer.
@@ -338,6 +341,11 @@ func (s *Session) hello(r *Reader) error {
 		NodeId: s.cfg.NodeID, BootId: s.cfg.BootID, AgentVersion: s.cfg.AgentVersion,
 		ProtocolVersions: Offered(),
 		Capabilities:     &agentv1.Capabilities{Capture: s.cfg.Capture, Live: s.cfg.Live},
+	}
+	if s.cfg.Addresses != nil {
+		for _, a := range s.cfg.Addresses() {
+			h.Addresses = append(h.Addresses, a.AsSlice())
+		}
 	}
 	if seq, ok := s.cfg.Queue.LastAcked(); ok {
 		h.LastAckedSeqKnown = &seq

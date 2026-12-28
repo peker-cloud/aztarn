@@ -91,8 +91,8 @@ var (
 	stored     = []Place{Calls, DeepSearch}
 )
 
-// fields is the catalog of contracts/query-language.md. Those of 007 and
-// 008 are defined and not measured yet.
+// fields is the catalog of contracts/query-language.md. Those of 008 are
+// defined and not measured yet.
 var fields = []Field{
 	{Name: "from", Type: TypeNumber, Operators: textOps, Where: everywhere, Indexed: true, Measured: true, Description: i18n.Key("query.field.from")},
 	{Name: "to", Type: TypeNumber, Operators: textOps, Where: everywhere, Indexed: true, Measured: true, Description: i18n.Key("query.field.to")},
@@ -128,7 +128,7 @@ var fields = []Field{
 	{Name: "mos", Type: TypeDecimal, Operators: numberOps, Where: stored, Measured: true, Description: i18n.Key("query.field.mos")},
 	{Name: "finding", Type: TypeText, Operators: textOps, Where: ofCalls, Measured: true, Description: i18n.Key("query.field.finding")},
 	{Name: "severity", Type: TypeEnum, Operators: equalOps, Where: ofCalls, Measured: true, Description: i18n.Key("query.field.severity"), Values: Severities},
-	{Name: "group", Type: TypeText, Operators: textOps, Where: stored, Description: i18n.Key("query.field.group")},
+	{Name: "group", Type: TypeText, Operators: []Operator{OpEqual}, Where: ofCalls, Indexed: true, Measured: true, Description: i18n.Key("query.field.group")},
 	{Name: "tenant", Type: TypeText, Operators: textOps, Where: stored, Description: i18n.Key("query.field.tenant")},
 	{Name: "header", Type: TypeText, Operators: []Operator{OpExists, OpContains}, Where: []Place{DeepSearch}, Measured: true, Description: i18n.Key("query.field.header")},
 }

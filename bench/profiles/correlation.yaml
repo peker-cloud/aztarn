@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Leg correlation (spec 007): what it adds to the time to store a call and how
+# late a link is told (SC-004), the time to open a whole call of 4 legs and
+# 200 messages (SC-007), and similarity with every call through one host at
+# the sustained load (FR-021). It needs Chromium.
+schema: 1
+name: correlation
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+collector_limits: {cpus: 2, memory_gb: 4}
+rates: {collector_new_cps: 50}
+systems: [correlation-calls, correlation-open, correlation-similarity]

@@ -61,6 +61,7 @@ type CollectorLimits struct {
 type Rates struct {
 	AgentConcurrentCalls     int `yaml:"agent_concurrent_calls"`
 	AgentRTPPPS              int `yaml:"agent_rtp_pps"`
+	AgentNewCPS              int `yaml:"agent_new_cps"` // calls that start all the time, two for each one through the B2BUA (spec 007)
 	CollectorConcurrentCalls int `yaml:"collector_concurrent_calls"`
 	CollectorNewCPS          int `yaml:"collector_new_cps"`
 	SteadyWindowS            int `yaml:"steady_window_s"`
@@ -69,6 +70,9 @@ type Rates struct {
 	// collector's calls with media in one direction (spec 006).
 	Trunks int     `yaml:"trunks"`
 	OneWay float64 `yaml:"one_way"`
+	// Legs is 2 when every two of the collector's calls are the legs of one
+	// through a B2BUA (spec 007).
+	Legs int `yaml:"legs"`
 }
 
 // Dataset sizes the search data set (R-18).

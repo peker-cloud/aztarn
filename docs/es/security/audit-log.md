@@ -2,7 +2,7 @@
 title: Registro de auditoría
 section: 9
 status: complete
-source_sha256: b0c3e942d842571e25591e0e5a66cb12b5f808b817cde06b3698e164ff3dc21d
+source_sha256: 09b81d8add4c62bb5563332e2b2f13c45289476e21e143b57112ebae5deb4e5f
 ---
 
 # Registro de auditoría
@@ -22,6 +22,7 @@ El colector escribe un registro de cada acción que cambia quién puede conectar
 | `api_token.permissions` | Se cambiaron los permisos de un token de API. `api_token` los tiene antes y después | El ID del token |
 | `definitions.change`, `definitions.confirm`, `definitions.reset` | Se cambiaron, confirmaron o devolvieron a sus valores predeterminados troncales, números, reglas o umbrales. `changes` lista cada valor antes y después | La versión nueva |
 | `suppression.create`, `suppression.end` | Se suprimió una regla por un tiempo, o alguien la terminó antes. `changes` tiene la regla, el alcance, las horas y el motivo | El ID de la supresión |
+| `link.review` | Alguien confirmó o rechazó un vínculo entre dos legs, o deshizo la revisión. `changes` tiene el estado antes y después | Ambas llamadas, por su ID interno |
 | `statistics.recompute` | Se contaron de nuevo las estadísticas de un día | El día |
 
 **El registro va primero.** Si no puede escribirse, la acción no se realiza (AZ-1152) y el comando lo indica.
@@ -83,6 +84,7 @@ sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @t
 | `call.read_raw` | Se abrió una llamada con su SIP sin procesar |
 | `live.subscribe`, `live.end` | Empezó y terminó una transmisión en vivo |
 | `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches` | Búsquedas profundas |
+| `correlation.pairs` | Un programa envió pares de Call-ID. De los pares solo queda cuántos eran |
 | `finding.acknowledge`, `finding.undo` | Alguien [reconoció](../user-guide/findings.md) los hallazgos de una regla en una llamada, o los dejó pendientes otra vez |
 | `session.begin`, `session.end` | Alguien inició sesión en la interfaz web, y la sesión terminó. `object` tiene su tipo y el motivo del fin: `sign_out`, `idle`, `max`, `token` (vencido, revocado o renovado) o `limit` |
 | `access.denied` | Un inicio de sesión que no se aceptó (AZ-1400), una solicitud sin un token válido, o sin el permiso. La primera de una dirección en un minuto tiene su propio registro; las otras son un solo registro con `count` y `until` |

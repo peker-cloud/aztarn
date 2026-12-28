@@ -2,7 +2,7 @@
 title: Límites del agente
 section: 8
 status: complete
-source_sha256: 06cecc885355e4a6c150fe99b5e3c53c95860c7e8fddfd93c541c93e3f99a665
+source_sha256: efbb95c5b32ee876da84e17f821a32750c5112ffe84040e0f714b8cc3f4bfe11
 ---
 
 # Límites del agente
@@ -17,6 +17,7 @@ Cada tabla y cada búfer del agente tiene un límite, así su memoria se mantien
 | Flujos de media seguidos | 20.000 | `limits.flows` | Se desaloja el flujo inactivo más antiguo; si no hay, se rechaza el nuevo |
 | Candidatos de flujo | 1.024, durante 2 s | `limits.candidates` | Los candidatos nuevos se descartan y se cuentan |
 | Conjunto de longitud completa | 512 extremos, 128 para huellas | `limits.full_length`, `limits.full_length_fingerprint` | Las huellas se omiten; las instrucciones de captura y escucha se rechazan |
+| Flujos en curso que se comparan con uno nuevo | 64, durante 1 s | `rtp.in_progress.streams` | Los demás quedan fuera; se cuentan en `fingerprints_in_progress_total` con el resultado `not_looked_at` |
 | Tamaño de mensaje SIP | 65.535 bytes | `sip.max_message_bytes` | El mensaje se cuenta y no se reenvía |
 | Flujos TCP | 1.024 | `sip.tcp.max_streams` | Los flujos nuevos se descartan |
 | Búfer por flujo TCP | 64 KiB | `sip.tcp.max_buffer_bytes` | El flujo se resincroniza en el próximo inicio de mensaje; se cuenta |

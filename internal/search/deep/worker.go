@@ -511,6 +511,13 @@ func (t *turn) lookAtDays(now bool) error {
 // takes.
 func (t *turn) list() error {
 	w := &t.j.walk
+	if !t.j.legs && t.m.o.Legs != nil {
+		q, err := t.j.query.WithLegs(func(call string) ([]string, error) { return t.m.o.Legs(t.j.ctx, call, t.j.scope) })
+		if err != nil {
+			return err
+		}
+		t.j.query, t.j.legs = q, true
+	}
 	for !t.over() && w.upper.After(w.rng.From) {
 		from := w.upper.Add(-w.window)
 		if from.Before(w.rng.From) {

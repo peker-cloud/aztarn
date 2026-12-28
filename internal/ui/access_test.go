@@ -14,6 +14,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/ui"
 )
 
@@ -22,9 +23,9 @@ var varies = regexp.MustCompile(`\{[^}]*\}`)
 // Every page and action, asked by everybody who may not open it. The rows
 // that are added here have every kind of rule, also before a page uses it.
 //
-// Requirements: 005/FR-022, 005/FR-024, 006/FR-037
+// Requirements: 005/FR-022, 005/FR-024, 006/FR-037, 007/FR-027
 func TestAccessMatrix(t *testing.T) {
-	s := open(t)
+	s := open(t, func(c *config.Config) { c.UI.SessionIdle = c.UI.SessionMax }) // each request takes a minute
 	var more []ui.Row
 	for _, p := range access.Permissions {
 		for _, whole := range []bool{false, true} {

@@ -146,7 +146,7 @@ During a migration, an operator configures the agent to also send SIP and RTCP a
 **RTP and RTCP**
 
 - **FR-011**: For each followed RTP stream and direction, the agent MUST maintain: packets, bytes, first and last packet time, SSRC (and SSRC changes), payload type, highest sequence number with wraparound, expected versus received packets (loss), duplicates, out-of-order count, maximum burst loss, interarrival jitter as defined by RFC 3550, and silence periods longer than a configured threshold.
-- **FR-012**: For the first N packets (configurable, default 20) of each new RTP flow, the agent MUST compute a payload fingerprint for leg correlation (spec 007), without retaining payloads afterwards.
+- **FR-012**: For the first N packets (configurable, default 20) of each new RTP flow, the agent MUST compute a payload fingerprint for leg correlation (spec 007), without retaining payloads afterwards. Since 007 (FR-011) it MUST also do so, within the same kind of limits, for flows in progress when a new flow starts through the same host.
 - **FR-013**: The agent MUST parse RTCP SR, RR, SDES (CNAME only), BYE and XR VoIP metrics blocks and forward the parsed values with the raw report.
 - **FR-014**: RTP and RTCP processing MUST NOT allocate memory per packet in steady state.
 
