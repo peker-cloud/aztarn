@@ -251,7 +251,7 @@ Numbers FR-001 to FR-014 are stable; later requirements continue the sequence in
 ## Assumptions
 
 - Until 011 exists, the first administrator is created by hand with the command.
-- The records of 002 and 004 are already append-only, detect alterations and work without the database. The plan decides whether they stay where they are; if they do, 003 FR-005, which places the records of users in the operational store, is amended.
+- The records of 002 and 004 are already append-only, detect alterations and work without the database. They stay where they are, and accounts are kept beside the tokens, so that both work without it; 003 FR-005 was amended for this (plan, R-02 and R-10).
 - People and tokens number in the hundreds, and tenants in the tens.
 - Organizations without SSO use local accounts with a second factor.
 
