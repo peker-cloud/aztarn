@@ -33,7 +33,7 @@
 | `state` | See below |
 | `severity` | `warning`, `critical`, or that of the rule: `info`, `notice`, `warning`, `critical` |
 | `started_at`, `condition_since` | |
-| `first`, `highest`, `last` | Value, unit, calls behind it, time. "Highest" is the furthest from the threshold |
+| `first`, `highest`, `last` | Value, unit, `calls` (in which it was measured), `matching` (those of the link; [rules](./contracts/rules.md#calls-behind-an-alert)), time. "Highest" is the furthest from the threshold |
 | `calls_from` | Earliest start of the calls in the window (R-15) |
 | `change` | Number of the last change; from 1 |
 | `sent` | By destination: last change delivered, time, result, attempts |
@@ -65,11 +65,17 @@ A change of `name`, `note`, `destinations`, `reminder` or the end of the schedul
 
 ## History line
 
-The alert with `ended_at`, `end_reason`, the silences that covered it, and up to 50 deliveries (`destination`, `change`, `at`, `result`, `attempts`, `error`).
+The alert with `ended_at`, `end_reason`, `silences` (IDs of those that covered it, up to 20) and `deliveries`, up to 50 (`destination`, `change`, `at`, `result`, `attempts`, `error`).
 
 ## Destination (configuration; [contracts/configuration.md](./contracts/configuration.md))
 
-In memory: `state` (`answers`, `silent`, `refuses`, `unknown` until something was sent), `since`, last error without secrets, queue, dropped, missing or not allowed uses.
+| Field | Rule |
+|---|---|
+| `name` | 1–64 characters a-z, 0-9 and -, unique |
+| `kind` | `alertmanager`, `zabbix` or `webhook` |
+| `tenants` | Those for which it is reserved, up to 100; empty: for all |
+
+The other keys are those of its kind, in the contract. In memory: `state` (`answers`, `silent`, `refuses`, `unknown` until something was sent), `since`, last error without secrets, queue, dropped, missing or not allowed uses.
 
 ## Bounds
 
@@ -77,6 +83,8 @@ In memory: `state` (`answers`, `silent`, `refuses`, `unknown` until something wa
 |---|---|---|
 | Rules; enabled with a search | 500; 50 | fixed |
 | Objects of a rule | 1,000; the rest under `other`, counted | fixed |
+| Section `alerts`; whole document of definitions | 512 KiB; 1.5 MiB | fixed |
+| Memory of the metrics of calls | 16 MiB with 200 trunks and 50 nodes | by `observe.max_series` |
 | Memory of the engine | 64 MiB | `alerts.max_bytes` |
 | Active alerts of a rule; in all | 100; 2,000 | `alerts.max_per_rule`; fixed |
 | Silences | 1,000 | fixed |

@@ -40,6 +40,7 @@ alerts:
       # previous_secret_file, ca_file, allow_unencrypted
 ```
 
+- A rule limited by a search cannot use a destination with `tenants` (AZ-1804).
 - A secret comes from a variable or a file, never from the configuration itself. That of a webhook has at least 32 characters.
 - A tenant that does not exist gives a notice at the start, and the destination gets nothing about it.
 - An unencrypted connection to another host is shown in the state page, as that of a platform (007).

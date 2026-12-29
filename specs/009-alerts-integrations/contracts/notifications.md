@@ -21,12 +21,13 @@ The receiver calculates it over the bytes as they arrived, compares in constant 
    "rule": {"id": "a1b2c3d4e5f60718", "name": "One-way media by trunk", "type": "metric", "note": null},
    "object": {"kind": "trunk", "name": "carrier-a", "tenant": null},
    "metric": "one_way", "value": 4.8, "unit": "%", "threshold": 3, "direction": "above",
-   "calls": 125, "basis": "ended", "window_s": 300,
+   "calls": 125, "matching": 6, "basis": "ended", "window_s": 300,
    "started_at": "2026-01-05T10:05:00Z", "ended_at": null, "end_reason": null,
-   "summary": "One-way media 4.8 % (threshold 3 %) on trunk carrier-a, 125 calls in 5 minutes",
+   "summary": "One-way media 4.8 % (threshold 3 %) on trunk carrier-a, 6 of 125 calls in 5 minutes",
    "url": "https://aztarn.example.com/search?…"}]}
 ```
 
+- `calls`: in how many the value was measured. `matching`: how many the link shows. Both are absent for the state of Aztarn.
 - `kind`: `alerts`, `test` or `running` (the periodic signal, with an empty list).
 - `event`: `started`, `severity_changed`, `reminder`, `ended`. A destination that was silent gets the present state with `started` or `ended`.
 - `end_reason`: those of the [states](../data-model.md#states).
@@ -60,4 +61,4 @@ Keys, on the host of the configuration. `{#…}` come from the discovery.
 | `aztarn.running` | 1 each minute. Trigger without data for 5 minutes, disabled in the template |
 | `aztarn.test` | Text of the last test |
 
-A silenced alert that was not sent before does not count for the severities. With a reserved destination, only the trunks and nodes of its tenants are sent.
+A silenced alert that was not sent before does not count for the severities; one that was sent counts until it ends. With a reserved destination, only the trunks and nodes of its tenants are sent.

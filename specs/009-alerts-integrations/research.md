@@ -12,7 +12,7 @@ Decisions of the plan of [spec.md](./spec.md). Measured on a laptop with 4 cores
 ## R-02. Engine (FR-001, FR-002, FR-012, SC-001, SC-002, SC-010)
 
 - **Decision**: Package `internal/alerts`. Each enabled rule keeps, for each object (trunk, node, tenant, destination group or all), a ring of at most 21 slots with only the numbers that its metric needs, and their running sum. A slot is a twentieth of the window and at least one evaluation interval. Each evaluation takes away the slot that left the window, so its cost does not depend on the number of calls. Rules with the same metric, limits, division and window share their rings.
-- **Fed by** the same record that the quality collector gets at the close of a call, and by the same notice of calls that begin, change and end. Without enabled rules nothing is subscribed.
+- **Fed by** the same record that the quality collector gets at the close of a call, and by the same notice of calls that begin, change and end. Without enabled rules the engine is not subscribed. The metrics of calls (R-13) are another subscriber, which is always there and has its own budget (SC-010).
 - **Measured** with a prototype:
 
   | | Time of one evaluation | Memory |
@@ -41,13 +41,14 @@ Decisions of the plan of [spec.md](./spec.md). Measured on a laptop with 4 cores
 ## R-05. State of Aztarn itself (FR-002, FR-032)
 
 - **Decision**: Rules read conditions, not events. An event tells that something happened; a condition tells whether it still does, which an alert needs to end. The collector already has nearly all of them for its state page. Conditions are read from memory at each evaluation.
+- **Revoked nodes** are left out of every rule. They are never deleted, so otherwise they would be silent for ever.
 - **Conditions** that come from counters (drops of an agent or of the collector) hold while the counter grew in the last window.
 - **Events without a state** (access record deleted, record altered): they start an alert that ends after one hour, and stays in the history. The list is in [contracts/rules.md](./contracts/rules.md#state-of-aztarn).
 - **Group action** (FR-032): one change of the definitions with several rules, so one version and one record that names each of them.
 
 ## R-06. Where each thing lives (FR-004, FR-015, FR-016, FR-027)
 
-- **Rules**: section `alerts` of the definitions (006), with its validation as a whole, refusal of an old version, audit, backup and document in the API. As `correlation` and `tenants`, it needs its own permission.
+- **Rules**: section `alerts` of the definitions (006), with its validation as a whole, refusal of an old version, audit, backup and document in the API. The section has a limit of its own, 512 KiB, and that of the document goes from 1 MiB to 1.5 MiB, so that many rules never keep somebody from saving a trunk. As `correlation` and `tenants`, it needs its own permission.
 - **Active alerts and silences**: `alerts/state.json` in the state directory, written once at most for each evaluation, before anything is sent. At most 2,000 alerts of about 1 KiB.
 - **History**: `alerts/history-YYYY-MM-DD.jsonl` by the day of its end, one line for each alert that ended, with its deliveries. Deleted by age (90 days) and by size (256 MiB, the oldest first, with an event). An alert has at most 50 deliveries written, and the rest as a count. A search always has a time range and reads by day, with a limit of 10 s, as the audit viewer.
 - **Rationale**: 003 FR-005 already keeps in the state directory what must work without the database, and an alert about the database is the example. It gets amended: it still names alert rules among the tables.
@@ -66,7 +67,7 @@ Decisions of the plan of [spec.md](./spec.md). Measured on a laptop with 4 cores
 - They match by rule, trunk, node, tenant and minimum severity; at least one of the first four, or an explicit "everything", which needs somebody without limits.
 - A silence stops notifications, not evaluation or history. If it starts while an alert fires, the destinations get nothing more, except its end. If the alert started under the silence and ended under it, nothing is ever sent.
 - At its end, or when somebody ends it, alerts that still fire are notified as a start with their real start time.
-- For Alertmanager, a silenced alert that was already sent goes on being refreshed, because otherwise it would end there by itself.
+- For Alertmanager, a silenced alert that was already sent goes on being refreshed, because otherwise it would end there by itself. For Zabbix, one that was sent keeps its severity until it ends, and one that was not sent does not count.
 
 ## R-09. Delivery (FR-008, FR-021, SC-005)
 
@@ -140,7 +141,8 @@ Decisions of the plan of [spec.md](./spec.md). Measured on a laptop with 4 cores
 - The search had no way to ask for calls by their end. **Decision**: field `ended` of the search language, for calls that ended: `ended:>=2026-01-05T10:00:00Z`. The column exists, so there is no migration.
 - An alert keeps the earliest start among the calls that it counted, so the range of the link is exactly wide enough and each query still has a time range. The alert whose calls are many hours long gets a wide range; with the trunk filter it uses the index.
 - Calls in progress: the link goes to the live panel with the same filter.
-- Tested: the number in the alert and in the search are the same, for every rule type with calls behind it.
+- **Which calls**: each rule type has a search, in [contracts/rules.md](./contracts/rules.md#calls-behind-an-alert). The engine counts them with that same search, evaluated on the call when it closes, so the number in the alert (`matching`) and in the search are the same by construction. `calls` is the other number: in how many calls the value was measured.
+- Tested for every rule type with calls behind it.
 
 ## R-16. Preview of the past days (FR-014)
 
@@ -149,10 +151,10 @@ Decisions of the plan of [spec.md](./spec.md). Measured on a laptop with 4 cores
 
 ## R-17. Permissions and tenants (FR-023, FR-024, SC-009)
 
-- `alerts.manage` (rules, test of a destination, group action): on the whole installation, for `admin`. `alerts.silence`: works with limits, for `operator`, `listener` and `admin`. Seeing alerts is `calls.view`.
+- `alerts.manage` (rules, test of a destination, group action): on the whole installation, for `admin`. `alerts.silence`: works with limits, for `operator`, `listener` and `admin`. Seeing alerts is `calls.view`, and so is reading the rules and their present state, for who has no limits, as with the analysis rules of 006: whoever is on duty needs to know what is evaluated and to choose a rule in a silence.
 - **What a limited person sees**: alerts whose object is theirs: tenant, trunk or node. One about everything, a destination group or the state of Aztarn is not theirs. There is no count of what is left out. Trunk names of others never appear, because an alert names only its own object.
 - **The name and note of a rule** are written by an administrator and reach whoever sees the alert. The form says so beside the field.
-- **A reserved destination** (`tenants` in the configuration): a rule can use it when each object that it can produce belongs to those tenants. It is checked when a rule or the tenants are saved, and again before each delivery, because the configuration file can change later. Then it is not sent, and the state of the destination says why.
+- **A reserved destination** (`tenants` in the configuration): a rule can use it when each object that it can produce belongs to those tenants. It is checked when a rule or the tenants are saved, and again before each delivery, because the configuration file can change later. Then it is not sent, and the state of the destination says why. A rule limited by a search cannot use one: nothing shows in advance whose calls it will find.
 
 ## R-18. Rejected dependencies (Principle XII)
 

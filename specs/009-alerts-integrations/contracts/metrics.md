@@ -22,6 +22,8 @@ The names of trunks and tenants only for whoever may see them ([R-13](../researc
 
 The counts are those of the quality view (006) for the same calls. A call belongs here to the time of its end, and there to that of its start.
 
+They are counted with or without rules. With 200 trunks and 50 nodes they take under 16 MiB (SC-010).
+
 A call with two trunks counts in both, and one with two tenants in both. For totals use `aztarn_calls_…`.
 
 ## Agents

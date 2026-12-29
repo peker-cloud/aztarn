@@ -11,7 +11,7 @@
 | `attempts` | Number in the window | above or below | started | all |
 | `concurrency` | Calls in progress | above or below | now | all but destination |
 | `codes` | Number or share of calls with a code, a class (`5xx`) or a list of up to 20 | above | ended | all |
-| `findings` | Number or share of calls with a finding of `rule` (or any) from `severity` on; suppressed ones do not count | above | ended | all |
+| `findings` | Number or share of calls with a finding of `rule` (or any) and a severity of at least `severity`, without suppressed ones | above | ended | all |
 | `media_in_progress` | Number of calls with one-way media or none so far, not suppressed | above | now | all but destination |
 | `change_before` | Change in percent of a metric, attempts or codes against the window before | above or below | that of the value | all |
 | `change_weeks` | The same against the average of 1–4 previous weeks | above or below | that of the value | all |
@@ -20,11 +20,33 @@
 
 "All" under *Divided by* means every division, and also none.
 
+## Calls behind an alert
+
+What the link shows, in the search language, beside the object (`trunk:`, `node.first:`, `tenant:` or `destination:`), the limits of the rule and the time. An alert gives both numbers: "6 of 125 calls".
+
+| Type | Search | Time |
+|---|---|---|
+| `asr`, `ner`, `ser`, `seer` | `partial:no (code:none OR code:>=300)`: the attempts without an answer | `ended` |
+| `ineffective` | `partial:no (code:408 OR code:500 OR code:503 OR code:504)` | `ended` |
+| `one_way`, `no_media` | `media:one_way`, `media:no_media` | `ended` |
+| `loss`, `srd`, `jitter` | `loss:>X`, `srd:>X`, `jitter:>X`, with the threshold that was crossed | `ended` |
+| `mos_p50` | `mos:<X` | `ended` |
+| `acd` | `code:200..299` | `ended` |
+| `codes` | `code:` with its codes or class | `ended` |
+| `findings` | `finding:` with its rule, and `severity:`. This search is also what the rule counts | `ended` |
+| `attempts`, `destination_spike` | Only the object | Start; those still in progress appear when they end |
+| `no_calls` | Only the object, over the two hours before | Start; `matching` is 0 |
+| `concurrency` | Only the object, in the live panel | Now |
+| `media_in_progress` | Its two findings, in the live panel | Now |
+| `change_before`, `change_weeks` | That of the value that it compares | That of the value |
+
+The numbers and the search come from one definition in the code. `finding:` and `severity:` are two conditions on the call, not on the same finding, so a call with that finding and a more severe one of another rule counts.
+
 ## State of Aztarn
 
 | Type | Holds while | Ends |
 |---|---|---|
-| `node_silent` | An agent or HEP source sent nothing for `after` (5 minutes; those of rare traffic can be left out) | When it sends |
+| `node_silent` | An agent or HEP source sent nothing for `after` (5 minutes; those of rare traffic can be left out; a revoked node never counts) | When it sends |
 | `clock_offset` | The offset of a node is above `above` (100 ms) | Below it |
 | `agent_drops` | An agent dropped packets in the window | A window without drops |
 | `collector_drops` | The collector dropped messages or calls in the window | A window without drops |

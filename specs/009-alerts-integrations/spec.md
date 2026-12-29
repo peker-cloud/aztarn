@@ -46,7 +46,7 @@ An administrator opens the template "Share of calls with one-way media, by trunk
 **Acceptance Scenarios**:
 
 1. **Given** the rule is enabled, **When** its condition holds for its duration on one trunk, **Then** one alert starts for that trunk and none for the others.
-2. **Given** an alert, **When** its link is opened, **Then** the search shows the calls of that trunk and those minutes that have one-way media.
+2. **Given** an alert, **When** its link is opened, **Then** the search shows the calls of that trunk and those minutes that have one-way media, as many as the alert says.
 3. **Given** an alert that is firing, **When** the condition stops holding for the recovery duration, **Then** the alert ends and the destinations that got its start get its end.
 4. **Given** a trunk with 5 answered calls, 2 of them with one-way media, **When** the rule asks for at least 50, **Then** nothing fires, and the screen says that there are too few calls to evaluate.
 5. **Given** many calls in progress with one-way media so far, **When** a rule on calls in progress is enabled, **Then** it fires without waiting for those calls to end.
@@ -129,6 +129,7 @@ A provider serves two tenants. A rule by tenant alerts on each one, and the webh
 - **Restart of the collector**: alerts that were firing go on without a second start, and end only after the value was seen to recover. A rule over calls waits until it has observed a whole window again, and the screen says it.
 - **A rule is changed, disabled or deleted while it fires**: its alerts end, with that reason, and the destinations are told.
 - **A trunk, node, tenant or destination group that a rule uses is deleted or renamed**: before saving, the screen says which rules use it. A rule whose object is gone is shown as not evaluated.
+- **A node that was revoked** is not a silent node: no rule evaluates it, and its alerts end as "object removed".
 - **Calls are counted when they end**: a rate over calls of one hour arrives an hour late. Rules on calls in progress cover that, and the screen of each rule says which of both it uses.
 - **Clock changes and a new week without history**: a comparison with previous weeks says how many weeks it had, and does not fire below the minimum configured.
 - **The clock of the server jumps**: durations are not shortened by it.
@@ -146,7 +147,7 @@ Numbers FR-001 to FR-011 are stable; later requirements continue the sequence in
 
 **Rules**
 
-- **FR-001**: Rules MUST be evaluated in memory over the statistics per minute, the calls in progress and the state of the collector, at a configurable interval (15 seconds by default). An evaluation MUST NOT query the database. Results and media count a call when it ends; traffic (attempts, absence of calls) when it starts. What a comparison with previous weeks needs is read beforehand, in the background and with limits; while it is missing, the rule is shown as not evaluated.
+- **FR-001**: Rules MUST be evaluated in memory over the calls that end, start and are in progress, with the formulas of 006, and the state of the collector, at a configurable interval (15 seconds by default). An evaluation MUST NOT query the database. Results and media count a call when it ends; traffic (attempts, absence of calls) when it starts. What a comparison with previous weeks needs is read beforehand, in the background and with limits; while it is missing, the rule is shown as not evaluated.
 - **FR-001a**: No alert rule and no destination is active after installation. The rules that come with the product are templates that an administrator enables and adjusts explicitly (Constitution, Principle XIV).
 - **FR-032**: The templates about Aztarn itself (the last group of FR-002) MUST be enabled together with one action of an administrator, which first shows each rule with its threshold and lets them leave out rules and choose destinations, or none. The screen of alerts offers it to those with the permission while none of these rules is enabled, and it can be dismissed. Each rule is recorded as enabled, and can be changed or disabled afterwards like any other. Templates about calls are enabled one by one, because their thresholds depend on the traffic.
 - **FR-002**: Rule types MUST include:
@@ -160,8 +161,8 @@ Numbers FR-001 to FR-011 are stable; later requirements continue the sequence in
   - node without data, clock offset, drops of an agent or of the collector, write queue, storage paused or unreachable, disk space, failed archive or maintenance, a certificate about to expire, and the state of a platform (007) or provider (008).
 - **FR-003**: Each rule MUST have: name, what it is limited to (everything, tenants, trunks, nodes, destination groups, or a search), what it is divided by (one alert for each trunk, node, tenant or destination group, or one in all), window, threshold, duration to start, duration to recover, minimum number of calls for shares and averages, severity, destinations, an optional schedule (FR-030), an optional reminder (FR-031), an optional note for whoever receives it, and whether it is enabled. A second, more severe threshold MAY be set in the same rule. A rule limited to a search keeps the text of that search, so that changing or deleting a saved search does not change it.
 - **FR-030**: A rule MAY have a weekly schedule: days, hours and time zone, also past midnight; without one it works all the time. Outside it, the rule MUST NOT be evaluated and the screen MUST say so and when it starts again. The minutes from before the schedule began do not count for the duration to start. The schedule follows the local time across clock changes. An alert that is firing when the schedule ends, ends with that reason. The view of the past days (FR-014) applies the schedule.
-- **FR-012**: An alert MUST have one of these states: pending (the duration has not passed), firing, silenced, or ended, with the reason of its end (recovered, without data, outside the schedule, rule changed). Each combination of a rule and what it is divided by has one alert at a time. Too few calls and missing data MUST be shown as such, never as within the threshold.
-- **FR-013**: Every alert MUST show the measured value, the threshold, the window, the number of calls behind it, and lead with one action to those calls, as a search that any person can edit (006 FR-035), or to the node or state that it is about.
+- **FR-012**: An alert MUST have one of these states: pending (the duration has not passed), firing, silenced, or ended, with the reason of its end (recovered, without data, outside the schedule, rule changed, object removed, expired, restored). Each combination of a rule and what it is divided by has one alert at a time. Too few calls and missing data MUST be shown as such, never as within the threshold.
+- **FR-013**: Every alert MUST show the measured value, the threshold, the window, the number of calls in which it was measured and the number of those that the link shows, such as "6 of 125 calls", and lead with one action to the latter, as a search that any person can edit (006 FR-035), or to the node or state that it is about.
 - **FR-014**: Before saving a rule, administrators MUST be able to see when it would have fired during the last days (7 by default, 30 at most) from the stored statistics, without sending anything. It is an approximation, because the stored statistics count calls by their start, and the screen says it. Where there is no stored history for a condition, the screen says so too.
 - **FR-015**: Alerts that are firing and silences MUST survive a restart. A restart MUST NOT repeat a notification that was delivered, start an alert because data was missing meanwhile, or end one before its value was seen again. After a restart, a rule over calls waits until it has observed one whole window, and the screen says from when it evaluates.
 - **FR-016**: Rules, silences and which destinations they use MUST be changed in the UI and the API, not in the configuration file (decision D20). Each change MUST be validated as a whole, apply without a restart, be refused when somebody else changed the same thing meanwhile, and be recorded with the values before and after; without the record, the change MUST NOT take place.
@@ -183,8 +184,8 @@ Numbers FR-001 to FR-011 are stable; later requirements continue the sequence in
 
 **Permissions and tenants**
 
-- **FR-023**: Alerts MUST be visible to those who can view calls, within their limits: a limited person sees the alerts about their tenants, trunks or nodes only. Managing rules, and testing destinations, MUST be a permission of its own, on the whole installation (008 FR-022), given to the administrator role. Creating and ending silences MUST be another permission, given to the operator, listener and administrator roles (008 FR-008) and not to roles that somebody created; a limited person can only silence alerts within their limits. Every silence has a reason and an end, and is recorded with who made it and who ended it.
-- **FR-024**: A destination MUST be able to be reserved for some tenants. A rule that could send it something about any other MUST be refused when it is saved, and what is sent MUST NOT have the names of other tenants or of their trunks (008 FR-020).
+- **FR-023**: Alerts MUST be visible to those who can view calls, within their limits: a limited person sees the alerts about their tenants, trunks or nodes only. Managing rules, and testing destinations, MUST be a permission of its own, on the whole installation (008 FR-022), given to the administrator role. Whoever can view calls and has no limits can read the rules and their present state, without changing them. Creating and ending silences MUST be another permission, given to the operator, listener and administrator roles (008 FR-008) and not to roles that somebody created; a limited person can only silence alerts within their limits. Every silence has a reason and an end, and is recorded with who made it and who ended it.
+- **FR-024**: A destination MUST be able to be reserved for some tenants. A rule that could send it something about any other MUST be refused when it is saved, also when it is limited by a search, because a search cannot show whose calls it will find. What is sent MUST NOT have the names of other tenants or of their trunks (008 FR-020).
 
 **Metrics and dashboards**
 
@@ -219,11 +220,11 @@ Numbers FR-001 to FR-011 are stable; later requirements continue the sequence in
 - **SC-004**: In the tests, each change of state reaches 100 % of the destinations that answer, and none of them gets the same change as two different ones, restarts and lost answers included.
 - **SC-005**: With a destination that is down for an hour, the other destinations have no additional delay and the reception of calls does not change.
 - **SC-006**: From a template, an administrator who has never used the feature enables an alert and receives a test of it in under 5 minutes, with the documentation of the destination at hand.
-- **SC-007**: From the notification, a person reaches the calls behind it with one click, and what they see has the same count as the alert, unless the calls have expired.
+- **SC-007**: From the notification, a person reaches the calls behind it with one click, and what they see has the count that the alert gives for its link, unless the calls have expired or are still in progress.
 - **SC-008**: During seven simulated days of normal traffic, the templates with their default values fire no alert; with each injected condition, its template fires.
 - **SC-009**: The isolation tests find zero data of another tenant in alerts, history, notifications and metrics.
 - **SC-011**: On an installation without rules, an administrator has all the rules about Aztarn itself active in under 1 minute.
-- **SC-010**: An installation without rules or destinations opens no connection and uses the same memory and processor as before, within the error of measurement.
+- **SC-010**: An installation without rules or destinations opens no connection, and alerting uses no memory or processor in it, within the error of measurement. The metrics of calls (FR-010) are always counted: with 200 trunks and 50 nodes they take under 16 MiB and under 0.5 % of a processor core at the sustained load.
 
 ## Testing Requirements
 

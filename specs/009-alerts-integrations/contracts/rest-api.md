@@ -6,7 +6,7 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules.
 |---|---|---|
 | `GET /alerts/active` | `calls.view` | – |
 | `GET /alerts/history`, `GET /alerts/{id}` | `calls.view` | access |
-| `GET /alerts/rules`, `GET /alerts/rules/{id}` | `alerts.manage` | – |
+| `GET /alerts/rules`, `GET /alerts/rules/{id}` | `calls.view`, without limits | – |
 | `POST /alerts/rules`; `PUT`, `DELETE /alerts/rules/{id}` | `alerts.manage` | audit |
 | `POST /alerts/rules/preview` | `alerts.manage` | access |
 | `GET /alerts/templates` | `alerts.manage` | – |
@@ -31,6 +31,16 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules.
 - `destinations`: name, kind, address without secrets, `tenants`, `state`, `since`, `error`, `queued`, `dropped`, `rules`; also those that rules name and are not in the configuration.
 - `test` answers within 10 s: `delivered`, `status`, `error`, `took_ms`.
 
+## Records
+
+| Record | Action |
+|---|---|
+| Audit | `definitions.change` for rules, the group action and its dismissal, as in 006 |
+| Audit | `alert_silence.create`, `alert_silence.end`, `alert_destination.test` |
+| Access | `alert.view`, for one alert and for the history |
+
+An end by time is not an action of a person, and leaves no record of the audit; the silence keeps it.
+
 ## Search language (004)
 
 `ended`: when the call ended, for stored calls and deep search. RFC 3339, with `>`, `>=`, `<`, `<=` and range: `ended:"2026-01-05T10:00:00Z".."2026-01-05T10:05:00Z"`. It does not replace the time range of the search.
@@ -42,7 +52,7 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules.
 | AZ-1801 | 400 | The rule is not valid; `field` says where |
 | AZ-1802 | 409 | A rule with that name exists |
 | AZ-1803 | 409 | The limit of rules, or of rules with a search, was reached |
-| AZ-1804 | 409 | A destination is reserved for tenants that the rule goes beyond |
+| AZ-1804 | 409 | A destination is reserved for tenants that the rule goes beyond, or the rule is limited by a search |
 | AZ-1805 | 404 | No such alert, rule, silence or destination, or it is not theirs |
 | AZ-1806 | 400 | The silence is not valid |
 | AZ-1807 | 409 | The silence already ended |

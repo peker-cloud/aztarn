@@ -12,7 +12,7 @@ Expected: each rule type starts, recovers, waits for calls and survives a restar
 
 ## 2. A new installation (SC-010, SC-011)
 
-Start a standalone collector without `alerts` in its configuration. Expected: `/alerts` says that nothing is evaluated; `ss -tnp` shows no connection to another host. Open the setup, leave out one rule, confirm. Expected: under 1 minute, and the audit names each rule.
+Start a standalone collector without `alerts` in its configuration. Expected: `/alerts` says that nothing is evaluated; the engine takes no memory; `ss -tnp` shows no connection to another host. Open the setup, leave out one rule, confirm. Expected: under 1 minute, and the audit names each rule.
 
 ## 3. One-way media on a trunk (SC-001, SC-007)
 
@@ -22,7 +22,7 @@ Enable the first template with a window of 1 minute, duration 1 minute and 10 ca
 |---|---|
 | `/alerts` | One alert, on that trunk, with value, threshold and number of calls |
 | The receiver | One notification, signature verified, no numbers |
-| The link | A search with as many calls as the alert says |
+| The link | A search with as many calls as the first number of "6 of 125 calls" |
 | After replaying correct calls | One end, "recovered", with the same alert ID |
 | `/alerts/history` | Start, end, highest value, two deliveries |
 

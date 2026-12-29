@@ -24,7 +24,7 @@ Decisions: [research.md](./research.md). Data: [data-model.md](./data-model.md).
 
 **Performance Goals**: 100 rules × 200 trunks under 50 ms (prototype: 12 ms); metrics of 200 trunks and 50 nodes under 1 s; alert on screen and at the destination within duration + interval + 5 s.
 
-**Constraints**: 64 MiB for the engine, 0 without rules. No query during an evaluation. No drops at the sustained load.
+**Constraints**: 64 MiB for the engine, 0 without rules; 16 MiB for the metrics of calls, which are always counted. No query during an evaluation. No drops at the sustained load.
 
 **Scale/Scope**: 500 rules, 2,000 active alerts, 16 destinations, 25,000 series; 2 permissions; 8 pages in two languages and two themes.
 
@@ -102,12 +102,12 @@ docs/{en,es}/
 
 ## Delivery order
 
-1. **Engine, rules and first delivery**: definitions, types about calls, states, state file, field `ended`, queues, webhook (User Story 1).
+1. **Engine, rules and first delivery**: definitions, types about calls, states, state file, schedule, field `ended`, queues, webhook (User Story 1).
 2. **Screens**: active alerts, rules, preview, destinations with their test. **Stop for a review of the look** with real screenshots.
 3. **State of Aztarn** and its group action, periodic signal (User Story 3).
 4. **Metrics and dashboards**, token (User Story 2).
 5. **Alertmanager, and Zabbix** with its template; the real tools (User Story 2).
-6. **Silences, history**, schedule, reminders (User Story 4).
+6. **Silences, history**, reminders (User Story 4).
 7. **Tenants**: limits, reserved destinations, isolation suite (User Story 5).
 8. Benchmarks, screenshots, documentation that was not written with its part.
 
@@ -116,7 +116,8 @@ Until step 7, the pages and endpoints of alerts are refused to somebody with a l
 ## Changes to other specifications
 
 - **Constitution** 1.0.8, Principle IX; terminology; **003** FR-005 (rules, alerts and silences in the state directory). Changed with this plan.
-- **This spec**: the Context, User Story 2 scenario 3, FR-001, FR-006, FR-009, FR-010, FR-014, FR-015 and SC-007, after R-01, R-03, R-11 and R-13. Changed with this plan.
+- **006** `definitions` document: from 1 MiB to 1.5 MiB (`data-model.md`), changed with its task.
+- **This spec**: after the analysis, FR-001, FR-012, FR-013, FR-023, FR-024, SC-007 and SC-010; and before it, the Context, User Story 2 scenario 3, FR-001, FR-006, FR-009, FR-010, FR-014, FR-015 and SC-007, after R-01, R-03, R-11 and R-13. Changed with this plan.
 - **001**, **002** `contracts/metrics.md` (agents by node; who sees names).
 - **004** `contracts/query-language.md` (`ended`), `contracts/rest-api.md`.
 - **005** `contracts/pages.md`; **006** `data-model.md` (section `alerts`), `contracts/configuration.md`.
