@@ -29,6 +29,9 @@ Related specifications: 002 (events, own metrics), 003 (operational data, backup
 - Q: Where are the address and the secret of a destination configured? → A: In the configuration file, as those of platforms and providers; rules choose among them in the web interface (FR-017).
 - Q: Does Aztarn send email itself? → A: Not in this version; a later one may add it (FR-018).
 - Q: Who can silence alerts? → A: Operators and administrators, always with a reason and an end, and recorded (FR-023).
+- Q: Can a rule work only on certain days and hours? → A: Yes, with an optional weekly schedule for each rule; without one it always works. There is no calendar of holidays (FR-030).
+- Q: Does Aztarn send reminders of an alert that goes on? → A: Not by default. Each rule can turn them on with an interval, and only webhooks get them (FR-031).
+- Q: Is there one action to enable all the rules about Aztarn itself? → A: Yes. It shows the list first, where rules can be left out and destinations chosen; rules about calls are enabled one by one (FR-032).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -48,7 +51,8 @@ An administrator opens the template "Share of calls with one-way media, by trunk
 4. **Given** a trunk with 5 answered calls, 2 of them with one-way media, **When** the rule asks for at least 50, **Then** nothing fires, and the screen says that there are too few calls to evaluate.
 5. **Given** many calls in progress with one-way media so far, **When** a rule on calls in progress is enabled, **Then** it fires without waiting for those calls to end.
 6. **Given** a rule that an administrator is editing, **When** they ask for the past days, **Then** they see when it would have fired, before enabling it.
-7. **Given** a new installation, **When** nobody has enabled anything, **Then** no rule is evaluated and no connection leaves the server.
+7. **Given** a rule "absence of calls" from Monday to Friday, 8 to 20, **When** the trunk has no calls at 3 in the morning, **Then** nothing fires, and the screen says that the rule is outside its schedule.
+8. **Given** a new installation, **When** nobody has enabled anything, **Then** no rule is evaluated and no connection leaves the server.
 
 ---
 
@@ -84,6 +88,7 @@ A node stops sending, a clock drifts, an agent drops data, writes pause because 
 2. **Given** a maintenance in which the collector restarts, **When** it is back, **Then** no node is reported as silent before it had time to connect again.
 3. **Given** the database does not answer, **When** the rule for it is enabled, **Then** the alert is evaluated and delivered all the same.
 4. **Given** the collector itself is stopped, **When** the periodic signal is enabled for a destination, **Then** that tool notices that the signal is missing.
+5. **Given** an installation without rules, **When** an administrator uses the action that enables the rules about Aztarn itself, **Then** they see the list with its thresholds, leave out one, choose a destination, and the others are active after one confirmation.
 
 ---
 
@@ -143,6 +148,7 @@ Numbers FR-001 to FR-011 are stable; later requirements continue the sequence in
 
 - **FR-001**: Rules MUST be evaluated in memory over the statistics per minute, the calls in progress and the state of the collector, at a configurable interval (15 seconds by default). An evaluation MUST NOT query the database. What a comparison with previous weeks needs is read beforehand, in the background and with limits, as is what a restart lost; while it is missing, the rule is shown as not evaluated.
 - **FR-001a**: No alert rule and no destination is active after installation. The rules that come with the product are templates that an administrator enables and adjusts explicitly (Constitution, Principle XIV).
+- **FR-032**: The templates about Aztarn itself (the last group of FR-002) MUST be enabled together with one action of an administrator, which first shows each rule with its threshold and lets them leave out rules and choose destinations, or none. The screen of alerts offers it to those with the permission while none of these rules is enabled, and it can be dismissed. Each rule is recorded as enabled, and can be changed or disabled afterwards like any other. Templates about calls are enabled one by one, because their thresholds depend on the traffic.
 - **FR-002**: Rule types MUST include:
   - a threshold on a metric of 006: ASR, NER, SER, SEER, ACD, number of calls, a percentile of SRD, share of one-way media and of no media, loss, jitter, MOS, and concurrent calls;
   - the number or share of calls with a response code or class of codes;
@@ -152,8 +158,9 @@ Numbers FR-001 to FR-011 are stable; later requirements continue the sequence in
   - attempts to a destination group (006 FR-030) above a multiple of its usual value;
   - absence of calls where there usually are;
   - node without data, clock offset, drops of an agent or of the collector, write queue, storage paused or unreachable, disk space, failed archive or maintenance, a certificate about to expire, and the state of a platform (007) or provider (008).
-- **FR-003**: Each rule MUST have: name, what it is limited to (everything, tenants, trunks, nodes, destination groups, or a search), what it is divided by (one alert for each trunk, node, tenant or destination group, or one in all), window, threshold, duration to start, duration to recover, minimum number of calls for shares and averages, severity, destinations, an optional note for whoever receives it, and whether it is enabled. A second, more severe threshold MAY be set in the same rule. A rule limited to a search keeps the text of that search, so that changing or deleting a saved search does not change it.
-- **FR-012**: An alert MUST have one of these states: pending (the duration has not passed), firing, silenced, or ended, with the reason of its end (recovered, without data, rule changed). Each combination of a rule and what it is divided by has one alert at a time. Too few calls and missing data MUST be shown as such, never as within the threshold.
+- **FR-003**: Each rule MUST have: name, what it is limited to (everything, tenants, trunks, nodes, destination groups, or a search), what it is divided by (one alert for each trunk, node, tenant or destination group, or one in all), window, threshold, duration to start, duration to recover, minimum number of calls for shares and averages, severity, destinations, an optional schedule (FR-030), an optional reminder (FR-031), an optional note for whoever receives it, and whether it is enabled. A second, more severe threshold MAY be set in the same rule. A rule limited to a search keeps the text of that search, so that changing or deleting a saved search does not change it.
+- **FR-030**: A rule MAY have a weekly schedule: days, hours and time zone, also past midnight; without one it works all the time. Outside it, the rule MUST NOT be evaluated and the screen MUST say so and when it starts again. The minutes from before the schedule began do not count for the duration to start. The schedule follows the local time across clock changes. An alert that is firing when the schedule ends, ends with that reason. The view of the past days (FR-014) applies the schedule.
+- **FR-012**: An alert MUST have one of these states: pending (the duration has not passed), firing, silenced, or ended, with the reason of its end (recovered, without data, outside the schedule, rule changed). Each combination of a rule and what it is divided by has one alert at a time. Too few calls and missing data MUST be shown as such, never as within the threshold.
 - **FR-013**: Every alert MUST show the measured value, the threshold, the window, the number of calls behind it, and lead with one action to those calls, as a search that any person can edit (006 FR-035), or to the node or state that it is about.
 - **FR-014**: Before saving a rule, administrators MUST be able to see when it would have fired during the last days (7 by default, 30 at most) from the stored statistics, without sending anything. Where there is no stored history for a condition, the screen says so.
 - **FR-015**: Alerts that are firing and silences MUST survive a restart. A restart MUST NOT repeat a notification that was delivered, start an alert because data was missing meanwhile, or end one before its value was seen again.
@@ -168,6 +175,7 @@ Numbers FR-001 to FR-011 are stable; later requirements continue the sequence in
 - **FR-007**: Webhook: each notification MUST be a JSON document with a documented, versioned format, signed with HMAC-SHA256 over the body and the time, sent over HTTPS unless an administrator allows otherwise. It has an identifier that is the same in each attempt, so that the receiver can recognize a repetition. Redirections are not followed.
 - **FR-018**: The kinds of destination are Alertmanager, Zabbix and webhook. Aztarn does not send email itself in this version. A later one may add it: a new kind of destination MUST NOT need changes in rules, alerts or their history.
 - **FR-008**: Delivery MUST use limited queues for each destination, with repeated attempts at growing intervals. A destination that does not answer MUST NOT delay the others, the evaluation or the reception of calls. What is dropped MUST be counted. When a destination is back it MUST get the present state, not every change that it missed. The state of each destination and its last error MUST be visible on screen and in the metrics.
+- **FR-031**: By default a destination gets the start of an alert, a change of its severity and its end. A rule MAY have a reminder, off by default, with an interval of 15 minutes to 7 days. Only webhooks get it, marked as a reminder of the same alert, because Alertmanager and Zabbix have their own. A silenced alert has no reminders.
 - **FR-019**: A test notification MUST be possible for each destination, marked as a test, with its result on screen.
 - **FR-020**: Notifications MUST NOT contain the number of a caller or callee, the text of a message or a Call-ID. The link leads to them for whoever may see them. It uses the public address of the installation; without one, the notification says nothing about a link and the screen explains what to configure.
 - **FR-021**: Alerts of one rule that start together MUST be sent together where the destination allows it. The number of simultaneous alerts MUST be limited for each rule (100 by default) and in total; when a limit is reached, one alert says how many are missing.
@@ -194,7 +202,7 @@ Numbers FR-001 to FR-011 are stable; later requirements continue the sequence in
 
 ### Key Entities
 
-- **Alert rule**: name, type, limits, division, window, thresholds, durations, minimum number of calls, severity, destinations, enabled, version.
+- **Alert rule**: name, type, limits, division, window, thresholds, durations, minimum number of calls, severity, destinations, schedule, reminder, enabled, version.
 - **Rule template**: a rule that comes with the product and does nothing until an administrator enables a copy.
 - **Alert**: rule, what it is about, state, start, end and its reason, first, highest and last value, threshold at that time.
 - **Silence**: what it covers, period, reason, who.
@@ -214,6 +222,7 @@ Numbers FR-001 to FR-011 are stable; later requirements continue the sequence in
 - **SC-007**: From the notification, a person reaches the calls behind it with one click, and what they see has the same count as the alert, unless the calls have expired.
 - **SC-008**: During seven simulated days of normal traffic, the templates with their default values fire no alert; with each injected condition, its template fires.
 - **SC-009**: The isolation tests find zero data of another tenant in alerts, history, notifications and metrics.
+- **SC-011**: On an installation without rules, an administrator has all the rules about Aztarn itself active in under 1 minute.
 - **SC-010**: An installation without rules or destinations opens no connection and uses the same memory and processor as before, within the error of measurement.
 
 ## Testing Requirements
@@ -244,7 +253,7 @@ Numbers FR-001 to FR-011 are stable; later requirements continue the sequence in
 
 - Email sent by Aztarn itself: possible in a later version (FR-018).
 - SMS, phone calls and direct integrations with chat services (through Alertmanager, Zabbix or a webhook receiver).
-- Shifts, escalation and acknowledgement of alerts.
+- Shifts, escalation and acknowledgement of alerts; a calendar of holidays.
 - Any action on the telephony (blocking, rerouting) and any automatic capture because of an alert.
 - Rules over registrations and attacks (014), which use this engine when they exist.
 - Dashboards that people build inside Aztarn.
