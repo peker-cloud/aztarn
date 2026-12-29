@@ -102,17 +102,16 @@ docs/{en,es}/
 
 ## Delivery order
 
-1. **Engine and rules**: definitions, types about calls, states, state file, field `ended` (User Story 1).
-2. **Screens**: active alerts, rules, preview. **Stop for a review of the look** with real screenshots.
-3. **Delivery**: queues, webhook, Alertmanager, tests of a destination (User Stories 1 and 2).
-4. **State of Aztarn** and its group action, periodic signal (User Story 3).
-5. **Metrics and dashboards**, token (User Story 2).
-6. **Zabbix** with its template (User Story 2).
-7. **Silences, history**, schedule, reminders (User Story 4).
-8. **Tenants**: limits, reserved destinations, isolation suite (User Story 5).
-9. Real tools, benchmarks, screenshots, documentation that was not written with its part.
+1. **Engine, rules and first delivery**: definitions, types about calls, states, state file, field `ended`, queues, webhook (User Story 1).
+2. **Screens**: active alerts, rules, preview, destinations with their test. **Stop for a review of the look** with real screenshots.
+3. **State of Aztarn** and its group action, periodic signal (User Story 3).
+4. **Metrics and dashboards**, token (User Story 2).
+5. **Alertmanager, and Zabbix** with its template; the real tools (User Story 2).
+6. **Silences, history**, schedule, reminders (User Story 4).
+7. **Tenants**: limits, reserved destinations, isolation suite (User Story 5).
+8. Benchmarks, screenshots, documentation that was not written with its part.
 
-Until step 8, the pages and endpoints of alerts are refused to somebody with a limit.
+Until step 7, the pages and endpoints of alerts are refused to somebody with a limit.
 
 ## Changes to other specifications
 
