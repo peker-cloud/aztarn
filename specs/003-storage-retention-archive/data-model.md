@@ -37,7 +37,7 @@ Table `calls.call`, one row per closed call, partitioned by `day`.
 | `trunk`, `mos_x100`, `finding_rules`, `finding_severity`, `analysis_ref` | – | yes | Filled by 006 |
 | `trunk_out`, `mos_estimated`, `media_class`, `count_node`, `destination`, `findings` | – | yes | Added by 006 ([data model](../006-quality-analytics/data-model.md#call-row-callscall)). `trunk` is the incoming one |
 | `correlation_group` | uuid | yes | Stays empty: 007 calculates the group from its links ([007 R-08](../007-leg-correlation/research.md#r-08-links-in-storage-fr-004-fr-006-fr-009-fr-019)) |
-| `tenant` | text ≤ 64 | yes | Filled by 008 |
+| `tenant`, `tenant_out` | text ≤ 64 | yes | Filled by 008 ([data model](../008-users-access-audit/data-model.md#call-003-additive)); `tenant_out` when the outgoing trunk is of another one |
 
 A text over its limit is cut at a character boundary; the detail block keeps the original.
 
@@ -51,7 +51,7 @@ A text over its limit is cut at a character boundary; the detail block keeps the
 | `call_id` | Call-ID |
 | `src_ip`, `dst_ip` | addresses |
 | `final_status` | response code |
-| `trunk`, `trunk_out`, `tenant` where not null; `(start_at, call_uuid)` where there is a severity | 006, 008 |
+| `trunk`, `trunk_out`, `tenant`, `tenant_out` where not null; `(start_at, call_uuid)` where there is a severity | 006, 008 |
 
 ## Call detail block
 
@@ -63,7 +63,7 @@ Table `calls.call_addition`: `day` (of its call), `addition_uuid`, `call_uuid`, 
 
 ## Minute aggregate and non-INVITE aggregate
 
-Tables `calls.minute_aggregate` (kind `outcome`) and `calls.non_invite_aggregate` (kind `method`): `day` (of `minute`), `row_id` (16 bytes), `minute`, `node_id`, `source_addr`, `name` ≤ 32, `count` ≥ 0, `correction` (bool). Primary key `(day, row_id)`; index `minute`. The value of a minute is the sum of its rows.
+Tables `calls.minute_aggregate` (kind `outcome`) and `calls.non_invite_aggregate` (kind `method`): `day` (of `minute`), `row_id` (16 bytes), `minute`, `node_id`, `source_addr`, `name` ≤ 32, `count` ≥ 0, `correction` (bool). Primary key `(day, row_id)`; index `minute`. The value of a minute is the sum of its rows. 008 adds `tenants` and `trunks` (lists, null when empty) to `minute_aggregate`: the sets of the calls that a row counts.
 
 ## Non-INVITE transaction
 

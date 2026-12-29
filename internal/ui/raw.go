@@ -12,63 +12,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ui/html"
 )
-
-// Bounds of the visits that are remembered (data-model.md).
-const (
-	maxVisits = 10_000
-	visitFor  = time.Hour
-)
-
-// visit is somebody who has a call open (R-09).
-type visit struct{ session, call, id string }
-
-// visits remembers which visits read captured text already, so that each
-// leaves one record.
-type visits struct {
-	mu       sync.Mutex
-	recorded map[visit]struct{}
-	order    []readAt // the oldest first
-}
-
-type readAt struct {
-	visit
-	at time.Time
-}
-
-// once calls record for a visit that has no record yet. It waits for another
-// request of the same visit, so that two at the same time leave one.
-func (v *visits) once(x visit, now time.Time, record func() error) error {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	old := 0
-	for old < len(v.order) && now.Sub(v.order[old].at) >= visitFor {
-		delete(v.recorded, v.order[old].visit)
-		old++
-	}
-	v.order = v.order[old:]
-	if _, ok := v.recorded[x]; ok {
-		return nil
-	}
-	if err := record(); err != nil {
-		return err
-	}
-	if v.recorded == nil {
-		v.recorded = map[visit]struct{}{}
-	}
-	if len(v.order) >= maxVisits {
-		delete(v.recorded, v.order[0].visit)
-		v.order = v.order[1:]
-	}
-	v.recorded[x] = struct{}{}
-	v.order = append(v.order, readAt{x, now})
-	return nil
-}
 
 // newVisit is the identifier that a page gives to its scripts.
 func newVisit() string {
@@ -85,8 +33,8 @@ func callRaw(q *request) error {
 	if !visitID().MatchString(id) {
 		return invalid("visit is not the identifier of a visit")
 	}
-	x := visit{q.Session.ID, strings.ToLower(q.vars["uuid"]), id}
-	c, err := q.OpenCallOnce(q.vars["uuid"], func(record func() error) error { return q.s.visits.once(x, q.s.o.Clock.Now(), record) })
+	x := strings.Join([]string{q.Session.ID, strings.ToLower(q.vars["uuid"]), id}, "/")
+	c, err := q.OpenCallOnce(q.vars["uuid"], func(record func() error) error { return q.s.visits.Do(x, q.s.o.Clock.Now(), record) })
 	if err != nil {
 		return err
 	}
@@ -114,6 +62,9 @@ func messagePage(q *request) error {
 		html.If(seq > 1, html.A(html.Class("button"), html.Href(at(seq-1)), html.DataAttr("key", "k"), html.Icon("left"), html.T("ui.detail.previous"))),
 		html.If(seq < c.Count, html.A(html.Class("button"), html.Href(at(seq+1)), html.DataAttr("key", "j"), html.T("ui.detail.next"), html.Icon("right"))),
 	)}
+	if m.KeysHidden {
+		body = append(body, keysHidden())
+	}
 	for i := range m.Observations {
 		o := &m.Observations[i]
 		body = append(body, html.Div(
@@ -124,6 +75,11 @@ func messagePage(q *request) error {
 		))
 	}
 	return q.show(http.StatusOK, view{title: html.T("ui.detail.message.title", strconv.Itoa(seq), html.Data(what(m))), body: body})
+}
+
+// keysHidden says that what the page shows has media keys (008 FR-010).
+func keysHidden() html.Node {
+	return html.P(html.Class("secondary"), html.ID("keys-hidden"), html.T("ui.detail.keys_hidden"))
 }
 
 // way is where a message went, with its transport.

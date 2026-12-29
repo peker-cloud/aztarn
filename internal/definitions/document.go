@@ -35,6 +35,7 @@ type Document struct {
 	Metrics      Metrics               `json:"metrics,omitzero"`
 	Assistance   Assistance            `json:"assistance,omitzero"`
 	Correlation  Correlation           `json:"correlation,omitzero"`
+	Tenants      []Tenant              `json:"tenants,omitempty"`
 }
 
 // Trunk is a carrier or customer connection, known by its addresses.
@@ -102,10 +103,11 @@ type Profile struct {
 	Rules map[string]RuleChange `json:"rules,omitempty"`
 }
 
-// Scope is a node or a trunk.
+// Scope is a tenant, a node or a trunk.
 type Scope struct {
-	Node  string `json:"node,omitempty"`
-	Trunk string `json:"trunk,omitempty"`
+	Tenant string `json:"tenant,omitempty"` // only of an Override
+	Node   string `json:"node,omitempty"`
+	Trunk  string `json:"trunk,omitempty"`
 }
 
 // Override changes rules for a scope.
@@ -148,18 +150,20 @@ const (
 // Section is a part of the document that is changed with one permission.
 type Section string
 
-// Sections that need settings.manage, those that need rules.manage and those
-// that need correlation.manage.
+// Sections that need settings.manage, those that need rules.manage, those that
+// need correlation.manage and those that need users.manage, because they say
+// who sees which calls.
 var (
 	SettingsSections    = []Section{"trunks", "destinations", "numbers"}
 	RulesSections       = []Section{"profile", "profiles", "rules", "overrides", "metrics", "assistance"}
 	CorrelationSections = []Section{"correlation"}
+	TenantSections      = []Section{"tenants"}
 )
 
 func (d *Document) sections() map[Section]any {
 	return map[Section]any{
 		"trunks": d.Trunks, "destinations": d.Destinations, "numbers": d.Numbers, "profile": d.Profile, "profiles": d.Profiles,
-		"rules": d.Rules, "overrides": d.Overrides, "metrics": d.Metrics, "assistance": d.Assistance, "correlation": d.Correlation,
+		"rules": d.Rules, "overrides": d.Overrides, "metrics": d.Metrics, "assistance": d.Assistance, "correlation": d.Correlation, "tenants": withoutSince(d.Tenants),
 	}
 }
 
@@ -168,7 +172,7 @@ func (d *Document) sections() map[Section]any {
 func Changed(a, b *Document) (out []Section) {
 	// As they are written: an empty list is the same as none.
 	x, y := a.Clone().sections(), b.Clone().sections()
-	for _, list := range [][]Section{SettingsSections, RulesSections, CorrelationSections} {
+	for _, list := range [][]Section{SettingsSections, RulesSections, CorrelationSections, TenantSections} {
 		for _, s := range list {
 			if !reflect.DeepEqual(x[s], y[s]) {
 				out = append(out, s)

@@ -6,7 +6,7 @@ status: complete
 
 # Threat model
 
-This page says what Aztarn protects, from whom, and by which means. It covers the agent, the collector, the storage, the API and the web interface. Users and roles are added with specification 008; until then, whoever has a token is a person or a program.
+This page says what Aztarn protects, from whom, and by which means. It covers the agent, the collector, the storage, the API and the web interface. People have accounts with roles and limits, and programs have tokens.
 
 ## What is protected
 
@@ -18,6 +18,7 @@ This page says what Aztarn protects, from whom, and by which means. It covers th
 | The history itself | The database: it must not disappear because one component was taken over |
 | The audit files | `state.dir`; see [Audit log](audit-log.md) |
 | Who searched for what | The access record in `state.dir`, saved searches and the matches of deep searches. They hold numbers and, in the matches, pieces of SIP |
+| Passwords, second factors and recovery codes of local accounts | In `state.dir`. Passwords and recovery codes only as hashes. The secret of a second factor has to be readable by the collector, which checks the codes |
 | API tokens | Only their hashes, in `state.dir`. The token is shown once |
 | Sessions of the web interface | In the memory of the collector, and only their hashes. The browser has the session in a cookie |
 
@@ -27,7 +28,10 @@ This page says what Aztarn protects, from whom, and by which means. It covers th
 |---|---|
 | Somebody on the network path | TLS 1.3 with mutual authentication between agent and collector; `sslmode=verify-full` for a remote database; HTTPS for the archive |
 | Somebody who can reach the collector's ports | Agents need a certificate of the internal authority. HEP needs a known address and, if configured, a key. No HEP port opens by itself |
-| Somebody who can reach the API | It listens only on the host by default and refuses to start on another address without encryption. Everything but the version and the document of the API needs a token. Failed attempts are limited to 10 per minute and address, and recorded |
+| Somebody who can reach the API | It listens only on the host by default and refuses to start on another address without encryption. Everything but the version and the document of the API needs a token or a session. Failed attempts are limited to 10 per minute and address, and recorded |
+| Somebody who tries passwords | Each wrong one takes the same time as a right one, and the answer never says whether the name exists. After 5 the account waits, longer each time, and there are at most 10 attempts per minute from an address. Common passwords are not accepted |
+| Somebody who has the password of a person | The second factor, where the role requires it. A code is accepted once |
+| A customer with an account of their own | [Limits](../administration/tenants.md) by tenant or trunk: a call of another customer is answered as if it did not exist, also in totals, suggestions and live streams. The tests ask every page and endpoint for the calls of another customer |
 | Somebody who holds a token | Its permissions, its nodes and its expiry. A call that it may not see answers like one that does not exist. Requests, streams and searches are limited per token, each search has a time limit, and everything it searches or reads is recorded |
 | Somebody who sends a crafted query | The parser is fuzzed and bounded, and the text of a query reaches the database only as a parameter, never as SQL. Expressions run in linear time |
 | Somebody who sends crafted SIP, RTP or HEP | Every parser is fuzzed and bounded; tables and queues have limits and count what they refuse |
@@ -59,6 +63,8 @@ With SQLite there are no roles: whoever controls the service user controls the d
 - **A token limited to nodes** sees each call that one of its nodes observed, complete, including what other nodes observed. It does not keep customers apart.
 - **Reading is recorded** in the [access record](audit-log.md#access-record), and nothing is read without its record.
 - **Deep searches and searches** have their own limits of processor, connections and time, so that nobody can stop the capture of calls with them.
+- **A token of a person** never does more than the person, and nothing while the account is disabled.
+- **Nobody gives more than they have**: with `users.manage` alone nobody becomes an administrator (AZ-1710).
 - **A token with `nodes.manage`** can enroll and revoke agents. Create it only for a program that does that.
 - **A reverse proxy** sees everything in clear. Whoever controls an address in `api.trusted_proxies` can write any client address into the access record.
 
@@ -67,9 +73,10 @@ With SQLite there are no roles: whoever controls the service user controls the d
 ## The web interface
 
 - **It has no way around the API.** Every page uses the same check of permissions and nodes, the same limits and the same access record as the API.
-- **A stolen session** works like the token that opened it, until the person signs out, it expires, or the token is revoked. It cannot be used to find out the token. The cookie is not readable by scripts, and with HTTPS it is never sent without encryption.
+- **A stolen session** works like the person who opened it, until they sign out, it expires, or the account or token stops. A person sees their open sessions and can end them. It cannot be used to find out a password or a token, and changing the password asks for the present one. The cookie is not readable by scripts, and with HTTPS it is never sent without encryption.
 - **A monitoring screen** opens the live panel and nothing else, but whoever stands in front of it reads what it shows.
 - **Addresses contain what was searched**, so numbers stay in the history of the browser and in the log of a proxy. See [What an address contains](../user-guide/screens.md#what-an-address-contains).
+- **Single sign-on** trusts the provider: whoever controls it, or can add people to a group with a mapping, enters with what the mapping gives. Aztarn checks the signature, the issuer and the recipient of what the provider says, and a sign-in ends only in the browser that began it.
 - **Nothing is loaded from other servers**: no fonts, scripts or images. Nobody outside learns that somebody uses it.
 
 [Hardening](hardening.md#the-web-interface) has the settings.
@@ -80,12 +87,12 @@ The credentials that upload can only write. They cannot list, read or delete, so
 
 ## Backups
 
-A backup always holds the private key of the internal authority, and also the hashes of the API tokens, the access record and the saved searches. Whoever reads it can create certificates that agents and the collector accept. Encrypt it with `--recipient`, so that not even the host that makes it can read it. See [Backup and restore](../operations/backup-and-restore.md#encryption).
+A backup always holds the private key of the internal authority, and also the hashes of the passwords and the API tokens, the secrets of the second factors, the access record and the saved searches. Whoever reads it can create certificates that agents and the collector accept. Encrypt it with `--recipient`, so that not even the host that makes it can read it. See [Backup and restore](../operations/backup-and-restore.md#encryption).
 
 ## What is not covered
 
 - Root on the host of the collector or of the database: root can read memory, files and credentials.
 - Encryption of the database files: use an encrypted volume.
-- What a person with a valid token does with the answers.
+- What a person with access does with the answers.
 - Proof against somebody who controls the service user: that person can write the chains of the audit files and of the access record again.
 - The content of calls on the network: Aztarn does not change how your SIP and RTP are transported.

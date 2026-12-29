@@ -32,6 +32,7 @@ type endpoint struct {
 	body   any     // zero value of its type; nil when it takes none
 	most   int64   // bytes of a body; maxBody when 0
 	answer any     // zero value of its type
+	text   string  // media type that it can have instead of JSON
 	events []event // instead of an answer, those of a stream
 	status int     // of an answer that is not an error; 200 when 0
 	// records are the actions that it writes to the access record. Others
@@ -77,10 +78,10 @@ func newRoutes(table []endpoint) (*routes, error) {
 			return nil, fmt.Errorf("api: %s: not a path", name)
 		case seen[key]:
 			return nil, fmt.Errorf("api: %s: declared twice", name)
-		case e.rule.Public == (e.rule.Permission != "") || e.rule.Public && e.rule.Whole:
-			return nil, fmt.Errorf("api: %s: declares no permission, or is public with one", name)
-		case !e.rule.Public && !slices.Contains(access.Permissions, e.rule.Permission):
+		case e.rule.Permission != "" && !slices.Contains(access.Permissions, e.rule.Permission):
 			return nil, fmt.Errorf("api: %s: unknown permission %q", name, e.rule.Permission)
+		case !e.rule.Says() || e.rule.Whole && e.rule.Permission == "":
+			return nil, fmt.Errorf("api: %s: declares no permission, or is public with one", name)
 		case slices.ContainsFunc(e.rule.Or, func(p access.Permission) bool { return !slices.Contains(access.Permissions, p) }):
 			return nil, fmt.Errorf("api: %s: unknown permission %q", name, e.rule.Or)
 		case e.body != nil && (e.method == http.MethodGet || reflect.TypeOf(e.body).Kind() != reflect.Struct):

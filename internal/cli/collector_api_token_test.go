@@ -17,9 +17,11 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
+	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
@@ -49,6 +51,7 @@ type tokenEnv struct {
 	dir    string
 	peer   admin.Peer
 	tokens *access.Tokens
+	users  *accounts.Store
 	audit  *auditSink
 	clk    *clock.Fake
 	log    bytes.Buffer
@@ -82,6 +85,8 @@ func newTokenEnv(t *testing.T) *tokenEnv {
 	}
 	e.tokens.OnEnd(access.EndedStreams, func(string, access.TokenState) int { return 3 })
 	e.tokens.OnEnd(access.EndedDeepSearches, func(string, access.TokenState) int { return 1 })
+	e.users = accounts.Open(accounts.Options{State: st, Config: func() config.SignIn { return config.Defaults().SignIn }, Clock: clk, Metrics: metrics.New()})
+	e.users.OnEnd(access.EndedSessions, func(string, access.TokenState) int { return 4 })
 	sink, err := admin.OpenAudit(e.dir)
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +101,7 @@ func newTokenEnv(t *testing.T) *tokenEnv {
 		if err != nil {
 			return nil, err
 		}
-		srv := admin.New(admin.Deps{APITokens: e.tokens, Definitions: e.defs, Recompute: func(ctx context.Context, day storage.Date, part int, dry bool) (quality.Recomputed, error) {
+		srv := admin.New(admin.Deps{APITokens: e.tokens, Accounts: e.users, Definitions: e.defs, Recompute: func(ctx context.Context, day storage.Date, part int, dry bool) (quality.Recomputed, error) {
 			return e.recompute(ctx, day, part, dry)
 		}, Nodes: reg, Audit: e.audit, Clock: clk, Log: slog.New(slog.NewTextHandler(&e.log, nil))})
 		reply, err := json.Marshal(srv.Handle(e.peer, line))
@@ -138,7 +143,7 @@ const scopeNotice = "This token sees every call that at least one of these nodes
 func TestAPITokenCommands(t *testing.T) {
 	e := newTokenEnv(t)
 	out, _ := e.run("en", 0, "create", "--name", "dashboard")
-	contains(t, out, "API token dashboard, shown only now:", "Permissions: calls.view\n", "Nodes: every node", "Expires: 2027-03-01T00:00:00Z")
+	contains(t, out, "API token dashboard, shown only now:", "Permissions: calls.view\n", "Limits: everything", "Owner: none", "Expires: 2027-03-01T00:00:00Z")
 	if strings.Contains(out, scopeNotice) {
 		t.Error("a token of every node has the notice of --node")
 	}
@@ -151,7 +156,7 @@ func TestAPITokenCommands(t *testing.T) {
 	}
 
 	out, _ = e.run("es", 0, "create", "--name", "soporte", "--permission", "calls.view_raw", "--permission", "calls.view", "--node", "edge-1", "--node", "edge-9", "--ttl", "1h")
-	contains(t, out, "Permisos: calls.view, calls.view_raw\n", "Nodos: edge-1, edge-9", "No separa clientes.", "El nodo edge-9 aún no se conoce.")
+	contains(t, out, "Permisos: calls.view, calls.view_raw\n", "Límites: node:edge-1, node:edge-9", "No separa clientes.", "El nodo edge-9 aún no se conoce.")
 	if strings.Contains(out, "El nodo edge-1 ") {
 		t.Error("a node that is known has the warning")
 	}
@@ -161,8 +166,8 @@ func TestAPITokenCommands(t *testing.T) {
 	contains(t, errOut, "AZ-1351")
 
 	out, _ = e.run("en", 0, "list")
-	contains(t, out, first[1]+"  dashboard  valid  calls.view  every node  2026-12-01T00:00:00Z  2026-12-01T00:00:00Z  2027-03-01T00:00:00Z",
-		second[1]+"  soporte  valid  calls.view, calls.view_raw  edge-1, edge-9  2026-12-01T00:00:00Z  -  2026-12-01T01:00:00Z")
+	contains(t, out, first[1]+"  dashboard  none  valid  calls.view  everything  2026-12-01T00:00:00Z  2026-12-01T00:00:00Z  2027-03-01T00:00:00Z",
+		second[1]+"  soporte  none  valid  calls.view, calls.view_raw  node:edge-1, node:edge-9  2026-12-01T00:00:00Z  -  2026-12-01T01:00:00Z")
 
 	out, _ = e.run("en", 0, "revoke", first[1])
 	contains(t, out, "API token "+first[1]+" (dashboard) revoked at 2026-12-01T00:00:00Z", "Ended: 0 sessions, 3 live streams, 1 deep searches. Deleted: 0 private saved searches, 0 sets of preferences.")
@@ -173,7 +178,7 @@ func TestAPITokenCommands(t *testing.T) {
 		t.Errorf("a revoked token without --all: %s", out)
 	}
 	out, _ = e.run("es", 0, "list", "--all")
-	contains(t, out, first[1]+"  dashboard  revocado")
+	contains(t, out, first[1]+"  dashboard  ninguno  revocado")
 
 	// The secrets are in no file and no log.
 	contains(t, e.log.String(), first[1], second[1])
@@ -212,7 +217,7 @@ func TestAPITokenRenew(t *testing.T) {
 	contains(t, out, "(vence en 14 días o menos)")
 
 	out, _ = e.run("en", 0, "renew", first[1], "--ttl", "15d")
-	contains(t, out, "New secret of the API token ana, shown only now:", "ID: "+first[1], "Permissions: calls.view\n", "Nodes: edge-1", "Expires: 2026-12-16T00:00:00Z", "Ended: 2 sessions, 3 live streams.")
+	contains(t, out, "New secret of the API token ana, shown only now:", "ID: "+first[1], "Permissions: calls.view\n", "Limits: node:edge-1", "Expires: 2026-12-16T00:00:00Z", "Ended: 2 sessions, 3 live streams.")
 	second := tokenText.FindStringSubmatch(out)
 	if second == nil || second[1] != first[1] || second[2] == first[2] {
 		t.Fatalf("not another secret of the token: %s", out)
@@ -348,4 +353,40 @@ func TestAPITokenRefusals(t *testing.T) {
 		_, errOut := e.run("en", cli.CollectorExitDenied, args...)
 		contains(t, errOut, "AZ-1151")
 	}
+}
+
+// Requirements: 008/FR-011, 008/FR-022, 008/FR-024
+func TestAPITokenOwner(t *testing.T) {
+	e := newTokenEnv(t)
+	e.group = "user"
+	out, _ := e.run("en", 0, "create-admin", "maria")
+	contains(t, out, "maria")
+	e.group = ""
+	if e.users.Count() != 1 {
+		t.Fatal(e.users.Count())
+	}
+	e.tokens.Owners(e.users.Owner)
+
+	out, _ = e.run("en", 0, "create", "--name", "report", "--owner", "maria", "--tenant", "customer-a", "--trunk", "carrier-1")
+	contains(t, out, "Limits: tenant:customer-a, trunk:carrier-1", "Owner: maria")
+	out, _ = e.run("es", 0, "list")
+	contains(t, out, "report  maria  vigente  calls.view  tenant:customer-a, trunk:carrier-1", "(ahora no hace nada: a su titular le falta completar su cuenta)")
+
+	out, _ = e.run("en", 0, "create", "--name", "wall")
+	id := tokenText.FindStringSubmatch(out)[1]
+	out, _ = e.run("en", 0, "set-owner", id, "MARIA")
+	contains(t, out, "The API token "+id+" (wall) belongs to maria from now on", "Ended, because they went beyond: 3 live streams, 0 deep searches.")
+
+	_, errOut := e.run("en", cli.CollectorExitRuntime, "create", "--name", "x", "--permission", "nodes.manage", "--node", "edge-1")
+	contains(t, errOut, "AZ-1707")
+	_, errOut = e.run("en", cli.CollectorExitUnknown, "set-owner", id, "nobody")
+	contains(t, errOut, "AZ-1717")
+	e.run("en", cli.CollectorExitUnknown, "set-owner", "00112233445566aa", "maria")
+	e.run("en", cli.ExitUsage, "set-owner", id)
+
+	b, err := os.ReadFile(filepath.Join(e.dir, "audit", "audit-0001.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	contains(t, string(b), `"action":"api_token.owner","target":"`+id+`","result":"ok"`, "owner: - -\\u003e maria (")
 }

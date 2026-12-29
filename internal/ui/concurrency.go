@@ -17,7 +17,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/ui/html"
 )
 
-var concurrencyParams = []string{"by", quality.ByTrunk, quality.ByNode, "last", "from", "to", "step", "compare", "cursor"}
+var concurrencyParams = []string{"by", quality.ByTrunk, quality.ByNode, quality.ByTenant, "last", "from", "to", "step", "compare", "cursor"}
 
 // concurrencyAddress leads to the calls in progress in the time of a view:
 // divided by something, or of one trunk or node.
@@ -40,12 +40,12 @@ func concurrencyPage(q *request) error {
 	a, err := q.qualityAsked(quality.MaxHistoryWeeks, quality.MaxHistoryWeeks)
 	a.By = q.params.Get("by")
 	of, name := "", ""
-	for _, x := range []string{quality.ByTrunk, quality.ByNode} {
+	for _, x := range concurrencyParams[1:4] {
 		if !q.params.Has(x) {
 			continue
 		}
 		if name = q.params.Get(x); err == nil && (of != "" || a.By != "" || name == "") {
-			err = errcode.New(errcode.APIRequestInvalid, "it is divided by trunk or node, or it needs one of them, or none")
+			err = errcode.New(errcode.APIRequestInvalid, "it is divided by trunk, node or tenant, or it needs one of them, or none")
 		}
 		of = x
 	}
@@ -54,6 +54,8 @@ func concurrencyPage(q *request) error {
 		a.Trunks = []string{name}
 	case quality.ByNode:
 		a.Nodes = []string{name}
+	case quality.ByTenant:
+		a.Tenants = []string{name}
 	}
 	if err == nil && q.params.Get("cursor") != "" {
 		err = api.OpenGroups(q.params.Get("cursor"), &a.Request)
@@ -63,7 +65,7 @@ func concurrencyPage(q *request) error {
 		a.Cells = mapCells
 		h, err = q.Concurrency(a.Request)
 	}
-	body := []html.Part{q.qualityForm(a, q.to("/concurrency"), []int{0, quality.MaxHistoryWeeks}, q.kept(concurrencyParams[:3]...))}
+	body := []html.Part{q.qualityForm(a, q.to("/concurrency"), []int{0, quality.MaxHistoryWeeks}, q.kept(concurrencyParams[:4]...))}
 	if err != nil {
 		x := q.refusal(err)
 		return q.show(x.Status, view{title: html.T("ui.concurrency.title"), body: append(body, html.Div(html.ID("why"), html.Role("alert"), q.why(&x)))})
@@ -91,6 +93,8 @@ func (c *concurrent) groupName(g int) html.Text {
 		return groupName(c.h.By, c.h.Groups[g])
 	case c.of == quality.ByTrunk:
 		return groupName(c.of, quality.Group{Name: c.name, Label: c.q.trunkName(c.name)})
+	case c.of == quality.ByTenant && c.q.SeesTenant(c.name):
+		return groupName(c.of, quality.Group{Name: c.name, Label: c.q.tenantName(c.name)})
 	case c.of != "":
 		return groupName(c.of, quality.Group{Name: c.name})
 	}
@@ -99,7 +103,7 @@ func (c *concurrent) groupName(g int) html.Text {
 
 func (c *concurrent) head() html.Node {
 	q, h := c.q, c.h
-	tabs := []struct{ by, key string }{{"", i18n.Key("ui.concurrency.by.all")}, {quality.ByTrunk, i18n.Key("ui.trunks.title")}, {quality.ByNode, i18n.Key("ui.nodes.title")}}
+	tabs := q.dividedBy([]division{{"", i18n.Key("ui.concurrency.by.all")}, {quality.ByTrunk, i18n.Key("ui.trunks.title")}, {quality.ByNode, i18n.Key("ui.nodes.title")}}...)
 	title := html.T("ui.concurrency.title")
 	if c.of != "" {
 		title = c.groupName(0)
@@ -116,10 +120,15 @@ func (c *concurrent) head() html.Node {
 	if now := q.s.o.Clock.Now().UTC().Truncate(time.Second); to.After(now) {
 		to = now
 	}
+	exceeds := html.T("ui.concurrency.exceeds")
+	if h.By == quality.ByTenant {
+		exceeds = html.T("ui.concurrency.exceeds.tenants")
+	}
 	about := []html.Part{
 		html.Class("body form"),
 		html.P(html.Class("secondary"), html.T("ui.concurrency.about", q.format.Time(from), q.format.Time(to), html.T(stepNames[quality.StepText(h.Step)]).In(q.loc))),
-		html.If(h.Exceeds, html.P(html.Class("secondary"), html.T("ui.concurrency.exceeds"))),
+		html.If(h.Exceeds, html.P(html.Class("secondary"), exceeds)),
+		countedTwice(h.View),
 		html.If(atMost, html.P(html.Class("secondary"), html.ID("at-most"), html.T("ui.concurrency.at_most.about"))),
 		html.If(len(h.Groups) == 0, html.P(html.T("ui.concurrency.none"))),
 		html.Ul(html.Class("key"),
@@ -134,14 +143,14 @@ func (c *concurrent) head() html.Node {
 		about = append(about, html.P(html.A(html.Class("button"), html.ID("next"), html.Href(q.concurrencyAddress(c.a, h.By, "", "").With("cursor", api.NextGroups(h.View))), html.T("ui.quality.next"))))
 	}
 	return html.Div(html.Class("card"), html.Header(html.H2(html.ID("concurrency-title"), title),
-		html.Div(html.Class("segmented"), html.Role("group"), html.AriaLabel(html.T("ui.quality.by")), html.Each(tabs, func(x struct{ by, key string }) html.Node {
+		html.Div(html.Class("segmented"), html.Role("group"), html.AriaLabel(html.T("ui.quality.by")), html.Each(tabs, func(x division) html.Node {
 			return html.A(html.Href(q.concurrencyAddress(c.a, x.by, "", "")), html.If(c.of == "" && x.by == h.By, html.Aria("current", "true")), html.T(x.key))
 		})),
 		html.A(html.Class("button"), html.ID("quality"), html.Href(q.trendAddress(c.a, c.of, c.name)), html.T("ui.quality.trend")),
 	), html.Div(about...))
 }
 
-// most writes a maximum. That of several nodes can be over the real one.
+// most writes a maximum. That of several places can be over the real one.
 func (c *concurrent) most(p *quality.Point) html.Text {
 	n := c.q.format.Number(p.Max)
 	if p.AtMost {

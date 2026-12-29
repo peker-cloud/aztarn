@@ -269,7 +269,7 @@ func TestExactAndIndexed(t *testing.T) {
 		}
 	}
 	q, _ := parse("tenant:a tenant:none code:200", Calls)
-	if got := fmt.Sprint(q.NotMeasured()); got != "[tenant]" {
+	if got := fmt.Sprint(q.NotMeasured()); got != "[]" { // every field is measured since 008
 		t.Errorf("not measured: %s", got)
 	}
 }

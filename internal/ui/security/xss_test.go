@@ -22,6 +22,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
@@ -235,8 +236,23 @@ func TestParameters(t *testing.T) {
 	if err := r.NodeStore.Enroll("edge-x", state.Cert{Serial: "01", NotAfter: r.Clock.Now().Add(time.Hour)}, r.Clock.Now()); err != nil {
 		t.Fatal(err)
 	}
+	// Forms can delete them, so those of the addresses are asked first.
+	by := accounts.By{Actor: state.Actor{User: "root"}}
+	who, _, err := r.Accounts.CreateUser(t.Context(), by, accounts.UserValues{Name: "bob", Roles: []string{accounts.RoleViewer}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role, err := r.Accounts.CreateRole(by, accounts.RoleValues{Name: "One", Permissions: []access.Permission{access.ViewCalls}}, func(accounts.ChangedRole) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	mapping, err := r.Accounts.CreateMapping(by, accounts.MappingValues{Provider: webrig.OIDC, Group: "one", Roles: []string{role.ID}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _ := r.Token("another", nil)
 	var addresses []string
-	address := strings.NewReplacer("/nodes/{id}", "/nodes/edge-x", "{uuid}", uuid, "{seq}", "1", "{rule}", "media.loss", "/saved-searches/{id}", "/saved-searches/"+saved, "/deep-searches/{id}", "/deep-searches/"+job).Replace
+	address := strings.NewReplacer("/users/{id}", "/users/"+who.ID, "/roles/{id}", "/roles/"+role.ID, "/sso-mappings/{id}", "/sso-mappings/"+mapping.ID, "/tokens/{id}", "/tokens/"+token, "/nodes/{id}", "/nodes/edge-x", "{uuid}", uuid, "{seq}", "1", "{rule}", "media.loss", "/saved-searches/{id}", "/saved-searches/"+saved, "/deep-searches/{id}", "/deep-searches/"+job).Replace
 	for _, row := range ui.List() {
 		// The answers of files that do not exist have no body.
 		if row.Method != "GET" || strings.HasPrefix(row.Path, "/assets/") {

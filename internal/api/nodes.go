@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
@@ -22,6 +23,20 @@ type Administrator interface {
 	RevokeNode(by state.Actor, node string) (*admin.RevokeReply, error)
 	RecordDefinitions(by state.Actor, action string, before, after *definitions.Document) error
 	RecordSuppression(by state.Actor, action string, x *definitions.Suppression) error
+	// Of accounts (008).
+	Record(by state.Actor, action, target string, changes ...string) error
+	RecordUser(by state.Actor, action string) accounts.Recorder
+	RecordRole(by state.Actor, action string) func(accounts.ChangedRole) error
+	RecordSignInTokens(by state.Actor) func(before, after accounts.TokenSignIn) error
+	RecordMapping(by state.Actor, action string) accounts.MappingRecorder
+	// Of API tokens with an owner (008).
+	CreateAPIToken(by accounts.By, n access.NewToken) (access.Token, string, error)
+	RenewAPIToken(by accounts.By, id string, ttl time.Duration) (access.Token, string, map[string]int, error)
+	RevokeAPIToken(by accounts.By, id string) (access.Token, map[string]int, error)
+	RevokeAPITokens(by accounts.By, owner string) (int, error)
+	SetAPITokenOwner(by accounts.By, id, owner string) (access.Token, map[string]int, error)
+	APIToken(t *access.Token) admin.APIToken
+	APITokens(owner *string) []admin.APIToken
 	RecordReview(by state.Actor, l *correlation.Link, before correlation.State, failed error) error
 }
 

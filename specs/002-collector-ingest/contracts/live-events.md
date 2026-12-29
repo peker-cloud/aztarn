@@ -47,4 +47,6 @@ Every event carries `call_uuid`, `node_ids`, `trunk` (the incoming one; empty un
 
 > **Added by 007** ([R-14](../../007-leg-correlation/research.md#r-14-lists-live-and-search-fr-025)): `legs`, how many the group of the call has.
 
+> **Added by 008** ([data model](../../008-users-access-audit/data-model.md#call-003-additive)): `tenant` and `tenant_out`. A call that leaves the limits of a subscriber ends for them, and the names that they may not know are taken out before it is sent.
+
 > **Added by 005** ([R-07](../../005-web-ui/research.md#r-07-live-panel-one-board-per-filter-fr-003-fr-010-fr-030-sc-002-sc-009)): `media`, with `from_caller` and `from_callee`: the RTP totals (`packets`, `lost`) of each direction by the rule of a stored call, `null` while the direction is not known. They change with the counters of the call, at most once per second.

@@ -24,6 +24,13 @@ var (
 	transactions = map[Dialect]map[string]column{PostgreSQL: txColumns(PostgreSQL), SQLite: txColumns(SQLite)}
 )
 
+// counts are the columns of the counts of calls that a scope looks at.
+var counts = map[string]column{
+	"tenant": {of: []place{{value: "tenants"}}, kind: inList},
+	"trunk":  {of: []place{{value: "trunks"}}, kind: inList},
+	"node":   {of: []place{{value: "node_id"}}},
+}
+
 // analyzed is when the findings of a call are known.
 const analyzed sql = "(analysis_ref IS NOT NULL)"
 
@@ -54,15 +61,15 @@ func callColumns(d Dialect) map[string]column {
 		"loss":        {kind: inReal, of: []place{{value: lossOf(real, "rtp_fwd_lost", "rtp_fwd_packets")}, {value: lossOf(real, "rtp_rev_lost", "rtp_rev_packets")}}},
 		"jitter":      {kind: inMicros, of: []place{{value: "rtp_fwd_jitter_us"}, {value: "rtp_rev_jitter_us"}}},
 		"partial":     {kind: inFlag, of: []place{{value: "partial"}}},
-		"trunk":       {kind: inText, of: []place{{value: "trunk"}, {value: "trunk_out"}}},
-		"trunk.in":    {kind: inText, of: []place{{value: "trunk"}}},
-		"trunk.out":   {kind: inText, of: []place{{value: "trunk_out"}}},
+		"trunk":       {kind: inText, names: ofTrunks, of: []place{{value: "trunk"}, {value: "trunk_out"}}},
+		"trunk.in":    {kind: inText, names: ofTrunks, of: []place{{value: "trunk"}}},
+		"trunk.out":   {kind: inText, names: ofTrunks, of: []place{{value: "trunk_out"}}},
 		"destination": {kind: inText, of: []place{{value: "destination"}}},
 		"mos":         {kind: inReal, of: []place{{value: "(" + real("mos_x100") + " / 100)"}}},
 		"finding":     {kind: inList, of: []place{{value: "finding_rules"}}, known: analyzed},
 		"severity":    {kind: inRank, of: []place{{value: "finding_severity"}}, known: analyzed},
 		"group":       {kind: inCalls, of: []place{{value: "call_uuid"}}},
-		"tenant":      {kind: inText, of: []place{{value: "tenant"}}},
+		"tenant":      {kind: inText, names: ofTenants, of: []place{{value: "tenant"}, {value: "tenant_out"}}},
 	}
 }
 

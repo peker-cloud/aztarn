@@ -6,6 +6,8 @@ package correlation
 import (
 	"encoding/hex"
 	"net/netip"
+
+	"github.com/peker-cloud/aztarn/internal/access/places"
 )
 
 // ID identifies a call.
@@ -69,6 +71,8 @@ type Leg struct {
 	CallID string
 	Day    int32 // where it is, or would be, stored
 	Nodes  []string
+	// Tenants and Trunks are those of the call, for who may see it.
+	Tenants, Trunks [2]string
 
 	Start, Ringing, Answer, End int64
 
@@ -96,6 +100,11 @@ type Ref struct {
 	CallID string
 	Day    int32
 	Start  int64
+}
+
+// Places are where the leg was, for the limits of who asks.
+func (l *Leg) Places() places.Places {
+	return places.Places{Tenants: l.Tenants, Trunks: l.Trunks, Nodes: l.Nodes}
 }
 
 func (l *Leg) ref() Ref { return Ref{ID: l.ID, CallID: l.CallID, Day: l.Day, Start: l.Start} }

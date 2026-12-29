@@ -2,7 +2,7 @@
 title: Actualización y vuelta atrás
 section: 8
 status: complete
-source_sha256: 79def11ae37d15dda9eac3ace80d5db87580762b7ddf50960a8c17243b81deb5
+source_sha256: 93a4e097d4257150c47f26e9f5ae0579c86dead73326716659bccd7e0454c9ea
 ---
 
 # Actualización y vuelta atrás
@@ -69,6 +69,23 @@ Las llamadas que empiezan después de la actualización se [vinculan](../concept
 - Ningún token recibe un permiso nuevo por sí solo. Dé `correlation.manage` a quienes revisan vínculos, como arriba.
 - **Actualice también los agentes.** Los de la versión anterior siguen funcionando, y los medios vinculan las llamadas cuyos dos legs empiezan juntos. Solo un agente nuevo une además una llamada que esperó en una cola. Usa un poco más de procesador cuando empiezan llamadas todo el tiempo: vea [Capacidad](capacity.md#la-correlación-de-legs).
 - Con roles o permisos de la base de datos que administra usted, ejecute otra vez las sentencias de [Restablecer los permisos](../installation/database.md#restablecer-los-permisos): hay una tabla nueva, `calls.leg_link`.
+
+## Después de la actualización que agrega las cuentas
+
+Nada se detiene: los tokens conservan sus permisos y nodos, y las personas siguen iniciando sesión con ellos hasta que el primer administrador termina su configuración. Desde entonces un token abre solo la pantalla de monitoreo de la interfaz web. La API no cambia.
+
+1. [Cree el primer administrador](../administration/users-and-roles.md#el-primer-administrador) y un segundo.
+2. [Pase el equipo de tokens a cuentas](../administration/sso-and-tokens.md#pasar-un-equipo-de-tokens-a-cuentas).
+
+**Las claves de las llamadas cifradas** (SDES) están ocultas para todos los tokens desde la actualización, también para los que las veían antes. Dé `audio.listen` a los que las necesiten:
+
+```bash
+sudo aztarn collector api-token set-permissions TOKEN_ID --permission calls.view --permission calls.view_raw --permission audio.listen
+```
+
+El registro administrativo y el de accesos de antes continúan, y aparecen en **Auditoría**.
+
+Un binario más viejo no conoce las cuentas: allí las personas vuelven a iniciar sesión con tokens, y un token con titular funciona con todos sus propios permisos, también cuando esa persona está deshabilitada. Antes de volver, revoque los tokens que no deberían funcionar.
 
 ## Volver a la versión anterior
 

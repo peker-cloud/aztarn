@@ -34,7 +34,14 @@ func dimension(a *writeq.AggregateRow, d storage.Dimension) string {
 func counted(a *writeq.AggregateRow, q *storage.SumStep) (key []string, step int, ok bool) {
 	any := func(l []string, v string) bool { return len(l) == 0 || slices.Contains(l, v) }
 	kind := map[storage.DayType]string{storage.TypeMinute: writeq.KindOutcome, storage.TypeNonInvite: writeq.KindMethod}[q.Type]
-	if a.Kind != kind || !q.Scope.AllowsNode(a.Node) || !any(q.Nodes, a.Node) || !any(q.Sources, a.SourceAddr) || !any(q.Names, a.Name) {
+	allowed := q.Scope.AllowsNode(a.Node)
+	if q.Type == storage.TypeMinute {
+		p := access.Places{Nodes: []string{a.Node}}
+		copy(p.Tenants[:], a.Tenants)
+		copy(p.Trunks[:], a.Trunks)
+		allowed = q.Scope.Allows(p)
+	}
+	if a.Kind != kind || !allowed || !any(q.Nodes, a.Node) || !any(q.Sources, a.SourceAddr) || !any(q.Names, a.Name) {
 		return nil, 0, false
 	}
 	step = sort.Search(len(q.Bounds), func(i int) bool { return q.Bounds[i].After(a.Minute) }) - 1
@@ -114,6 +121,9 @@ func sums(t *testing.T, s *suite) {
 		a.Node, a.SourceAddr = nodes[rng.IntN(len(nodes))], fmt.Sprintf("192.0.2.%d", rng.IntN(120))
 		if rng.IntN(4) == 0 {
 			a.Kind, a.Name = writeq.KindMethod, []string{"OPTIONS", "REGISTER"}[rng.IntN(2)]
+		} else {
+			a.Tenants = [][]string{nil, {"customer-a"}, {"customer \"b\", {x}"}, {"customer \"b\", {x}", "customer-a"}}[rng.IntN(4)]
+			a.Trunks = [][]string{nil, {"t1"}, {"t2"}, {"t1", "t2"}, {"t'3"}}[rng.IntN(5)]
 		}
 		recs = append(recs, a)
 		if rng.IntN(3) == 0 { // a correction of that minute
@@ -128,6 +138,14 @@ func sums(t *testing.T, s *suite) {
 	}
 	scope, err := access.Nodes("edge-a", "core \"1\", {x}", "unknown")
 	s.ok(err)
+	limit := func(tenants, trunks, nodes []string) access.Scope {
+		x, err := access.Limit(tenants, trunks, nodes)
+		s.ok(err)
+		return x
+	}
+	// Each call counts once, whatever the mix of limits.
+	customer := limit([]string{"customer-a"}, nil, nil)
+	mixed := limit([]string{"customer \"b\", {x}"}, []string{"t1", "t'3"}, []string{"edge-a"})
 	zone, err := time.LoadLocation("America/Argentina/Buenos_Aires")
 	s.ok(err)
 	local := time.Date(2026, 11, 10, 0, 0, 0, 0, zone)
@@ -150,6 +168,10 @@ func sums(t *testing.T, s *suite) {
 					{Scope: access.Everything(), Nodes: []string{"edge-b", ""}, Names: []string{"answered", "OPTIONS"}},
 					{Scope: scope, Sources: []string{"192.0.2.1", "192.0.2.2", "192.0.2.3"}},
 					{Scope: scope, Nodes: []string{"edge-b"}},
+					{Scope: customer},
+					{Scope: mixed},
+					{Scope: customer.And(mixed), Names: []string{"answered"}},
+					{Scope: limit(nil, []string{"t2"}, nil)},
 				} {
 					q.Type, q.Bounds, q.By = typ, b, by
 					what := fmt.Sprintf("%s, %s by %v, %d", where, typ, by, i)

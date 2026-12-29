@@ -2,7 +2,7 @@
 title: Límites del colector
 section: 8
 status: complete
-source_sha256: 5def0250474016c2946b053bfbb4986d7eae62b5608da63b8c2b6b1c64a0c938
+source_sha256: ee0985e1dc5519867ba61d5b64868a11e6071454d39abfd6c4b5d3e21a50d493
 ---
 
 # Límites del colector
@@ -43,7 +43,13 @@ Cada tabla y cada cola del colector tiene un límite, así su memoria se mantien
 | Tokens sin usar | 1.000 | fijo | Un token nuevo se rechaza (AZ-1112) |
 | Nodos con métricas propias | 1.000 | fijo | El resto se suma como `other` |
 | Solicitud de administración | 64 KiB | fijo | La conexión se cierra |
-| Archivos de auditoría | 16 de 16 MiB | fijo | Las acciones se rechazan (AZ-1152); nada se borra |
+| Archivos de auditoría | 256 MiB, y 365 días | `audit.max_bytes`, `storage.retention.audit` | Se borra el archivo más antiguo, y un registro lo dice (AZ-1722) |
+| Registros que esperan al servidor syslog | 10.000 | fijo | Se descarta el más antiguo (`collector_audit_forward_dropped_total`); los archivos lo tienen |
+| Cuentas | 2.000 | fijo | Una nueva se rechaza (AZ-1711) |
+| Roles propios, asignaciones de grupos | 100, 500 | fijo | Uno nuevo se rechaza (AZ-1711) |
+| Roles de una persona, y límites de cada clase | 16, 100 | fijo | El cambio se rechaza |
+| Proveedores de inicio de sesión único | 8 | fijo | La configuración se rechaza |
+| Contraseñas que se verifican a la vez | 2 | fijo | Las siguientes esperan, y después de 5 segundos se rechazan (AZ-1702) |
 
 ## Desalojo en el límite de llamadas activas
 

@@ -9,6 +9,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/peker-cloud/aztarn/internal/access/places"
 )
 
 // Reason says why a method did not evaluate a leg.
@@ -71,11 +73,11 @@ const (
 
 // Change is something that whoever stores and shows the links must know.
 type Change struct {
-	Kind  ChangeKind
-	Link  Link
-	Side  int         // of Row: 0 for Link.A
-	Nodes [2][]string // of Found and Gone: those that observed each leg
-	Value Value
+	Kind   ChangeKind
+	Link   Link
+	Side   int              // of Row: 0 for Link.A
+	Places [2]places.Places // of Found and Gone: where each leg was
+	Value  Value
 }
 
 // Counter counts by the name of a metric and its labels.
@@ -393,14 +395,14 @@ func (e *Engine) reach(x *member) int {
 func (e *Engine) found(k *link) {
 	e.version.Add(1)
 	e.o.Count("collector_links_total", string(k.Method()))
-	e.changes = append(e.changes, Change{Kind: Found, Link: k.Link, Nodes: e.nodes(k)})
+	e.changes = append(e.changes, Change{Kind: Found, Link: k.Link, Places: e.places(k)})
 	e.rows(k)
 }
 
-func (e *Engine) nodes(k *link) (out [2][]string) {
+func (e *Engine) places(k *link) (out [2]places.Places) {
 	for i, r := range []Ref{k.A, k.B} {
 		if x := e.legs[r.ID]; x != nil {
-			out[i] = x.Nodes
+			out[i] = x.Places()
 		}
 	}
 	return out
@@ -473,7 +475,7 @@ func (e *Engine) withdraw(k *link, why Reason) {
 	k.Evidence[0].Withdrawn = why
 	e.version.Add(1)
 	e.o.Count("collector_links_withdrawn_total", string(method))
-	e.changes = append(e.changes, Change{Kind: Gone, Link: k.Link, Nodes: e.nodes(k)})
+	e.changes = append(e.changes, Change{Kind: Gone, Link: k.Link, Places: e.places(k)})
 	e.rows(k)
 }
 

@@ -115,7 +115,7 @@ func (s *site) signIn(secret string, monitoring bool) string {
 // records returns the access record until now.
 func (s *site) records() (out []accesslog.Record) {
 	s.t.Helper()
-	files, err := filepath.Glob(filepath.Join(s.Config().State.Dir, accesslog.Dir, "*"))
+	files, err := filepath.Glob(filepath.Join(s.Config().State.Dir, accesslog.Dir, "*.jsonl"))
 	if err != nil {
 		s.t.Fatal(err)
 	}

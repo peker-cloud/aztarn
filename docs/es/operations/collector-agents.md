@@ -2,7 +2,7 @@
 title: "Agentes: enrolamiento y estado"
 section: 8
 status: complete
-source_sha256: 7a0428040d739197f077063e31fe0f271df6cd5f378ce5eeee93bd5a34e4167c
+source_sha256: 2f034a54f85a3de0163323867df9af42df83c001ee4c1e23c8fa999182442cb1
 ---
 
 # Agentes: enrolamiento y estado
@@ -80,4 +80,4 @@ Las mismas condiciones las sirve `/readyz` en `observe.listen`, con 503 mientras
 
 Crear un token, revocar un agente y recargar la configuración se escriben en `state.dir/audit/`, con el usuario, el objetivo y el resultado. Cada registro lleva el hash del anterior, así se detecta un registro modificado o faltante; `aztarn collector status --diag` informa la verificación.
 
-Una acción cuyo registro no puede escribirse se rechaza (AZ-1152). El colector nunca borra los archivos: al llegar a 16 archivos de 16 MiB rechaza nuevas acciones hasta que usted archive los más antiguos en otro lugar.
+Una acción cuyo registro no puede escribirse se rechaza (AZ-1152). Los archivos más viejos se borran después de `storage.retention.audit` o al llegar a `audit.max_bytes`, y un registro dice qué período tenían.

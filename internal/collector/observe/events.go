@@ -54,6 +54,13 @@ const (
 	EventPlatformRefused   EventType = "platform_refused"       // AZ-1610
 	EventPlatformSilent    EventType = "platform_silent"        // AZ-1611
 	EventPlatformNoCallID  EventType = "platform_no_call_id"    // AZ-1612
+
+	// Of 008.
+	EventProviderState       EventType = "provider_state"        // AZ-1720
+	EventRecordAltered       EventType = "record_altered"        // AZ-1721
+	EventRecordsExpired      EventType = "records_expired"       // AZ-1722
+	EventRecordsNotForwarded EventType = "records_not_forwarded" // AZ-1723
+	EventAccountsUnreadable  EventType = "accounts_unreadable"   // AZ-1724
 )
 
 // EventTypes lists every type.
@@ -63,6 +70,7 @@ var EventTypes = []EventType{
 	EventCertificateUnusable, EventCertificateExpiring, EventAccessLogDeleted, EventDefinitionsDefaulted,
 	EventQualityFolded, EventRuleFailed, EventRulesSkipped,
 	EventValueSetAside, EventCorrelationMemory, EventPlatformRefused, EventPlatformSilent, EventPlatformNoCallID,
+	EventProviderState, EventRecordAltered, EventRecordsExpired, EventRecordsNotForwarded, EventAccountsUnreadable,
 }
 
 // Code returns the error code of the type.
@@ -116,6 +124,16 @@ func (t EventType) Code() errcode.Code {
 		return errcode.PlatformSilent
 	case EventPlatformNoCallID:
 		return errcode.PlatformWithoutCalls
+	case EventProviderState:
+		return errcode.ProviderState
+	case EventRecordAltered:
+		return errcode.RecordAltered
+	case EventRecordsExpired:
+		return errcode.RecordsExpired
+	case EventRecordsNotForwarded:
+		return errcode.RecordsNotForwarded
+	case EventAccountsUnreadable:
+		return errcode.AccountsUnreadable
 	}
 	return errcode.CollectorSinkFailing
 }

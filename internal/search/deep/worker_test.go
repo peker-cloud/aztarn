@@ -58,6 +58,29 @@ func TestFind(t *testing.T) {
 	}
 }
 
+// A media key is neither found nor shown, whoever searches: the matches stay
+// in files after a permission is gone (008 R-15).
+//
+// Requirements: 008/FR-010
+func TestMediaKeysAreNotSearched(t *testing.T) {
+	const secret = "WVNfX19zZW1jdGwgKCkgewkyMjA7fQp9CnVubGVz"
+	r := newRig(t)
+	r.db.add(t, 1, start.Add(-time.Minute), "edge-a", "7731\r\na=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:"+secret+"|2^20")
+	who := token("a")
+	for text, n := range map[string]int{secret: 0, secret[:8]: 0, "7731": 1, "inline:": 1, "AES_CM_128": 1} {
+		j := r.finish(r.create(who, lastDay(text)).ID)
+		found := r.matches(who, j.ID)
+		if j.State != Finished || len(found) != n {
+			t.Errorf("%q: %s, %d matches", text, j.State, len(found))
+		}
+		for _, m := range found {
+			if strings.Contains(m.Context, secret[:8]) || !strings.Contains(m.Context, "inline:[hidden]|2^20") || !m.KeysHidden || m.Context[m.Offset:m.Offset+len(text)] != text {
+				t.Errorf("%q: %+v", text, m)
+			}
+		}
+	}
+}
+
 // Requirements: 004/FR-007
 func TestSkipped(t *testing.T) {
 	r := newRig(t)

@@ -84,7 +84,7 @@ func TestBackupCommand(t *testing.T) {
 	dir, conf := populated(t)
 	file := filepath.Join(dir, "a.tar.zst")
 	out := want(t, ExitOK, "hep.sources.gw-a.key_file: "+filepath.Join(dir, "hep.key"), "en", "backup", "--config", conf, "--out", file)
-	for _, s := range []string{"not encrypted", "private key of the internal certification authority", "hashes of the enrollment tokens", "does not hold the stored calls"} {
+	for _, s := range []string{"not encrypted", "private key of the internal certification authority", "hashes of the enrollment tokens", "hashes of passwords, and the secrets of the second factors", "does not hold the stored calls"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("%q is missing in %s", s, out)
 		}

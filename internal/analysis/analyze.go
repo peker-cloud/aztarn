@@ -159,7 +159,7 @@ func (r *Result) MOSx100() (mos *int, estimated *bool) {
 
 // Settings are the values of a rule for a measurement of a node.
 func (c *Call) Settings(rule int, node string) definitions.Settings {
-	return c.set.Rule(rule, node, text(c.Rec.Trunk), text(c.Rec.TrunkOut))
+	return c.set.Rule(rule, definitions.Of{Tenant: text(c.Rec.Tenant), TenantOut: text(c.Rec.TenantOut), Node: node, Trunk: text(c.Rec.Trunk), TrunkOut: text(c.Rec.TrunkOut)})
 }
 
 // Stream returns that of a flow of the detail, or nil.

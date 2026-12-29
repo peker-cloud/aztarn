@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -136,10 +135,7 @@ func newest(a, b *live.IndexRow) int {
 }
 
 func scopeKey(s access.Scope) string {
-	if s.All() {
-		return "*"
-	}
-	return strings.Join(s.List(), "\x00")
+	return s.NamedKey()
 }
 
 // Join begins a panel with the calls that q finds within a scope. zone is
@@ -244,7 +240,7 @@ func (x *board) count(r *live.IndexRow, n int) {
 		return
 	}
 	add(x.active, r.NodeIDs, n)
-	add(x.along, trunksOf(r), n)
+	add(x.along, trunksOf(r, &x.scope), n)
 }
 
 func add(to map[string]int, names []string, n int) {
@@ -319,13 +315,15 @@ type row struct {
 	Findings []live.Provisional `json:"findings,omitempty"` // so far
 	TrunkIn  string             `json:"trunk_in,omitempty"`
 	TrunkOut string             `json:"trunk_out,omitempty"`
+	Hidden   bool               `json:"trunk_hidden,omitempty"` // it has another one, which is not for this person
 
 	Legs     int  `json:"legs,omitempty"` // of the whole call; absent without links
 	LegsMore bool `json:"legs_more,omitempty"`
 }
 
-func rowOf(r *live.IndexRow, n correlation.Size) row {
-	out := row{r.CallUUID, r.State, r.Partial, r.FirstAt.UTC(), r.Caller, r.Callee, r.NodeIDs, r.Hops, nil, r.Provisional, r.TrunkIn, r.TrunkOut, n.Legs, n.More}
+func rowOf(r *live.IndexRow, n correlation.Size, s *access.Scope) row {
+	in, to, hidden := namesOf(r, s)
+	out := row{r.CallUUID, r.State, r.Partial, r.FirstAt.UTC(), r.Caller, r.Callee, r.NodeIDs, r.Hops, nil, r.Provisional, in, to, hidden, n.Legs, n.More}
 	if r.Media != (live.Media{}) {
 		out.Media = &r.Media
 	}
@@ -363,7 +361,7 @@ func (v *view) prepare(x *board, hub *live.Hub) bool {
 	moved := len(now) != len(v.shown)
 	for i, r := range now {
 		if was[r.CallUUID] != r || sizes[r.CallUUID] != v.sizes[r.CallUUID] {
-			c.Rows = append(c.Rows, rowOf(r, sizes[r.CallUUID]))
+			c.Rows = append(c.Rows, rowOf(r, sizes[r.CallUUID], &x.scope))
 		}
 		moved = moved || v.shown[i].CallUUID != r.CallUUID
 	}
@@ -381,11 +379,11 @@ func (v *view) prepare(x *board, hub *live.Hub) bool {
 }
 
 // all is the whole view.
-func (v *view) all() []byte {
+func (v *view) all(s *access.Scope) []byte {
 	if v.whole == nil {
 		c := change{Rows: make([]row, len(v.shown)), Total: v.total, Active: v.active}
 		for i, r := range v.shown {
-			c.Rows[i] = rowOf(r, v.sizes[r.CallUUID])
+			c.Rows[i] = rowOf(r, v.sizes[r.CallUUID], s)
 		}
 		v.whole = event("view", c)
 	}
@@ -400,10 +398,10 @@ type Node struct {
 	OffsetNS   *int64           `json:"offset_ns"`
 }
 
-func nodesOf(list []nodes.Status, s access.Scope, active map[string]int) []Node {
+func nodesOf(list []nodes.Status, sees func(node string) bool, active map[string]int) []Node {
 	out := []Node{}
 	for _, n := range list {
-		if !s.AllowsNode(n.ID) {
+		if !sees(n.ID) {
 			continue
 		}
 		x := Node{ID: n.ID, Connection: n.Connection, Active: active[n.ID]}
@@ -417,7 +415,7 @@ func nodesOf(list []nodes.Status, s access.Scope, active map[string]int) []Node 
 }
 
 func (x *board) prepareNodes(list []nodes.Status) {
-	e := append(event("nodes", nodesOf(list, x.scope, x.active)), event("trunks", x.along)...)
+	e := append(event("nodes", nodesOf(list, x.scope.SeesNode, x.active)), event("trunks", x.along)...)
 	if string(e) != string(x.nodes) {
 		x.nodes = e
 		x.noded++
@@ -540,7 +538,7 @@ func (p *Panel) Next() []byte {
 		}
 		fallthrough
 	default:
-		out = append(out, p.view.all()...)
+		out = append(out, p.view.all(&p.board.scope)...)
 	}
 	if p.noded != p.board.base.noded {
 		out = append(out, p.board.base.nodes...)

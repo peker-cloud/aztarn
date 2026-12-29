@@ -64,6 +64,7 @@ func QueryValues(r *CallRow) *query.Values {
 	}
 	v.FirstNode, v.Media, v.Analyzed, v.Findings, v.Severity = r.CountNode, r.MediaClass, r.AnalysisRef != nil, r.FindingRules, (*int)(r.FindingSeverity)
 	v.TrunkIn, v.TrunkOut, v.Destination = r.Trunk, r.TrunkOut, r.Destination
+	v.Tenant, v.TenantOut = r.Tenant, r.TenantOut
 	if r.MOSx100 != nil {
 		v.MOS = new(float64(*r.MOSx100) / 100)
 	}

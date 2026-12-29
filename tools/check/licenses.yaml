@@ -149,6 +149,43 @@ modules:
   - path: github.com/go-json-experiment/json
     license: BSD-3-Clause
 
+  # Accounts (008): the QR of the second factor, OpenID Connect and LDAP.
+  - path: rsc.io/qr
+    license: BSD-3-Clause
+  - path: github.com/coreos/go-oidc/v3
+    license: Apache-2.0
+  - path: github.com/go-jose/go-jose/v4
+    license: Apache-2.0 AND BSD-3-Clause # its json package comes from Go
+  - path: golang.org/x/oauth2
+    license: BSD-3-Clause
+  - path: github.com/go-ldap/ldap/v3
+    license: MIT
+  - path: github.com/go-asn1-ber/asn1-ber
+    license: MIT
+  - path: github.com/Azure/go-ntlmssp
+    license: MIT
+
+  # Of other ways to sign in to a directory and of cloud platforms, which
+  # Aztarn does not use (module graph only).
+  - path: cloud.google.com/go/compute/metadata
+    license: Apache-2.0
+  - path: github.com/alexbrainman/sspi
+    license: BSD-3-Clause
+  - path: github.com/hashicorp/go-uuid
+    license: MPL-2.0
+  - path: github.com/jcmturner/aescts/v2
+    license: Apache-2.0
+  - path: github.com/jcmturner/dnsutils/v2
+    license: Apache-2.0
+  - path: github.com/jcmturner/gofork
+    license: BSD-3-Clause
+  - path: github.com/jcmturner/goidentity/v6
+    license: Apache-2.0
+  - path: github.com/jcmturner/gokrb5/v8
+    license: Apache-2.0
+  - path: github.com/jcmturner/rpc/v2
+    license: Apache-2.0
+
   # Test dependencies of other modules (module graph only).
   - path: gopkg.in/yaml.v3
     license: MIT AND Apache-2.0

@@ -31,7 +31,11 @@ type AggregatesHead struct {
 	Other  bool                `json:"other"` // points with the group null add the groups that are not listed
 	// CountedBy: `first_node` counts a call once, under the node that observed
 	// it first; `every_node` counts a message under each node that did.
-	CountedBy    string     `json:"counted_by"`
+	CountedBy string `json:"counted_by"`
+	// Incomplete: the caller is limited, and there were so many different
+	// sources, trunks or tenants that some calls were counted without them.
+	// They are not in these counts.
+	Incomplete   bool       `json:"incomplete"`
 	Partial      bool       `json:"partial"`
 	Reason       *string    `json:"reason"`        // of a partial answer: `timeout` or `day_dropped`
 	CompleteFrom time.Time  `json:"complete_from"` // before it, a missing point is unknown and not zero
@@ -95,7 +99,7 @@ func aggregates(c *call, name string, typ storage.DayType, counted string) error
 	}
 	head := AggregatesHead{
 		Range: Range{n.Range.From, n.Range.To, n.DefaultRange}, Step: search.StepText(n.Step), By: array(by), Groups: []map[string]string{}, CountedBy: counted,
-		Partial: n.Partial, Reason: text(n.Reason), CompleteFrom: n.CompleteFrom, OldestStored: n.OldestStored, TookMS: n.Took.Milliseconds(),
+		Incomplete: n.Incomplete, Partial: n.Partial, Reason: text(n.Reason), CompleteFrom: n.CompleteFrom, OldestStored: n.OldestStored, TookMS: n.Took.Milliseconds(),
 		Other: slices.ContainsFunc(n.Points, func(p search.Count) bool { return p.Group == storage.OtherGroups }),
 	}
 	if len(by) == 0 {

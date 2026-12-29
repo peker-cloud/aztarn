@@ -12,6 +12,11 @@ for (const list of document.querySelectorAll("[data-list]")) rows(list);
 
 // The sign-in form says the time zone of the browser.
 for (const field of document.querySelectorAll("input[data-zone]")) field.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
+for (const a of document.querySelectorAll("a[data-zone]")) {
+  const to = new URL(a.href);
+  to.searchParams.set("zone", Intl.DateTimeFormat().resolvedOptions().timeZone);
+  a.href = to.href;
+}
 
 document.addEventListener("click", async (e) => {
   const el = e.target.closest?.("[data-dialog], [data-close], [data-copy]");

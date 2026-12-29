@@ -70,7 +70,7 @@ func (c *Caller) ReviewLink(uuid, other, state, note string) (*Link, error) {
 	if err != nil {
 		return nil, err
 	}
-	o, err := c.OpenCall(uuid, false)
+	o, err := c.look(uuid)
 	if err != nil {
 		return nil, err
 	}

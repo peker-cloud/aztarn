@@ -344,8 +344,8 @@ calls: group:00000000-0000-0000-0000-000000000001
 	((call_uuid = ANY ($1::text[]::uuid[])))
 	[[00000000-0000-0000-0000-000000000001 00000000-0000-0000-0000-0000000000ff]]
 calls: tenant:a*
-	((starts_with(lower(tenant COLLATE "C"), $1::text)))
-	[a]
+	((starts_with(tenant, $1::text) OR starts_with(tenant_out, $2::text)))
+	[a a]
 calls: from:1* code:>=500
 	((((caller_digits ~>=~ $1::text AND caller_digits ~<~ $2::text)) AND (final_status >= $3::bigint)))
 	[1 2 500]

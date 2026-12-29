@@ -26,6 +26,7 @@ const (
 	ByTrunk       = "trunk"
 	ByNode        = "node"
 	ByDestination = "destination"
+	ByTenant      = "tenant"
 )
 
 const (
@@ -82,9 +83,10 @@ type Request struct {
 	By       string        // ByTrunk and the others; empty: one group with all
 	Metrics  []int         // positions in definitions.ViewMetrics
 	// Filters: any of the names; all when empty.
-	Nodes, Trunks, Destinations []string
-	Weeks                       int    // to compare with
-	After                       string // the last group of the previous page
+	Nodes, Trunks, Destinations, Tenants []string
+
+	Weeks int    // to compare with
+	After string // the last group of the previous page
 
 	// Cells bounds them in a page instead of MaxCells, when it is not 0.
 	Cells int
@@ -92,7 +94,7 @@ type Request struct {
 	keep *Values // gets everything of the only cell
 }
 
-// Group is a part of a view: a trunk, node or destination, or all with an
+// Group is a part of a view: a trunk, node, destination or tenant, or all with an
 // empty name.
 type Group struct{ Name, Label string }
 
@@ -111,7 +113,10 @@ type View struct {
 	// Exceeds: a call can count in several groups, so their sum can be
 	// higher than the total.
 	Exceeds bool
-	Next    string // the last group, when there are more
+	// Twice: a call can count twice in a value, because who asks is limited
+	// by more than one name, or asked for more than one.
+	Twice bool
+	Next  string // the last group, when there are more
 	// Partial: the comparison did not end in time.
 	Partial bool
 	Weeks   int
@@ -214,31 +219,9 @@ type plan struct {
 	loc      *time.Location
 	now      time.Time
 	quarters bool
-	scope    string
+	parts    []part
 	set      *definitions.Set
 	reading  *Reading
-}
-
-// scopeOf returns the scope that has what a request asks for.
-func scopeOf(r *Request) (string, error) {
-	trunk := r.By == ByTrunk || len(r.Trunks) > 0
-	destination := r.By == ByDestination || len(r.Destinations) > 0
-	node := r.By == ByNode || len(r.Nodes) > 0 || !r.Identity.Scope.All()
-	switch {
-	case trunk && destination:
-		return "", errcode.New(errcode.APIRequestInvalid, "statistics are not kept for a trunk with a destination; the search finds those calls")
-	case trunk && node:
-		return writeq.ScopeNodeTrunk, nil
-	case trunk:
-		return writeq.ScopeTrunk, nil
-	case destination && node:
-		return writeq.ScopeNodeDestination, nil
-	case destination:
-		return writeq.ScopeDestination, nil
-	case node:
-		return writeq.ScopeNode, nil
-	}
-	return writeq.ScopeTotal, nil
 }
 
 // View reads the statistics that a request asks for.
@@ -254,17 +237,18 @@ func (x *Views) run(ctx context.Context, r Request, read func(context.Context, *
 	if l, err := time.LoadLocation(r.Range.Zone); err == nil && r.Range.Zone != "" { // the range was read with it
 		p.loc = l
 	}
-	if !slices.Contains([]string{"", ByTrunk, ByNode, ByDestination}, r.By) {
-		return nil, invalid("by is not trunk, node or destination")
+	if !slices.Contains([]string{"", ByTrunk, ByNode, ByDestination, ByTenant}, r.By) {
+		return nil, invalid("by is not trunk, node, destination or tenant")
 	}
 	if r.Weeks < 0 || r.Weeks > MaxWeeks {
 		return nil, invalid("weeks is not 0–%d", MaxWeeks)
 	}
-	if p.scope, err = scopeOf(&r); err != nil {
+	if p.parts, err = partsOf(&r); err != nil {
 		return nil, err
 	}
 	out := &View{Asked: rng, DefaultRange: r.Range == query.RangeText{Zone: r.Range.Zone}, Whole: r.Whole, By: r.By, Metrics: r.Metrics, Weeks: r.Weeks}
-	out.Exceeds = r.By == ByTrunk || len(r.Trunks) > 1
+	out.Exceeds = r.By == ByTrunk || r.By == ByTenant || len(r.Trunks) > 1 || len(r.Tenants) > 1
+	_, out.Twice = p.several()
 	minutes := !rng.From.Before(p.now.Add(-x.o.Minutes()))
 	if r.Whole {
 		p.quarters = !minutes
@@ -411,13 +395,6 @@ func Evaluate(set *definitions.Set, metric int, trunk string, v *Values) (out Va
 	return out
 }
 
-// quality is the part of the storage that has some time.
-func (p *plan) quality(scope string, from, to time.Time) storage.QualityRange {
-	return storage.QualityRange{
-		Quarters: p.quarters, From: from, To: to, Scope: scope, Nodes: p.r.Nodes, Trunks: p.r.Trunks, Destinations: p.r.Destinations, Access: p.r.Identity.Scope,
-	}
-}
-
 // name is what tells the groups of a request apart.
 func (p *plan) name(k *Key) string {
 	switch p.r.By {
@@ -427,15 +404,10 @@ func (p *plan) name(k *Key) string {
 		return k.Node
 	case ByDestination:
 		return k.Destination
+	case ByTenant:
+		return k.Tenant
 	}
 	return ""
-}
-
-// has tells whether a combination that was not written yet is asked for.
-func (p *plan) has(k *Key) bool {
-	any := func(l []string, v string) bool { return len(l) == 0 || slices.Contains(l, v) }
-	return k.Scope == p.scope && any(p.r.Nodes, k.Node) && any(p.r.Trunks, k.Trunk) && any(p.r.Destinations, k.Destination) &&
-		(p.r.Identity.Scope.All() || p.r.Identity.Scope.AllowsNode(k.Node))
 }
 
 // groups lists the groups of the page: those that are defined, and those
@@ -449,27 +421,40 @@ func (x *Views) groups(ctx context.Context, p *plan, out *View) error {
 	labels := map[string]string{}
 	add := func(name, label string) { labels[name] = cmp.Or(label, labels[name]) }
 	doc := p.set.Document()
-	var filter []string
-	q := p.quality(p.scope, out.Range.From, out.Range.To)
-	if p.r.By == ByNode {
-		q.Scope, q.Trunks, q.Destinations = writeq.ScopeNode, nil, nil
-		filter = p.r.Nodes
+	list, column := p.parts, storage.NameTrunk
+	var asked []string
+	switch p.r.By {
+	case ByTrunk:
+		asked = p.r.Trunks
+	case ByDestination:
+		column, asked = storage.NameDestination, p.r.Destinations
+	case ByTenant:
+		column, asked = storage.NameTenant, p.r.Tenants
+	case ByNode: // all of them, also those without a call of the trunk
+		column, asked = storage.NameNode, p.r.Nodes
+		all := *p.r
+		all.Trunks, all.Destinations = nil, nil
+		var err error
+		if list, err = partsOf(&all); err != nil {
+			return err
+		}
 	}
-	names, err := x.o.Storage.QualityNames(ctx, q)
-	if err != nil {
-		return err
-	}
-	for _, n := range names {
-		add(n, "")
+	for i := range list {
+		names, err := x.o.Storage.QualityNames(ctx, p.read(&list[i], out.Range.From, out.Range.To), column)
+		if err != nil {
+			return err
+		}
+		for _, n := range names {
+			add(n, "")
+		}
 	}
 	x.o.Pending(p.quarters, out.Range.From, out.Range.To, func(_ time.Time, k Key, _ *Values) {
-		if p.has(&k) {
+		if in(p.parts, &k) {
 			add(p.name(&k), "")
 		}
 	})
 	switch p.r.By {
 	case ByTrunk:
-		filter = p.r.Trunks
 		for i := range doc.Trunks {
 			t := &doc.Trunks[i]
 			if _, counted := labels[t.Name]; counted || t.Enabled == nil || *t.Enabled {
@@ -477,13 +462,20 @@ func (x *Views) groups(ctx context.Context, p *plan, out *View) error {
 			}
 		}
 	case ByDestination:
-		filter = p.r.Destinations
 		for i := range doc.Destinations {
 			add(doc.Destinations[i].Name, "")
 		}
+	case ByTenant:
+		for i := range doc.Tenants {
+			add(doc.Tenants[i].Name, doc.Tenants[i].Label)
+		}
 	}
+	scope := &p.r.Identity.Scope
 	for name, label := range labels {
-		if len(filter) == 0 || slices.Contains(filter, name) {
+		if p.r.By == ByTrunk && name != None && name != Other && !scope.SeesTrunk(name) || p.r.By == ByTenant && !scope.SeesTenant(name) {
+			continue // not even that it is defined
+		}
+		if len(asked) == 0 || slices.Contains(asked, name) {
 			out.Groups = append(out.Groups, Group{name, label})
 		}
 	}
@@ -534,11 +526,8 @@ func (x *Views) sums(ctx context.Context, p *plan, out *View, list []window) (su
 		within(list, at, func(step int) { sums[g][step].Add(&add) })
 	}
 	seen := func(at time.Time, v *Values) { within(list, at, func(step int) { observed[step] += v.Observed }) }
-	q := p.page(out, from, to)
-	if len(out.Groups) > 0 {
-		if err := x.rows(ctx, p, q, func(r *writeq.QualityRow, v *Values) { each(r.At, &r.QualityKey, v) }); err != nil {
-			return nil, nil, err
-		}
+	if err := x.each(ctx, p, p.page(out.Groups), from, to, each); err != nil {
+		return nil, nil, err
 	}
 	// Whether the collector was running is no secret of a node: only that is
 	// taken from the total.
@@ -546,7 +535,7 @@ func (x *Views) sums(ctx context.Context, p *plan, out *View, list []window) (su
 		return nil, nil, err
 	}
 	x.o.Pending(p.quarters, from, to, func(at time.Time, k Key, v *Values) {
-		if p.has(&k) {
+		if in(p.parts, &k) {
 			each(at, &k, v)
 		}
 		if k == total {
@@ -556,18 +545,18 @@ func (x *Views) sums(ctx context.Context, p *plan, out *View, list []window) (su
 	return sums, observed, nil
 }
 
-// page is the part of the storage that has the groups of a page.
-func (p *plan) page(out *View, from, to time.Time) storage.QualityRange {
-	q := p.quality(p.scope, from, to)
-	switch p.r.By { // only the page
-	case ByTrunk:
-		q.Trunks = names(out.Groups)
-	case ByDestination:
-		q.Destinations = names(out.Groups)
-	case ByNode:
-		q.Nodes = names(out.Groups)
+// each calls fn with every stored row of the parts, once.
+func (x *Views) each(ctx context.Context, p *plan, list []part, from, to time.Time, fn func(at time.Time, k *Key, v *Values)) error {
+	for i := range list {
+		if err := x.rows(ctx, p, p.read(&list[i], from, to), func(r *writeq.QualityRow, v *Values) {
+			if first(list, i, &r.QualityKey) {
+				fn(r.At, &r.QualityKey, v)
+			}
+		}); err != nil {
+			return err
+		}
 	}
-	return q
+	return nil
 }
 
 // running is the part of the storage that tells when the collector was

@@ -42,9 +42,9 @@ What a cell can say in place of a value:
 
 The last cell is still going on. With the arrow keys you go from cell to cell, and `Enter` opens the search.
 
-**A call with two trunks**, which came from one and went to another, counts in both. The rows can then add up to more calls than there were, and the page says so.
+**A call with two trunks**, which came from one and went to another, counts in both. The rows can then add up to more calls than there were, and the page says so. Where there are [tenants](../administration/tenants.md#statistics-of-each-tenant), the map can be divided by them too.
 
-A token that is limited to some nodes gets the calls that those nodes saw first, in the map and in the search that it leads to.
+A person or a token with [limits](../administration/tenants.md#what-a-limit-does) gets the figures of the calls that they may see. With a limit by nodes, those are the calls that these nodes saw first.
 
 ## One trunk over time
 
@@ -72,7 +72,7 @@ Below are the parts of what happened, and each number is a search too:
 
 In steps of 15 minutes or more, the time of a maximum is its quarter of an hour. Choose a shorter period to see the minute.
 
-**At most**: a token that is limited to several nodes gets the sum of their maxima, which can be of different moments, so there could have been fewer calls at once. With one node, or without a limit, the maximum is exact.
+**At most**: whoever is limited to several nodes, trunks or tenants gets the sum of their maxima, which can be of different moments, so there could have been fewer calls at once. With one, or without a limit, the maximum is exact.
 
 It is not kept by destination. To size a trunk with it, see [Capacity planning](../operations/capacity.md#size-a-trunk).
 

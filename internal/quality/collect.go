@@ -46,7 +46,9 @@ func named(s *string) string {
 }
 
 // Keys returns the combinations that a call counts in: once in the total,
-// once in each of its trunks, and the same within its node.
+// once in each of its trunks, and the same within its node. For each of its
+// tenants it counts again in the total, node, trunk and destination of that
+// tenant.
 func Keys(r *writeq.CallRecord) []Key {
 	node := ""
 	if r.CountNode != nil {
@@ -54,38 +56,67 @@ func Keys(r *writeq.CallRecord) []Key {
 	} else if len(r.Nodes) > 0 {
 		node = r.Nodes[0]
 	}
-	var in, out string
-	if r.Trunk != nil {
-		in = *r.Trunk
+	text := func(s *string) string {
+		if s == nil {
+			return ""
+		}
+		return *s
 	}
-	if r.TrunkOut != nil {
-		out = *r.TrunkOut
-	}
+	p := Presence{Node: node, TrunkIn: text(r.Trunk), TrunkOut: text(r.TrunkOut), Tenant: text(r.Tenant), TenantOut: text(r.TenantOut)}
 	to := named(r.Destination)
-	return append(places(node, in, out), Key{Scope: writeq.ScopeDestination, Destination: to}, Key{Scope: writeq.ScopeNodeDestination, Node: node, Destination: to})
+	keys := append(p.places(), Key{Scope: writeq.ScopeDestination, Destination: to}, Key{Scope: writeq.ScopeNodeDestination, Node: node, Destination: to})
+	for _, t := range []string{p.Tenant, p.TenantOut} {
+		if t != "" {
+			keys = append(keys, Key{Scope: writeq.ScopeDestination, Destination: to, Tenant: t})
+		}
+	}
+	return keys
 }
 
 // places are the combinations without a destination.
-func places(node, in, out string) []Key {
-	keys := append(make([]Key, 0, 8), Key{Scope: writeq.ScopeTotal}, Key{Scope: writeq.ScopeNode, Node: node})
-	trunk := func(name string) {
-		keys = append(keys, Key{Scope: writeq.ScopeTrunk, Trunk: name}, Key{Scope: writeq.ScopeNodeTrunk, Node: node, Trunk: name})
+func (p *Presence) places() []Key {
+	in, out := p.TrunkIn, p.TrunkOut
+	if in == "" {
+		in, out = cmp.Or(out, None), ""
 	}
-	trunk(cmp.Or(in, out, None))
-	if in != "" && out != "" && in != out {
-		trunk(out)
+	if out == in {
+		out = ""
+	}
+	keys := append(make([]Key, 0, 16), Key{Scope: writeq.ScopeTotal}, Key{Scope: writeq.ScopeNode, Node: p.Node})
+	for _, trunk := range []string{in, out} {
+		if trunk != "" {
+			keys = append(keys, Key{Scope: writeq.ScopeTrunk, Trunk: trunk}, Key{Scope: writeq.ScopeNodeTrunk, Node: p.Node, Trunk: trunk})
+		}
+	}
+	tenant := func(name string, trunks ...string) {
+		keys = append(keys, Key{Scope: writeq.ScopeTotal, Tenant: name}, Key{Scope: writeq.ScopeNode, Node: p.Node, Tenant: name})
+		for _, trunk := range trunks {
+			if trunk != "" {
+				keys = append(keys, Key{Scope: writeq.ScopeTrunk, Trunk: trunk, Tenant: name})
+			}
+		}
+	}
+	switch {
+	case p.Tenant == "":
+	case p.TenantOut == "":
+		tenant(p.Tenant, in, out)
+	default: // each one with its own trunk, and not with that of the other
+		tenant(p.Tenant, in)
+		tenant(p.TenantOut, out)
 	}
 	return keys
 }
 
 // folded is where a combination over the limit goes. The total and the nodes
-// are always kept.
+// are always kept, and the total of each tenant.
 func folded(k Key) (Key, bool) {
 	switch {
 	case k.Trunk != "":
 		k.Trunk = Other
 	case k.Destination != "":
 		k.Destination = Other
+	case k.Tenant != "" && k.Node != "":
+		k.Node = Other
 	default:
 		return k, false
 	}
@@ -375,7 +406,7 @@ func (c *Collector) take(rows []writeq.QualityRow, r *resolution, from table, co
 }
 
 func compareKeys(a, b Key) int {
-	return cmp.Or(strings.Compare(a.Scope, b.Scope), strings.Compare(a.Node, b.Node), strings.Compare(a.Trunk, b.Trunk), strings.Compare(a.Destination, b.Destination))
+	return cmp.Or(strings.Compare(a.Scope, b.Scope), strings.Compare(a.Node, b.Node), strings.Compare(a.Trunk, b.Trunk), strings.Compare(a.Destination, b.Destination), strings.Compare(a.Tenant, b.Tenant))
 }
 
 // newRow gives a row an identifier made of what it is and when it was
@@ -385,7 +416,7 @@ func compareKeys(a, b Key) int {
 func newRow(seq uint64, at int64, quarter, correction bool, k Key, v *Values) writeq.QualityRow {
 	b := binary.BigEndian.AppendUint64(make([]byte, 0, 128), seq)
 	b = append(binary.BigEndian.AppendUint64(b, uint64(at)), byte(flag(quarter)), byte(flag(correction)))
-	for _, s := range []string{k.Scope, k.Node, k.Trunk, k.Destination} {
+	for _, s := range []string{k.Scope, k.Node, k.Trunk, k.Destination, k.Tenant} {
 		b = append(append(b, s...), 0)
 	}
 	sum := sha256.Sum256(b)

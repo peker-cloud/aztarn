@@ -13,8 +13,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -209,69 +207,6 @@ func TestActionRefusedWithoutAudit(t *testing.T) {
 	wantCode(t, f.do(t, root, `{"cmd":"agent_revoke","node":"edge-1"}`), errcode.CollectorAuditUnwritable)
 	if all, _ := f.toks.List(); len(all) != 0 || f.store.Revoked("edge-1") {
 		t.Error("action performed without its audit record")
-	}
-}
-
-// Requirements: 002/FR-025
-func TestAuditFile(t *testing.T) {
-	f := newFixture(t)
-	f.sink.MaxFileBytes, f.sink.MaxFiles = 600, 3
-	n := 0
-	for {
-		reply := f.do(t, root, `{"cmd":"token_create"}`)
-		if err := ReplyError(reply); err != nil {
-			if !errcode.Is(err, errcode.CollectorAuditUnwritable) {
-				t.Fatal(err)
-			}
-			break
-		}
-		n++
-		if n > 100 {
-			t.Fatal("no limit")
-		}
-	}
-	files, _ := filepath.Glob(filepath.Join(f.dir, AuditDir, "audit-*.jsonl"))
-	if len(files) != 3 {
-		t.Fatalf("%d files", len(files))
-	}
-	for _, fn := range files {
-		st, _ := os.Stat(fn)
-		if st.Size() > 600 {
-			t.Errorf("%s: %d bytes", fn, st.Size())
-		}
-		if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
-			t.Errorf("%s: mode %v", fn, st.Mode().Perm())
-		}
-	}
-	if all, _ := f.toks.List(); len(all) != n {
-		t.Errorf("%d tokens for %d records", len(all), n)
-	}
-	v := VerifyAudit(f.dir)
-	if !v.Verified || v.Records != n || v.Files != 3 {
-		t.Fatalf("verify %+v", v)
-	}
-	// A reopened sink continues the chain.
-	again, err := OpenAudit(f.dir)
-	if err != nil || again.idx != 3 {
-		t.Fatalf("reopen %v", err)
-	}
-
-	// An edited and a removed record break the chain.
-	second := files[1]
-	orig, _ := os.ReadFile(second)
-	edited := bytes.Replace(orig, []byte(`"root"`), []byte(`"rooT"`), 1)
-	_ = os.WriteFile(second, edited, 0o600)
-	if v := VerifyAudit(f.dir); v.Verified || !strings.Contains(v.Error, filepath.Base(files[1])) && !strings.Contains(v.Error, filepath.Base(files[2])) {
-		t.Errorf("edit not detected: %+v", v)
-	}
-	lines := bytes.SplitAfter(orig, []byte("\n"))
-	_ = os.WriteFile(second, bytes.Join(lines[1:], nil), 0o600)
-	if v := VerifyAudit(f.dir); v.Verified {
-		t.Errorf("removal not detected: %+v", v)
-	}
-	_ = os.Remove(second)
-	if v := VerifyAudit(f.dir); v.Verified {
-		t.Errorf("missing file not detected: %+v", v)
 	}
 }
 

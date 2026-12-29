@@ -43,6 +43,9 @@ type Counts struct {
 	// when they are not stored.
 	LastWeek []uint64 `json:"last_week"`
 	Reason   *string  `json:"reason"` // the code why the values of the storage are not here
+	// Incomplete: calls of today over the limit of combinations may be of
+	// this scope, and are not counted.
+	Incomplete bool `json:"incomplete"`
 }
 
 // ByMinute are calls by the minute in which they began. Those that ended
@@ -74,9 +77,10 @@ type sums struct {
 
 // kept is what is over and seldom read again.
 type kept struct {
-	from, to time.Time // of today
-	today    uint64
-	todayAt  time.Time
+	from, to   time.Time // of today
+	today      uint64
+	todayAt    time.Time
+	incomplete bool // today
 
 	weekFrom time.Time
 	week     []uint64 // by minute; nil when it is not stored
@@ -238,18 +242,19 @@ func (x *sums) stored(ctx context.Context, read counter, pending waiting, now ti
 			if err != nil {
 				return err
 			}
-			k.from, k.to, k.todayAt, k.today = c.TodayFrom, recent, now, 0
+			k.from, k.to, k.todayAt, k.today, k.incomplete = c.TodayFrom, recent, now, 0, n.Incomplete
 			for _, p := range n.Points {
 				k.today += p.Count
 			}
 		}
 	} else {
-		k.today, k.from = 0, time.Time{}
+		k.today, k.from, k.incomplete = 0, time.Time{}, false
 	}
 	n, err := x.ask(ctx, read, recent, now, time.Minute, storage.ByName)
 	if err != nil {
 		return err
 	}
+	c.Incomplete = k.incomplete || n.Incomplete
 	m := &c.Minutes
 	m.Answered, m.Cancelled, m.Failed, m.Other = make([]uint64, Minutes), make([]uint64, Minutes), make([]uint64, Minutes), make([]uint64, Minutes)
 	today := k.today
@@ -340,9 +345,9 @@ func (b *Boards) Look(ctx context.Context, q *query.Query, s access.Scope, size 
 	active, along := map[string]int{}, map[string]int{}
 	for _, r := range all {
 		add(active, r.NodeIDs, 1)
-		add(along, trunksOf(r), 1)
+		add(along, trunksOf(r, &s), 1)
 	}
-	out := Shot{Rows: rows[:min(size, len(rows))], Total: len(rows), Active: len(all), Nodes: nodesOf(b.o.Nodes(), s, active), Along: along}
+	out := Shot{Rows: rows[:min(size, len(rows))], Total: len(rows), Active: len(all), Nodes: nodesOf(b.o.Nodes(), s.SeesNode, active), Along: along}
 	out.Sizes = b.o.Hub.Sizes(out.Rows, s)
 	now := b.o.Clock.Now()
 	b.mu.Lock()

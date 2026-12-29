@@ -2,7 +2,7 @@
 title: Modo autónomo
 section: 4
 status: complete
-source_sha256: d2361aaf283dea69038efb2345d80dec50913cd835eb1726869d794485f63810
+source_sha256: 30a8d7f536c9b3e098e7f14f5c6170e4e634c62fb8399e9729d142733bcda9fd
 ---
 
 # Modo autónomo
@@ -76,7 +76,15 @@ RestartSec=5
 WantedBy=multi-user.target
 ```
 
-Los comandos del colector funcionan tal cual: `aztarn collector status`, `aztarn collector token create` y los demás. `aztarn storage`, `aztarn backup` y `aztarn restore` usan solos `/etc/aztarn/standalone.yaml` cuando el equipo no tiene `collector.yaml`; si lo tiene, agregue `--standalone`.
+Los comandos del colector funcionan tal cual: `aztarn collector status`, `aztarn collector token create` y los demás. `aztarn storage`, `aztarn backup`, `aztarn restore` y los comandos `verify` de la [auditoría](../security/audit-log.md#verificarlos) usan solos `/etc/aztarn/standalone.yaml` cuando el equipo no tiene `collector.yaml`; si lo tiene, agregue `--standalone`.
+
+## El primer administrador
+
+```bash
+sudo aztarn collector user create-admin ana
+```
+
+Abra la dirección del collector (`http://127.0.0.1:9063` en el propio host) e inicie sesión con la contraseña que muestra el comando: pide una propia y un segundo factor. Después agregue a los demás en [Usuarios y roles](../administration/users-and-roles.md).
 
 ## El directorio de datos
 

@@ -42,7 +42,13 @@ Every table and queue of the collector has a bound, so its memory stays bounded 
 | Unused tokens | 1,000 | fixed | A new token is refused (AZ-1112) |
 | Nodes with their own metrics | 1,000 | fixed | The rest are summed as `other` |
 | Admin request | 64 KiB | fixed | The connection is closed |
-| Audit files | 16 of 16 MiB | fixed | Actions are refused (AZ-1152); nothing is deleted |
+| Audit files | 256 MiB, and 365 days | `audit.max_bytes`, `storage.retention.audit` | The oldest file is deleted, and a record says so (AZ-1722) |
+| Records waiting for the syslog server | 10,000 | fixed | The oldest is dropped (`collector_audit_forward_dropped_total`); the files have it |
+| Accounts | 2,000 | fixed | A new one is refused (AZ-1711) |
+| Roles of your own, mappings of groups | 100, 500 | fixed | A new one is refused (AZ-1711) |
+| Roles of a person, and limits of each kind | 16, 100 | fixed | The change is refused |
+| Providers of single sign-on | 8 | fixed | The configuration is refused |
+| Passwords verified at the same time | 2 | fixed | The next ones wait, and after 5 seconds are refused (AZ-1702) |
 
 ## Eviction at the active-call cap
 

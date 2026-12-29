@@ -2,7 +2,7 @@
 title: Troncales y normalización
 section: 7
 status: complete
-source_sha256: d9dd68b95687ddf251e2625c16453986b77bb82ef8a3663f73d9d8231993b314
+source_sha256: 4be851e9c7b3b71aaa63743e8b50b1c61eec5c28666805b8efea56f09607c18d
 ---
 
 # Troncales y normalización
@@ -11,7 +11,7 @@ Una troncal es una conexión con un operador o un cliente. Con troncales definid
 
 Aztarn funciona sin ninguna. Las vistas muestran las llamadas por nodo, y la pantalla **Troncales** (`g` `t`) lista las direcciones con más llamadas, para elegir cuáles definir. Nada se convierte solo en troncal.
 
-Quien puede ver llamadas ve las troncales. Definirlas necesita el permiso `settings.manage` en un token sin límite de nodos.
+Quien puede ver llamadas ve las troncales, salvo quienes están limitados a algunos [tenants](tenants.md) o troncales, que ven solo las suyas. Definirlas necesita el permiso `settings.manage`, sin límites.
 
 ![Las troncales con sus llamadas en curso y su última hora](../images/trunks.png)
 

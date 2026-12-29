@@ -69,6 +69,23 @@ Calls that begin after the upgrade are [linked](../concepts/correlation.md) with
 - **Upgrade the agents too.** Those of the version before go on working, and media links the calls whose two legs begin together. Only a new agent also joins a call that waited in a queue. It uses a little more processor when calls start all the time: see [Capacity](capacity.md#leg-correlation).
 - With roles or rights of the database that you manage yourself, run the statements of [Restore the rights](../installation/database.md#restore-the-rights) again: there is a new table, `calls.leg_link`.
 
+## After the upgrade that adds accounts
+
+Nothing stops: tokens keep their permissions and nodes, and people go on signing in with them until the first administrator has finished their setup. Then a token opens only the monitoring screen of the web interface. The API does not change.
+
+1. [Create the first administrator](../administration/users-and-roles.md#the-first-administrator) and a second one.
+2. [Move the team from tokens to accounts](../administration/sso-and-tokens.md#move-a-team-from-tokens-to-accounts).
+
+**The keys of encrypted calls** (SDES) are hidden from every token since the upgrade, also from those that saw them before. Give `audio.listen` to those that need them:
+
+```bash
+sudo aztarn collector api-token set-permissions TOKEN_ID --permission calls.view --permission calls.view_raw --permission audio.listen
+```
+
+The administrative and the access record from before go on, and appear in **Audit**.
+
+An older binary does not know the accounts: people sign in with tokens there again, and a token with an owner works with all its own permissions, also when that person is disabled. Before going back, revoke the tokens that should not work.
+
 ## Go back to the previous version
 
 Migrations only go forward. An older binary does not start on a newer schema (AZ-1202), and changes nothing:

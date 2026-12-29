@@ -16,11 +16,11 @@ Aztarn es una herramienta de código libre para monitorear llamadas SIP. Muestra
 >
 > | | |
 > | --- | --- |
-> | **Funciona hoy** | Agente de captura (001), colector con entrada HEP (002), almacenamiento con retención, archivo en S3, respaldo y modo autónomo (003), búsqueda y API (004), interfaz web en inglés y español: panel en vivo, búsqueda, callflow, SIP crudo, búsqueda profunda, nodos y comparación de llamadas (005), métricas de calidad, análisis del camino de la media, hallazgos con reglas configurables, troncales, y calidad y llamadas simultáneas a lo largo del tiempo (006), correlación de legs: los legs de una llamada que pasa por una PBX o un SBC como una sola, por encabezados, transferencias, Asterisk, otros programas, medios y similitud (007) |
-> | **Lo que sigue** | Usuarios, roles e inicio de sesión único (008): especificado, por comenzar |
-> | **Especificado, sin construir** | Alertas e integraciones (009), exportación, captura a demanda y escucha (010), paquetes e instaladores (011), espacio de investigación (013), registros y seguridad de la señalización (014) |
+> | **Funciona hoy** | Agente de captura (001), colector con entrada HEP (002), almacenamiento con retención, archivo en S3, respaldo y modo autónomo (003), búsqueda y API (004), interfaz web en inglés y español: panel en vivo, búsqueda, callflow, SIP crudo, búsqueda profunda, nodos y comparación de llamadas (005), métricas de calidad, análisis del camino de la media, hallazgos con reglas configurables, troncales, y calidad y llamadas simultáneas a lo largo del tiempo (006), correlación de legs: los legs de una llamada que pasa por una PBX o un SBC como una sola, por encabezados, transferencias, Asterisk, otros programas, medios y similitud (007), cuentas con segundo factor, roles, límites por tenant, troncal y nodo, inicio de sesión con OIDC y LDAP, y la auditoría de quién hizo y vio qué (008) |
+> | **Lo que sigue** | Alertas e integraciones (009): especificado, por comenzar |
+> | **Especificado, sin construir** | Exportación, captura a demanda y escucha (010), paquetes e instaladores (011), espacio de investigación (013), registros y seguridad de la señalización (014) |
 >
-> Hasta la 008, se entra con tokens de la API. Hasta la 011, Aztarn se compila desde el código fuente. Algunos objetivos de rendimiento todavía se tienen que confirmar en el hardware de referencia, y la interfaz web no se probó en Safari. Lo principal, más abajo, describe el producto completo. El código, los planes y las tareas siguen el flujo de Spec Kit descrito en [docs/speckit/README.md](docs/speckit/README.md) (en inglés).
+> Hasta la 011, Aztarn se compila desde el código fuente. Algunos objetivos de rendimiento todavía se tienen que confirmar en el hardware de referencia, y la interfaz web no se probó en Safari. Lo principal, más abajo, describe el producto completo. El código, los planes y las tareas siguen el flujo de Spec Kit descrito en [docs/speckit/README.md](docs/speckit/README.md) (en inglés).
 
 ## Lo principal
 

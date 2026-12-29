@@ -27,8 +27,9 @@ func (r *rig) sessions() *session.Store {
 	if err != nil {
 		r.t.Fatal(err)
 	}
+	ofSession := func(who access.Ref, _ session.Kind) (*access.Identity, bool) { return r.s.o.Current(who) }
 	s, err := session.Open(session.Options{
-		State: st, Config: func() config.UI { return config.Defaults().UI }, Identity: r.s.o.Token, Used: r.s.o.Token, Clock: r.clk, Metrics: r.reg, Log: r.s.o.Log,
+		State: st, Config: func() config.UI { return config.Defaults().UI }, Identity: ofSession, Used: ofSession, Clock: r.clk, Metrics: r.reg, Log: r.s.o.Log,
 		Ended: func(x session.Session, _ *access.Identity, why session.Reason) { r.s.EndSession(x.ID, why) },
 	})
 	if err != nil {
@@ -178,7 +179,7 @@ func TestWhatIsUseOfASession(t *testing.T) {
 	// A renewal of the token ends every stream, also one that was beginning.
 	_, cookie = r.session("other", session.Normal)
 	f = follow(cookie)
-	r.s.EndStreams("other", access.TokenRenewed)
+	r.s.EndStreams(access.Ref{Kind: access.KindToken, ID: "other"}, access.TokenRenewed)
 	f.last("end renewed")
 	was := *r.who["other"]
 	r.s.o.Authenticate = func(string) (*access.Identity, bool) { return &was, true }

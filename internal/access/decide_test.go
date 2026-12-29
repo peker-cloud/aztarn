@@ -22,6 +22,7 @@ func TestDecide(t *testing.T) {
 	complete := map[Permission][]Permission{
 		ViewCalls: {ViewCalls}, ViewRaw: {ViewCalls, ViewRaw}, DeepSearch: {ViewCalls, ViewRaw, DeepSearch}, ManageNodes: {ManageNodes}, ManageSettings: {ManageSettings},
 		ManageRules: {ViewCalls, ManageRules}, Acknowledge: {ViewCalls, Acknowledge}, ManageCorrelation: {ViewCalls, ManageCorrelation}, SendPairs: {SendPairs},
+		ListenAudio: {ViewCalls, ViewRaw, ListenAudio}, ManageUsers: {ManageUsers}, ViewAudit: {ViewAudit},
 	}
 	for set := range 1 << len(Permissions) {
 		var have []Permission
@@ -48,10 +49,10 @@ func TestDecide(t *testing.T) {
 						if !errcode.Is(err, errcode.APINotForNodeTokens) {
 							t.Errorf("a token of nodes for the whole installation: %v", err)
 						}
-					case err != nil || got.All() != scope.All() || !slices.Equal(got.List(), scope.List()):
+					case err != nil || got.All() != scope.All() || got.Key() != scope.Key():
 						t.Errorf("%v for %s: %+v %v", have, p, got, err)
 					}
-					if err != nil && (got.All() || len(got.List()) > 0) {
+					if err != nil && (got.All() || len(got.Limits()) > 0) {
 						t.Errorf("a refusal gives the scope %+v", got)
 					}
 				}

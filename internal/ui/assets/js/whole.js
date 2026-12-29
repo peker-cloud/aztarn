@@ -49,7 +49,7 @@ async function read(row) {
       loading.set(leg, ask(legs.get(leg).raw).then((call) => {
         for (const m of call.messages) m.leg = leg;
         identify(call);
-        for (const m of call.messages) for (const o of m.observations) texts.set(o.id, o);
+        for (const m of call.messages) for (const o of m.observations) texts.set(o.id, { ...o, keys: m.keys_hidden });
       }).finally(() => loading.delete(leg)));
     }
     await loading.get(leg);

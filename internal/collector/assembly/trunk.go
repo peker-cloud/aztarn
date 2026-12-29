@@ -43,6 +43,7 @@ type Named struct {
 	TrunkIn, TrunkOut string
 	Caller, Callee    string // digits, as the rules write them
 	Destination       string
+	Tenant, TenantOut string // the second one only when it is another one
 }
 
 // named has the state of the call for which Named was made.
@@ -71,6 +72,11 @@ func (n *Names) of(c *Call, set *definitions.Set) (out Named) {
 	if m := n.trunks.Of(set); !m.Empty() {
 		out.TrunkIn, out.TrunkOut = m.Find(c.path())
 	}
+	first := ""
+	if len(c.Hops) > 0 {
+		first = c.Hops[0].First().Node
+	}
+	out.Tenant, out.TenantOut = set.TenantsOf(out.TrunkIn, out.TrunkOut, first)
 	r := n.numbers.Of(set)
 	if d, ok := query.Digits(UserPart(c.FromURI)); ok {
 		out.Caller = r.Normalize(definitions.SideCaller, d, out.TrunkIn, out.TrunkOut)

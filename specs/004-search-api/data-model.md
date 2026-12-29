@@ -37,7 +37,7 @@ An empty query matches every call of the range.
 |---|---|---|
 | id | 8 random bytes, in hexadecimal | Unique, public |
 | secret_sha256 | 32 bytes | The secret itself is never stored |
-| name | string | 1 to 64 printable characters; unique among valid tokens |
+| name | string | 1 to 64 printable characters; unique among the valid tokens of the same owner (008) |
 | permissions | set | At least one of `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`; default `calls.view` |
 | nodes | list of node names | Empty: every node. At most 100. A name that is not enrolled yet is accepted with a warning |
 | created_at, created_by | time, UID and user | |
@@ -125,12 +125,14 @@ At most 100 per owner (`saved_searches.max_per_owner`) and 2,000 in total (AZ-13
 
 ## Access record (`access/access-YYYY-MM-DD-NNNN.jsonl`)
 
+The file `access/end` has the hash of the newest record that is safe on the disk (008 research R-10).
+
 | Field | Rules |
 |---|---|
 | at, id | UTC time and request ID |
 | who | Kind of identity (`token`), id and name; absent for a failed authentication |
 | from | Client address |
-| action | `search`, `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches`, `call.read_raw`, `live.search`, `live.subscribe`, `live.end`, `transactions.search`, `access.denied`; 005 adds `session.begin` and `session.end` |
+| action | `search`, `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches`, `call.read_raw`, `live.search`, `live.subscribe`, `live.end`, `transactions.search`, `access.denied`; 005 adds `session.begin` and `session.end`, and 008 `call.open`, `audit.search` and `records.expired` |
 | object | Query and absolute range, with the ID of the saved search that was run (`saved`), with `text` and `header` for a deep search, or the UUID of a call (`call`) or of a request outside calls (`transaction`), or job ID |
 | result | `ok`, `partial`, `refused`, `error`, with the AZ code in `code` and the number of calls returned in `calls` |
 | count, until | Only for summarized failures: how many, and the time of the last one. `at` is that of the first one counted |

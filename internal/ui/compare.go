@@ -37,12 +37,20 @@ func comparePage(q *request) error {
 	raw, all := q.Who.Can(access.ViewRaw), q.params.Get("all") != ""
 	var calls [2]*api.Opened
 	var sides [2]calldiff.Side
+	keys := false // hidden in what is compared
 	for i, id := range uuids {
 		c, err := q.OpenCall(id, raw)
 		if err != nil {
 			return err
 		}
-		calls[i], sides[i] = c, calldiff.Side{UUID: c.Call.CallUUID, Messages: c.Messages}
+		calls[i], sides[i] = c, calldiff.Side{UUID: c.Call.CallUUID, Messages: func(yield func(api.Message) bool) {
+			for m := range c.Messages {
+				keys = keys || m.KeysHidden
+				if !yield(m) {
+					return
+				}
+			}
+		}}
 		for _, f := range q.compared(c) {
 			sides[i].Summary = append(sides[i].Summary, calldiff.Value{Name: f.name, Text: f.value})
 		}
@@ -65,7 +73,7 @@ func comparePage(q *request) error {
 			html.If(!all, html.P(html.Class("body secondary"), html.T("ui.compare.about"))),
 			q.summaryTable(calls, d),
 		),
-		html.If(!raw, notice("", "about", html.P(html.ID("no-raw"), html.T("ui.compare.raw.permission")))),
+		html.If(!raw, notice("", "about", html.P(html.ID("no-raw"), html.T("ui.compare.raw.permission")))), html.If(keys, keysHidden()),
 		html.If(d.Cut, notice("warning", "warning", html.P(html.ID("cut"), html.T("ui.compare.cut", q.format.Number(calldiff.MaxMessages))))),
 	}
 	for i, c := range calls {

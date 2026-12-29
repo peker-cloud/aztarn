@@ -60,7 +60,7 @@ func levelOf(text string) (level, bool) {
 	switch kind {
 	case "":
 		return level{}, name == ""
-	case definitions.FromProfile, definitions.FromNode, definitions.FromTrunk:
+	case definitions.FromProfile, definitions.FromTenant, definitions.FromNode, definitions.FromTrunk:
 		return level{kind, name}, name != ""
 	}
 	return level{}, false
@@ -83,6 +83,8 @@ func originText(o definitions.Origin) html.Text {
 		return html.T("ui.origin.profile", o.Name)
 	case definitions.FromInstallation:
 		return html.T("ui.origin.installation")
+	case definitions.FromTenant:
+		return html.T("ui.origin.tenant", o.Name)
 	case definitions.FromNode:
 		return html.T("ui.origin.node", o.Name)
 	case definitions.FromTrunk:
@@ -112,7 +114,10 @@ func (l level) changes(d *definitions.Document, add bool) map[string]definitions
 		return nil
 	}
 	s := definitions.Scope{Node: l.name}
-	if l.kind == definitions.FromTrunk {
+	switch l.kind {
+	case definitions.FromTenant:
+		s = definitions.Scope{Tenant: l.name}
+	case definitions.FromTrunk:
 		s = definitions.Scope{Trunk: l.name}
 	}
 	for i := range d.Overrides {
@@ -146,12 +151,14 @@ func (l level) use(set *definitions.Set, rule int) definitions.Settings {
 			d.Rules, d.Profile = nil, l.name // those of the installation win over it
 			set = definitions.Compile(d)
 		}
+	case definitions.FromTenant:
+		return set.Rule(rule, definitions.Of{Tenant: l.name})
 	case definitions.FromNode:
-		return set.Rule(rule, l.name, "", "")
+		return set.Rule(rule, definitions.Of{Node: l.name})
 	case definitions.FromTrunk:
-		return set.Rule(rule, "", l.name, "")
+		return set.Rule(rule, definitions.Of{Trunk: l.name})
 	}
-	return set.Rule(rule, "", "", "")
+	return set.Rule(rule, definitions.Of{})
 }
 
 // below returns the values of a rule without what the level itself has.
@@ -237,10 +244,13 @@ func (q *request) ruleTable(set *definitions.Set, manage bool) html.Node {
 		})))
 		for _, o := range set.Document().Overrides {
 			l := level{definitions.FromNode, o.Scope.Node}
-			if o.Scope.Trunk != "" {
+			switch {
+			case o.Scope.Tenant != "":
+				l = level{definitions.FromTenant, o.Scope.Tenant}
+			case o.Scope.Trunk != "":
 				l = level{definitions.FromTrunk, o.Scope.Trunk}
 			}
-			if _, ok := o.Rules[r.ID]; ok && (l.kind != definitions.FromNode || q.sees(l.name)) {
+			if _, ok := o.Rules[r.ID]; ok && q.sees(l) {
 				row(l, html.Span(html.Class("over"), link(l, l.text())))
 			}
 		}
@@ -252,8 +262,16 @@ func (q *request) ruleTable(set *definitions.Set, manage bool) html.Node {
 	))
 }
 
-// sees tells whether this person may know a node.
-func (q *request) sees(node string) bool { return q.Who.Scope.AllowsNode(node) }
+// sees tells whether this person may know a tenant, a node or a trunk.
+func (q *request) sees(l level) bool {
+	switch l.kind {
+	case definitions.FromTenant:
+		return q.SeesTenant(l.name)
+	case definitions.FromNode:
+		return q.SeesNode(l.name)
+	}
+	return q.SeesTrunk(l.name)
+}
 
 func from(o definitions.Origin) html.Node {
 	return html.Group(html.Data(" "), html.Span(html.Class("caption block"), originText(o)))
@@ -313,7 +331,7 @@ func (q *request) metricTable(set *definitions.Set, manage bool) html.Node {
 		}
 		row(level{})
 		for _, t := range set.Document().Trunks {
-			if _, ok := set.Document().Metrics.Trunks[t.Name][m.Name]; ok {
+			if _, ok := set.Document().Metrics.Trunks[t.Name][m.Name]; ok && q.SeesTrunk(t.Name) {
 				row(level{definitions.FromTrunk, t.Name})
 			}
 		}
@@ -346,6 +364,8 @@ func (q *request) where(text string, metric bool) (level, error) {
 	switch l.kind {
 	case definitions.FromProfile:
 		ok = ok && !metric && slices.ContainsFunc(d.Profiles, func(p definitions.Profile) bool { return p.Name == l.name })
+	case definitions.FromTenant:
+		ok = ok && !metric && slices.ContainsFunc(d.Tenants, func(t definitions.Tenant) bool { return t.Name == l.name })
 	case definitions.FromNode:
 		ok = ok && !metric
 	case definitions.FromTrunk:
@@ -476,6 +496,9 @@ func (q *request) scopes(now level, metric bool) html.Node {
 	if !metric {
 		for _, p := range d.Profiles {
 			list = append(list, level{definitions.FromProfile, p.Name})
+		}
+		for _, t := range d.Tenants {
+			list = append(list, level{definitions.FromTenant, t.Name})
 		}
 		list = append(list, q.everyScope()...)
 	} else {

@@ -73,7 +73,7 @@ A field with two sides (`number`, `ip`, `port`, `loss`, `jitter`) or a list (`no
 | `mos` | decimal | C | no | Since 006 |
 | `finding`, `severity` | text, enum | C L | yes | Since 006. In calls in progress, the findings so far. `severity` means at least that one, without suppressed ones |
 | `group` | text | C L | yes | Since 007. Identifier of any call of the group, written complete; `none` is refused (AZ-1302) |
-| `tenant` | text | C, later L | since 008 | Since 008 |
+| `tenant` | text | C L | since 008 | Since 008. Either tenant of the call. Compared exactly. For who is limited to tenants or trunks, the names of others match nothing, and `none` nothing either |
 | `header` | see below | deep search | – | `header:X-Campaign` (present), `header:"X-Campaign=7731"` (contains) |
 
 `header:` is accepted only by deep searches, beside the other conditions: not negated and not inside `OR`.

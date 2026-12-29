@@ -54,6 +54,14 @@ func TestSearchLeads(t *testing.T) {
 	now := time.Now()
 	day := storage.DateOf(now)
 	var batch []writeq.Record
+	mine, err := access.Limit([]string{"rare"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	most, err := access.Limit([]string{"common"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i := range probeLimit + 100 {
 		r := callAt(0, day.Time().Add(time.Duration(i)*time.Second))
 		r.UUID = writeq.UUID{byte(i >> 8), byte(i), 1}
@@ -64,11 +72,11 @@ func TestSearchLeads(t *testing.T) {
 		r.FinalStatus = new(200)
 		switch i {
 		case 7:
-			r.Trunk = new("rare-in")
+			r.Trunk, r.Tenant = new("rare-in"), new("rare")
 		case 9:
-			r.TrunkOut = new("rare-out")
+			r.TrunkOut, r.Tenant, r.TenantOut = new("rare-out"), new("common"), new("rare")
 		default:
-			r.Trunk = new("common")
+			r.Trunk, r.Tenant = new("common"), new("common")
 		}
 		batch = append(batch, r)
 	}
@@ -98,9 +106,26 @@ func TestSearchLeads(t *testing.T) {
 		"src:192.0.2.0/24":                    "call_src_ip",
 		"src:192.0.2.0/29":                    "call_src_ip",
 		"src:2001:db8::/32":                   "call_start",
+		"tenant:rare":                         "call_tenant_out",
+		"tenant:common":                       "call_start",
+		"mine|":                               "call_tenant_out", // the limit leads
+		"mine|code:200":                       "call_tenant_out",
+		"mine|callid:5551234":                 "call_call_id",
+		"most|code:200":                       "call_start",
+		"most|trunk:rare-in":                  "call_trunk",
 		"(code:200 OR code:486) from:5551234": "call_caller_digits",
 	} {
-		step := storage.SearchStep{Query: parse(t, text, query.Calls), Scope: access.Everything(), From: day.Time(), To: day.Add(1).Time(), Limit: 50}
+		who, q, limited := strings.Cut(text, "|")
+		scope := access.Everything()
+		switch {
+		case !limited:
+			q = text
+		case who == "mine":
+			scope = mine
+		default:
+			scope = most
+		}
+		step := storage.SearchStep{Query: parse(t, q, query.Calls), Scope: scope, From: day.Time(), To: day.Add(1).Time(), Limit: 50}
 		if err := s.in(t.Context(), storage.TypeDay{Type: storage.TypeCall, Day: day}, func(db *sql.DB) error {
 			for _, before := range []*storage.Cursor{nil, {Start: now, UUID: writeq.UUID{1}}} {
 				step.Before = before

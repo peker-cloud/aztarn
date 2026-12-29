@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
@@ -64,6 +65,9 @@ type Request struct {
 	Permissions []string `json:"permissions,omitempty"`
 	Nodes       []string `json:"nodes,omitempty"`
 	All         bool     `json:"all,omitempty"`
+	Tenants     []string `json:"tenants,omitempty"` // with trunks and an owner, since 008
+	Trunks      []string `json:"trunks,omitempty"`
+	Owner       string   `json:"owner,omitempty"` // name of an account
 	// Of the definitions.
 	Version   *int64          `json:"version,omitempty"`
 	Document  json.RawMessage `json:"definitions,omitempty"`
@@ -72,6 +76,8 @@ type Request struct {
 	Day    string `json:"day,omitempty"`
 	Part   int    `json:"part,omitempty"`
 	DryRun bool   `json:"dry_run,omitempty"`
+	// To is the state of CmdSignInTokens; empty only shows it.
+	To string `json:"to,omitempty"`
 }
 
 // ErrorReply carries an AZ code and its message arguments.
@@ -125,7 +131,9 @@ type Peer struct {
 	Group bool // member of admin.group
 }
 
-func (p Peer) actor() state.Actor { return state.Actor{UID: p.UID, User: p.User} }
+func (p Peer) actor() state.Actor {
+	return state.Actor{Kind: state.ActorProcess, UID: p.UID, User: p.User}
+}
 
 // Deps are what the admin server works with.
 type Deps struct {
@@ -135,6 +143,7 @@ type Deps struct {
 	Tokens *state.Tokens
 	// APITokens are those of the API (spec 004).
 	APITokens *access.Tokens
+	Accounts  *accounts.Store
 	// Definitions are the trunks and the rules (spec 006).
 	Definitions *definitions.Store
 	// Recompute computes a part of the statistics of a day again.
@@ -258,10 +267,11 @@ func (s *Server) Handle(p Peer, line []byte) any {
 			return s.d.Status()
 		}
 		return s.d.Diag()
-	case CmdTokenCreate, CmdAgentRevoke, CmdAgentList, CmdAPITokenCreate, CmdAPITokenList, CmdAPITokenRevoke, CmdAPITokenRenew, CmdAPITokenPermissions,
-		CmdDefinitionsShow, CmdDefinitionsApply, CmdDefinitionsReset, CmdStatisticsRecompute:
+	case CmdTokenCreate, CmdAgentRevoke, CmdAgentList, CmdAPITokenCreate, CmdAPITokenList, CmdAPITokenRevoke, CmdAPITokenRenew, CmdAPITokenPermissions, CmdAPITokenOwner,
+		CmdDefinitionsShow, CmdDefinitionsApply, CmdDefinitionsReset, CmdStatisticsRecompute,
+		CmdUserCreateAdmin, CmdUserRecover, CmdUserUnlock, CmdUserList, CmdUserDisable, CmdUserEnable, CmdSignInTokens:
 		if !p.Root {
-			if req.Cmd != CmdAgentList && req.Cmd != CmdAPITokenList && req.Cmd != CmdDefinitionsShow {
+			if req.Cmd != CmdAgentList && req.Cmd != CmdAPITokenList && req.Cmd != CmdDefinitionsShow && req.Cmd != CmdUserList {
 				s.audit(p, req.Cmd, cmp.Or(req.Node, idOnly(req.ID), dayOnly(req.Day)), errcode.CollectorAdminDenied)
 			}
 			return errReply(errcode.New(errcode.CollectorAdminDenied))
@@ -287,6 +297,8 @@ func (s *Server) Handle(p Peer, line []byte) any {
 		reply, err = s.apiTokenRenew(p, req)
 	case CmdAPITokenPermissions:
 		reply, err = s.apiTokenPermissions(p, req)
+	case CmdAPITokenOwner:
+		reply, err = s.apiTokenOwner(p, req.ID, req.Owner)
 	case CmdDefinitionsShow:
 		reply = s.definitionsShow(req.Effective)
 	case CmdDefinitionsApply:
@@ -295,6 +307,12 @@ func (s *Server) Handle(p Peer, line []byte) any {
 		reply, err = s.statisticsRecompute(p, req)
 	case CmdDefinitionsReset:
 		reply, err = s.definitionsReset(p)
+	case CmdUserList:
+		reply = s.userList()
+	case CmdUserCreateAdmin, CmdUserRecover, CmdUserUnlock, CmdUserDisable, CmdUserEnable:
+		reply, err = s.userCommand(p, req.Cmd, req.Name)
+	case CmdSignInTokens:
+		reply, err = s.signInTokens(p, req.To)
 	}
 	if err != nil {
 		return errReply(err)
@@ -399,9 +417,10 @@ func (s *Server) agentList() any {
 // the answer into AZ-1152.
 func (s *Server) audit(p Peer, cmd, target string, code errcode.Code) error {
 	action := map[string]string{
-		CmdTokenCreate: ActionTokenCreate, CmdAgentRevoke: ActionAgentRevoke, CmdAPITokenCreate: ActionAPITokenCreate, CmdAPITokenRevoke: ActionAPITokenRevoke, CmdAPITokenRenew: ActionAPITokenRenew, CmdAPITokenPermissions: ActionAPITokenPermissions,
+		CmdTokenCreate: ActionTokenCreate, CmdAgentRevoke: ActionAgentRevoke, CmdAPITokenCreate: ActionAPITokenCreate, CmdAPITokenRevoke: ActionAPITokenRevoke, CmdAPITokenRenew: ActionAPITokenRenew, CmdAPITokenPermissions: ActionAPITokenPermissions, CmdAPITokenOwner: ActionAPITokenOwner,
 		CmdDefinitionsApply: ActionDefinitionsChange, CmdDefinitionsReset: ActionDefinitionsReset, CmdStatisticsRecompute: ActionStatisticsRecompute,
 	}[cmd]
+	action = cmp.Or(action, userActions[cmd])
 	err := s.d.Audit.Write(Record{At: s.d.Clock.Now(), Actor: p.actor(), Action: action, Target: target, Result: ResultRefused, Code: code.ID()})
 	if err != nil {
 		s.d.Log.Error("audit record not written", "action", action, "error", err)

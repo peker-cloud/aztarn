@@ -208,6 +208,11 @@ var deepReasons = map[string]string{
 	deep.ReasonTokenRevoked: i18n.Key("ui.deep.reason.token_revoked"),
 	deep.ReasonTokenExpired: i18n.Key("ui.deep.reason.token_expired"),
 	deep.ReasonTokenChanged: i18n.Key("ui.deep.reason.token_permissions_changed"),
+	deep.ReasonOwnerStopped: i18n.Key("ui.deep.reason.token_owner_stopped"),
+	deep.ReasonUserDisabled: i18n.Key("ui.deep.reason.token_disabled"),
+	deep.ReasonUserDeleted:  i18n.Key("ui.deep.reason.token_deleted"),
+	deep.ReasonUserLimits:   i18n.Key("ui.deep.reason.token_limits_changed"),
+	deep.ReasonWithdrawn:    i18n.Key("ui.deep.reason.token_withdrawn"),
 }
 
 var deepSkipped = map[string]string{
@@ -381,6 +386,7 @@ type deepMatch struct {
 	Node    string `json:"node"`
 	Start   string `json:"start"`
 	Context string `json:"context"`
+	Keys    bool   `json:"keys"` // the message has media keys, which are not searched
 }
 
 // lineEnds writes a text of several lines in one, so that a match does not
@@ -396,7 +402,7 @@ func (q *request) deepMatches(j *api.DeepSearch, list []api.DeepSearchMatch) []d
 		m := &list[i]
 		out[i] = deepMatch{
 			Row: fmt.Sprintf("%s-%d", m.CallUUID, m.Seq), Address: q.to("/calls/{uuid}", m.CallUUID).With("m", strconv.Itoa(m.Seq)).String(),
-			At: times.Cell(m.CapturedAt), Message: m.Message, Error: isErrorCode(m.Message), Late: m.Late, Node: m.Node, Start: times.Cell(m.FirstAt), Context: lineEnds.Replace(m.Context),
+			At: times.Cell(m.CapturedAt), Message: m.Message, Error: isErrorCode(m.Message), Late: m.Late, Node: m.Node, Start: times.Cell(m.FirstAt), Context: lineEnds.Replace(m.Context), Keys: m.KeysHidden,
 		}
 		if m.ContextEncoding == "base64" {
 			out[i].Context = "base64: " + m.Context
@@ -496,7 +502,7 @@ func matchRow(q *request) func(deepMatch) html.Node {
 			html.Td(html.Class("time"), html.A(html.Href(link), html.Data(m.At))),
 			html.Td(html.Span(html.If(m.Error, html.Class("error-code")), html.Data(m.Message)), html.If(m.Late, html.Group(html.Data(" "), html.Span(html.Class("badge"), html.T("ui.deep.late"))))),
 			html.Td(html.Data(m.Node)),
-			html.Td(html.Class("context"), html.Code(html.Data(m.Context))),
+			html.Td(html.Class("context"), html.Code(html.Data(m.Context)), html.If(m.Keys, html.Span(html.Class("caption block"), html.T("ui.deep.keys")))),
 			html.Td(html.Class("time"), html.Data(m.Start)),
 		)
 	}

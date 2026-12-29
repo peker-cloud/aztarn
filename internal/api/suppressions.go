@@ -71,9 +71,9 @@ func suppressionEndpoints() []endpoint {
 	}
 }
 
-// maySee: those of a node are for who may see the node.
+// maySee: those of a node or trunk are for who may know it.
 func (c *Caller) maySee(x *definitions.Suppression) bool {
-	return x.Scope.Node == "" || c.scope.AllowsNode(x.Scope.Node)
+	return (x.Scope.Node == "" || c.scope.SeesNode(x.Scope.Node)) && (x.Scope.Trunk == "" || c.scope.SeesTrunk(x.Scope.Trunk))
 }
 
 // Suppressions returns those that the caller may see, the newest first.

@@ -31,7 +31,7 @@ type Filter struct {
 // calls, or of transactions when q runs on those. Its parameters start at
 // first. Without a scope nothing passes, whatever q is.
 func Compile(d Dialect, q *query.Query, s access.Scope, first int) Filter {
-	b := &builder{first: first}
+	b := &builder{first: first, who: s}
 	b.d = newDialect(d, b)
 	b.columns = columnsOf(d, q.Place)
 	sql := "(" + b.scope(s) + ")"
@@ -39,6 +39,14 @@ func Compile(d Dialect, q *query.Query, s access.Scope, first int) Filter {
 		sql += " AND (" + b.holds(q.Root) + ")"
 	}
 	return Filter{SQL: string(sql), Args: b.args}
+}
+
+// CompileCounts returns the filter for the counts of calls per minute that s
+// allows: those that have to do with one of its names.
+func CompileCounts(d Dialect, s access.Scope, first int) Filter {
+	b := &builder{first: first, who: s, columns: counts}
+	b.d = newDialect(d, b)
+	return Filter{SQL: "(" + string(b.scope(s)) + ")", Args: b.args}
 }
 
 // sql is a part of a statement. Only constants, numbers of parameters and
@@ -68,6 +76,7 @@ type dialect interface {
 type builder struct {
 	d       dialect
 	columns map[string]column
+	who     access.Scope
 	first   int
 	args    []any
 }
@@ -79,18 +88,50 @@ func (b *builder) add(v any) sql {
 }
 
 func (b *builder) scope(s access.Scope) sql {
-	names := s.List()
-	switch {
-	case s.All():
+	if s.All() {
 		return "TRUE"
-	case len(names) == 0:
+	}
+	out := sql("")
+	for _, l := range s.Limits() {
+		if out != "" {
+			out += " AND "
+		}
+		out += "(" + b.limit(l) + ")"
+	}
+	if out == "" {
 		return "FALSE"
 	}
-	col := b.columns["node"]
-	if col.kind == inList {
-		return b.d.nodes(col.of[0].value, names)
+	return out
+}
+
+// limit is what one of the limits allows. Traffic outside calls has neither
+// a trunk nor a tenant.
+func (b *builder) limit(l access.Limits) (out sql) {
+	or := func(x sql) {
+		if out != "" {
+			out += " OR "
+		}
+		out += x
 	}
-	return b.d.node(col.of[0].value, names)
+	for _, f := range []struct {
+		field string
+		names []string
+	}{{"tenant", l.Tenants}, {"trunk", l.Trunks}, {"node", l.Nodes}} {
+		col := b.columns[f.field]
+		for _, p := range col.of {
+			switch {
+			case len(f.names) == 0:
+			case col.kind == inList:
+				or(b.d.nodes(p.value, f.names))
+			default:
+				or(b.d.node(p.value, f.names))
+			}
+		}
+	}
+	if out == "" {
+		return "FALSE"
+	}
+	return out
 }
 
 // holds is true for the rows for which n is true. SQL's own NOT is not
@@ -112,6 +153,9 @@ func (b *builder) holds(n *query.Node) sql {
 	if n.Cond.Op == query.OpNone {
 		if known := b.columns[n.Cond.Field.Name].known; known != "" {
 			return "(" + known + " AND NOT " + present + ")"
+		}
+		if n.Cond.Field.Name == "tenant" && !b.who.SeesAllNames() {
+			return "FALSE" // calls without a tenant are for who has no limit
 		}
 		return "NOT " + present
 	}
@@ -171,7 +215,18 @@ type column struct {
 	of   []place
 	// known, when it is not empty, is whether an absent value says something.
 	known sql
+	// names tells that the values are names that the scope can hide.
+	names names
 }
+
+// names is whose names a column has.
+type names uint8
+
+const (
+	ofNobody names = iota
+	ofTrunks
+	ofTenants
+)
 
 // place is one value: an expression, and those of its digits.
 type place struct {
@@ -208,10 +263,23 @@ func (b *builder) condition(c *query.Condition) (present, match sql) {
 			present += p.value + " IS NOT NULL"
 		}
 		if !none {
-			match += b.compare(col.kind, p, c)
+			match += b.visible(col.names, p, b.compare(col.kind, p, c))
 		}
 	}
 	return present + ")", match + ")"
+}
+
+// visible adds to a comparison that the name can be shown to who asks: a
+// search by another one finds nothing, as if it did not exist (008 FR-020).
+func (b *builder) visible(of names, p place, compared sql) sql {
+	if of == ofNobody || b.who.SeesAllNames() {
+		return compared
+	}
+	list, trunks := b.who.Names()
+	if of == ofTrunks {
+		list = trunks
+	}
+	return "(" + b.d.node(p.value, list) + " AND " + compared + ")"
 }
 
 func (b *builder) compare(k kind, p place, c *query.Condition) sql {

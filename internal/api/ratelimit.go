@@ -37,7 +37,12 @@ func newRate(clk clock.Clock, limits func() (perSecond, burst float64)) *rate {
 }
 
 // take takes a request of key, or returns how long to wait for one.
-func (r *rate) take(key string) (wait time.Duration) {
+func (r *rate) take(key string) (wait time.Duration) { return r.ask(key, 1) }
+
+// over returns how long key has to wait, and takes nothing.
+func (r *rate) over(key string) (wait time.Duration) { return r.ask(key, 0) }
+
+func (r *rate) ask(key string, n float64) (wait time.Duration) {
 	per, burst := r.limits()
 	now := r.clk.Now()
 	r.mu.Lock()
@@ -60,7 +65,7 @@ func (r *rate) take(key string) (wait time.Duration) {
 	if b.left < 1 {
 		return time.Duration((1 - b.left) / per * float64(time.Second))
 	}
-	b.left--
+	b.left -= n
 	return 0
 }
 

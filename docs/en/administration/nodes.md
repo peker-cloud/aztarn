@@ -10,9 +10,9 @@ A node is an agent or a HEP source that sends data to the collector. The screen 
 
 ## Who can do it
 
-| Action | Permission of the token |
+| Action | Permission |
 |---|---|
-| See the nodes | `calls.view`. With a token limited to nodes, only those |
+| See the nodes | `calls.view`. With a [limit](tenants.md#what-a-limit-does) by nodes, only those |
 | Add an agent, prepare a HEP source, revoke | `nodes.manage`, without a limit to nodes |
 | See the state of the system and its notices | `settings.manage`, without a limit to nodes |
 

@@ -253,7 +253,7 @@ func testOpen(t *testing.T, open opener) {
 	if c := answer[CallDetail](r, asked{path: "/calls/" + uid(3).String(), token: "raw"}); c.DetailState != "detail_expired" || len(c.Messages) != 0 {
 		t.Errorf("without its details: %+v", c)
 	}
-	if rec := r.recorded(); len(rec) != 0 {
+	if rec := r.recorded(); len(rec) != 3 || slices.ContainsFunc(rec, func(x accesslog.Record) bool { return x.Action != accesslog.CallOpen }) {
 		t.Errorf("records without raw SIP: %+v", rec)
 	}
 	unknown := ""

@@ -2,7 +2,7 @@
 title: Llamadas, legs y saltos
 section: 2
 status: complete
-source_sha256: 5387f0ef698f81d3a2d1e5c2f8a25b35a1b66b44dbee5e5cad0e8414d797646d
+source_sha256: 63b15076ca45867e155ac8995fedbf72445d4c628ebf3ab1766b27cdc7638947
 ---
 
 # Llamadas, legs y saltos
@@ -51,7 +51,7 @@ Los mensajes de un leg están en el orden en que ocurrieron las cosas: una respu
 
 ## Qué puede ver
 
-Un token puede estar limitado a algunos nodos. Entonces los legs que solo vieron otros nodos son un número, "2 legs más, en nodos que no puede ver", sin ningún otro dato de ellos.
+Una persona o un token puede estar limitado a algunos tenants, troncales o nodos. Entonces los legs que quedan fuera son un número, "2 legs más, fuera de lo que puede ver", sin ningún otro dato de ellos.
 
 ## Vea también
 

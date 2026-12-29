@@ -2,7 +2,7 @@
 title: Detalle de llamada y diagrama de flujo SIP
 section: 6
 status: complete
-source_sha256: 12296d20fcbe6a2f5524b1f0ebfd15d8b2d39f2e025afa02d260b52aeab93107
+source_sha256: a4ed2cd1ab5b26b77ecf7ad27e156a0b7befc77cf18b7ef78a99ac03a13d8b98
 ---
 
 # Detalle de llamada y diagrama de flujo SIP
@@ -11,11 +11,11 @@ Abra una llamada desde la lista de la [búsqueda](screens.md#búsqueda), con un 
 
 ## Resumen
 
-- **Estado** es en curso o terminada. **Cómo terminó** dice por qué el recolector dio la llamada por terminada: un BYE, un estado final, o un tiempo sin mensajes ni medios.
+- **Estado** es en curso o terminada. **Cómo terminó** dice por qué el colector dio la llamada por terminada: un BYE, un estado final, o un tiempo sin mensajes ni medios.
 - **Finalizada por** es quién liberó la llamada. Junto a eso están el estado final, el encabezado `Reason` y la causa Q.850, cuando un mensaje los tenía.
 - **Primer emisor** y **Último receptor** son los dos extremos del camino que vieron los nodos. No siempre son los teléfonos.
 
-**Copiar enlace** copia la dirección de la página. Quien la abra necesita un token que pueda ver la llamada.
+**Copiar enlace** copia la dirección de la página. Quien la abra necesita poder ver la llamada. **Quién la abrió** es para quienes pueden leer la [auditoría](../security/audit-log.md).
 
 ## El diagrama
 
@@ -30,7 +30,7 @@ El orden es aquel en que ocurrieron las cosas: una respuesta nunca va antes de s
 | `×2` junto a la hora | Dos nodos vieron el mismo mensaje. Ábralo para ver cada uno, con su propia hora |
 | Una flecha punteada, *Retransmisión* | El mismo mensaje se envió otra vez |
 | Una flecha roja | Una respuesta con un código de error de SIP, de 400 a 699. Incluye los de una llamada normal, como `401`, que pide una contraseña |
-| *Tardío* | El mensaje llegó al recolector después de otros posteriores |
+| *Tardío* | El mensaje llegó al colector después de otros posteriores |
 | `+4 ms` | La hora se corrigió en esa cantidad, porque el reloj del nodo difiere. Apunte a la marca para ver el nodo |
 | `+4 ms, estimado (66 %)` | Lo mismo, pero nadie midió la diferencia: se estimó con mensajes que vieron dos nodos, con esa confianza |
 
@@ -38,7 +38,7 @@ Un aviso sobre el diagrama dice cuándo no se observó el inicio de la llamada, 
 
 ### Leer un mensaje
 
-Seleccione un mensaje para leerlo como se capturó. El texto se carga en ese momento, y eso deja una lectura en el [registro de acceso](../security/audit-log.md): una por cada vez que abre la llamada, sin importar cuántos mensajes seleccione. Abrir la llamada, o un enlace a uno de sus mensajes, no deja ninguna.
+Seleccione un mensaje para leerlo como se capturó. El texto se carga en ese momento, y eso deja una lectura en el [registro de accesos](../security/audit-log.md): una por cada vez que abre la llamada, sin importar cuántos mensajes seleccione. Abrir la llamada, o un enlace a uno de sus mensajes, no deja ninguna.
 
 ![Un mensaje como se capturó, junto al diagrama](../images/call-detail-raw.png)
 
@@ -46,7 +46,9 @@ Seleccione un mensaje para leerlo como se capturó. El texto se carga en ese mom
 - **Copiar** copia el mensaje. Si tiene bytes que no son texto, copia lo que usted ve.
 - Los mensajes largos se muestran en parte; un botón muestra el resto.
 
-Su token necesita el permiso `calls.view_raw`. Sin él verá el diagrama y las mediciones, y un aviso.
+Necesita el permiso `calls.view_raw`. Sin él verá el diagrama y las mediciones, y un aviso.
+
+**Claves de medios**: los mensajes de una llamada cifrada pueden tener la clave de su audio (`a=crypto`, `a=key-mgmt` y `k=` en el SDP). Sin el permiso `audio.listen` se muestra como `[hidden]`, con un aviso, en todas las pantallas y en la API. La búsqueda profunda no busca en las claves para nadie. Lo almacenado no cambia.
 
 ### Teclas
 
@@ -68,7 +70,7 @@ Después del resumen están los otros [legs](../concepts/calls-legs-hops.md) de 
 - **Vínculo** dice cómo se sabe que el leg es parte de esta llamada: *Determinístico*, o *Probable* con su puntaje. Debajo está el método y, cuando el vínculo no es con la llamada abierta, con qué leg es.
 - **Cómo se conocen los vínculos** tiene en qué se basa cada vínculo: el encabezado y su valor, cuánto del audio es igual, o cada señal que se comparó.
 - **Qué observó cada método** dice, de cada método, si vinculó la llamada, si la comparó sin vínculo o si no se pudo evaluar, con el motivo.
-- Los legs en nodos que su token no puede ver son solo un número.
+- Los legs que quedan fuera de lo que usted puede ver son solo un número.
 
 En una llamada en curso, un leg aparece solo cuando se vincula.
 
@@ -81,7 +83,7 @@ En una llamada en curso, un leg aparece solo cuando se vincula.
 - El número junto a la hora de cada mensaje es el de su leg.
 - Dentro de un leg el orden es el que tuvieron las cosas al ocurrir. Entre legs es por hora corregida. La página dice de cuánto fue la mayor corrección.
 - Marque los legs que quiera y seleccione **Mostrar los legs marcados** para ver solo esos. El flujo tiene hasta 16 legs.
-- Al seleccionar un mensaje se muestra su texto capturado, como en una llamada. Deja una lectura en el registro de acceso por cada leg que lee.
+- Al seleccionar un mensaje se muestra su texto capturado, como en una llamada. Deja una lectura en el registro de accesos por cada leg que lee.
 
 Para leer la confianza de un vínculo, y para confirmarlo o rechazarlo, vea [Legs vinculados](correlation.md).
 
@@ -95,7 +97,7 @@ Debajo, en dos listas que se abren con un clic, están las reglas cuya condició
 
 **Evaluar de nuevo** mira la llamada con otro perfil y muestra el resultado junto al guardado, que no cambia.
 
-Debajo de un hallazgo puede [reconocerlo](findings.md#reconocer-lo-que-revisó) o [suprimir su regla por un tiempo](findings.md#suprimir-una-regla-por-un-tiempo), si su token tiene los permisos.
+Debajo de un hallazgo puede [reconocerlo](findings.md#reconocer-lo-que-revisó) o [suprimir su regla por un tiempo](findings.md#suprimir-una-regla-por-un-tiempo), si tiene los permisos.
 
 Cuánto se muestra depende de su nivel de asistencia, en [Preferencias](screens.md). Con "Hallazgos con sugerencias" hay además causas posibles y qué mirar a continuación.
 
@@ -155,7 +157,7 @@ Algunos valores nunca son iguales en dos llamadas: los momentos de la llamada, l
 - El tiempo de cada mensaje se muestra y no se marca. Los tiempos hasta el timbre y hasta la respuesta, y la duración, se comparan con los demás valores.
 - Se comparan los primeros 500 mensajes de cada llamada. La página dice cuándo una llamada tiene más.
 - Sin el permiso `calls.view_raw` se comparan los valores y el orden de los mensajes, pero no los encabezados ni el SDP. La página lo dice.
-- Una comparación con texto capturado deja dos lecturas en el [registro de acceso](../security/audit-log.md), una por cada llamada. Mostrar los valores propios de cada llamada, o intercambiar los lados, las lee de nuevo.
+- Una comparación con texto capturado deja dos lecturas en el [registro de accesos](../security/audit-log.md), una por cada llamada. Mostrar los valores propios de cada llamada, o intercambiar los lados, las lee de nuevo.
 
 La dirección de la página se puede compartir: tiene los ID internos de las dos llamadas, y ningún número.
 
@@ -167,11 +169,11 @@ Los mensajes y las mediciones de una llamada pueden no estar mientras su resumen
 - **Están solo en el archivo.** Un administrador puede [traerlos](../administration/archive.md) con el comando que muestra la página.
 - **Eran demasiado grandes** para guardarse, o no se pueden leer.
 
-Una llamada que no existe y una que su token no puede ver tienen la misma página.
+Una llamada que no existe y una que usted no puede ver tienen la misma página.
 
 ## Sin JavaScript
 
-Los mensajes son una tabla, en páginas de 200, y cada uno se abre en una página propia. Ahí, cada mensaje que abre es una lectura en el registro de acceso.
+Los mensajes son una tabla, en páginas de 200, y cada uno se abre en una página propia. Ahí, cada mensaje que abre es una lectura en el registro de accesos.
 
 ## Todavía no disponible
 

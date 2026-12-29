@@ -43,6 +43,7 @@ type Strip struct {
 	All    []Figure    `json:"all"`    // of every call of the last hour; nil when they were not read
 	Rows   []StripRow  `json:"rows"`
 	More   bool        `json:"more"`   // than rows
+	Twice  bool        `json:"twice"`  // a call can count more than once in a value
 	Reason *string     `json:"reason"` // the code why there are no values
 }
 
@@ -100,7 +101,7 @@ func figuresOf(c *quality.Cell) []Figure {
 // destination, or in none of them; false when no search finds them. Somebody
 // who may see some nodes only gets the calls that count there.
 func CallsOf(s access.Scope, by, name string) (string, bool) {
-	field := map[string]string{quality.ByTrunk: "trunk", quality.ByNode: "node.first", quality.ByDestination: "destination"}[by]
+	field := map[string]string{quality.ByTrunk: "trunk", quality.ByNode: "node.first", quality.ByDestination: "destination", quality.ByTenant: "tenant"}[by]
 	var text string
 	switch {
 	case field == "":
@@ -113,7 +114,8 @@ func CallsOf(s access.Scope, by, name string) (string, bool) {
 	}
 	if !s.All() && by != quality.ByNode {
 		var nodes []string
-		for _, n := range s.List() {
+		own, _ := s.OnlyNodes()
+		for _, n := range own {
 			nodes = append(nodes, query.Compose("node.first", query.OpEqual, n))
 		}
 		some := strings.Join(nodes, " OR ")
@@ -130,7 +132,7 @@ type viewer func(context.Context, quality.Request) (*quality.View, error)
 // strip reads the last hours.
 func (x *sums) strip(ctx context.Context, read viewer, trunks bool) *Strip {
 	out := &Strip{By: quality.ByNode, Bounds: []time.Time{}, Rows: []StripRow{}}
-	if trunks {
+	if trunks && quality.Divides(x.scope, quality.ByTrunk) || !quality.Divides(x.scope, quality.ByNode) {
 		out.By = quality.ByTrunk
 	}
 	if err := x.readStrip(ctx, read, out); err != nil {
@@ -162,6 +164,7 @@ func (x *sums) readStrip(ctx context.Context, read viewer, out *Strip) error {
 	if err != nil {
 		return err
 	}
+	out.Twice = v.Twice || all.Twice
 	out.All = figuresOf(&all.Cells[0][0])
 	last := map[string]*quality.Cell{}
 	for i := range hour.Groups {
@@ -191,10 +194,24 @@ func (x *sums) readStrip(ctx context.Context, read viewer, out *Strip) error {
 	return nil
 }
 
+// namesOf are the trunks of a call whose names a scope sees, and whether it
+// has another one.
+func namesOf(r *live.IndexRow, s *access.Scope) (in, out string, hidden bool) {
+	in, out = r.TrunkIn, r.TrunkOut
+	for _, x := range []*string{&in, &out} {
+		if *x != "" && !s.SeesTrunk(*x) {
+			*x, hidden = "", true
+		}
+	}
+	return in, out, hidden
+}
+
 // trunksOf are the trunks through which a call goes, each once; none is one
-// too.
-func trunksOf(r *live.IndexRow) []string {
-	switch in, out := r.TrunkIn, r.TrunkOut; {
+// too. One whose name is hidden is not there.
+func trunksOf(r *live.IndexRow, s *access.Scope) []string {
+	switch in, out, hidden := namesOf(r, s); {
+	case in == "" && out == "" && hidden:
+		return nil
 	case in == "" && out == "":
 		return []string{quality.None}
 	case in == "" || in == out:

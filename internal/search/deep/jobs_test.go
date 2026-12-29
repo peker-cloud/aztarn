@@ -221,10 +221,10 @@ func TestSpace(t *testing.T) {
 func TestTokenEnds(t *testing.T) {
 	r := newRig(t)
 	a1, a2, b := r.create(token("a"), lastDay("1")), r.create(token("a"), lastDay("2")), r.create(token("b"), lastDay("3"))
-	if n := r.EndToken("a", access.TokenRenewed) + r.EndToken("a", access.TokenForgotten); n != 0 {
+	if n := r.EndOf(access.Ref{Kind: access.KindToken, ID: "a"}, access.TokenRenewed) + r.EndOf(access.Ref{Kind: access.KindToken, ID: "a"}, access.TokenForgotten); n != 0 {
 		t.Errorf("a renewal ended %d jobs", n)
 	}
-	if n := r.EndToken("a", access.TokenRevoked); n != 2 {
+	if n := r.EndOf(access.Ref{Kind: access.KindToken, ID: "a"}, access.TokenRevoked); n != 2 {
 		t.Errorf("%d jobs", n)
 	}
 	for _, id := range []string{a1.ID, a2.ID} {

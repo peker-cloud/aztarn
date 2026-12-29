@@ -39,11 +39,14 @@ func (m *memory) push(r writeq.Record) {
 }
 
 func (m *memory) ReadQuality(_ context.Context, q storage.QualityRange, fn func(*writeq.QualityRow) error) error {
-	filters, _ := q.Filters()
+	if err := q.Validate(); err != nil {
+		return err
+	}
+	filters := q.Filters()
 	for i := range m.rows {
 		r := &m.rows[i]
-		of := map[string]string{"scope": r.Scope, "node_id": r.Node, "trunk": r.Trunk, "destination": r.Destination}
-		if r.Quarter != q.Quarters || r.At.Before(q.From) || !r.At.Before(q.To) || slices.ContainsFunc(filters, func(f storage.QualityFilter) bool { return !slices.Contains(f.Values, of[f.Column]) }) {
+		of := map[string]string{"scope": r.Scope, "node_id": r.Node, "trunk": r.Trunk, "destination": r.Destination, "tenant": r.Tenant}
+		if r.Quarter != q.Quarters || r.At.Before(q.From) || !r.At.Before(q.To) || slices.ContainsFunc(filters, func(f storage.QualityFilter) bool { return !f.Has(of[f.Column]) }) {
 			continue
 		}
 		if err := fn(r); err != nil {
@@ -53,9 +56,9 @@ func (m *memory) ReadQuality(_ context.Context, q storage.QualityRange, fn func(
 	return nil
 }
 
-func (m *memory) QualityNames(ctx context.Context, q storage.QualityRange) (out []string, err error) {
+func (m *memory) QualityNames(ctx context.Context, q storage.QualityRange, of storage.QualityName) (out []string, err error) {
 	err = m.ReadQuality(ctx, q, func(r *writeq.QualityRow) error {
-		out = append(out, map[string]string{"node_id": r.Node, "trunk": r.Trunk, "destination": r.Destination}[q.Column()])
+		out = append(out, map[storage.QualityName]string{storage.NameNode: r.Node, storage.NameTrunk: r.Trunk, storage.NameDestination: r.Destination, storage.NameTenant: r.Tenant}[of])
 		return nil
 	})
 	slices.Sort(out)

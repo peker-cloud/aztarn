@@ -112,7 +112,7 @@ func TestEnrollment(t *testing.T) {
 		t.Error("the browser could show it again")
 	}
 	a := s.audited()
-	if last := a[len(a)-1]; last.Action != admin.ActionTokenCreate || last.Actor.APIToken != id || last.Actor.User != "admin" {
+	if last := a[len(a)-1]; last.Action != admin.ActionTokenCreate || last.Actor.ID != id || last.Actor.User != "admin" {
 		t.Errorf("the audit has %+v", last)
 	}
 	// The address asks for nothing, so there is no way to read it again.
@@ -174,7 +174,7 @@ func TestRevoke(t *testing.T) {
 		t.Errorf("the list has %q", list.one("nodes"))
 	}
 	a := s.audited()
-	if last := a[len(a)-1]; last.Action != admin.ActionAgentRevoke || last.Target != "edge-a" || last.Actor.APIToken != id {
+	if last := a[len(a)-1]; last.Action != admin.ActionAgentRevoke || last.Target != "edge-a" || last.Actor.ID != id {
 		t.Errorf("the audit has %+v", last)
 	}
 	for _, path := range []string{"/nodes/other/revoke", "/nodes/proxy%2F2001/revoke"} {

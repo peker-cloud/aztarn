@@ -102,7 +102,10 @@ func TestReloadRetention(t *testing.T) {
 	}
 
 	// Without its audit record a retention does not change; other settings do.
-	rt.Audit.MaxFiles, rt.Audit.MaxFileBytes = 1, 1
+	audit := filepath.Join(cfg.State.Dir, admin.AuditDir)
+	if err := os.Rename(audit, audit+"-away"); err != nil {
+		t.Fatal(err)
+	}
 	err = reload("{calls: 1d, details: 1d}")
 	if e, ok := errors.AsType[*errcode.Error](err); !errors.Is(err, ErrReload) || !ok || e.Code != errcode.CollectorAuditUnwritable {
 		t.Errorf("without the audit file: %v", err)
@@ -117,6 +120,9 @@ func TestReloadRetention(t *testing.T) {
 	}
 	if err := reload("{calls: 10d, details: 5d}, read_timeout: 9s"); err != nil {
 		t.Errorf("a reload that changes no retention: %v", err)
+	}
+	if err := os.Rename(audit+"-away", audit); err != nil {
+		t.Fatal(err)
 	}
 	if r := lastAudit(t, cfg); r.Result != admin.ResultRefused || !admin.VerifyAudit(cfg.State.Dir).Verified {
 		t.Errorf("audit record %+v", r)

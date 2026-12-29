@@ -4,6 +4,7 @@
 package accesslog
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -204,18 +205,24 @@ func TestRetentionAndSize(t *testing.T) {
 	}
 	e.clk.AdvanceTo(t0.Add(92 * 24 * time.Hour)) // more than 90 days after the second day ended
 	e.clean()
-	if got := e.names(); len(got) != 3 || got[0] != "access-2026-12-25-0001.jsonl" || len(e.events) != 0 {
+	if got := e.names(); len(got) != 4 || got[0] != "access-2026-12-25-0001.jsonl" || len(e.events) != 0 {
 		t.Errorf("%v, events %+v", got, e.events)
+	}
+	// A record says which period is gone, and where the chain begins.
+	b, err := os.ReadFile(filepath.Join(e.dir, Dir, e.names()[3]))
+	e.ok(err)
+	if text := string(b); !strings.Contains(text, `"action":"records.expired","object":{"from":"2026-12-23T00:00:00Z","to":"2026-12-25T00:00:00Z","reason":"retention","last_sha256":"`) {
+		t.Error(text)
 	}
 	if n := e.reg.Counter("collector_access_log_deleted_total", "retention").Value(); n != 2 {
 		t.Errorf("%d deleted for their age", n)
 	}
-	e.verified(3) // the chain begins later
+	e.verified(4) // the chain begins later
 
 	record(93)
-	e.max = e.total + 10 // full: the next record takes the place of the oldest
+	e.max = e.total + 700 // full: the next record takes the place of the oldest
 	record(94)
-	if got := e.names(); len(got) != 4 || got[0] != "access-2026-12-26-0001.jsonl" {
+	if got := e.names(); len(got) != 5 || got[0] != "access-2026-12-26-0001.jsonl" {
 		t.Errorf("%v", got)
 	}
 	if len(e.events) != 1 || e.events[0].Type != observe.EventAccessLogDeleted || e.events[0].Subject != "2026-12-25/2026-12-26" || e.events[0].Threshold != float64(e.max) {
@@ -232,7 +239,35 @@ func TestRetentionAndSize(t *testing.T) {
 	if got := e.names(); len(got) != 1 {
 		t.Errorf("%v", got)
 	}
-	e.verified(2)
+	e.verified(4) // one of the 94th day, and the two times that something was deleted
+
+	// What Aztarn did not delete shows.
+	e.max = 1 << 30
+	record(95)
+	record(96)
+	e.verified(6)
+	e.ok(os.Remove(filepath.Join(e.dir, Dir, e.names()[0])))
+	if v := Verify(e.dir); v.Verified || !strings.Contains(v.Error, "the records before it were removed") {
+		t.Errorf("the oldest file is missing: %+v", v)
+	}
+}
+
+// A version before 008 deleted files without saying it.
+//
+// Requirements: 004/FR-030, 008/FR-013
+func TestRecordsOfAnEarlierVersion(t *testing.T) {
+	e := newEnv(t)
+	for day := range 3 {
+		e.clk.AdvanceTo(t0.Add(time.Duration(day) * 24 * time.Hour))
+		e.ok(e.Write(search(day)))
+	}
+	e.ok(os.Remove(filepath.Join(e.dir, Dir, e.names()[0])))
+	for range 2 { // said once
+		l, err := Open(e.o)
+		e.ok(err)
+		e.verified(3)
+		e.ok(l.close())
+	}
 }
 
 // broken is a file on a disk without space.
@@ -420,4 +455,66 @@ func (w *watched) Sync() error {
 	default:
 	}
 	return err
+}
+
+// Requirements: 008/FR-012
+func TestRecordOfAPerson(t *testing.T) {
+	e := newEnv(t)
+	who := &access.Identity{Kind: access.KindUser, ID: "0011223344556677", Name: "ann"}
+	e.ok(e.Write(Record{Action: SessionBegin, Who: WhoIs(who), From: "192.0.2.1", Client: "Browser/1.0", Result: OK, Object: &Object{Session: "normal", Method: "oidc", Provider: "company", Groups: []string{"support"}, Roles: []string{"viewer"}}}))
+	e.ok(e.Failure(netip.MustParseAddr("192.0.2.1"), Record{Client: "Browser/1.0", Object: &Object{Method: "password"}, Code: "AZ-1701"}))
+	b, err := os.ReadFile(filepath.Join(e.dir, Dir, e.names()[0]))
+	e.ok(err)
+	lines := strings.Split(string(b), "\n")
+	if want := `"who":{"kind":"user","id":"0011223344556677","name":"ann"},"from":"192.0.2.1","client":"Browser/1.0","action":"session.begin","object":{"method":"oidc","session":"normal","provider":"company","groups":["support"],"roles":["viewer"]}`; !strings.Contains(lines[0], want) {
+		t.Errorf("%s\nwant\n%s", lines[0], want)
+	}
+	if want := `"from":"192.0.2.1","client":"Browser/1.0","action":"access.denied","object":{"method":"password"},"result":"refused","code":"AZ-1701"`; !strings.Contains(lines[1], want) || strings.Contains(lines[1], "who") {
+		t.Errorf("%s\nwant\n%s", lines[1], want)
+	}
+	if v := Verify(e.dir); !v.Verified || v.Records != 2 {
+		t.Errorf("%+v", v)
+	}
+}
+
+// The newest record is covered once it is on the disk, also while the
+// collector is stopped, and no later record hides a change of it.
+//
+// Requirements: 008/FR-013
+func TestNewestRecordAltered(t *testing.T) {
+	for name, alter := range map[string]func(b []byte) []byte{
+		"edited": func(b []byte) []byte { b[bytes.LastIndex(b, []byte(`"at"`))+8] ^= 1; return b },
+		"removed": func(b []byte) []byte {
+			b = b[:len(b)-1]
+			return b[:bytes.LastIndexByte(b, '\n')+1]
+		},
+		"all removed": func([]byte) []byte { return nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			for i := range 3 {
+				e.ok(e.Write(search(i)))
+			}
+			if v := Verify(e.dir); !v.Verified || v.Records != 3 {
+				t.Fatalf("before it is on the disk: %+v", v)
+			}
+			e.ok(e.close())
+			if v := Verify(e.dir); !v.Verified {
+				t.Fatalf("%+v", v)
+			}
+			path := filepath.Join(e.dir, Dir, e.names()[0])
+			b, err := os.ReadFile(path)
+			e.ok(err)
+			e.ok(os.WriteFile(path, alter(b), 0o600))
+			if v := Verify(e.dir); v.Verified || v.Error == "" {
+				t.Errorf("not found: %+v", v)
+			}
+			e.reopen()
+			e.ok(e.Write(search(7)))
+			e.ok(e.close())
+			if v := Verify(e.dir); v.Verified || v.Error == "" {
+				t.Errorf("hidden by the next record: %+v", v)
+			}
+		})
+	}
 }

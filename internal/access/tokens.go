@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +26,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/errcode"
+	"github.com/peker-cloud/aztarn/internal/i18n"
 )
 
 // Limits of data-model.md API token.
@@ -67,13 +69,32 @@ const (
 	TokenForgotten TokenState = "forgotten"
 )
 
+// Reasons for which something of a person ends (008 R-16). They are told
+// through the same functions as those of a token.
+const (
+	UserDisabled TokenState = "disabled"
+	UserDeleted  TokenState = "deleted"
+	UserSecret   TokenState = "credentials_changed" // another password, or a second factor removed
+	UserLimits   TokenState = "limits_changed"
+	// UserWithdrawn: their provider does not let them in any more.
+	UserWithdrawn TokenState = "withdrawn"
+)
+
+// Forever tells that what belongs only to the identity is of nobody.
+func (s TokenState) Forever() bool {
+	return s == TokenRevoked || s == TokenForgotten || s == UserDeleted
+}
+
 // Token is an API token. Its secret is not kept anywhere.
 type Token struct {
 	ID           string            `json:"id"` // 8 bytes in hexadecimal
 	SecretSHA256 []byte            `json:"secret_sha256"`
 	Name         string            `json:"name"`
+	Owner        string            `json:"owner,omitempty"` // ID of an account (008); none for a program
 	Permissions  []Permission      `json:"permissions"`
-	Nodes        []string          `json:"nodes,omitempty"` // empty: every node
+	Tenants      []string          `json:"tenants,omitempty"` // with trunks and nodes, what it is limited to (008); without any, nothing
+	Trunks       []string          `json:"trunks,omitempty"`
+	Nodes        []string          `json:"nodes,omitempty"`
 	CreatedAt    time.Time         `json:"created_at"`
 	CreatedBy    state.Actor       `json:"created_by"`
 	ExpiresAt    time.Time         `json:"expires_at"`
@@ -89,6 +110,8 @@ type Token struct {
 
 	scope Scope
 	ended bool // the functions of OnEnd were called
+	// stopped tells that they were called because of the owner.
+	stopped bool
 }
 
 // State tells whether the token can be used at a time.
@@ -107,52 +130,48 @@ func (t *Token) check() error {
 	if b, err := hex.DecodeString(t.ID); err != nil || len(b) != idBytes || len(t.SecretSHA256) != sha256.Size {
 		return errors.New("the ID or the hash of a token is not valid")
 	}
+	if b, err := hex.DecodeString(t.Owner); err != nil || t.Owner != "" && len(b) != idBytes {
+		return errors.New("the owner of a token is not valid")
+	}
 	if t.Generation < 0 || t.RightsGeneration < 0 {
 		return errors.New("the generation of a token is not valid")
 	}
 	if n := utf8.RuneCountInString(t.Name); n < 1 || n > maxTokenName || strings.TrimSpace(t.Name) != t.Name || strings.ContainsFunc(t.Name, func(r rune) bool { return !unicode.IsPrint(r) || r == utf8.RuneError }) {
-		return fmt.Errorf("the name must have 1 to %d printable characters", maxTokenName)
+		return refused(i18n.Key("api_token.error.name"), maxTokenName)
 	}
 	if len(t.Permissions) == 0 {
-		return errors.New("a token needs a permission")
-	}
-	set := make([]Permission, 0, len(t.Permissions))
-	for _, p := range Permissions { // in one order, each once
-		if slices.Contains(t.Permissions, p) {
-			set = append(set, p)
-		}
+		return refused(i18n.Key("api_token.error.no_permission"))
 	}
 	for _, p := range t.Permissions {
 		if !slices.Contains(Permissions, p) {
-			return fmt.Errorf("unknown permission %q", p)
+			return refused(i18n.Key("api_token.error.permission"), strconv.Quote(string(p)))
 		}
 		if m := Missing(t.Permissions, p); len(m) > 0 {
-			return fmt.Errorf("%s also needs %s", p, m[0])
+			return refused(i18n.Key("api_token.error.needs"), string(p), string(m[0]))
 		}
 	}
-	t.Permissions, t.scope = set, Everything()
-	if len(t.Nodes) > 0 {
+	t.Permissions, t.scope = Ordered(t.Permissions), Everything()
+	if len(t.Tenants)+len(t.Trunks)+len(t.Nodes) > 0 {
 		var err error
-		if t.scope, err = Nodes(t.Nodes...); err != nil {
-			return err
+		if t.scope, err = Limit(t.Tenants, t.Trunks, t.Nodes); err != nil {
+			return refused(i18n.Key("api_token.error.limits"), MaxNames)
 		}
-		t.Nodes = t.scope.List()
-		for _, n := range t.Nodes {
-			if len(n) > maxNodeName || strings.ContainsFunc(n, func(r rune) bool { return !unicode.IsPrint(r) || r == utf8.RuneError }) {
-				return fmt.Errorf("the node name %q is not valid", n)
+		l := t.scope.Limits()[0]
+		t.Tenants, t.Trunks, t.Nodes = l.Tenants, l.Trunks, l.Nodes
+		for _, names := range [][]string{l.Tenants, l.Trunks, l.Nodes} {
+			for _, n := range names {
+				if len(n) > maxNodeName || strings.ContainsFunc(n, func(r rune) bool { return !unicode.IsPrint(r) || r == utf8.RuneError }) {
+					return refused(i18n.Key("api_token.error.limit_name"), strconv.Quote(n))
+				}
 			}
 		}
 	}
 	return nil
 }
 
-func (t *Token) identity() *Identity {
-	return &Identity{Kind: KindToken, ID: t.ID, Name: t.Name, Permissions: slices.Clone(t.Permissions), Scope: t.scope, Generation: t.Generation, ExpiresAt: t.ExpiresAt}
-}
-
 func (t *Token) copy() Token {
 	c := *t
-	c.Permissions, c.Nodes = slices.Clone(t.Permissions), slices.Clone(t.Nodes)
+	c.Permissions, c.Tenants, c.Trunks, c.Nodes = slices.Clone(t.Permissions), slices.Clone(t.Tenants), slices.Clone(t.Trunks), slices.Clone(t.Nodes)
 	return c
 }
 
@@ -169,6 +188,10 @@ type Tokens struct {
 	used  bool     // a time of use is not written yet
 	gone  []string // no longer listed, and OnEnd does not know yet
 	onEnd []ending
+	// owner finds the person of a token, and onOwner passes on to them what
+	// it kept.
+	owner   func(id string) Owner
+	onOwner []func(token, owner string)
 }
 
 type ending struct {
@@ -327,7 +350,10 @@ func (t *Tokens) OnEnd(kind string, fn func(id string, why TokenState) int) {
 type NewToken struct {
 	Name        string
 	Permissions []Permission // calls.view when empty
+	Tenants     []string
+	Trunks      []string
 	Nodes       []string
+	Owner       string        // ID of the account to which it belongs; none when empty
 	TTL         time.Duration // DefaultTokenTTL when 0
 	By          state.Actor
 }
@@ -350,7 +376,8 @@ func (t *Tokens) Create(n NewToken, audit func(Token) error) (Token, string, err
 	defer t.mu.Unlock()
 	now := t.clk.Now().UTC().Truncate(time.Second)
 	r := &Token{
-		ID: id, SecretSHA256: hash, Name: n.Name, Permissions: slices.Clone(n.Permissions), Nodes: slices.Clone(n.Nodes),
+		ID: id, SecretSHA256: hash, Name: n.Name, Owner: n.Owner, Permissions: slices.Clone(n.Permissions),
+		Tenants: slices.Clone(n.Tenants), Trunks: slices.Clone(n.Trunks), Nodes: slices.Clone(n.Nodes),
 		CreatedAt: now, CreatedBy: n.By, ExpiresAt: now.Add(ttl),
 	}
 	if len(r.Permissions) == 0 {
@@ -359,16 +386,13 @@ func (t *Tokens) Create(n NewToken, audit func(Token) error) (Token, string, err
 	if err := r.check(); err != nil {
 		return refuse(err)
 	}
-	valid := 0
-	for _, o := range t.all {
-		if o.State(now) != TokenValid {
-			continue
-		}
-		if valid++; o.Name == r.Name {
-			return refuse(errors.New("another valid token has this name"))
-		}
+	switch named, err := t.fits(r, now); {
+	case err != nil:
+		return Token{}, "", err
+	case named != "":
+		return refuse(refused(i18n.Key("api_token.error.same_name")))
 	}
-	if limit := t.max(); valid >= limit {
+	if limit := t.max(); t.valid(now) >= limit {
 		return Token{}, "", errcode.New(errcode.APITokenLimit, limit)
 	}
 	if audit != nil {
@@ -384,14 +408,35 @@ func (t *Tokens) Create(n NewToken, audit func(Token) error) (Token, string, err
 	return r.copy(), text, nil
 }
 
+// valid is how many tokens can be used.
+func (t *Tokens) valid(now time.Time) (n int) {
+	for _, r := range t.all {
+		if r.State(now) == TokenValid {
+			n++
+		}
+	}
+	return n
+}
+
+// refusal is why a token cannot be as it was asked for, in a text that is
+// translated.
+type refusal struct{ errcode.Text }
+
+func (r refusal) Error() string { return r.String() }
+
+func refused(key string, args ...any) error { return refusal{errcode.Say(key, args...)} }
+
 func badRequest(err error) error {
+	if r, ok := errors.AsType[refusal](err); ok {
+		return errcode.New(errcode.CollectorAdminBadRequest, r.Text)
+	}
 	return errcode.Wrap(errcode.CollectorAdminBadRequest, err, err.Error())
 }
 
 func lifetime(ttl time.Duration) (time.Duration, error) {
 	ttl = cmp.Or(ttl, DefaultTokenTTL)
 	if ttl < MinTokenTTL || ttl > MaxTokenTTL {
-		return 0, badRequest(errors.New("the lifetime must be between 1 hour and 365 days"))
+		return 0, badRequest(refused(i18n.Key("api_token.error.lifetime")))
 	}
 	return ttl, nil
 }
@@ -447,7 +492,7 @@ func (t *Tokens) setPermissions(id string, list []Permission, audit func(before,
 		return nil, before, after, errcode.New(errcode.APITokenUnknown, id)
 	}
 	if t.all[i].Revoked != nil {
-		return nil, before, after, errcode.New(errcode.APITokenNoRenewal, id, "it was revoked")
+		return nil, before, after, errcode.New(errcode.APITokenNoRenewal, id, errcode.Say(i18n.Key("api_token.error.revoked")))
 	}
 	before = t.all[i].copy()
 	r := t.all[i].copy()
@@ -482,18 +527,15 @@ func (t *Tokens) renew(id string, ttl time.Duration, by state.Actor, audit func(
 	}
 	r := t.all[i].copy()
 	if r.Revoked != nil {
-		return nil, Token{}, "", errcode.New(errcode.APITokenNoRenewal, id, "it was revoked")
+		return nil, Token{}, "", errcode.New(errcode.APITokenNoRenewal, id, errcode.Say(i18n.Key("api_token.error.revoked")))
 	}
-	valid := 0
-	for _, o := range t.all {
-		if o.ID == id || o.State(now) != TokenValid {
-			continue
-		}
-		if valid++; o.Name == r.Name {
-			return nil, Token{}, "", errcode.New(errcode.APITokenNoRenewal, id, "the valid token "+o.ID+" has its name")
-		}
+	switch named, err := t.fits(&r, now); {
+	case err != nil:
+		return nil, Token{}, "", err
+	case named != "":
+		return nil, Token{}, "", errcode.New(errcode.APITokenNoRenewal, id, errcode.Say(i18n.Key("api_token.error.named"), named))
 	}
-	if limit := t.max(); r.State(now) != TokenValid && valid >= limit {
+	if limit := t.max(); r.State(now) != TokenValid && t.valid(now) >= limit {
 		return nil, Token{}, "", errcode.New(errcode.APITokenLimit, limit)
 	}
 	text, hash := newSecret(id)
@@ -642,21 +684,19 @@ func (t *Tokens) Authenticate(text string) (*Identity, bool) {
 	if subtle.ConstantTimeCompare(sum[:], want) != 1 || !known || found == nil || found.State(now) != TokenValid {
 		return nil, false
 	}
+	who, _ := t.identity(found)
+	if who == nil {
+		return nil, false
+	}
 	found.LastUsedAt, t.used = &now, true
-	return found.identity(), true
+	return who, true
 }
 
 // Identity returns who a token is now, for what goes on without a new
 // request: false once it is not valid.
 func (t *Tokens) Identity(id string) (*Identity, bool) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	for _, r := range t.all {
-		if r.ID == id && r.State(t.clk.Now()) == TokenValid {
-			return r.identity(), true
-		}
-	}
-	return nil, false
+	who, _ := t.Now(id)
+	return who, who != nil
 }
 
 // Used is Identity for a request that does not bring the token itself but a
@@ -667,8 +707,11 @@ func (t *Tokens) Used(id string) (*Identity, bool) {
 	now := t.clk.Now()
 	for _, r := range t.all {
 		if r.ID == id && r.State(now) == TokenValid {
-			r.LastUsedAt, t.used = &now, true
-			return r.identity(), true
+			who, _ := t.identity(r)
+			if who != nil {
+				r.LastUsedAt, t.used = &now, true
+			}
+			return who, who != nil
 		}
 	}
 	return nil, false
@@ -711,6 +754,7 @@ func (t *Tokens) sweep() {
 		}
 	}
 	now := t.clk.Now()
+	stopped := t.stopped(now)
 	if slices.ContainsFunc(t.all, func(r *Token) bool { return r.unlisted(now) }) {
 		if kept, gone := t.keep(now, MaxTokenRecords); t.save(kept) == nil {
 			t.gone = append(t.gone, gone...)
@@ -725,6 +769,9 @@ func (t *Tokens) sweep() {
 	t.mu.Unlock()
 	for _, id := range ids {
 		end(fns, id, TokenExpired)
+	}
+	for _, id := range stopped {
+		end(fns, id, TokenStopped)
 	}
 	for _, id := range gone {
 		end(fns, id, TokenForgotten)

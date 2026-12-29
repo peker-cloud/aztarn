@@ -89,7 +89,8 @@ export class Reader {
   #bytes = false;
   #turn = 0;
 
-  /** read returns a promise of { raw, raw_encoding } for a row. */
+  /** read returns a promise of { raw, raw_encoding, keys } for a row; keys
+   *  tells that a media key is hidden. */
   constructor(place, format, read, close) {
     this.#place = place;
     this.#format = format;
@@ -146,7 +147,7 @@ export class Reader {
     this.#place.replaceChildren(head, paragraph(`${readable(o.node)} · ${this.#format.exact(o.corrected_at)} · ${o.src ?? "–"} → ${o.dst ?? "–"}${o.transport ? ` · ${o.transport.toUpperCase()}` : ""}`, "caption"), ...parts);
   }
 
-  #message({ raw, raw_encoding: encoding }) {
+  #message({ raw, raw_encoding: encoding, keys }) {
     const text = textOf(raw, encoding);
     const bytes = bytesOf(raw, encoding);
     const lines = Math.ceil(bytes.length / 16);
@@ -168,7 +169,7 @@ export class Reader {
     write();
     const other = button(this.#bytes ? t("ui.js.raw.text") : t("ui.js.raw.bytes"), () => {
       this.#bytes = !this.#bytes;
-      this.#message({ raw, raw_encoding: encoding });
+      this.#message({ raw, raw_encoding: encoding, keys });
       this.#place.querySelector(".switch").focus();
     });
     other.className = "switch";
@@ -182,6 +183,6 @@ export class Reader {
       }),
       other,
     );
-    this.#draw(actions, ...(encoding === "base64" && !this.#bytes ? [paragraph(t("ui.js.raw.not_text"), "caption")] : []), pre, more);
+    this.#draw(actions, ...(keys ? [paragraph(t("ui.js.raw.keys_hidden"), "caption keys-hidden")] : []), ...(encoding === "base64" && !this.#bytes ? [paragraph(t("ui.js.raw.not_text"), "caption")] : []), pre, more);
   }
 }

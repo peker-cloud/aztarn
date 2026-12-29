@@ -192,7 +192,7 @@ func (r *Reader) ReadCall(ctx context.Context, ref storage.CallRef, s access.Sco
 				row, err = findCall(ctx, tx, ref.UUID, days)
 			}
 		}
-		if err != nil || row == nil || !s.Allows(row.Nodes) {
+		if err != nil || row == nil || !s.Allows(row.Places()) {
 			return err
 		}
 		out.State, out.Row = storage.StateFound, *row

@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
-	"github.com/peker-cloud/aztarn/internal/ui"
 )
 
 // reads are the readings of captured text since there were n records, each
@@ -137,7 +136,7 @@ func TestVisits(t *testing.T) {
 	person := s.signIn(limited, false)
 	n = len(s.records())
 	x := s.see("/calls/"+busy, person)
-	if _, ok := attr(all(x.Node, "id", "call")[0], "data-raw"); ok || len(all(x.Node, "id", "raw")) != 0 || !strings.Contains(x.body, "does not have the permission to read raw SIP") || strings.Contains(x.body, "INVITE sip:") {
+	if _, ok := attr(all(x.Node, "id", "call")[0], "data-raw"); ok || len(all(x.Node, "id", "raw")) != 0 || !strings.Contains(x.body, "You do not have the permission to read raw SIP") || strings.Contains(x.body, "INVITE sip:") {
 		t.Error("without the permission: the page")
 	}
 	for _, path := range []string{first, page + "1"} {
@@ -146,8 +145,4 @@ func TestVisits(t *testing.T) {
 		}
 	}
 	expect("without the permission", n)
-
-	if known, again := ui.Remembers(10_001, time.Now()); known != 10_000 || !again {
-		t.Errorf("%d visits are known, the oldest forgotten: %v", known, again)
-	}
 }

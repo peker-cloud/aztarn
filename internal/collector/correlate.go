@@ -215,11 +215,11 @@ func (c *correlator) tell(x *correlation.Change) {
 	l := &x.Link
 	for i, r := range []correlation.Ref{l.A, l.B} {
 		row, _, ok := c.rt.Index.Find(r.ID.String())
-		if !ok || len(x.Nodes[1-i]) == 0 {
+		if !ok || len(x.Places[1-i].Nodes) == 0 {
 			continue
 		}
 		c.rt.Hub.Publish(&live.Event{Type: live.CallLinked, CallUUID: row.CallUUID, NodeIDs: row.NodeIDs, Trunk: row.TrunkIn, Row: row, Prev: row, Linked: &live.Linked{
-			Other: l.Other(r.ID).ID.String(), Method: string(l.Method()), Kind: l.Method().Kind(), Confidence: l.Confidence, State: string(l.State), Nodes: x.Nodes[1-i],
+			Other: l.Other(r.ID).ID.String(), Method: string(l.Method()), Kind: l.Method().Kind(), Confidence: l.Confidence, State: string(l.State), Places: x.Places[1-i],
 		}})
 	}
 }

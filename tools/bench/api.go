@@ -142,6 +142,10 @@ storage:
 	if err != nil {
 		return nil, nil, err
 	}
+	// Never the default directory: the host can have an installation.
+	if cfg.Storage.SQLite.Dir == config.Defaults().Storage.SQLite.Dir {
+		cfg.Storage.SQLite.Dir = filepath.Join(dir, "data")
+	}
 	rt, err = collector.New(cfg, path, io.Discard, clock.Real())
 	if err != nil {
 		return nil, nil, err

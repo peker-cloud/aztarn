@@ -130,13 +130,13 @@ func NewPlan(batch []writeq.Record, today storage.Date, open map[storage.TypeDay
 		case *writeq.AggregateRows:
 			for i := range r.Rows {
 				a := &r.Rows[i]
-				name, t := "minute_aggregate", storage.TypeMinute
+				name, t, columns := "minute_aggregate", storage.TypeMinute, CallCountColumns
 				if a.Kind == writeq.KindMethod {
-					name, t = "non_invite_aggregate", storage.TypeNonInvite
+					name, t, columns = "non_invite_aggregate", storage.TypeNonInvite, AggregateColumns
 				}
 				d := dayFor(storage.DateOf(a.Minute), t)
 				p.start(t, d, a.Minute)
-				add(name, t, d, AggregateColumns, v.Aggregate(a, d))
+				add(name, t, d, columns, v.Aggregate(a, d))
 			}
 		case *writeq.QualityRows:
 			for i := range r.Rows {

@@ -79,6 +79,7 @@ type RuleParameter struct {
 
 // RuleOverride is what a rule has of its own for a node or a trunk.
 type RuleOverride struct {
+	Tenant     *string        `json:"tenant"`
 	Node       *string        `json:"node"`
 	Trunk      *string        `json:"trunk"`
 	Enabled    *bool          `json:"enabled"`
@@ -99,7 +100,7 @@ type MetricRule struct {
 }
 
 func definitionEndpoints() []endpoint {
-	either := access.Rule{Permission: access.ManageRules, Or: []access.Permission{access.ManageSettings, access.ManageCorrelation}, Whole: true}
+	either := access.Rule{Permission: access.ManageRules, Or: []access.Permission{access.ManageSettings, access.ManageCorrelation, access.ManageUsers}, Whole: true}
 	return []endpoint{
 		{
 			method: http.MethodGet, path: "/rules", doc: "The analysis rules and the thresholds of the quality views, with the values in use and their origin.",
@@ -107,7 +108,7 @@ func definitionEndpoints() []endpoint {
 			serve: func(c *call) error { return c.answer(http.StatusOK, c.Rules()) },
 		},
 		{
-			method: http.MethodGet, path: "/definitions", doc: "What an administrator defined: trunks, numbers, rules, thresholds and the correlation of legs. The ETag of the answer is its version.",
+			method: http.MethodGet, path: "/definitions", doc: "What an administrator defined: trunks, numbers, rules, thresholds, the correlation of legs and tenants. The ETag of the answer is its version.",
 			rule: either, answer: Definitions{},
 			params: []param{{name: "effective", doc: "true to add the values in use with their origin.", kind: "boolean"}},
 			serve: func(c *call) error {
@@ -126,7 +127,7 @@ func definitionEndpoints() []endpoint {
 			},
 		},
 		{
-			method: http.MethodPut, path: "/definitions", doc: "Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, and the rest rules.manage. It leaves an audit record with the values before and after.",
+			method: http.MethodPut, path: "/definitions", doc: "Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, tenants users.manage, and the rest rules.manage. It leaves an audit record with the values before and after.",
 			rule: either, body: definitions.Document{}, most: 2 * definitions.MaxBytes, answer: Definitions{},
 			params: []param{{name: "dry_run", doc: "true to look whether they are valid and change nothing.", kind: "boolean"}},
 			serve: func(c *call) error {
@@ -211,6 +212,8 @@ func (c *Caller) changeDefinitions(version int64, next *definitions.Document, dr
 			need = access.ManageSettings
 		case slices.Contains(definitions.CorrelationSections, s):
 			need = access.ManageCorrelation
+		case slices.Contains(definitions.TenantSections, s):
+			need = access.ManageUsers
 		}
 		if m := access.Missing(c.who.Permissions, need); len(m) > 0 {
 			return nil, errcode.New(errcode.APIPermissionMissing, string(m[0]))
@@ -271,7 +274,7 @@ func (c *Caller) Rules() *Rules {
 		Rules: make([]Rule, len(definitions.Rules)), Metrics: make([]MetricRule, len(definitions.ViewMetrics)),
 	}
 	for i := range definitions.Rules {
-		r, s, t := &definitions.Rules[i], set.Rule(i, "", "", ""), &rules.Texts[i]
+		r, s, t := &definitions.Rules[i], set.Rule(i, definitions.Of{}), &rules.Texts[i]
 		x := Rule{
 			ID: r.ID, Version: r.Version, Name: l.T(t.Name), Description: l.T(t.What), Needs: l.T(t.Needs),
 			Enabled: s.Enabled, EnabledOrigin: s.EnabledOrigin, Severity: s.Severity.Value.String(), SeverityOrigin: s.Severity.Origin,
@@ -283,10 +286,10 @@ func (c *Caller) Rules() *Rules {
 		}
 		for _, o := range set.Document().Overrides {
 			change, ok := o.Rules[r.ID]
-			if !ok || o.Scope.Node != "" && !c.scope.AllowsNode(o.Scope.Node) {
+			if !ok || o.Scope.Tenant != "" && !c.scope.SeesTenant(o.Scope.Tenant) || o.Scope.Node != "" && !c.scope.SeesNode(o.Scope.Node) || o.Scope.Trunk != "" && !c.scope.SeesTrunk(o.Scope.Trunk) {
 				continue
 			}
-			y := RuleOverride{Node: text(o.Scope.Node), Trunk: text(o.Scope.Trunk), Enabled: change.Enabled, Severity: text(change.Severity), Parameters: change.Parameters}
+			y := RuleOverride{Tenant: text(o.Scope.Tenant), Node: text(o.Scope.Node), Trunk: text(o.Scope.Trunk), Enabled: change.Enabled, Severity: text(change.Severity), Parameters: change.Parameters}
 			if y.Parameters == nil {
 				y.Parameters = map[string]any{}
 			}

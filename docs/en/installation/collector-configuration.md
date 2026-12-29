@@ -138,7 +138,7 @@ Then allow the port only for those who need it: see the [firewall guide](../secu
 
 ## The web interface
 
-It is part of the collector: there is nothing else to install, and it loads nothing from the Internet. Open the address of the API in a browser, for example `https://collector.example.com:9063/`, and sign in with a [token for a person](../administration/sso-and-tokens.md#a-token-for-a-person).
+It is part of the collector: there is nothing else to install, and it loads nothing from the Internet. Open the address of the API in a browser, for example `https://collector.example.com:9063/`, and [create the first administrator](../administration/users-and-roles.md#the-first-administrator) with the command that the page shows.
 
 While the API listens only on its host, reach it from your computer through SSH and open `http://127.0.0.1:9063/`:
 

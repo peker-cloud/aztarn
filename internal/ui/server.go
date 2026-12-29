@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/build"
 	"github.com/peker-cloud/aztarn/internal/clock"
@@ -49,7 +51,7 @@ type Server struct {
 	search func(*api.Caller, api.SearchRequest) (*api.Calls, error)
 	open   func(c *api.Caller, uuid string) (*api.Opened, error) // without captured text
 	job    func(c *api.Caller, id string) (*api.DeepSearch, error)
-	visits visits
+	visits accesslog.Once // that read captured text (R-09)
 }
 
 // New checks the table of pages.
@@ -178,16 +180,32 @@ func (q *request) run() (err error) {
 		return site
 	case q.Who == nil && !p.rule.Public:
 		return q.askToSignIn()
+	case !p.rule.Public && q.settingUp() && !p.setup:
+		if p.file {
+			return errcode.New(errcode.APIUnauthenticated)
+		}
+		next := ""
+		if q.r.Method == http.MethodGet {
+			next = q.r.URL.RequestURI()
+		}
+		return q.redirect(q.stepAddress(q.Step(), next))
+	case p.setup && !q.settingUp() && q.Who.Kind == access.KindUser:
+		return q.redirect(q.to("/"))
 	case q.monitoring() && !p.monitoring:
 		return errcode.New(errcode.NotForMonitoring)
 	}
-	if q.Caller, err = q.Visit.Caller(p.rule, p.anyone, p.path, p.records); err != nil {
+	if !p.rule.Public && !p.passive {
+		if text := q.Renewed(); text != "" {
+			q.setCookie(text, q.Session.Kind)
+		}
+	}
+	if q.Caller, err = q.Visit.Caller(p.rule, p.path, p.records); err != nil {
 		return err
 	}
 	if q.params, err = p.query(q.r.URL.RawQuery); err != nil {
 		return err
 	}
-	if q.form, err = q.Form(p.form, p.most); err != nil {
+	if q.form, err = q.Form(p.form, p.many, p.most); err != nil {
 		return err
 	}
 	return p.serve(q)
@@ -218,10 +236,7 @@ func (q *request) askToSignIn() error {
 	}
 	here, ok := q.s.pages.next(q.r.URL.RequestURI())
 	if ok && q.r.Method == http.MethodGet && q.r.Header.Get("Sec-Fetch-Site") == "cross-site" {
-		return q.document(http.StatusOK, html.Document{
-			Title: html.T("ui.again.title"), Again: here,
-			Body: []html.Part{html.Main(html.Class("alone"), html.P(html.A(html.Href(here), html.T("ui.again.link"))))},
-		})
+		return q.goOn(here)
 	}
 	return q.redirect(q.signIn(here, ok && q.r.Method == http.MethodGet))
 }

@@ -114,7 +114,7 @@ func callValues(r *writeq.CallRecord, _ storage.Date) []any {
 		int64(rows.Integer(r.Hops)), int64(rows.Integer(r.Retransmissions)), int64(rows.Integer(r.Flows)),
 		jsonText(r.Corrections, r.Corrections == nil), jsonText(r.Overflow, r.Overflow == nil), optText(r.AnalysisRef),
 		optText(r.Trunk), optText(r.TrunkOut), number(rows.OptInteger(r.MOSx100)), optFlag(r.MOSEstimated), optText(r.MediaClass), optText(r.CountNode), optText(r.Destination),
-		list(r.FindingRules), number(rows.OptInteger((*int)(r.FindingSeverity))), jsonText(r.Findings, r.Findings == nil),
+		list(r.FindingRules), number(rows.OptInteger((*int)(r.FindingSeverity))), jsonText(r.Findings, r.Findings == nil), optText(r.Tenant), optText(r.TenantOut),
 	}
 }
 
@@ -128,11 +128,15 @@ func additionValues(r *writeq.LateAddition, _ storage.Date) []any {
 
 func aggregateValues(r *writeq.AggregateRow, _ storage.Date) []any {
 	id := rows.ID(r.RowID)
-	return []any{id[:], micros(r.Minute), rows.Text(r.Node), rows.Text(r.SourceAddr), rows.Text(r.Name), rows.Count(r.Count), flag(r.Correction)}
+	out := []any{id[:], micros(r.Minute), rows.Text(r.Node), rows.Text(r.SourceAddr), rows.Text(r.Name), rows.Count(r.Count), flag(r.Correction)}
+	if r.Kind != writeq.KindMethod {
+		out = append(out, list(r.Tenants), list(r.Trunks))
+	}
+	return out
 }
 
 func qualityValues(r *writeq.QualityRow, _ storage.Date) []any {
-	return []any{r.ID[:], micros(r.At), r.Scope, rows.Text(r.Node), rows.Text(r.Trunk), rows.Text(r.Destination), flag(r.Correction), blob(r.Values)}
+	return []any{r.ID[:], micros(r.At), r.Scope, rows.Text(r.Node), rows.Text(r.Trunk), rows.Text(r.Destination), flag(r.Correction), blob(r.Values), rows.Text(r.Tenant)}
 }
 
 func txValues(r *writeq.NonInviteTx, _ storage.Date) []any {
@@ -172,7 +176,7 @@ func scanCall(row scanner, day storage.Date) (*storage.CallRow, error) {
 		&fwdP, &fwdB, &fwdL, &fwdJ, &revP, &revB, &revL, &revJ,
 		&r.Hops, &r.Retransmissions, &r.Flows, &corrections, &overflowing, &r.AnalysisRef,
 		&r.Trunk, &r.TrunkOut, &r.MOSx100, &r.MOSEstimated, &r.MediaClass, &r.CountNode, &r.Destination,
-		&rules, &severity, &findings,
+		&rules, &severity, &findings, &r.Tenant, &r.TenantOut,
 	)
 	if err != nil {
 		return nil, err

@@ -16,14 +16,15 @@ const (
 	FromProduct      = "default" // also a profile of the product
 	FromProfile      = "profile" // one that was cloned
 	FromInstallation = "installation"
+	FromTenant       = "tenant" // that of the incoming trunk, then the other one
 	FromNode         = "node"
 	FromTrunk        = "trunk" // the incoming one, then the outgoing one
 )
 
 // Origin says where a value comes from.
 type Origin struct {
-	Kind string `json:"kind"`           // `default`, `profile` (one that was cloned), `installation`, `node` or `trunk`; a value of `default` was not set or confirmed
-	Name string `json:"name,omitempty"` // of the profile, node or trunk
+	Kind string `json:"kind"`           // `default`, `profile` (one that was cloned), `installation`, `tenant`, `node` or `trunk`; a value of `default` was not set or confirmed
+	Name string `json:"name,omitempty"` // of the profile, tenant, node or trunk
 }
 
 // Set tells whether an administrator set or confirmed the value. Only then
@@ -54,9 +55,11 @@ type Settings struct {
 type Set struct {
 	doc     *Document
 	profile string
-	base    []Settings // of each rule, without a node or trunk
+	base    []Settings // of each rule, without a tenant, node or trunk
 	nodes   map[string][]change
 	trunks  map[string][]change
+	owners  map[string][]change // by tenant
+	tenants tenants
 }
 
 // change is a RuleChange that needs no look at names.
@@ -72,12 +75,15 @@ type change struct {
 // Compile prepares a valid document. The Set keeps it: nobody may change it
 // afterwards.
 func Compile(d *Document) *Set {
-	s := &Set{doc: d, nodes: map[string][]change{}, trunks: map[string][]change{}}
+	s := &Set{doc: d, nodes: map[string][]change{}, trunks: map[string][]change{}, owners: map[string][]change{}, tenants: compileTenants(d.Tenants)}
 	for i := range d.Overrides {
 		o := &d.Overrides[i]
-		if o.Scope.Node != "" {
+		switch {
+		case o.Scope.Tenant != "":
+			s.owners[o.Scope.Tenant] = compile(o.Rules, Origin{FromTenant, o.Scope.Tenant})
+		case o.Scope.Node != "":
 			s.nodes[o.Scope.Node] = compile(o.Rules, Origin{FromNode, o.Scope.Node})
-		} else {
+		default:
 			s.trunks[o.Scope.Trunk] = compile(o.Rules, Origin{FromTrunk, o.Scope.Trunk})
 		}
 	}
@@ -172,11 +178,18 @@ func (c *change) apply(to *Settings) {
 	}
 }
 
-// Rule returns the values of a rule (its position in Rules) for a call: the
-// node of the measurement, and the trunks; empty where there is none.
-func (s *Set) Rule(rule int, node, in, out string) Settings {
+// Of is what a rule is evaluated for: the tenants and trunks of the call, and
+// the node of the measurement; empty where there is none.
+type Of struct {
+	Tenant, TenantOut string
+	Node              string
+	Trunk, TrunkOut   string
+}
+
+// Rule returns the values of a rule (its position in Rules).
+func (s *Set) Rule(rule int, of Of) Settings {
 	x := s.base[rule]
-	for _, list := range [][]change{s.nodes[node], s.trunks[in], s.trunks[out]} {
+	for _, list := range [...][]change{s.owners[of.Tenant], s.owners[of.TenantOut], s.nodes[of.Node], s.trunks[of.Trunk], s.trunks[of.TrunkOut]} {
 		for i := range list {
 			if list[i].rule == rule {
 				list[i].apply(&x)

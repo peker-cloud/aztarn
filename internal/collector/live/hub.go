@@ -80,6 +80,9 @@ type IndexRow struct {
 	TrunkIn  string `json:"trunk_in"` // empty without one
 	TrunkOut string `json:"trunk_out"`
 
+	Tenant    string `json:"tenant"` // empty without one
+	TenantOut string `json:"tenant_out"`
+
 	Provisional []Provisional `json:"provisional"` // findings so far
 
 	// The digits of both sides as the definitions write them, when they do.
@@ -91,6 +94,11 @@ type IndexRow struct {
 	Rev uint64 `json:"-"`
 
 	values atomic.Pointer[query.Values]
+}
+
+// Places are where the call was, for the limits of who asks.
+func (r *IndexRow) Places() access.Places {
+	return access.Places{Tenants: [2]string{r.Tenant, r.TenantOut}, Trunks: [2]string{r.TrunkIn, r.TrunkOut}, Nodes: r.NodeIDs}
 }
 
 // Media are the RTP totals of each direction, as a stored call has them.
@@ -133,6 +141,12 @@ func (r *IndexRow) Values() *query.Values {
 	if r.TrunkOut != "" {
 		v.TrunkOut = &r.TrunkOut
 	}
+	if r.Tenant != "" {
+		v.Tenant = &r.Tenant
+	}
+	if r.TenantOut != "" {
+		v.TenantOut = &r.TenantOut
+	}
 	if r.Src.IsValid() {
 		v.Src = &r.Src
 	}
@@ -157,14 +171,14 @@ func (r *IndexRow) Values() *query.Values {
 func (r *IndexRow) Same(o *IndexRow) bool {
 	return r.State == o.State && r.Partial == o.Partial && r.Caller == o.Caller && r.Callee == o.Callee && r.FromURI == o.FromURI && r.ToURI == o.ToURI &&
 		r.Src == o.Src && r.Dst == o.Dst && r.FirstAt.Equal(o.FirstAt) && r.Hops == o.Hops && r.Flows == o.Flows && r.Media.Same(o.Media) && slices.Equal(r.NodeIDs, o.NodeIDs) &&
-		r.TrunkIn == o.TrunkIn && r.TrunkOut == o.TrunkOut && r.CallerDigits == o.CallerDigits && r.CalleeDigits == o.CalleeDigits &&
+		r.TrunkIn == o.TrunkIn && r.TrunkOut == o.TrunkOut && r.Tenant == o.Tenant && r.TenantOut == o.TenantOut && r.CallerDigits == o.CallerDigits && r.CalleeDigits == o.CalleeDigits &&
 		slices.EqualFunc(r.Provisional, o.Provisional, Provisional.Same)
 }
 
 // matches tells whether somebody who asked q within a scope sees the row.
 // Every row matches a nil query.
-func (r *IndexRow) matches(q *query.Query, s access.Scope) bool {
-	return r != nil && s.Allows(r.NodeIDs) && (q == nil || q.Match(r.Values()))
+func (r *IndexRow) matches(q *query.Query, s *access.Scope) bool {
+	return r != nil && s.Allows(r.Places()) && (q == nil || q.MatchWithin(r.Values(), s))
 }
 
 // HopSummary is one hop of a hop_added event.
@@ -187,12 +201,12 @@ type Counters struct {
 
 // Linked is a link of the call with another one, as it is now.
 type Linked struct {
-	Other      string   `json:"other"`      // call_uuid
-	Method     string   `json:"method"`     // the most certain that found it
-	Kind       string   `json:"kind"`       // deterministic or probable
-	Confidence int      `json:"confidence"` // percent; 0 when it is not probable
-	State      string   `json:"state"`      // automatic, confirmed, rejected or withdrawn
-	Nodes      []string `json:"-"`          // that observed the other call
+	Other      string        `json:"other"`      // call_uuid
+	Method     string        `json:"method"`     // the most certain that found it
+	Kind       string        `json:"kind"`       // deterministic or probable
+	Confidence int           `json:"confidence"` // percent; 0 when it is not probable
+	State      string        `json:"state"`      // automatic, confirmed, rejected or withdrawn
+	Places     access.Places `json:"-"`          // of the other call
 }
 
 // Event is one live event. Every subscriber shares it, so nobody changes it.
@@ -349,11 +363,11 @@ func (h *Hub) Publish(e *Event) {
 		if e.Linked != nil && len(s.groups) > 0 {
 			h.follow(s, e)
 		}
-		if e.Linked != nil && !s.scope.Allows(e.Linked.Nodes) {
+		if e.Linked != nil && !s.scope.Allows(e.Linked.Places) {
 			continue // who may not see the other leg does not know of the link
 		}
-		is := e.Row.matches(s.query, s.scope)
-		if is || e.Prev.matches(s.query, s.scope) {
+		is := e.Row.matches(s.query, &s.scope)
+		if is || e.Prev.matches(s.query, &s.scope) {
 			s.deliver(Delivery{Event: e, Left: !is && e.Type != CallClosed})
 		}
 	}

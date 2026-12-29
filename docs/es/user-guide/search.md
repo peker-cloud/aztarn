@@ -2,7 +2,7 @@
 title: Lenguaje de búsqueda
 section: 6
 status: complete
-source_sha256: c92921a64eca9d8b409c0de00e0fc3ee66c85ab3add42cc3ba2907584f3c29bd
+source_sha256: 527a9938a5713cfdbc3845d0f64dcd482f2d7a709cd68be861ce0018bbec7094
 ---
 
 # Lenguaje de búsqueda
@@ -20,6 +20,7 @@ Una línea de texto encuentra llamadas: condiciones de la forma `campo:valor`, u
 | Llamadas desde una dirección o una red | `src:192.0.2.0/24` |
 | Llamadas por una [troncal](../administration/trunks.md), de cualquiera de los dos lados | `trunk:carrier-a` |
 | Llamadas que no tuvieron troncal | `trunk:none` |
+| Llamadas de un [tenant](../administration/tenants.md) | `tenant:acme` |
 | Llamadas a un grupo de destinos | `destination:mobile` |
 | Una llamada por su Call-ID | `callid:first@example.com` |
 | Llamadas contestadas de menos de 5 segundos | `duration:<5s` |
@@ -163,7 +164,7 @@ api http://127.0.0.1:9063/api/v1/saved-searches
 api -G http://127.0.0.1:9063/api/v1/calls -d saved=SAVED_ID
 ```
 
-Todo token que puede ver llamadas ve y ejecuta una búsqueda compartida. Los resultados siguen al token que la ejecuta, no al dueño: cada uno recibe solo las llamadas que puede ver. Sin `shared` solo la ve su dueño.
+Todos los que pueden ver llamadas ven y ejecutan una búsqueda compartida. Los resultados siguen a quien la ejecuta, no al dueño: cada uno recibe solo las llamadas que puede ver. Sin `shared` solo la ve su dueño.
 
 Solo el dueño la cambia o la borra. Un cambio reemplaza todos los valores y nombra la `version` que leyó, para que dos personas no se pisen los cambios:
 
@@ -172,8 +173,9 @@ api -X PUT http://127.0.0.1:9063/api/v1/saved-searches/SAVED_ID -H 'Content-Type
 api -X DELETE http://127.0.0.1:9063/api/v1/saved-searches/SAVED_ID
 ```
 
-- Un token puede tener 100 (`saved_searches.max_per_owner`).
-- **Cuando un token se revoca, sus búsquedas privadas se borran.** Cuando vence quedan por 90 días, y vuelven a estar cuando se lo [renueva](../administration/sso-and-tokens.md#renovar-un-token). Las compartidas quedan, y un token con `settings.manage` puede borrarlas. Antes de reemplazar un token, comparta lo que quiere conservar, o guárdelo de nuevo con el nuevo.
+- Una persona o un token puede tener 100 (`saved_searches.max_per_owner`).
+- **Cuando se elimina una cuenta, sus búsquedas privadas se borran**, y las compartidas pasan al administrador que la elimina. Mientras está deshabilitada, quedan todas.
+- **Cuando se revoca un token sin titular, sus búsquedas privadas se borran.** Cuando vence quedan por 90 días, y vuelven a estar cuando se lo [renueva](../administration/sso-and-tokens.md#renovar-un-token). Las compartidas quedan, y quien tiene `settings.manage` puede borrarlas. Antes de reemplazar un token, comparta lo que quiere conservar, o guárdelo de nuevo con el nuevo.
 - Cuando una versión posterior no puede leer una consulta guardada, la búsqueda queda como está y `error` dice por qué.
 
 ## Cuando una consulta no es válida

@@ -2,7 +2,7 @@
 title: Retención y archivo
 section: 7
 status: complete
-source_sha256: b2ad803f5230fe29cc2c17fcb383e98f3c44bf5a148f4c155d9cd3e1d8afe8e9
+source_sha256: 89cd6c74761b4c5631b32483890ede11d99ee6f3d7673d9988a9231e736ee1b5
 ---
 
 # Retención y archivo
@@ -33,7 +33,7 @@ storage:
 - `details` no puede ser mayor que `calls`.
 - Los días son días UTC. Una llamada pertenece al día en que empezó.
 - Un día se elimina solo cuando está **completo**: ninguna llamada que empezó en él puede cerrarse todavía. Eso es unas 25 horas después de su fin, así que con una retención de 1 día los datos quedan un poco más.
-- `storage.retention.audit` es para el registro de auditoría de los usuarios (especificación 008).
+- `storage.retention.audit` es cuánto se conserva el [registro administrativo](../security/audit-log.md#cuánto-se-conservan).
 
 Cambie las claves y recargue con `systemctl reload aztarn-collector`. **Una retención más corta elimina de inmediato los días vencidos.** El cambio se escribe primero en los [archivos de auditoría](../security/audit-log.md); si eso falla, la recarga se rechaza.
 

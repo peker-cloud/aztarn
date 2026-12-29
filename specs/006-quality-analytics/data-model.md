@@ -53,12 +53,13 @@ Indexes: `trunk` (existing), `trunk_out` where not null, `(start_at, call_uuid)`
 
 ## Quality rows
 
-Tables `calls.quality_minute` (30 days, storage-day type `quality_minute`) and `calls.quality_quarter` (13 months, dropped with `minute`). In standalone mode: a file per day for the minutes, and the quarters in the file of the aggregates; both tables are kept in the order `(scope, trunk, at, row_id)`, which is their primary key there, so that a view of every trunk reads only its rows.
+Tables `calls.quality_minute` (30 days, storage-day type `quality_minute`) and `calls.quality_quarter` (13 months, dropped with `minute`). In standalone mode: a file per day for the minutes, and the quarters in the file of the aggregates; both tables are kept in the order `(scope, trunk, at, row_id)`, which is their primary key there, so that a view of every trunk reads only its rows. Since 008 both begin with `tenant`, in both backends; the files and tables of before get the column and keep their order.
 
 | Column | Rule |
 |---|---|
 | `day`, `row_id` | Primary key. `row_id` has 16 bytes: `at` in seconds (4), then a hash of the row and of when it was written. A repeated write is skipped, and the rows of a minute are together in the index |
-| `at` | Start of the minute or quarter. Index `(scope, trunk, at)` |
+| `at` | Start of the minute or quarter. Index `(tenant, scope, trunk, at)` |
+| `tenant` | Since 008. Empty in the rows that count every call. A call with a tenant also counts in rows of that tenant, with the scopes `total`, `node`, `trunk` and `destination`; of two tenants, each one has only its own trunk |
 | `scope` | `total`, `node`, `trunk`, `node_trunk`, `destination`, `node_destination` |
 | `node_id`, `trunk`, `destination` | Empty text when the scope does not have it; `none`: without a trunk or group; `other`: over the limit |
 | `values` | Block, version 1 |
@@ -96,7 +97,7 @@ pending ──acknowledge──> acknowledged ──undo──> pending
 | `profile` | Name of the active one | `rules.manage` |
 | `profiles` | Those that were cloned: `name`, `base`, rule changes | `rules.manage` |
 | `rules` | Changes for the whole installation | `rules.manage` |
-| `overrides` | `scope` (`node` or `trunk`, with its name), rule changes | `rules.manage` |
+| `overrides` | `scope` (`node`, `trunk` or, since 008, `tenant`, with its name), rule changes | `rules.manage` |
 | `metrics` | Thresholds of the views, for all or by trunk: `warning`, `critical`, `minimum_calls` (20) | `rules.manage` |
 | `assistance` | `default` (`findings`), `maximum` (`suggestions`), `suggestions` (true) | `rules.manage` |
 
@@ -108,8 +109,8 @@ pending ──acknowledge──> acknowledged ──undo──> pending
 - **Values**: durations are numbers of seconds; every other number has the unit of its name. `parameters` is an object by name. `rules` is an object by rule. `metrics` has `all`, an object by metric, and `trunks`, an object by trunk with one by metric.
 - **Header, ports, nodes**: `ports` are texts, `5060` or `10000-20000` (at most 16); `nodes` at most 64; the value of a header at most 256 characters. A match without them accepts any.
 - **Cloned profile**: its name follows the rule of a trunk and is not that of a profile of the product; `base` is one of those three.
-- **Origin of a value**: `default` (the product), `profile` (one that was cloned), `installation`, `node`, `trunk`. All but the first count as set.
-- A trunk that an override names cannot be deleted without it. Calls keep the name of a deleted trunk.
+- **Origin of a value**: `default` (the product), `profile` (one that was cloned), `installation`, `tenant` (008), `node`, `trunk`. All but the first count as set.
+- A trunk or tenant that an override names cannot be deleted without it. Calls keep the name of a deleted trunk.
 
 ## Suppression (`suppressions.json`, state directory)
 

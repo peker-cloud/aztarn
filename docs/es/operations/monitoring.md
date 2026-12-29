@@ -2,7 +2,7 @@
 title: Monitoreo del propio Aztarn
 section: 8
 status: stub
-source_sha256: e42c9f8fe609b8ed0d84c16f9431b044803c225a12d9e3a9ff04e2b39ba8f2d3
+source_sha256: 4048289653234f16f5e47a3e1418d94af33c798eceaf9462490a10248fec63cd
 ---
 
 # Monitoreo del propio Aztarn
@@ -23,7 +23,7 @@ curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(api|search|deep_sear
 | `collector_api_refused_total` | Solicitudes rechazadas: `unauthenticated`, `permission`, `scope`, `rate`, `streams`, `connections`, `size`, `site` (un cambio enviado desde otro sitio) y `monitoring` (no disponible para una pantalla de monitoreo) |
 | `collector_api_certificate_expiry_timestamp_seconds` | Fin del certificado |
 | `collector_deep_search_jobs`, `collector_deep_search_busy_seconds_total` | Búsquedas profundas por estado, y el tiempo de procesador que usaron |
-| `collector_access_log_records_total` | Registros del registro de acceso. Cuando crece `failed`, se están rechazando búsquedas |
+| `collector_access_log_records_total` | Registros del registro de accesos. Cuando crece `failed`, se están rechazando búsquedas |
 | `collector_access_log_deleted_total` | Archivos borrados. Con la razón del tamaño, se perdieron registros antes de su retención |
 
 ## La interfaz web
@@ -37,10 +37,14 @@ curl -s http://127.0.0.1:9062/metrics | grep collector_ui_
 | `collector_ui_request_seconds` | Tiempo de respuesta, por página |
 | `collector_ui_requests_total` | Páginas por estado. Un estado de 500 o más tiene su causa en el log, con el número de la solicitud |
 | `collector_ui_sessions` | Sesiones abiertas; `kind="monitoring"` son las pantallas de monitoreo |
-| `collector_ui_sign_ins_total` | Intentos de inicio de sesión, por resultado. Los que se rechazaron están también en el [registro de acceso](../security/audit-log.md#registro-de-acceso), con su dirección |
-| `collector_ui_sessions_ended_total` | Por qué terminaron las sesiones: las cerró la persona, nadie las usó, llegaron a su tiempo máximo, terminaron con su token, o por el límite |
+| `collector_ui_sign_ins_total` | Intentos de inicio de sesión, por resultado. Los que se rechazaron están también en el [registro de accesos](../security/audit-log.md#registro-de-accesos), con su dirección |
+| `collector_ui_sessions_ended_total` | Por qué terminaron las sesiones: las cerró la persona, nadie las usó, llegaron a su tiempo máximo, terminaron con su token o su cuenta, por un cambio de contraseña o de segundo factor, o por el límite |
 | `collector_ui_panels`, `collector_ui_boards` | Paneles en vivo abiertos, y los tableros que los preparan. Los paneles con el mismo filtro y los mismos nodos comparten un tablero, así que el segundo número es lo que cuesta |
 | `collector_ui_board_seconds` | Tiempo para preparar una actualización de un tablero |
+
+| `collector_sign_ins_total` | Ingresos con una cuenta, por método (contraseña, `oidc`, `ldap`) y resultado. Muchos `refused` pueden ser alguien que prueba contraseñas |
+| `collector_users` | Cuentas por estado |
+| `collector_sso_up` | 1 mientras un proveedor responde. Una alerta en 0 avisa que las personas de la organización no pueden ingresar; las cuentas locales sí pueden |
 
 `aztarn collector status` también muestra las sesiones abiertas. La pantalla **Sistema** tiene el estado del colector para quien puede verlo: vea [Nodos y enrolamiento](../administration/nodes.md#el-estado-del-sistema).
 

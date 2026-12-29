@@ -143,6 +143,7 @@ func (s *Shard) summary(c *Call, p Phase, now time.Time) Summary {
 		ID: correlation.ID(c.UUID), CallID: c.CallID, Nodes: slices.Clone(c.Nodes),
 		Start: c.FirstNS, Ringing: c.signals.ringing, Answer: c.AnsweredNS, End: c.signals.end, Refer: c.signals.refer,
 		Trunk: c.named.TrunkIn, Caller: c.named.Caller, Callee: c.named.Callee, Src: c.Src, Dst: c.Dst,
+		Tenants: [2]string{c.named.Tenant, c.named.TenantOut}, Trunks: [2]string{c.named.TrunkIn, c.named.TrunkOut},
 		Closed: p == PhaseClose, Discarded: c.CloseReason == CloseEvicted, Prints: c.prints,
 	}
 	c.prints = nil

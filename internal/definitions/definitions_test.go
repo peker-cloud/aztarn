@@ -40,7 +40,8 @@ const every = `{"format": 1, "version": 3,
   {"scope": {"node": "edge-a"}, "rules": {"media.loss": {"severity": "info"}}}],
  "metrics": {"all": {"ner": {"warning": 95, "critical": 85, "minimum_calls": 50}, "asr": {"warning": 40}}, "trunks": {"carrier-a": {"ner": {"warning": 97}}}},
  "assistance": {"default": "metrics", "maximum": "findings", "suggestions": false},
- "correlation": {"methods": {"similarity": true}}}`
+ "correlation": {"methods": {"similarity": true}},
+ "tenants": [{"name": "customer-a", "label": "Customer A", "trunks": ["carrier-a"], "nodes": ["edge-a"], "since": "2026-12-01T10:00:00Z"}]}`
 
 func parse(t *testing.T, text string) *Document {
 	t.Helper()
@@ -72,7 +73,7 @@ func TestDocument(t *testing.T) {
 	if got := Changed(&Document{Format: Format}, empty); got != nil {
 		t.Errorf("nothing is the same as an empty list: %q", got)
 	}
-	all := slices.Concat(SettingsSections, RulesSections, CorrelationSections)
+	all := slices.Concat(SettingsSections, RulesSections, CorrelationSections, TenantSections)
 	if got := Changed(&Document{}, d); !slices.Equal(got, all) || len(d.sections()) != len(all) {
 		t.Errorf("sections %q", got)
 	}
@@ -234,7 +235,7 @@ func TestParseRefuses(t *testing.T) {
 	}
 }
 
-// Requirements: 006/FR-009, 006/FR-010, 006/FR-042
+// Requirements: 006/FR-009, 006/FR-010, 006/FR-042, 008/FR-021
 func TestEffectiveValues(t *testing.T) {
 	loss, mos, contact := RuleIndex("media.loss"), RuleIndex("media.mos"), RuleIndex("sdp.address-mismatch")
 	show := func(s Settings) string {
@@ -250,7 +251,7 @@ func TestEffectiveValues(t *testing.T) {
 	if s.Profile() != Conservative || s.Ref() != "conservative@0" {
 		t.Errorf("profile %s, %s", s.Profile(), s.Ref())
 	}
-	if got := show(s.Rule(loss, "", "", "")); got != "true/default info/default 3/default conservative 2/default conservative 250/default conservative" {
+	if got := show(s.Rule(loss, Of{})); got != "true/default info/default 3/default conservative 2/default conservative 250/default conservative" {
 		t.Error(got)
 	}
 	d := parse(t, every)
@@ -269,18 +270,51 @@ func TestEffectiveValues(t *testing.T) {
 		{mos, "edge-a", "carrier-a", "carrier-a", "false/installation warning/default 3.6/default standard 2/default standard"},
 		{contact, "", "", "", "true/default notice/default 1/installation"},
 	} {
-		if got := show(s.Rule(c.rule, c.node, c.in, c.out)); got != c.want {
+		if got := show(s.Rule(c.rule, Of{Node: c.node, Trunk: c.in, TrunkOut: c.out})); got != c.want {
 			t.Errorf("%s of %q, %q, %q: %s\nwant %s", Rules[c.rule].ID, c.node, c.in, c.out, got, c.want)
 		}
 	}
+	// Requirements of 008: a tenant wins over the installation, and a node and
+	// a trunk over it.
+	d = d.Clone()
+	d.Tenants = []Tenant{{Name: "customer-a"}, {Name: "customer-b"}}
+	least := func(n float64) map[string]RuleChange {
+		return map[string]RuleChange{"media.loss": {Parameters: map[string]any{"min_packets": n}}}
+	}
+	off := false
+	d.Overrides = append(d.Overrides, Override{Scope: Scope{Tenant: "customer-a"}, Rules: least(700)}, Override{Scope: Scope{Tenant: "customer-b"}, Rules: map[string]RuleChange{"media.loss": {Enabled: &off, Severity: "notice"}}})
+	if err := Validate(d); err != nil {
+		t.Fatal(err)
+	}
+	of := Compile(d)
+	for _, c := range []struct {
+		of   Of
+		want string
+	}{
+		{Of{Tenant: "customer-a"}, "true/default warning/default 2/profile ours 2/default standard 700/tenant customer-a"},
+		{Of{Tenant: "customer-a", TenantOut: "customer-b"}, "false/tenant notice/tenant 2/profile ours 2/default standard 700/tenant customer-a"},
+		{Of{Tenant: "customer-b", Node: "edge-a"}, "false/tenant info/node 2/profile ours 2/default standard 250/default standard"},
+		{Of{Tenant: "customer-a", Trunk: "carrier-a"}, "true/default critical/trunk 2/profile ours 1/trunk carrier-a 500/trunk carrier-a"},
+		{Of{Tenant: "gone"}, show(s.Rule(loss, Of{}))},
+	} {
+		if got := show(of.Rule(loss, c.of)); got != c.want {
+			t.Errorf("%+v: %s\nwant %s", c.of, got, c.want)
+		}
+	}
+	for _, x := range []Scope{{Tenant: "gone"}, {Tenant: "customer-a"}, {Tenant: "customer-a", Trunk: "carrier-a"}, {Tenant: "customer-a", Node: "edge-a"}} {
+		bad := d.Clone()
+		if bad.Overrides = append(bad.Overrides, Override{Scope: x, Rules: least(1)}); Validate(bad) == nil {
+			t.Errorf("accepted: %+v", x)
+		}
+	}
 	other, ok := s.WithProfile(Strict)
-	if !ok || other.Ref() != "strict@3" || show(other.Rule(loss, "", "", "")) != "true/default warning/default 1/default strict 2/default strict 250/default strict" || s.Profile() != "ours" {
-		t.Errorf("another profile: %s", show(other.Rule(loss, "", "", "")))
+	if !ok || other.Ref() != "strict@3" || show(other.Rule(loss, Of{})) != "true/default warning/default 1/default strict 2/default strict 250/default strict" || s.Profile() != "ours" {
+		t.Errorf("another profile: %s", show(other.Rule(loss, Of{})))
 	}
 	if _, ok := s.WithProfile("gone"); ok || !slices.Equal(s.Profiles(), []string{Conservative, Standard, Strict, "ours"}) {
 		t.Errorf("profiles %q", s.Profiles())
 	}
-	if n := testing.AllocsPerRun(100, func() { s.Rule(loss, "edge-a", "carrier-a", "carrier-b") }); n != 0 {
+	if n := testing.AllocsPerRun(100, func() { s.Rule(loss, Of{Node: "edge-a", Trunk: "carrier-a", TrunkOut: "carrier-b"}) }); n != 0 {
 		t.Errorf("%v allocations for each rule of a call", n)
 	}
 
@@ -321,8 +355,8 @@ func TestConfirm(t *testing.T) {
 	}
 	after := Compile(d)
 	for i := range Rules {
-		for _, scope := range [][3]string{{}, {"edge-a", "carrier-a", ""}} {
-			a, b := s.Rule(i, scope[0], scope[1], scope[2]), after.Rule(i, scope[0], scope[1], scope[2])
+		for _, scope := range []Of{{}, {Node: "edge-a", Trunk: "carrier-a"}} {
+			a, b := s.Rule(i, scope), after.Rule(i, scope)
 			for j := range Rules[i].Params {
 				if a.Params[j].Value != b.Params[j].Value || !b.Params[j].Origin.Set() {
 					t.Errorf("%s %s: %+v, before %+v", Rules[i].ID, Rules[i].Params[j].Name, b.Params[j], a.Params[j])
@@ -620,7 +654,7 @@ func FuzzDefinitions(f *testing.F) {
 		for i := range Rules {
 			rules = append(rules, i)
 			for _, o := range append(d.Overrides, Override{}) {
-				x := s.Rule(i, o.Scope.Node, o.Scope.Trunk, "")
+				x := s.Rule(i, Of{Tenant: o.Scope.Tenant, Node: o.Scope.Node, Trunk: o.Scope.Trunk})
 				for j, p := range Rules[i].Params {
 					if v := x.Params[j].Value; v < p.Min || v > p.Max {
 						t.Fatalf("%s %s is %v", Rules[i].ID, p.Name, v)

@@ -9,8 +9,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -142,6 +144,18 @@ func Start(t testing.TB, corpus string, change ...func(*config.Config)) *Rig {
 	for _, c := range change {
 		c(cfg)
 	}
+	apiListen := "127.0.0.1:0"
+	if len(cfg.SSO.OIDC) > 0 && cfg.SSO.PublicURL == "" { // the provider returns people to it
+		l, err := net.Listen("tcp", apiListen)
+		if err != nil {
+			t.Fatal(err)
+		}
+		apiListen = l.Addr().String()
+		_ = l.Close()
+		cfg.SSO.PublicURL = "http://" + apiListen
+	} else if at, ok := strings.CutPrefix(cfg.SSO.PublicURL, "http://127.0.0.1:"); ok { // chosen by the test
+		apiListen = "127.0.0.1:" + at
+	}
 	if errs := config.Check(cfg, config.HostEnv(), 0); len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -149,6 +163,7 @@ func Start(t testing.TB, corpus string, change ...func(*config.Config)) *Rig {
 	for _, l := range []*string{&cfg.Observe.Listen, &cfg.Agents.Listen, &cfg.API.Listen} {
 		*l = "127.0.0.1:0"
 	}
+	cfg.API.Listen = apiListen
 	// One golden call is of the year 2000.
 	keep := &cfg.Storage.Retention
 	keep.Calls, keep.Details, keep.MinuteAggregates = 36500*day, 36500*day, 36500*day
@@ -259,10 +274,16 @@ func (r *Rig) store(corpus, dir string) (last time.Time) {
 // limit it.
 func (r *Rig) Token(name string, permissions []access.Permission, nodes ...string) (id, secret string) {
 	r.t.Helper()
+	return r.Limited(name, permissions, access.Limits{Nodes: nodes})
+}
+
+// Limited creates an API token with limits.
+func (r *Rig) Limited(name string, permissions []access.Permission, l access.Limits) (id, secret string) {
+	r.t.Helper()
 	if permissions == nil {
 		permissions = access.Permissions
 	}
-	n := access.NewToken{Name: name, Permissions: permissions, Nodes: nodes, By: state.Actor{User: "root"}}
+	n := access.NewToken{Name: name, Permissions: permissions, Tenants: l.Tenants, Trunks: l.Trunks, Nodes: l.Nodes, By: state.Actor{User: "root"}}
 	t, secret, err := r.APITokens.Create(n, nil)
 	if err != nil {
 		r.t.Fatal(err)

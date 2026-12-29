@@ -75,7 +75,15 @@ RestartSec=5
 WantedBy=multi-user.target
 ```
 
-The commands of the collector work as they are: `aztarn collector status`, `aztarn collector token create` and the others. `aztarn storage`, `aztarn backup` and `aztarn restore` use `/etc/aztarn/standalone.yaml` by themselves when the host has no `collector.yaml`; otherwise add `--standalone`.
+The commands of the collector work as they are: `aztarn collector status`, `aztarn collector token create` and the others. `aztarn storage`, `aztarn backup`, `aztarn restore` and the `verify` commands of the [audit](../security/audit-log.md#verify-them) use `/etc/aztarn/standalone.yaml` by themselves when the host has no `collector.yaml`; otherwise add `--standalone`.
+
+## The first administrator
+
+```bash
+sudo aztarn collector user create-admin ana
+```
+
+Open the address of the collector (`http://127.0.0.1:9063` on the host itself) and sign in with the password that the command shows: it asks for one of your own and for a second factor. Then add the others in [Users and roles](../administration/users-and-roles.md).
 
 ## The data directory
 

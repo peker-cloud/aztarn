@@ -2,7 +2,7 @@
 title: Guía de firewall
 section: 9
 status: stub
-source_sha256: b5733332387efc5d3ef6a1b93d6951dd95f4b1795aa1b87180ce444a27794e18
+source_sha256: a29a61d6b9a124aa4ca0925be09b7614ba9bb486932b994034bcabf280abf75f
 ---
 
 # Guía de firewall
@@ -15,6 +15,16 @@ El agente no abre ningún puerto. El colector abre estos, y de ellos trata el re
 | TCP 9062 | Su monitoreo, por defecto desde el mismo equipo | Nada: no lo abra a otros |
 | TCP 9063 | Los programas que usan la API, por defecto desde el mismo equipo | Un token, y el cifrado fuera del equipo |
 | HEP, cerrado por defecto | Las fuentes declaradas | Su dirección y, si se configuró, una clave |
+
+El colector abre conexiones solamente hacia lo que usted configura. Si el firewall limita también lo que sale, permita estas:
+
+| Hacia | Puerto | Cuándo |
+|---|---|---|
+| La base de datos | TCP 5432 | Con PostgreSQL |
+| El proveedor OIDC | TCP 443 | Con [inicio de sesión único](../administration/sso-and-tokens.md#inicio-de-sesión-único); los navegadores de las personas también necesitan llegar a él |
+| El directorio | TCP 636, o 389 con `starttls` | Con un directorio; solo el colector |
+| El servidor syslog del registro de auditoría | El de `audit.syslog.address` | Con el [reenvío](audit-log.md) |
+| Su central telefónica | El de su fuente, 5038 para Asterisk | Con una [fuente que indica qué legs son de una llamada](../administration/correlation-settings.md) |
 
 Más ejemplos, con iptables y para contenedores, llegan con la especificación 011.
 

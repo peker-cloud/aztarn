@@ -2,7 +2,7 @@
 title: Calidad en el tiempo
 section: 6
 status: complete
-source_sha256: c00d19f9a7d08f78565f3d32f74bb1b1da8aac178bd826da9e084afd75b219b2
+source_sha256: c51f88621775c4af475293c5d72ce2bd0b1bdfc0bf1654da7115085b39119412
 ---
 
 # Calidad en el tiempo
@@ -43,9 +43,9 @@ Lo que una celda puede decir en lugar de un valor:
 
 La última celda todavía está en curso. Con las flechas se va de celda en celda, y `Enter` abre la búsqueda.
 
-**Una llamada con dos troncales**, que vino por una y salió por otra, cuenta en las dos. Entonces las filas pueden sumar más llamadas que las que hubo, y la página lo dice.
+**Una llamada con dos troncales**, que vino por una y salió por otra, cuenta en las dos. Entonces las filas pueden sumar más llamadas que las que hubo, y la página lo dice. Donde hay [tenants](../administration/tenants.md#estadísticas-de-cada-tenant), el mapa también se puede dividir por ellos.
 
-Un token limitado a algunos nodos obtiene las llamadas que esos nodos vieron primero, en el mapa y en la búsqueda a la que lleva.
+Una persona o un token con [límites](../administration/tenants.md#qué-hace-un-límite) obtiene las cifras de las llamadas que puede ver. Con un límite por nodos, son las llamadas que esos nodos vieron primero.
 
 ## Una troncal en el tiempo
 
@@ -73,7 +73,7 @@ Debajo están las partes de lo que pasó, y cada número también es una búsque
 
 En intervalos de 15 minutos o más, la hora de un máximo es su cuarto de hora. Elija un período más corto para ver el minuto.
 
-**Como mucho**: un token limitado a varios nodos obtiene la suma de sus máximos, que pueden ser de momentos distintos, así que pudo haber menos llamadas a la vez. Con un nodo, o sin límite, el máximo es exacto.
+**Como mucho**: quien tiene un límite por varios nodos, troncales o tenants obtiene la suma de sus máximos, que pueden ser de momentos distintos, así que pudo haber menos llamadas a la vez. Con uno solo, o sin límite, el máximo es exacto.
 
 No se guarda por destino. Para dimensionar una troncal con esto, vea [Planificación de capacidad](../operations/capacity.md#dimensionar-una-troncal).
 

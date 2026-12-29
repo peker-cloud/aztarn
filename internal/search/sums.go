@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/collector/aggregate"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/storage"
@@ -48,6 +49,9 @@ type Counts struct {
 	Partial      bool
 	Reason       string
 	CompleteFrom time.Time
+	// Incomplete: there are counts over the limit of combinations, of which
+	// is not known whose they are, and the request is of a limited person.
+	Incomplete   bool
 	OldestStored *time.Time // when the range starts before the oldest stored day
 	Took         time.Duration
 }
@@ -192,6 +196,14 @@ func (a *adding) run(ctx context.Context, out *Counts) error {
 			}
 			break
 		}
+		if a.r.Identity.Scope.All() || out.Incomplete {
+			// nothing is hidden, or it is known
+		} else if out.Incomplete, err = a.unattributed(ctx, hi-size, hi); err != nil {
+			if err = stop(err); err != nil {
+				return err
+			}
+			break
+		}
 		for _, f := range slices.Backward(found) { // reversed as a whole below
 			out.Points = append(out.Points, Count{At: a.bounds[hi-size+f.Step], Group: f.Group, Count: f.Count})
 		}
@@ -202,6 +214,18 @@ func (a *adding) run(ctx context.Context, out *Counts) error {
 	out.CompleteFrom = a.bounds[hi]
 	slices.Reverse(out.Points)
 	return nil
+}
+
+// unattributed tells whether a time has counts of which is not known whose
+// they are. It says nothing else about them.
+func (a *adding) unattributed(ctx context.Context, lo, hi int) (yes bool, err error) {
+	q := storage.SumStep{Type: a.r.Type, Scope: access.Everything(), Bounds: []time.Time{a.bounds[lo], a.bounds[hi]}, Nodes: []string{aggregate.Other}}
+	_, err = a.read(ctx, &q, true, func(q storage.SumStep) error {
+		found, err := a.s.o.Storage.SumAggregates(ctx, q)
+		yes = len(found) > 0
+		return err
+	})
+	return yes, err
 }
 
 func (a *adding) step(lo, hi int) storage.SumStep {

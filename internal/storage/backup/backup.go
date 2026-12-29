@@ -19,6 +19,7 @@ import (
 	"filippo.io/age"
 
 	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/chain"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -59,7 +60,8 @@ type Report struct {
 // KeyFile is a file with a credential that a configuration key names.
 type KeyFile struct{ Key, Path string }
 
-// keyFiles lists the values of every key that ends with _file.
+// keyFiles lists the values of every key that ends with _file. An element of
+// a list is known by its name, as in hep.sources.gw-a.key_file.
 func keyFiles(c *config.Config) (out []KeyFile) {
 	var walk func(prefix string, v reflect.Value)
 	walk = func(prefix string, v reflect.Value) {
@@ -75,15 +77,16 @@ func keyFiles(c *config.Config) (out []KeyFile) {
 				walk(key, f)
 			case f.Kind() == reflect.String && strings.HasSuffix(name, "_file") && f.String() != "":
 				out = append(out, KeyFile{Key: key, Path: f.String()})
+			case f.Kind() == reflect.Slice && f.Type().Elem().Kind() == reflect.Struct:
+				for _, x := range f.Seq2() {
+					if n := x.FieldByName("Name"); n.IsValid() {
+						walk(key+"."+n.String(), x)
+					}
+				}
 			}
 		}
 	}
 	walk("", reflect.ValueOf(c).Elem())
-	for _, s := range c.HEP.Sources {
-		if s.KeyFile != "" {
-			out = append(out, KeyFile{Key: "hep.sources." + s.Name + ".key_file", Path: s.KeyFile})
-		}
-	}
 	return out
 }
 
@@ -239,7 +242,7 @@ func listState(o *Options) (out []stateFile, err error) {
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || strings.HasPrefix(d.Name(), tempPrefix) || d.Name() == admin.AuditLock || rootFile(root, p) == state.FileSessions || o.Skip != "" && inside(p, o.Skip) {
+		if !d.Type().IsRegular() || strings.HasPrefix(d.Name(), tempPrefix) || d.Name() == admin.AuditLock || isEnd(root, p) || rootFile(root, p) == state.FileSessions || o.Skip != "" && inside(p, o.Skip) {
 			return nil
 		}
 		st, err := d.Info()
@@ -254,6 +257,12 @@ func listState(o *Options) (out []stateFile, err error) {
 		return nil
 	})
 	return out, err
+}
+
+// isEnd reports whether a file is the end of a chain, which changes with
+// each record. The restored files get their own.
+func isEnd(root, p string) bool {
+	return p == filepath.Join(root, admin.AuditDir, chain.EndFile) || p == filepath.Join(root, accesslog.Dir, chain.EndFile)
 }
 
 func isAudit(name string) bool  { return strings.HasPrefix(name, admin.AuditDir+"/") }

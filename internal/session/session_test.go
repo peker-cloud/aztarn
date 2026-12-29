@@ -75,11 +75,11 @@ func newRig(t *testing.T) *rig {
 
 func (r *rig) open() {
 	r.t.Helper()
-	identity := func(id string) (*access.Identity, bool) { w, ok := r.who[id]; return w, ok }
+	identity := func(o Owner, _ Kind) (*access.Identity, bool) { w, ok := r.who[o.ID]; return w, ok }
 	var err error
 	if r.Store, err = Open(Options{
 		State: r.st, Config: func() config.UI { return r.ui }, Identity: identity, Clock: r.clk, Metrics: r.reg, Log: slog.New(slog.NewTextHandler(&r.log, nil)),
-		Used: func(id string) (*access.Identity, bool) { r.asked++; return identity(id) },
+		Used: func(o Owner, k Kind) (*access.Identity, bool) { r.asked++; return identity(o, k) },
 		Ended: func(s Session, who *access.Identity, why Reason) {
 			r.ends = append(r.ends, fmt.Sprint(s.Identity.ID, " ", why, " ", who != nil))
 		},
@@ -196,12 +196,12 @@ func TestSessionEnds(t *testing.T) {
 
 	// The identity ends.
 	r.token("c").Generation = 1 // renewed
-	if n := r.EndToken("c", access.TokenRenewed); n != 1 {
+	if n := r.EndOf(access.Ref{Kind: access.KindToken, ID: "c"}, access.TokenRenewed); n != 1 {
 		t.Errorf("%d ended", n)
 	}
 	r.valid("after a renewal", screen, false, false)
 	_, again := r.begin("c", Normal)
-	if n := r.EndToken("c", access.TokenRenewed); n != 0 {
+	if n := r.EndOf(access.Ref{Kind: access.KindToken, ID: "c"}, access.TokenRenewed); n != 0 {
 		t.Error("the renewal ended a session of the new secret")
 	}
 	r.valid("with the new secret", again, true, true)
@@ -262,7 +262,7 @@ func TestSessionsAreBounded(t *testing.T) {
 			break
 		}
 		// Without writing the file a thousand times.
-		r.all = append(r.all, &Session{ID: fmt.Sprintf("%016x", i), SecretSHA256: make([]byte, 32), Kind: Normal, Identity: Owner{access.KindToken, id}, BeganAt: r.clk.Now(), LastUsedAt: r.clk.Now()})
+		r.all = append(r.all, &Session{ID: fmt.Sprintf("%016x", i), SecretSHA256: make([]byte, 32), Kind: Normal, Identity: Owner{Kind: access.KindToken, ID: id}, BeganAt: r.clk.Now(), LastUsedAt: r.clk.Now()})
 	}
 	r.token("last")
 	audited := false

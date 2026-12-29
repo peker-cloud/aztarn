@@ -4,6 +4,8 @@
 package ui
 
 import (
+	"cmp"
+
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/storage"
 	"github.com/peker-cloud/aztarn/internal/ui/assets"
@@ -68,8 +70,8 @@ func (q *request) navigation() html.Part {
 		return nil
 	}
 	return html.Nav(html.AriaLabel(html.T("ui.navigation")), html.Ul(html.Each(list, func(p *page) html.Node {
-		link := []html.Part{html.Href(q.to(p.path)), html.Icon(p.navigation.icon), html.T(p.title)}
-		if p == q.page {
+		link := []html.Part{html.Href(q.to(p.path)), html.Icon(p.navigation.icon), html.T(cmp.Or(p.navigation.title, p.title))}
+		if p == q.page || q.page != nil && p.group != "" && p.group == q.page.group {
 			link = append(link, html.Aria("current", "page"))
 		}
 		if p.navigation.keys != "" {
@@ -81,7 +83,8 @@ func (q *request) navigation() html.Part {
 
 func (q *request) footer() html.Node {
 	return html.Footer(
-		html.P(html.Class("who"), html.Icon("key"), html.Span(html.Class("unseen"), html.T("ui.signed_in_as")), html.Span(html.Data(q.Who.Name))),
+		html.P(html.Class("who"), html.Icon(map[bool]string{true: "users", false: "key"}[q.person()]), html.Span(html.Class("unseen"), html.T("ui.signed_in_as")), html.Span(html.Data(q.Who.Name))),
+		html.If(q.person(), html.A(html.Class("item"), html.ID("open-account"), html.Href(q.to("/account")), html.If(q.page != nil && q.page.path == "/account", html.Aria("current", "page")), html.Icon("key"), html.T("ui.account.title"))),
 		html.A(html.Class("item"), html.Href(q.to("/preferences")), html.If(q.page != nil && q.page.path == "/preferences", html.Aria("current", "page")), html.Icon("preferences"), html.T("ui.preferences.title")),
 		html.A(html.ID("open-help"), html.Href(q.to("/preferences").At("keys")), html.DataAttr("dialog", "help"), html.DataAttr("key", "?"), html.T("ui.keys.title")),
 		html.A(html.ID("open-about"), html.Href(q.to("/about")), html.If(q.page != nil && q.page.path == "/about", html.Aria("current", "page")), html.DataAttr("dialog", "about"), html.T("ui.about.title")),

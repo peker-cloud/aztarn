@@ -24,10 +24,9 @@ func TestChain(t *testing.T) {
 		second + "\n":                "f:1: chain broken",
 		first + "\n" + first + "\n":  "f:2: chain broken",
 	} {
-		var prev Link
-		n := 0
-		if got := Verify(strings.NewReader(text), "f", 1000, decode, &prev, &n); !strings.HasPrefix(got, want) || (want == "") != (got == "") || want == "" && n != 2 {
-			t.Errorf("%q: %q after %d records", text, got, n)
+		w := Begin(t.TempDir())
+		if got := Verify(strings.NewReader(text), "f", 1000, decode, w); !strings.HasPrefix(got, want) || (want == "") != (got == "") || want == "" && w.Records != 2 {
+			t.Errorf("%q: %q after %d records", text, got, w.Records)
 		}
 	}
 }

@@ -129,7 +129,7 @@ var fields = []Field{
 	{Name: "finding", Type: TypeText, Operators: textOps, Where: ofCalls, Measured: true, Description: i18n.Key("query.field.finding")},
 	{Name: "severity", Type: TypeEnum, Operators: equalOps, Where: ofCalls, Measured: true, Description: i18n.Key("query.field.severity"), Values: Severities},
 	{Name: "group", Type: TypeText, Operators: []Operator{OpEqual}, Where: ofCalls, Indexed: true, Measured: true, Description: i18n.Key("query.field.group")},
-	{Name: "tenant", Type: TypeText, Operators: textOps, Where: stored, Description: i18n.Key("query.field.tenant")},
+	{Name: "tenant", Type: TypeText, Operators: textOps, Where: ofCalls, Indexed: true, Measured: true, Description: i18n.Key("query.field.tenant"), exact: true, name: true},
 	{Name: "header", Type: TypeText, Operators: []Operator{OpExists, OpContains}, Where: []Place{DeepSearch}, Measured: true, Description: i18n.Key("query.field.header")},
 }
 

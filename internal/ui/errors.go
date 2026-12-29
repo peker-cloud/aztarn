@@ -37,7 +37,7 @@ func (q *request) errorPage(x *api.Refusal) error {
 	}
 	links = append(links, html.A(html.Class("button"), html.Href(q.to("/")), html.T("ui.error.home")))
 	body = append(body, html.P(append([]html.Part{html.Class("actions")}, links...)...))
-	if q.Who == nil {
+	if q.Who == nil || q.settingUp() {
 		return q.alone(x.Status, title, body...)
 	}
 	return q.show(x.Status, view{title: title, body: body})

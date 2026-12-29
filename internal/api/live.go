@@ -41,6 +41,7 @@ const (
 const (
 	endDuration = "max_duration"
 	endShutdown = "shutdown"
+	endTenants  = "tenants_changed" // for who is limited: they can have other trunks
 )
 
 // LiveCall is a call in progress. What is not known is null.
@@ -63,8 +64,7 @@ type LiveCall struct {
 	RTPFromCaller *LiveTotals `json:"rtp_from_caller"` // null while the direction is not known
 	RTPFromCallee *LiveTotals `json:"rtp_from_callee"` // null while the direction is not known
 
-	TrunkIn  *string `json:"trunk_in"`  // where the call comes from; null without a trunk
-	TrunkOut *string `json:"trunk_out"` // where it goes
+	Whose
 
 	Provisional []LiveFinding `json:"provisional"` // findings so far; those of the end of the call replace them
 
@@ -164,7 +164,7 @@ type LiveLeft struct {
 
 // LiveEnd is the last event of a stream.
 type LiveEnd struct {
-	Reason string `json:"reason"` // `expired`, `revoked`, `renewed` or `permissions_changed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`
+	Reason string `json:"reason"` // `expired`, `revoked`, `renewed` or `permissions_changed` (the token), `disabled`, `deleted`, `withdrawn` (by its provider), `limits_changed` or `owner_stopped` (the person, or the owner of the token), `sign_out`, `idle`, `max` or `limit` (the session), `tenants_changed` (connect again), `max_duration` or `shutdown`
 }
 
 // event is an event of a stream, for its document.
@@ -201,12 +201,12 @@ func liveEndpoints(o *Options) []endpoint {
 	}
 }
 
-func liveCall(r *live.IndexRow, n correlation.Size) LiveCall {
+func liveCall(r *live.IndexRow, n correlation.Size, s *access.Scope) LiveCall {
 	out := LiveCall{
 		CallUUID: r.CallUUID, CallID: r.CallID, State: string(r.State), Partial: r.Partial, FirstAt: r.FirstAt.UTC(),
 		Caller: text(r.Caller), Callee: text(r.Callee), FromURI: text(r.FromURI), ToURI: text(r.ToURI), Src: address(r.Src), Dst: address(r.Dst),
 		NodeIDs: array(r.NodeIDs), Messages: r.Hops, Flows: r.Flows, RTPFromCaller: liveTotals(r.Media.FromCaller), RTPFromCallee: liveTotals(r.Media.FromCallee),
-		TrunkIn: text(r.TrunkIn), TrunkOut: text(r.TrunkOut), Provisional: liveFindings(r.Provisional),
+		Whose: whose(s, r.Places()), Provisional: liveFindings(r.Provisional),
 	}
 	out.Legs, out.LegsMore = legsOf(n)
 	return out
@@ -267,13 +267,13 @@ func sse(name string, id uint64, data any) []byte {
 }
 
 // encoded writes an event. Every subscriber without limits gets it alike;
-// for the others, the legs are those within their scope.
+// for the others, the legs and names are those within their scope.
 func encoded(hub *live.Hub, s access.Scope, e *live.Event) []byte {
 	write := func(e *live.Event) []byte {
 		if e.Linked != nil {
-			return encodeLive(e, correlation.Size{})
+			return encodeLive(e, correlation.Size{}, &s)
 		}
-		return encodeLive(e, hub.Sizes([]*live.IndexRow{e.Row}, s)[e.CallUUID])
+		return encodeLive(e, hub.Sizes([]*live.IndexRow{e.Row}, s)[e.CallUUID], &s)
 	}
 	if s.All() || e.Linked != nil {
 		return e.Encoded(write)
@@ -281,14 +281,14 @@ func encoded(hub *live.Hub, s access.Scope, e *live.Event) []byte {
 	return write(e)
 }
 
-func encodeLive(e *live.Event, n correlation.Size) []byte {
+func encodeLive(e *live.Event, n correlation.Size, s *access.Scope) []byte {
 	if l := e.Linked; l != nil {
 		return sse("call_linked", e.Seq, LiveLinked{e.CallUUID, l.Other, l.Method, l.Kind, percent(l.Confidence), l.State})
 	}
 	if e.Type == live.CallClosed {
-		return sse("call_closed", e.Seq, LiveClosed{liveCall(e.Row, n), e.Reason})
+		return sse("call_closed", e.Seq, LiveClosed{liveCall(e.Row, n, s), e.Reason})
 	}
-	return sse("call", e.Seq, LiveUpdate{liveCall(e.Row, n), liveChange(e)})
+	return sse("call", e.Seq, LiveUpdate{liveCall(e.Row, n, s), liveChange(e)})
 }
 
 // streams are those that are open.
@@ -347,10 +347,9 @@ func (s *Server) removeStream(st *liveStream) {
 	s.o.Metrics.Gauge("collector_api_streams").Set(float64(len(s.streams.open)))
 }
 
-// EndStreams ends the streams of a token and returns how many there were
-// (access.Tokens OnEnd).
-func (s *Server) EndStreams(token string, why access.TokenState) int {
-	return s.endStreams(string(why), func(st *liveStream) bool { return st.who.Kind == access.KindToken && st.who.ID == token })
+// EndStreams ends the streams of an identity and returns how many there were.
+func (s *Server) EndStreams(who access.Ref, why access.TokenState) int {
+	return s.endStreams(string(why), func(st *liveStream) bool { return st.who.Ref() == who })
 }
 
 // EndSession ends the streams of a session.
@@ -575,7 +574,7 @@ func (c *call) follow(st *liveStream, sub *live.Subscription, hub *live.Hub, q *
 			break
 		}
 		start.revs[r.CallUUID] = r.Rev
-		if err := st.send(sse("call", start.before, LiveUpdate{Call: liveCall(r, sizes[r.CallUUID])}), false); err != nil {
+		if err := st.send(sse("call", start.before, LiveUpdate{Call: liveCall(r, sizes[r.CallUUID], &c.scope)}), false); err != nil {
 			return err
 		}
 	}

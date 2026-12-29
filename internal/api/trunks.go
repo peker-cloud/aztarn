@@ -84,6 +84,10 @@ type Preview struct {
 	Without      PreviewTrunk         `json:"without"`      // calls without a trunk
 	Overlaps     []PreviewOverlap     `json:"overlaps"`     // with most calls first
 	Destinations []PreviewDestination `json:"destinations"` // every group
+
+	Tenants       []PreviewTenant `json:"tenants"`        // every one, in the order of the definitions; a call of two counts in both
+	WithoutTenant PreviewTenant   `json:"without_tenant"` // calls of no tenant
+	Shared        int             `json:"shared"`         // calls of two tenants, which the people of both see
 }
 
 // PreviewTrunk is what a trunk would have. A call with two trunks counts in
@@ -120,6 +124,7 @@ type PreviewDestination struct {
 
 func trunkEndpoints() []endpoint {
 	settings := access.Rule{Permission: access.ManageSettings, Whole: true}
+	either := access.Rule{Permission: access.ManageSettings, Or: []access.Permission{access.ManageUsers}, Whole: true}
 	return []endpoint{
 		{
 			method: http.MethodGet, path: "/trunks", doc: "The trunks with their calls in progress.",
@@ -132,8 +137,8 @@ func trunkEndpoints() []endpoint {
 			serve: func(c *call) error { return reply(c, http.StatusOK)(c.TrunkCandidates()) },
 		},
 		{
-			method: http.MethodPost, path: "/definitions/preview", doc: "What trunks and rules for numbers would do with recent calls, without changing anything. The samples of numbers need calls.view too, and leave an access record.",
-			rule: settings, body: PreviewRequest{}, most: 2 * definitions.MaxBytes, answer: Preview{}, records: []accesslog.Action{accesslog.Search},
+			method: http.MethodPost, path: "/definitions/preview", doc: "What trunks, rules for numbers and tenants would do with recent calls, without changing anything. The samples of numbers need calls.view too, and leave an access record.",
+			rule: either, body: PreviewRequest{}, most: 2 * definitions.MaxBytes, answer: Preview{}, records: []accesslog.Action{accesslog.Search},
 			serve: func(c *call) error {
 				var r PreviewRequest
 				if err := c.body(&r); err != nil {
@@ -145,19 +150,23 @@ func trunkEndpoints() []endpoint {
 	}
 }
 
-// Trunks returns the trunks with the calls in progress that the caller may
-// see.
+// Trunks returns the trunks whose names the caller may know, with the calls in
+// progress that they may see.
 func (c *Caller) Trunks() *Trunks {
 	d := c.InUse().Document()
-	out := &Trunks{Version: d.Version, Trunks: make([]TrunkInUse, len(d.Trunks))}
+	out := &Trunks{Version: d.Version, Trunks: []TrunkInUse{}}
 	at := make(map[string]int, len(d.Trunks))
 	for i := range d.Trunks {
 		t := &d.Trunks[i]
+		if !c.scope.SeesTrunk(t.Name) {
+			continue
+		}
 		x := TrunkInUse{Name: t.Name, Label: cmp.Or(t.Label, t.Name), Enabled: t.Enabled == nil || *t.Enabled, Priority: definitions.DefaultPriority}
 		if t.Priority != nil {
 			x.Priority = *t.Priority
 		}
-		out.Trunks[i], at[t.Name] = x, i
+		at[t.Name] = len(out.Trunks)
+		out.Trunks = append(out.Trunks, x)
 	}
 	for r := range c.s.o.Live.Rows(c.scope) {
 		if r.TrunkIn == "" && r.TrunkOut == "" {
@@ -258,10 +267,14 @@ func (c *Caller) PreviewDefinitions(next *definitions.Document, last string) (*P
 	if err := definitions.Validate(next); err != nil {
 		return nil, err
 	}
-	p := &previewer{c: c, trunks: trunk.Compile(next), numbers: numbers.Compile(next), at: map[string]int{}, overlaps: map[string]int{}, samples: c.who.Can(access.ViewCalls)}
+	p := &previewer{c: c, trunks: trunk.Compile(next), numbers: numbers.Compile(next), at: map[string]int{}, tenants: map[string]int{}, use: definitions.Compile(next), overlaps: map[string]int{}, samples: c.who.Can(access.ViewCalls)}
 	out := &p.out
 	out.Withheld, out.Trunks, out.Overlaps, out.Destinations = !p.samples, []PreviewTrunk{}, []PreviewOverlap{}, []PreviewDestination{}
-	out.Without.Samples = []PreviewNumber{}
+	out.Without.Samples, out.Tenants = []PreviewNumber{}, []PreviewTenant{}
+	for i := range next.Tenants {
+		p.tenants[next.Tenants[i].Name] = i
+		out.Tenants = append(out.Tenants, PreviewTenant{Name: next.Tenants[i].Name})
+	}
 	for i := range next.Trunks {
 		if t := &next.Trunks[i]; t.Enabled == nil || *t.Enabled {
 			p.at[t.Name] = len(out.Trunks)
@@ -290,7 +303,7 @@ func (c *Caller) PreviewDefinitions(next *definitions.Document, last string) (*P
 	}
 	for i := range rows {
 		r := &rows[i]
-		x := previewed{id: r.UUID, nodes: r.Nodes, caller: r.Caller, callee: r.Callee, callerDigits: r.CallerDigits, calleeDigits: r.CalleeDigits, in: r.Trunk, out: r.TrunkOut}
+		x := previewed{id: r.UUID, nodes: r.Nodes, caller: r.Caller, callee: r.Callee, callerDigits: r.CallerDigits, calleeDigits: r.CalleeDigits, in: r.Trunk, out: r.TrunkOut, tenants: r.Places().Tenants, first: deref(r.CountNode)}
 		if r.Src != nil {
 			x.src = *r.Src
 		}
@@ -308,7 +321,7 @@ func (c *Caller) PreviewDefinitions(next *definitions.Document, last string) (*P
 			continue
 		}
 		v := r.Values()
-		if err := p.add(&previewed{id: id, nodes: r.NodeIDs, src: r.Src, dst: r.Dst, caller: v.From.User, callee: v.To.User, callerDigits: v.From.Digits, calleeDigits: v.To.Digits, in: v.TrunkIn, out: v.TrunkOut}); err != nil {
+		if err := p.add(&previewed{id: id, nodes: r.NodeIDs, src: r.Src, dst: r.Dst, caller: v.From.User, callee: v.To.User, callerDigits: v.From.Digits, calleeDigits: v.To.Digits, in: v.TrunkIn, out: v.TrunkOut, tenants: r.Places().Tenants}); err != nil {
 			return nil, err
 		}
 		out.Live++
@@ -322,7 +335,9 @@ type previewer struct {
 	trunks   *trunk.Matcher
 	numbers  *numbers.Rules
 	samples  bool
+	use      *definitions.Set
 	at       map[string]int // index of a trunk in out.Trunks
+	tenants  map[string]int // index in out.Tenants
 	overlaps map[string]int // index in out.Overlaps
 	out      Preview
 }
@@ -335,6 +350,8 @@ type previewed struct {
 	caller, callee             *string
 	callerDigits, calleeDigits *string
 	in, out                    *string // trunks that it has
+	tenants                    [2]string
+	first                      string // node that observed it first, when it is known
 }
 
 func (p *previewer) add(x *previewed) error {
@@ -385,6 +402,7 @@ func (p *previewer) add(x *previewed) error {
 	for _, g := range groups {
 		g.Calls++
 	}
+	p.whose(x, from, to)
 	before := false
 	for i, s := range []*string{x.in, x.out} {
 		if s == nil || i == 1 && x.in != nil && *x.in == *s {
@@ -428,6 +446,31 @@ func (p *previewer) add(x *previewed) error {
 	return nil
 }
 
+// whose adds up the tenants that a call would have, and those that it has.
+func (p *previewer) whose(x *previewed, from, to string) {
+	node := x.first
+	if node == "" && len(x.nodes) > 0 {
+		node = x.nodes[0]
+	}
+	tenant, other := p.use.TenantsOf(from, to, node)
+	if other != "" {
+		p.out.Shared++
+	}
+	count := func(names [2]string, add func(*PreviewTenant)) {
+		if names[0] == "" {
+			add(&p.out.WithoutTenant)
+			return
+		}
+		for _, n := range names {
+			if i, ok := p.tenants[n]; ok {
+				add(&p.out.Tenants[i])
+			}
+		}
+	}
+	count([2]string{tenant, other}, func(t *PreviewTenant) { t.Calls++ })
+	count(x.tenants, func(t *PreviewTenant) { t.Before++ })
+}
+
 // read returns the way of a call from its messages; nil when they cannot be
 // read, or too many were.
 func (p *previewer) read(id writeq.UUID) ([]trunk.Hop, error) {
@@ -459,6 +502,12 @@ func (p *previewer) finish() *Preview {
 		share(&p.out.Trunks[i])
 	}
 	share(&p.out.Without)
+	if p.out.Calls > 0 {
+		for i := range p.out.Tenants {
+			p.out.Tenants[i].Share = 100 * float64(p.out.Tenants[i].Calls) / float64(p.out.Calls)
+		}
+		p.out.WithoutTenant.Share = 100 * float64(p.out.WithoutTenant.Calls) / float64(p.out.Calls)
+	}
 	slices.SortStableFunc(p.out.Overlaps, func(a, b PreviewOverlap) int {
 		return cmp.Or(b.Calls-a.Calls, strings.Compare(a.Side, b.Side), slices.Compare(a.Trunks, b.Trunks))
 	})

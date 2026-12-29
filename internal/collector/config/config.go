@@ -127,6 +127,9 @@ type Config struct {
 	UI          UI          `yaml:"ui"`
 	Analysis    Analysis    `yaml:"analysis"`
 	Correlation Correlation `yaml:"correlation"`
+	SignIn      SignIn      `yaml:"sign_in"`
+	SSO         SSO         `yaml:"sso"`
+	Audit       Audit       `yaml:"audit"`
 	Server      struct {
 		SourceURL string `yaml:"source_url" default:"https://github.com/peker-cloud/aztarn" reload:"restart" doc:"cfg.collector.server.source_url"`
 	} `yaml:"server"`
@@ -275,6 +278,7 @@ func Check(c *Config, env Env, cpus int) Errors {
 	errs = append(errs, ResolveKeys(c, env)...)
 	errs = append(errs, checkAPIKey(c, env)...)
 	errs = append(errs, checkPlatforms(c, env)...)
+	errs = append(errs, checkProviders(c, env)...)
 	return append(errs, checkSecrets(c, env, false)...)
 }
 

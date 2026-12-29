@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/correlation"
@@ -150,7 +151,7 @@ func groupEndpoints() []endpoint {
 	return []endpoint{
 		{
 			method: http.MethodGet, path: "/calls/{uuid}/group", doc: "The legs of the whole call that a call belongs to, their links and what each method did.", rule: view,
-			params: []param{{name: "rejected", doc: "true adds the links that a person rejected and those that were withdrawn. false by default.", kind: "boolean"}}, answer: CallGroup{},
+			params: []param{{name: "rejected", doc: "true adds the links that a person rejected and those that were withdrawn. false by default.", kind: "boolean"}}, records: []accesslog.Action{accesslog.CallOpen}, answer: CallGroup{},
 			serve: func(c *call) error {
 				others, err := c.flag("rejected", false)
 				if err != nil {
@@ -173,7 +174,7 @@ func groupEndpoints() []endpoint {
 				{name: "legs", doc: "call_uuid of a leg. May be repeated, up to 16. By default the whole call, or in a larger one this call and those linked to it.", many: true},
 				{name: "limit", doc: "Messages per page, 1 to 200. 200 by default.", kind: "integer"},
 				{name: "cursor", doc: "The value of next of the page before, with the same legs."},
-			}, answer: GroupFlow{},
+			}, records: []accesslog.Action{accesslog.CallOpen}, answer: GroupFlow{},
 			serve: func(c *call) error {
 				limit, err := c.number("limit", maxFlow, 1, maxFlow)
 				if err != nil {
@@ -234,7 +235,7 @@ func groupOf(g *search.CallGroup, open string, others bool) *Group {
 }
 
 func legRow(l *search.Leg, open string) Leg {
-	r := callRow(&l.Row, l.Where == search.CallLive)
+	r := callRow(&l.Row, l.Where == search.CallLive, new(access.Scope)) // a leg says no trunk
 	out := Leg{
 		CallUUID: r.CallUUID, CallID: r.CallID, Open: r.CallUUID == open, State: l.Where, Caller: r.Caller, Callee: r.Callee, Src: r.Src, Dst: r.Dst, NodeIDs: r.NodeIDs,
 		StartedAt: r.FirstAt, DurationMS: r.DurationMS, FinalStatus: r.FinalStatus, Outcome: r.Outcome, Transfer: l.Transfer,
@@ -367,6 +368,9 @@ func (c *Caller) OpenWhole(uuid string, chosen []string) (*Whole, error) {
 			if x, err = c.opened(found, new("request"), nil); err != nil {
 				return nil, err
 			}
+			if err = c.recordOpen(l.Row.UUID.String()); err != nil {
+				return nil, err
+			}
 		}
 		w.Legs, hops = append(w.Legs, x), append(hops, ladder.Merge(x.found.Detail, x.found.Additions))
 	}
@@ -433,7 +437,7 @@ func (w *Whole) Messages(from, to int) []FlowMessage {
 	from, to = min(from, len(w.hops)), min(to, len(w.hops))
 	out := make([]FlowMessage, 0, to-from)
 	for _, h := range w.hops[from:to] {
-		out = append(out, FlowMessage{Leg: w.Legs[h.Leg].Call.CallUUID, At: time.Unix(0, h.At).UTC(), Message: message(h.Seq, h.Hop, false)})
+		out = append(out, FlowMessage{Leg: w.Legs[h.Leg].Call.CallUUID, At: time.Unix(0, h.At).UTC(), Message: message(h.Seq, h.Hop, false, false)})
 	}
 	return out
 }

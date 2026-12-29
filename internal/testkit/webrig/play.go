@@ -23,6 +23,7 @@ const (
 // Message is a SIP message that a node captured.
 type Message struct {
 	Node     string // node-a when empty
+	HEP      bool   // a HEP source sent it
 	At       time.Time
 	Src, Dst string // Alice and Bob when empty
 	First    string // its first line
@@ -54,7 +55,8 @@ func (m Message) Raw() string {
 	return strings.Join(append(h, fmt.Sprintf("Content-Length: %d", len(m.Body)), "", m.Body), "\r\n")
 }
 
-// Play gives messages to the collector as if agents had captured them.
+// Play gives messages to the collector as if agents, or HEP sources, had
+// captured them.
 func (r *Rig) Play(list ...Message) {
 	r.t.Helper()
 	address := func(s, without string) netip.AddrPort {
@@ -67,7 +69,11 @@ func (r *Rig) Play(list ...Message) {
 		if m.Node == "" {
 			m.Node = "node-a"
 		}
-		it, err := ingest.NewSIP(ingest.SourceAgent, m.Node, m.At.UnixNano(), address(m.Src, Alice), address(m.Dst, Bob), agentv1.Transport_TRANSPORT_UDP, []byte(m.Raw()))
+		from := ingest.SourceAgent
+		if m.HEP {
+			from = ingest.SourceHEP
+		}
+		it, err := ingest.NewSIP(from, m.Node, m.At.UnixNano(), address(m.Src, Alice), address(m.Dst, Bob), agentv1.Transport_TRANSPORT_UDP, []byte(m.Raw()))
 		if err != nil {
 			r.t.Fatal(err)
 		}

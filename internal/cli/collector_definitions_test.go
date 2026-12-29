@@ -18,7 +18,7 @@ import (
 // Requirements: 006/FR-043
 func TestAPITokenSetPermissions(t *testing.T) {
 	e := newTokenEnv(t)
-	out, _ := e.run("en", 0, "create", "--name", "ana", "--permission", "calls.view", "--permission", "calls.view_raw", "--permission", "deep_search", "--node", "edge-1")
+	out, _ := e.run("en", 0, "create", "--name", "ana", "--permission", "calls.view", "--permission", "calls.view_raw", "--permission", "deep_search")
 	first := tokenText.FindStringSubmatch(out)
 	out, _ = e.run("en", 0, "set-permissions", first[1], "--permission", "findings.acknowledge", "--permission", "calls.view")
 	contains(t, out, first[1]+" (ana) changed", "Before: calls.view, calls.view_raw, deep_search\n", "Now: calls.view, findings.acknowledge\n", "0 live streams, 1 deep searches")
@@ -43,6 +43,11 @@ func TestAPITokenSetPermissions(t *testing.T) {
 	e.run("en", 0, "revoke", first[1])
 	_, errOut = e.run("en", cli.CollectorExitUnknown, "set-permissions", first[1], "--permission", "calls.view")
 	contains(t, errOut, "AZ-1404", "revoked")
+
+	// Nothing of the whole installation is added to a token with a limit.
+	out, _ = e.run("en", 0, "create", "--name", "ben", "--node", "edge-1")
+	_, errOut = e.run("en", cli.CollectorExitRuntime, "set-permissions", tokenText.FindStringSubmatch(out)[1], "--permission", "nodes.manage")
+	contains(t, errOut, "AZ-1707")
 
 	contains(t, e.audited(), `"action":"api_token.permissions","target":"`+first[1]+`","result":"ok"`,
 		`"permissions":["calls.view","findings.acknowledge"],"permissions_before":["calls.view","calls.view_raw","deep_search"]`, `"code":"AZ-1404"`, `"code":"AZ-1350"`, `"code":"AZ-1151"`)

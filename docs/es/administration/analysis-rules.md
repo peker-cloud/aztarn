@@ -2,7 +2,7 @@
 title: Reglas de análisis
 section: 7
 status: complete
-source_sha256: 381d114e4bd48eb3a9b0d51f7e484d4db8c1f8ac380efb4450593034b7008ff9
+source_sha256: 8604e7ade9ce185219b8a4fc19274c2ec7c33c8c1885a7a7519dcdc359011352
 ---
 
 # Reglas de análisis
@@ -31,11 +31,11 @@ Abra la regla, escriba los valores y guarde. Un campo sin valor usa el que está
 
 Si otra persona guardó mientras tanto, no se pierde nada: la página muestra lo que está guardado ahora debajo de cada campo, junto a lo que usted escribió. Guardar de nuevo pone lo suyo en su lugar.
 
-## Valores para un nodo, una troncal o un perfil
+## Valores para un tenant, un nodo, una troncal o un perfil
 
-Al final de la página de una regla, **Se aplica a** abre la misma regla para un nodo, una troncal o un perfil propio. Cuando hay varios valores gana el que está más a la derecha, para cada valor por separado:
+Al final de la página de una regla, **Se aplica a** abre la misma regla para un tenant, un nodo, una troncal o un perfil propio. Cuando hay varios valores gana el que está más a la derecha, para cada valor por separado:
 
-predeterminado → perfil → toda la instalación → nodo → troncal de entrada → troncal de salida
+predeterminado → perfil → toda la instalación → tenant → nodo → troncal de entrada → troncal de salida
 
 Por ejemplo, un nodo detrás de un enlace satelital puede tener 80 ms de jitter mientras el resto conserva 30 ms. En la lista, los valores de un nodo están debajo de los de la regla.
 
@@ -75,7 +75,7 @@ La segunda tabla de la pantalla tiene los umbrales de las vistas de calidad. ASR
 
 **Perfiles y niveles** elige el perfil en uso. Para hacer uno propio, copie uno, póngale un nombre y abra sus reglas desde la misma página. El copiado queda como está. El perfil en uso no se puede eliminar.
 
-Lo definido para toda la instalación, un nodo o una troncal gana a cualquier perfil. Si un perfil nuevo parece no cambiar nada en una regla, mire en la lista el origen de sus valores.
+Lo definido para toda la instalación, un tenant, un nodo o una troncal gana a cualquier perfil. Si un perfil nuevo parece no cambiar nada en una regla, mire en la lista el origen de sus valores.
 
 ## Asistencia
 

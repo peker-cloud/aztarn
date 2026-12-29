@@ -169,9 +169,10 @@ func runSuite(root, name string, tests map[string][]string, seed int64, race boo
 				args = append(args, "-exec", ns)
 			}
 		}
-		// Every screen in two languages and themes takes longer than the
-		// 10 minutes that go test has by default.
-		args = append(args, "-timeout", "30m", "-tags", name, "-run", pattern)
+		// Every screen in two languages and themes, and every hostile text in
+		// every form, take longer than the 10 minutes that go test has by
+		// default.
+		args = append(args, "-timeout", "60m", "-tags", name, "-run", pattern)
 		args = append(args, pkgs...)
 	}
 	start := time.Now()

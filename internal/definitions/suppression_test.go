@@ -128,7 +128,7 @@ func TestSuppressionThatIsNotAccepted(t *testing.T) {
 	hour := now.Add(time.Hour)
 	for path, x := range map[string]Suppression{
 		"rule":    {Rule: "media.nothing", Until: hour},
-		"scope":   {Rule: "media.loss", Until: hour, Scope: Scope{"edge-a", "carrier-a"}},
+		"scope":   {Rule: "media.loss", Until: hour, Scope: Scope{Node: "edge-a", Trunk: "carrier-a"}},
 		"node":    {Rule: "media.loss", Until: hour, Scope: Scope{Node: "a\nb"}},
 		"trunk":   {Rule: "media.loss", Until: hour, Scope: Scope{Trunk: "carrier-b"}},
 		"until":   {Rule: "media.loss"},

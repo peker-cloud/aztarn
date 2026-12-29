@@ -4,6 +4,8 @@
 package aggregate
 
 import (
+	"fmt"
+	mrand "math/rand/v2"
 	"net/netip"
 	"strings"
 	"testing"
@@ -209,5 +211,49 @@ func TestPending(t *testing.T) {
 		if n != want {
 			t.Errorf("%d calls, want %d", n, want)
 		}
+	}
+}
+
+// A minute of 50 calls per second between 200 sources and trunks of 20
+// tenants, where each source reaches three outgoing trunks: how many more rows
+// the names make (008 R-09). There is never more than one for each call.
+//
+// Requirements: 008/FR-009, 008/FR-021
+func TestRowsOfTenants(t *testing.T) {
+	const calls, sources, trunks, tenants, reached = 3000, 200, 50, 20, 3
+	begin := time.Date(2026, 3, 4, 12, 0, 0, 0, time.UTC)
+	count := func(named bool) (rows, total uint64) {
+		a := New(func(r writeq.Record) {
+			for _, x := range r.(*writeq.AggregateRows).Rows {
+				rows, total = rows+1, total+x.Count
+			}
+		}, 0, clock.NewFake(begin), nil)
+		random := mrand.New(mrand.NewPCG(1, 2))
+		for i := range calls {
+			source := random.IntN(sources)
+			in, out := source%trunks, (source+1+random.IntN(reached))%trunks
+			c := &assembly.Call{FirstNS: begin.Add(time.Duration(i) * time.Minute / calls).UnixNano(), Nodes: []string{fmt.Sprint(source % 10)}}
+			if random.IntN(10) < 6 {
+				c.AnsweredNS = c.FirstNS + 1
+			}
+			c.Src = netip.AddrPortFrom(netip.AddrFrom4([4]byte{192, 0, 2, byte(source)}), 5060)
+			of := assembly.Named{}
+			if named {
+				of.TrunkIn, of.TrunkOut = fmt.Sprint("trunk-", in), fmt.Sprint("trunk-", out)
+				of.Tenant, of.TenantOut = fmt.Sprint("tenant-", in%tenants), fmt.Sprint("tenant-", out%tenants)
+			}
+			a.ended(c, of)
+		}
+		a.FlushAll(begin.Add(time.Hour))
+		return rows, total
+	}
+	before, n := count(false)
+	after, m := count(true)
+	t.Logf("%d rows for %d calls, and %d with their tenants and trunks", before, calls, after)
+	if n != calls || m != calls {
+		t.Errorf("%d and %d calls counted, want %d", n, m, calls)
+	}
+	if after <= before || after > reached*before || after > calls {
+		t.Errorf("%d rows, and %d without the names", after, before)
 	}
 }

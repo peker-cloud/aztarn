@@ -22,7 +22,9 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/api"
+	"github.com/peker-cloud/aztarn/internal/audit"
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
@@ -83,6 +85,8 @@ type Runtime struct {
 	Authority *pki.Authority
 	Tokens    *state.Tokens
 	APITokens *access.Tokens
+	Accounts  *accounts.Store
+	SignOn    *signOn // the providers of accounts
 	NodeStore *state.NodeStore
 	Audit     *admin.FileSink
 	// Definitions are the trunks and rules that calls are analyzed with.
@@ -96,6 +100,9 @@ type Runtime struct {
 	// and AccessLog its record.
 	API       *api.Server
 	AccessLog *accesslog.Log
+	// Forwarder copies both records to syslog, and Verifier checks them.
+	Forwarder *audit.Forwarder
+	Verifier  *audit.Verifier
 	Sessions  *session.Store // nil without the web interface
 	Panels    *panel.Boards  // with Sessions
 	// Preferences of each person, with Sessions.
@@ -175,11 +182,17 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	if rt.Audit, err = admin.OpenAudit(cfg.State.Dir); err != nil {
 		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
 	}
+	rt.watchAudit()
 	rt.Tokens = state.NewTokens(st, clk.Now)
 	if rt.APITokens, err = access.OpenTokens(st, func() int { return rt.Config().API.MaxTokens }, clk, rt.Metrics); err != nil {
 		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
 	}
 	rt.loadNodes()
+	rt.loadAccounts(st)
+	if rt.SignOn, err = rt.newSignOn(cfg); err != nil {
+		return nil, err
+	}
+	rt.APITokens.Owners(rt.Accounts.Owner)
 	rt.loadDefinitions(st)
 	rt.Router = ingest.NewRouter(ingest.LocalOwner{N: cfg.Assembly.Shards}, cfg.Assembly.Shards, cfg.Assembly.Inbox, FlowCap(cfg))
 	rt.Corrector = clockcorr.New(ClockConfig(cfg), rt.Events.Add, rt.Metrics)
@@ -238,7 +251,7 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	}
 	rt.Admin = admin.New(admin.Deps{
 		Status: func() any { return rt.StatusView() }, Diag: func() any { return rt.DiagView() },
-		Tokens: rt.Tokens, APITokens: rt.APITokens, Definitions: rt.Definitions, Store: rt.NodeStore, Nodes: rt.Nodes, Disconnect: rt.Agents.Disconnect, Pin: rt.Authority.Pin,
+		Tokens: rt.Tokens, APITokens: rt.APITokens, Accounts: rt.Accounts, Definitions: rt.Definitions, Store: rt.NodeStore, Nodes: rt.Nodes, Disconnect: rt.Agents.Disconnect, Pin: rt.Authority.Pin,
 		Recompute: rt.recompute, TokenDefaults: rt.tokenDefaults, Audit: rt.Audit, Clock: clk, Log: rt.Log,
 	})
 	return rt, nil
@@ -284,6 +297,24 @@ func (rt *Runtime) tokenDefaults() (time.Duration, string) {
 		host = cfg.Agents.ServerNames[0]
 	}
 	return cfg.Agents.TokenTTL.D(), net.JoinHostPort(host, port)
+}
+
+// loadAccounts reads the people and their roles. Without them the collector
+// works, and nobody signs in with an account until somebody looks.
+func (rt *Runtime) loadAccounts(st state.State) {
+	rt.Accounts = accounts.Open(accounts.Options{
+		State: st, Config: func() config.SignIn { return rt.Config().SignIn }, Clock: rt.Clock, Metrics: rt.Metrics,
+		MaxUnchecked: func() time.Duration { return rt.Config().SSO.TokenMaxUnchecked.D() },
+		FirstAdmin: func(u accounts.User) error {
+			return rt.Audit.Write(admin.Record{
+				At: rt.Clock.Now(), Actor: state.Actor{Kind: state.ActorUser, ID: u.ID, User: u.Name}, Action: admin.ActionSignInTokens, Target: string(accounts.Monitoring), Result: admin.ResultOK,
+				Changes: []string{"sign_in.tokens: " + string(accounts.UntilFirstAdmin) + " -> " + string(accounts.Monitoring)},
+			})
+		},
+	})
+	if err := rt.Accounts.Unreadable(); err != nil {
+		rt.Events.Add(observe.Event{Type: observe.EventAccountsUnreadable, Subject: state.FileAccounts, Value: 1, Unit: "items", Detail: err.Error()})
+	}
 }
 
 // loadDefinitions reads the trunks and rules. A collector works without them:
@@ -398,6 +429,10 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	var tokens sync.WaitGroup
 	defer tokens.Wait()
 	tokens.Go(func() { rt.APITokens.Run(ctx) })
+	tokens.Go(func() { rt.Accounts.Run(ctx) })
+	tokens.Go(func() { rt.SignOn.run(ctx) })
+	tokens.Go(func() { rt.Forwarder.Run(ctx) })
+	tokens.Go(func() { rt.Verifier.Run(ctx) })
 	// Deep searches stop with ctx; closing the storage waits for them.
 	var searches sync.WaitGroup
 	defer searches.Wait()
@@ -523,11 +558,19 @@ func (rt *Runtime) gauges(ctx context.Context) {
 	defer t.Stop()
 	cleanup := rt.Clock.NewTicker(time.Hour)
 	defer cleanup.Stop()
+	minute := rt.Clock.NewTicker(time.Minute)
+	defer minute.Stop()
+	rt.auditSizes()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-cleanup.C():
+		case <-minute.C():
+			rt.auditSizes()
+		case now := <-cleanup.C():
+			if err := rt.Audit.Clean(now.UTC()); err != nil {
+				rt.Log.Error("old audit records were not deleted", "error", err)
+			}
 			if n, err := rt.Tokens.Cleanup(); err != nil {
 				rt.Log.Error("enrollment token cleanup", "error", err)
 			} else if n > 0 {

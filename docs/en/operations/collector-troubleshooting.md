@@ -112,4 +112,4 @@ If legs that do not belong together are linked, reject the link, and look at wha
 aztarn collector status --diag > collector-diag.json
 ```
 
-The bundle holds the status, the effective configuration, the nodes, the metrics, the last 200 events, the verification of the audit files, and build and runtime information. HEP keys appear as `<redacted>`; tokens, private keys and passwords are never in it. It does contain node names and the addresses of your configuration: read it before you share it.
+The bundle holds the status, the effective configuration, the nodes, the metrics, the last 200 events, the verification of the audit files, and build and runtime information. HEP keys appear as `<redacted>`; tokens, private keys and passwords are never in it, nor the names of people and their groups. It does contain node names and the addresses of your configuration: read it before you share it.

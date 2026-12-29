@@ -29,6 +29,7 @@ type minutes struct {
 	clk     *clock.Fake
 	since   time.Time
 	sources int
+	folded  bool // some are over the limit of combinations
 	cost    func(q *storage.SumStep) time.Duration
 	fail    func(n int) error
 	asked   []storage.SumStep
@@ -69,6 +70,9 @@ func (m *minutes) wait(q storage.SumStep) error {
 func (m *minutes) SumAggregates(_ context.Context, q storage.SumStep) (out []storage.Sum, err error) {
 	if err := m.wait(q); err != nil {
 		return nil, err
+	}
+	if slices.Contains(q.Nodes, "other") && !m.folded {
+		return nil, nil
 	}
 	for i := range len(q.Bounds) - 1 {
 		n := map[int]uint64{}
@@ -317,5 +321,32 @@ func TestTransactionPages(t *testing.T) {
 	}
 	if _, err := s.Transactions(t.Context(), Request{Identity: who("1"), Query: "codec:PCMU"}); err == nil {
 		t.Error("a field of calls was accepted")
+	}
+}
+
+// A limited person knows when calls were counted without saying whose they
+// were, and nobody else needs to.
+//
+// Requirements: 008/FR-009
+func TestCountsOverTheLimitOfCombinations(t *testing.T) {
+	scope, err := access.Limit([]string{"x"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := &access.Identity{Kind: access.KindUser, ID: "1", Scope: scope}
+	for name, c := range map[string]struct {
+		who    *access.Identity
+		folded bool
+		want   bool
+	}{"limited": {x, true, true}, "limited, and nothing was folded": {x, false, false}, "everything": {who("1"), true, false}} {
+		m, s := newCounts(t0.Add(-3 * time.Hour))
+		m.folded = c.folded
+		got, err := s.Counts(t.Context(), CountRequest{Identity: c.who, Type: storage.TypeMinute, Range: query.RangeText{Last: "2h"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Incomplete != c.want || total(got) != 120 {
+			t.Errorf("%s: incomplete is %v, with %d calls", name, got.Incomplete, total(got))
+		}
 	}
 }

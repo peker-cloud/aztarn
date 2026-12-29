@@ -5,6 +5,7 @@ package api
 
 import (
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
@@ -15,13 +16,14 @@ import (
 // SavedSearchRequest is the body of POST /saved-searches. It needs last, or both
 // from and to.
 type SavedSearchRequest struct {
-	Name   string `json:"name"`             // 1 to 100 characters; another search of the same owner cannot have it
-	Query  string `json:"query"`            // in the search language, for stored calls; empty for every call
-	Last   string `json:"last,omitempty"`   // a duration before the moment in which it is run, such as 24h
-	From   string `json:"from,omitempty"`   // start of a fixed range: a time with its offset, or a local time with tz
-	To     string `json:"to,omitempty"`     // end of a fixed range, which is not included
-	TZ     string `json:"tz,omitempty"`     // IANA name of the time zone of times without an offset; UTC by default
-	Shared bool   `json:"shared,omitempty"` // every token that can view calls sees it and can run it; false by default
+	Name   string   `json:"name"`             // 1 to 100 characters; another search of the same owner cannot have it
+	Query  string   `json:"query"`            // in the search language, for stored calls; empty for every call
+	Last   string   `json:"last,omitempty"`   // a duration before the moment in which it is run, such as 24h
+	From   string   `json:"from,omitempty"`   // start of a fixed range: a time with its offset, or a local time with tz
+	To     string   `json:"to,omitempty"`     // end of a fixed range, which is not included
+	TZ     string   `json:"tz,omitempty"`     // IANA name of the time zone of times without an offset; UTC by default
+	Shared bool     `json:"shared,omitempty"` // everybody that can view calls sees it and can run it; false by default
+	Roles  []string `json:"roles,omitempty"`  // IDs of up to 16 roles whose people see it and can run it: one's own, or any with `users.manage`
 }
 
 // SavedSearchChange is the body of PUT /saved-searches/{id}. It replaces
@@ -38,7 +40,8 @@ type SavedSearch struct {
 	Query     string            `json:"query"` // as it was written
 	Range     SavedSearchRange  `json:"range"`
 	Owner     SavedSearchOwner  `json:"owner"`
-	Shared    bool              `json:"shared"` // with every token that can view calls
+	Shared    bool              `json:"shared"` // with everybody that can view calls
+	Roles     []string          `json:"roles"`  // with the people of these roles; whoever is not the owner only reads those that they could share with
 	CreatedAt time.Time         `json:"created_at"`
 	UpdatedAt time.Time         `json:"updated_at"`
 	Version   int               `json:"version"` // grows with every change
@@ -77,7 +80,7 @@ func savedEndpoints() []endpoint {
 	return []endpoint{
 		{
 			method: http.MethodGet, path: "/saved-searches", rule: rule, answer: SavedSearches{},
-			doc: "The saved searches of the token, and those that others share.",
+			doc: "The saved searches of the caller, and those that others share with them.",
 			serve: func(c *call) error {
 				return c.answer(http.StatusOK, c.SavedSearches())
 			},
@@ -121,13 +124,21 @@ func savedEndpoints() []endpoint {
 }
 
 func (n *SavedSearchRequest) values() saved.Values {
-	return saved.Values{Name: n.Name, Query: n.Query, Range: query.RangeText{From: n.From, To: n.To, Last: n.Last, Zone: n.TZ}, Shared: n.Shared}
+	return saved.Values{Name: n.Name, Query: n.Query, Range: query.RangeText{From: n.From, To: n.To, Last: n.Last, Zone: n.TZ}, Shared: n.Shared, Roles: n.Roles}
 }
 
-func savedSearch(s *saved.Store, x *saved.Search) SavedSearch {
+func (c *Caller) toSavedSearch(x *saved.Search) SavedSearch {
+	s := c.s.o.Saved
 	out := SavedSearch{
 		ID: x.ID, Name: x.Name, Query: x.Query, Range: SavedSearchRange{Last: text(x.Range.Last), From: x.Range.From, To: x.Range.To},
 		Owner: SavedSearchOwner{string(x.Owner.Kind), x.Owner.ID, x.Owner.Name}, Shared: x.Shared, CreatedAt: x.CreatedAt, UpdatedAt: x.UpdatedAt, Version: x.Version,
+	}
+	mine := x.Owner.Kind == c.who.Kind && x.Owner.ID == c.who.ID
+	out.Roles = []string{}
+	for _, id := range x.Roles {
+		if mine || c.who.Can(access.ManageUsers) || slices.Contains(c.who.Roles, id) {
+			out.Roles = append(out.Roles, id)
+		}
 	}
 	if err := s.Check(x); err != nil {
 		_, b, _ := describe(err, "")

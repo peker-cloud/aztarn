@@ -73,7 +73,10 @@ func sumRows(q *storage.SumStep, days []storage.Date, args []any) (string, []any
 			sql += " AND " + f.column + " = ANY($" + strconv.Itoa(len(args)) + "::text[])"
 		}
 	}
-	scope := sqlgen.Compile(sqlgen.PostgreSQL, &query.Query{Place: query.Transactions}, q.Scope, len(args)+1)
+	scope := sqlgen.CompileCounts(sqlgen.PostgreSQL, q.Scope, len(args)+1)
+	if q.Type == storage.TypeNonInvite {
+		scope = sqlgen.Compile(sqlgen.PostgreSQL, &query.Query{Place: query.Transactions}, q.Scope, len(args)+1)
+	}
 	return sql + " AND " + scope.SQL, append(args, scope.Args...)
 }
 

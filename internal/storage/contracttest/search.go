@@ -159,6 +159,12 @@ func (s *suite) population(n int) []*writeq.CallRecord {
 				*x = ptr([]string{"carrier-a", "carrier-b", "mobile"}[rng.IntN(3)])
 			}
 		}
+		if some(0.5) {
+			r.Tenant = ptr([]string{"customer-a", "customer-b", "customer-c"}[rng.IntN(3)])
+			if some(0.4) {
+				r.TenantOut = ptr([]string{"customer-a", "customer-b", "customer-d"}[rng.IntN(3)])
+			}
+		}
 		if some(0.7) {
 			r.AnalysisRef, r.FindingRules, r.Findings = ptr("standard@1"), []string{}, []writeq.Finding{}
 			if some(0.5) {
@@ -283,6 +289,27 @@ func searchOtherDays(t *testing.T, s *suite) {
 	}
 }
 
+// scopes are limits of each kind.
+func scopes(s *suite, one, two, unknown access.Scope) map[string]access.Scope {
+	limit := func(tenants, trunks, nodes []string) access.Scope {
+		x, err := access.Limit(tenants, trunks, nodes)
+		s.ok(err)
+		return x
+	}
+	a, carrier := limit([]string{"customer-a"}, nil, nil), limit(nil, []string{"carrier-a"}, nil)
+	has := func(tenant string) (trunks, nodes []string) {
+		if tenant == "customer-a" {
+			return []string{"carrier-a"}, nil
+		}
+		return nil, nil
+	}
+	return map[string]access.Scope{
+		"nothing": {}, "one": one, "two": two, "unknown": unknown, "everything": access.Everything(),
+		"a tenant": a, "a tenant and its trunks": a.Named(has), "two tenants": limit([]string{"customer-a", "customer-d"}, nil, nil), "a trunk": carrier, "another tenant": limit([]string{"gone"}, nil, nil),
+		"mixed": limit([]string{"customer-b"}, []string{"carrier-b"}, []string{"edge-b"}), "a tenant within nodes": a.And(one), "a tenant within a trunk": a.And(carrier),
+	}
+}
+
 // The scope limits a search and the opening of a call, which answers as for
 // an unknown one.
 func searchScope(t *testing.T, s *suite) {
@@ -293,8 +320,12 @@ func searchScope(t *testing.T, s *suite) {
 	s.ok(err)
 	other, err := access.Nodes("EDGE-A", "edge", "nothing")
 	s.ok(err)
-	for name, scope := range map[string]access.Scope{"nothing": {}, "one": one, "two": two, "unknown": other} {
-		for _, text := range []string{"", "code:200", "-node:edge-a", "node:edge-b OR from:*0001"} {
+	for name, scope := range scopes(s, one, two, other) {
+		for _, text := range []string{
+			"", "code:200", "-node:edge-a", "node:edge-b OR from:*0001",
+			"trunk:carrier-a", "-trunk:carrier-a", "trunk:carrier-b", "-trunk:carrier-b", "-trunk:nobody", "trunk.in:carrier* OR code:200", "trunk:none", "-trunk:none", "-(trunk.out:carrier-b code:200)",
+			"tenant:customer-a", "-tenant:customer-a", "tenant:customer-b", "-tenant:customer-b", "-tenant:nobody", "tenant:customer*", "-tenant:customer*", "tenant:none", "-tenant:none", "-(-tenant:none)", "tenant:none OR code:200",
+		} {
 			q := s.step(text)
 			q.Scope = scope
 			s.found(name+" "+text, q, recs)
@@ -303,7 +334,7 @@ func searchScope(t *testing.T, s *suite) {
 			for _, ref := range []storage.CallRef{{UUID: r.UUID}, {UUID: r.UUID, Day: r.Day}} {
 				c, err := s.Reader.ReadCall(t.Context(), ref, scope)
 				s.ok(err)
-				if seen := c.State != storage.StateNotFound; seen != scope.Allows(r.Nodes) || !seen && (c.Row.CallID != "" || c.Detail != nil) {
+				if seen := c.State != storage.StateNotFound; seen != scope.Allows(r.Places()) || !seen && (c.Row.CallID != "" || c.Detail != nil) {
 					t.Errorf("%s: a call of %q is %s", name, r.Nodes, c.State)
 				}
 			}

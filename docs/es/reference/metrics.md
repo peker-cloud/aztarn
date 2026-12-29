@@ -4,7 +4,7 @@ title: Referencia de métricas
 section: 5
 status: complete
 generated: docgen:metrics
-source_sha256: b35631a3c5ceaf089beb01182661fb1f7d35e60104d59793e0e41a231ae332f0
+source_sha256: 8003772d805823a1e769c5c36ec637ed3617b315d910c69ef5a63c4269502f23
 ---
 
 # Referencia de métricas
@@ -49,6 +49,7 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_access_log_bytes` | gauge | - | Tamaño del registro de accesos. |
 | `collector_access_log_deleted_total` | counter | `reason` | Archivos del registro de accesos borrados, por razón. |
 | `collector_access_log_records_total` | counter | `result` | Registros de accesos escritos, fallidos o resumidos. |
+| `collector_access_scope_total` | counter | `limit` | Decisiones por tipo de límite: ninguno, tenant, troncal, nodo o mixto. |
 | `collector_active_calls` | gauge | - | Llamadas en curso. |
 | `collector_agent_drops_total` | counter | `reason` | Descartes informados por los agentes, por motivo. |
 | `collector_agent_handshake_refused_total` | counter | `reason` | Sesiones de agentes rechazadas en el inicio, por motivo. |
@@ -67,6 +68,8 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_api_tokens` | gauge | `state` | Tokens de API por estado. |
 | `collector_archive_bytes_total` | counter | - | Bytes subidos al archivo. |
 | `collector_archive_pending_age_seconds` | gauge | - | Antigüedad del día completo más antiguo sin archivar; 0 cuando ninguno espera o el archivado está desactivado. |
+| `collector_audit_bytes` | gauge | `record` | Tamaño de cada registro en disco. |
+| `collector_audit_forward_dropped_total` | counter | - | Registros que no se enviaron a syslog. Los archivos los tienen. |
 | `collector_calls_closed_total` | counter | `reason` | Llamadas cerradas, por motivo de cierre. |
 | `collector_correlation_bytes` | gauge | - | Memoria en uso por la correlación. |
 | `collector_correlation_dropped_total` | counter | `reason` | Lo que la correlación dejó fuera por un límite, por motivo. |
@@ -115,6 +118,10 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_series_bytes` | gauge | - | Memoria de los puntos de los flujos en curso. |
 | `collector_series_refused_total` | counter | - | Flujos sin puntos, porque se alcanzó analysis.series_max_bytes. |
 | `collector_shard_inbox_items` | gauge | `shard` | Elementos en espera en la bandeja de entrada de cada partición. |
+| `collector_sign_in_seconds` | histogram | `method` | Tiempo de respuesta de un inicio de sesión, con la espera por otras verificaciones de contraseñas. |
+| `collector_sign_ins_total` | counter | `method`, `result` | Inicios de sesión por método y resultado. |
+| `collector_sso_requests_total` | counter | `provider`, `result` | Solicitudes a un proveedor por resultado. |
+| `collector_sso_up` | gauge | `provider` | 1 cuando el proveedor respondió la última vez, 0 cuando no. |
 | `collector_storage_bytes` | gauge | `type` | Tamaño de los datos guardados con sus índices, por tipo de dato. |
 | `collector_storage_bytes_per_call` | gauge | - | Tamaño codificado de la fila y del bloque de detalle de una llamada, promedio de las últimas 10.000 llamadas. |
 | `collector_storage_free_ratio` | gauge | - | Espacio libre del volumen de almacenamiento, de 0 a 1; ausente cuando no se mide. |
@@ -135,6 +142,7 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_ui_sessions` | gauge | `kind` | Sesiones abiertas, por tipo. |
 | `collector_ui_sessions_ended_total` | counter | `reason` | Sesiones terminadas, por razón. |
 | `collector_ui_sign_ins_total` | counter | `result` | Intentos de inicio de sesión, por resultado. |
+| `collector_users` | gauge | `state` | Cuentas por estado. |
 | `collector_write_batch_records` | histogram | - | Registros por escritura en el destino de almacenamiento. |
 | `collector_write_queue_bytes` | gauge | - | Bytes de llamadas cerradas en espera de escritura. |
 | `collector_write_seconds` | histogram | `result` | Duración de las escrituras en el destino de almacenamiento, por resultado. |

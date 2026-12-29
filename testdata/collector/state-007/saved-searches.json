@@ -1,0 +1,138 @@
+[
+  {
+    "id": "ae46146e-81e2-4c81-b424-77991bcbb3ab",
+    "name": "failed calls",
+    "query": "code:503",
+    "range": {
+      "last": "24h"
+    },
+    "owner": {
+      "kind": "token",
+      "id": "64f046a8d5d34c13",
+      "name": "everything"
+    },
+    "shared": false,
+    "created_at": "2026-12-01T11:09:00Z",
+    "updated_at": "2026-12-01T11:09:00Z",
+    "version": 1
+  },
+  {
+    "id": "9ca0a0d7-32bc-4c6d-bc56-6e6b35572da9",
+    "name": "failed calls, for all",
+    "query": "code:503",
+    "range": {
+      "last": "24h"
+    },
+    "owner": {
+      "kind": "token",
+      "id": "64f046a8d5d34c13",
+      "name": "everything"
+    },
+    "shared": true,
+    "created_at": "2026-12-01T11:09:00Z",
+    "updated_at": "2026-12-01T11:09:00Z",
+    "version": 1
+  },
+  {
+    "id": "9dc21cde-0835-402a-adc4-630ef4047998",
+    "name": "failed calls",
+    "query": "code:503",
+    "range": {
+      "last": "24h"
+    },
+    "owner": {
+      "kind": "token",
+      "id": "46abcae60463ea29",
+      "name": "support"
+    },
+    "shared": false,
+    "created_at": "2026-12-01T11:09:00Z",
+    "updated_at": "2026-12-01T11:09:00Z",
+    "version": 1
+  },
+  {
+    "id": "01351c0b-9045-42e9-9530-2ac4f493352b",
+    "name": "failed calls, for all",
+    "query": "code:503",
+    "range": {
+      "last": "24h"
+    },
+    "owner": {
+      "kind": "token",
+      "id": "46abcae60463ea29",
+      "name": "support"
+    },
+    "shared": true,
+    "created_at": "2026-12-01T11:09:00Z",
+    "updated_at": "2026-12-01T11:09:00Z",
+    "version": 1
+  },
+  {
+    "id": "dc16dffe-e47f-4640-88c4-f0e17f094e63",
+    "name": "failed calls",
+    "query": "code:503",
+    "range": {
+      "last": "24h"
+    },
+    "owner": {
+      "kind": "token",
+      "id": "125151f822c6bf03",
+      "name": "wall display"
+    },
+    "shared": false,
+    "created_at": "2026-12-01T11:09:00Z",
+    "updated_at": "2026-12-01T11:09:00Z",
+    "version": 1
+  },
+  {
+    "id": "9b1dcaba-c5f7-47b7-9447-fa171ba160fa",
+    "name": "failed calls, for all",
+    "query": "code:503",
+    "range": {
+      "last": "24h"
+    },
+    "owner": {
+      "kind": "token",
+      "id": "125151f822c6bf03",
+      "name": "wall display"
+    },
+    "shared": true,
+    "created_at": "2026-12-01T11:09:00Z",
+    "updated_at": "2026-12-01T11:09:00Z",
+    "version": 1
+  },
+  {
+    "id": "2501f591-0452-4942-9ec2-07514f75ff5e",
+    "name": "failed calls",
+    "query": "code:503",
+    "range": {
+      "last": "24h"
+    },
+    "owner": {
+      "kind": "token",
+      "id": "4f267de51b84d376",
+      "name": "one node"
+    },
+    "shared": false,
+    "created_at": "2026-12-01T11:09:00Z",
+    "updated_at": "2026-12-01T11:09:00Z",
+    "version": 1
+  },
+  {
+    "id": "d0f38fa9-e952-4d8e-bd4e-6c67bedc0aa7",
+    "name": "failed calls, for all",
+    "query": "code:503",
+    "range": {
+      "last": "24h"
+    },
+    "owner": {
+      "kind": "token",
+      "id": "4f267de51b84d376",
+      "name": "one node"
+    },
+    "shared": true,
+    "created_at": "2026-12-01T11:09:00Z",
+    "updated_at": "2026-12-01T11:09:00Z",
+    "version": 1
+  }
+]

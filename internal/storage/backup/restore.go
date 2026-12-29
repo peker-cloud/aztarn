@@ -21,6 +21,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -220,6 +221,9 @@ type Result struct {
 	// TokensRenewed keep the newer secret that they have here, and
 	// TokensExpired need a renewal because this server did not know them.
 	TokensValid, TokensRevoked, TokensRenewed, TokensExpired []access.Token
+	// AccountsDisabled and AccountsDeleted are names of the backup that stay
+	// so, because they were disabled or deleted here since.
+	AccountsDisabled, AccountsDeleted []string
 }
 
 // ErrEngine tells that a backup is of another kind of storage.
@@ -334,6 +338,9 @@ func (t *Target) Restore(ctx context.Context) (res *Result, err error) {
 	}
 	res = &Result{}
 	if err := t.tokens(staging, start, res); err != nil {
+		return nil, err
+	}
+	if err := t.accounts(staging, start, res); err != nil {
 		return nil, err
 	}
 	if err := t.audit(staging, start); err != nil {
@@ -452,23 +459,53 @@ func (t *Target) stageState(src *source, dir string) (*storage.Part, io.Reader, 
 // tokens joins the API tokens of the backup with what is known of them here
 // (004 FR-036, 005 FR-032). Without that nothing is restored.
 func (t *Target) tokens(staging string, at time.Time, res *Result) error {
+	here, backup, err := t.both(staging, state.FileAPITokens)
+	if err != nil {
+		return err
+	}
+	m, err := access.MergeRestored(here, backup, at)
+	if err != nil {
+		return err
+	}
+	res.TokensValid, res.TokensRevoked, res.TokensRenewed, res.TokensExpired = m.Valid, m.StillRevoked, m.KeptNewer, m.Expired
+	return joined(staging, state.FileAPITokens, m.File)
+}
+
+// accounts joins the people of the backup with what is known of them here
+// (008 FR-029). Without that nothing is restored.
+func (t *Target) accounts(staging string, at time.Time, res *Result) error {
+	here, backup, err := t.both(staging, state.FileAccounts)
+	if err != nil {
+		return err
+	}
+	m, err := accounts.MergeRestored(here, backup, at)
+	if err != nil {
+		return err
+	}
+	res.AccountsDisabled, res.AccountsDeleted = m.Disabled, m.Deleted
+	return joined(staging, state.FileAccounts, m.File)
+}
+
+// both reads a file of the state as it is here and in the backup; nil is one
+// that does not exist.
+func (t *Target) both(staging, name string) (here, backup []byte, err error) {
 	var files [2][]byte
 	for i, dir := range []string{t.Config.State.Dir, staging} {
-		b, err := os.ReadFile(filepath.Join(dir, state.FileAPITokens))
+		b, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
+			return nil, nil, err
 		}
 		if err == nil {
 			files[i] = append([]byte{}, b...) // not nil when it is empty
 		}
 	}
-	m, err := access.MergeRestored(files[0], files[1], at)
-	if err != nil {
-		return err
-	}
-	res.TokensValid, res.TokensRevoked, res.TokensRenewed, res.TokensExpired = m.Valid, m.StillRevoked, m.KeptNewer, m.Expired
-	path := filepath.Join(staging, state.FileAPITokens)
-	if m.File == nil {
+	return files[0], files[1], nil
+}
+
+// joined writes a file that was joined in place of the one of the backup.
+func joined(staging, name string, content []byte) error {
+	path := filepath.Join(staging, name)
+	if content == nil {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
@@ -478,7 +515,7 @@ func (t *Target) tokens(staging string, at time.Time, res *Result) error {
 	if err != nil {
 		return err
 	}
-	_, err = f.Write(m.File)
+	_, err = f.Write(content)
 	return errors.Join(err, f.Sync(), f.Close())
 }
 
@@ -533,13 +570,15 @@ func (t *Target) replaceState(staging string, at time.Time, res *Result) error {
 	if err != nil {
 		return err
 	}
-	// First the tokens, over the file that is there: an interrupted restore
-	// never leaves the host without the revocations that it knew.
-	merged := filepath.Join(staging, state.FileAPITokens)
-	if err := os.Rename(merged, filepath.Join(dir, state.FileAPITokens)); err == nil {
-		old = slices.DeleteFunc(old, func(n string) bool { return n == state.FileAPITokens })
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return err
+	// First the tokens and accounts, over the files that are there: an
+	// interrupted restore never leaves the host without the revocations that
+	// it knew.
+	for _, name := range []string{state.FileAPITokens, state.FileAccounts} {
+		if err := os.Rename(filepath.Join(staging, name), filepath.Join(dir, name)); err == nil {
+			old = slices.DeleteFunc(old, func(n string) bool { return n == name })
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
 	}
 	for _, name := range old {
 		p := filepath.Join(dir, name)

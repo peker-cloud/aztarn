@@ -2,7 +2,7 @@
 title: Revisar los hallazgos
 section: 6
 status: complete
-source_sha256: 1c406082518cd87dfa4cc6d9238ef4d247a863b6fb08d769db8bb848f4e78f4f
+source_sha256: 6994aeac82c5c756ba5c11a08a6663b41565710ede725e6cb9318e93022d81a5
 ---
 
 # Revisar los hallazgos
@@ -43,7 +43,7 @@ En la llamada, **Reconocer** debajo de un hallazgo indica a todos que alguien lo
 | Suprimidos | Terminaron durante una [supresión](#suprimir-una-regla-por-un-tiempo) |
 | Todos | Cualquiera |
 
-Necesita el permiso `findings.acknowledge` ([tokens](../administration/sso-and-tokens.md)). Deja un [registro de acceso](../security/audit-log.md#registro-de-acceso), sin la nota. Una llamada que se trajo del archivo no puede reconocerse: es una copia para leer.
+Necesita el permiso `findings.acknowledge` ([tokens](../administration/sso-and-tokens.md)). Deja un [registro de accesos](../security/audit-log.md#registro-de-accesos), sin la nota. Una llamada que se trajo del archivo no puede reconocerse: es una copia para leer.
 
 Un reconocimiento se guarda con su llamada y se borra con ella.
 
@@ -64,7 +64,7 @@ La regla dice que está suprimida, dónde y hasta cuándo. **Terminar ahora** la
 
 Necesita el permiso `rules.manage` en un token sin límite de nodos. Crear y terminar una dejan un registro en el [registro de auditoría](../security/audit-log.md).
 
-Para deshabilitar una regla de forma permanente en un nodo o una troncal, [cambie la regla](../administration/analysis-rules.md#valores-para-un-nodo-una-troncal-o-un-perfil) ahí.
+Para deshabilitar una regla de forma permanente en un nodo o una troncal, [cambie la regla](../administration/analysis-rules.md#valores-para-un-tenant-un-nodo-una-troncal-o-un-perfil) ahí.
 
 ## Con la API
 

@@ -87,6 +87,7 @@ type parser struct {
 func summary(r *writeq.CallRecord, c *assembly.Call) {
 	n := c.Named()
 	r.Trunk, r.TrunkOut, r.Destination = opt(n.TrunkIn), opt(n.TrunkOut), opt(n.Destination)
+	r.Tenant, r.TenantOut = opt(n.Tenant), opt(n.TenantOut)
 	r.CallerDigits, r.CallerRev = digits(assembly.UserPart(c.FromURI), n.Caller)
 	r.CalleeDigits, r.CalleeRev = digits(assembly.UserPart(c.ToURI), n.Callee)
 	if c.FinalStatus >= 100 && c.FinalStatus <= 699 {

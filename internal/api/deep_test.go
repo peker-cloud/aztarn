@@ -35,7 +35,7 @@ func (s *jobCalls) Search(_ context.Context, q storage.SearchStep) (*storage.Sea
 		if q.Before != nil {
 			return r, nil // they fit in one step
 		}
-		if !c.FirstAt.Before(q.From) && c.FirstAt.Before(q.To) && q.Scope.Allows(c.Nodes) {
+		if !c.FirstAt.Before(q.From) && c.FirstAt.Before(q.To) && q.Scope.Allows(c.Places()) {
 			r.Rows = append(r.Rows, c)
 		}
 	}

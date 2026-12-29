@@ -4,7 +4,7 @@ title: Glosario
 section: 13
 status: complete
 generated: docgen:glossary
-source_sha256: 9827916a27ba89dc031481f2922381b1deadad7ee7518582eb89b38408229556
+source_sha256: 421a7909ab06f4669ddc9908847247d40528ba40f5640b2ca21ca12bd6e61499
 ---
 
 # Glosario
@@ -89,6 +89,10 @@ Generado a partir de la terminología del proyecto. Estos términos se usan en l
 | Baseline comparison (same weekday and time) | Comparación con línea de base |
 | Deep search | Búsqueda profunda |
 | Saved search | Búsqueda guardada |
-| API token | Token de API |
+| API token; owner of a token | Token de API; titular de un token |
+| Account; role; permission; limits (tenants, trunks and nodes of a person or a token) | Cuenta; rol; permiso; límites |
+| Second factor; recovery code | Segundo factor; código de recuperación |
+| Single sign-on (SSO); provider; mapping of a group; trial sign-in | Inicio de sesión único (SSO); proveedor; asignación de un grupo; ingreso de prueba |
+| Administrative record (audit log) | Registro administrativo (registro de auditoría) |
 | Access record (who searched or read what; separate from the audit of administrative actions) | Registro de accesos |
 | Enrollment | Enrolamiento |

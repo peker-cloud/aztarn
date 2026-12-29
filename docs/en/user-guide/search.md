@@ -19,6 +19,7 @@ One line of text finds calls: conditions of the form `field:value`, side by side
 | Calls from an address or a network | `src:192.0.2.0/24` |
 | Calls through a [trunk](../administration/trunks.md), on either side | `trunk:carrier-a` |
 | Calls that no trunk had | `trunk:none` |
+| Calls of a [tenant](../administration/tenants.md) | `tenant:acme` |
 | Calls to a group of destinations | `destination:mobile` |
 | One call by its Call-ID | `callid:first@example.com` |
 | Answered calls shorter than 5 seconds | `duration:<5s` |
@@ -99,7 +100,7 @@ Some fields are defined and not measured by this version, such as `mos`. A filte
 group:0198c2de-7a10-7b31-9f6e-2d1f6a3b5c40 code:>=500
 ```
 
-When your token cannot see the leg that you name, nothing is found, as if it did not exist. `group:none` is refused: to know that a call has no links, every call of the range would have to be read.
+When you cannot see the leg that you name, nothing is found, as if it did not exist. `group:none` is refused: to know that a call has no links, every call of the range would have to be read.
 
 ## Requests outside calls
 
@@ -162,7 +163,7 @@ api http://127.0.0.1:9063/api/v1/saved-searches
 api -G http://127.0.0.1:9063/api/v1/calls -d saved=SAVED_ID
 ```
 
-Every token that can view calls sees and runs a shared search. The results follow the token that runs it, not the owner: each one gets only the calls that it may see. Without `shared` only its owner sees it.
+Everybody who can view calls sees and runs a shared search. The results follow whoever runs it, not the owner: each one gets only the calls that it may see. Without `shared` only its owner sees it.
 
 Only the owner changes or deletes it. A change replaces every value and names the `version` that you read, so that two people do not overwrite each other:
 
@@ -171,8 +172,9 @@ api -X PUT http://127.0.0.1:9063/api/v1/saved-searches/SAVED_ID -H 'Content-Type
 api -X DELETE http://127.0.0.1:9063/api/v1/saved-searches/SAVED_ID
 ```
 
-- A token can have 100 (`saved_searches.max_per_owner`).
-- **When a token is revoked, its private searches are deleted.** When it expires they stay for 90 days, and are there again after it is [renewed](../administration/sso-and-tokens.md#renew-a-token). The shared ones stay, and a token with `settings.manage` can delete them. Before you replace a token, share what you want to keep, or save it again with the new one.
+- A person or a token can have 100 (`saved_searches.max_per_owner`).
+- **When an account is deleted, its private searches are deleted**, and the shared ones pass to the administrator who deletes it. While it is disabled, all stay.
+- **When a token without an owner is revoked, its private searches are deleted.** When it expires they stay for 90 days, and are there again after it is [renewed](../administration/sso-and-tokens.md#renew-a-token). The shared ones stay, and whoever has `settings.manage` can delete them. Before you replace a token, share what you want to keep, or save it again with the new one.
 - When a later version cannot read a saved query, the search stays as it is and `error` says why.
 
 ## When a query is not valid

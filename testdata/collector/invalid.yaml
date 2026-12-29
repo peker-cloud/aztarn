@@ -39,5 +39,12 @@ correlation:
     - name: pbx                     # AZ-1140: no secret_env nor secret_file
       address: 192.0.2.20:5039
       user: aztarn
+sso:
+  ldap:
+    - name: directory               # AZ-1140: a directory without encryption
+      url: ldap://ldap.example.com
+      bind_dn: cn=reader,dc=example,dc=com
+      bind_password_file: /etc/aztarn/ldap
+      user_base: ou=people,dc=example,dc=com
 log:
   level: verbose                    # AZ-1140: unknown level

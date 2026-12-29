@@ -16,6 +16,12 @@ func Plot(w, h float64, p ...Part) Node {
 	}, p...))
 }
 
+// Shape is a square drawing made of one path, side units wide.
+func Shape(side int, path string, p ...Part) Node {
+	n := strconv.Itoa(side)
+	return el("svg", append([]Part{Attr{name: "viewBox", value: Data("0 0 " + n + " " + n)}, Role("img")}, append(p, el("path", []Part{Attr{name: "d", value: Data(path)}}))...))
+}
+
 // Rect is a bar.
 func Rect(x, y, w, h float64, p ...Part) Node {
 	size := func(name string, v float64) Part { return Attr{name: name, value: Data(number(v))} }

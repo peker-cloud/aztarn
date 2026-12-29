@@ -18,7 +18,7 @@ import (
 // Requirements: 006/FR-008, 006/FR-009, 006/FR-010, 006/FR-034, 006/FR-037, 006/FR-042
 func TestDefinitions(t *testing.T) {
 	r := newRig(t)
-	a := &audit{}
+	a := &auditDouble{}
 	r.rebuild(func(o *Options) { o.Admin = admin.New(admin.Deps{Audit: a, Clock: r.clk, Log: r.s.o.Log}) })
 	who := func(name string, p ...access.Permission) {
 		r.who[name] = &access.Identity{Kind: access.KindToken, ID: name, Name: "person", Permissions: p, Scope: access.Everything()}
@@ -92,7 +92,7 @@ func TestDefinitions(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("ETag") != `"1"` {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
-	if x := a.records[0]; len(a.records) != 1 || x.Action != "definitions.change" || x.Target != "version 1" || x.Actor != (state.Actor{User: "person", APIToken: "rules"}) || !slices.Contains(x.Changes, "rules.media.loss.parameters.max_loss_pct: unset -> 2") {
+	if x := a.records[0]; len(a.records) != 1 || x.Action != "definitions.change" || x.Target != "version 1" || x.Actor != (state.Actor{Kind: state.ActorToken, ID: "rules", User: "person", From: "192.0.2.1"}) || !slices.Contains(x.Changes, "rules.media.loss.parameters.max_loss_pct: unset -> 2") {
 		t.Errorf("%+v", a.records)
 	}
 	r.failed(r.do(put("rules", `"0"`, change)), http.StatusPreconditionFailed, errcode.DefinitionsChanged)

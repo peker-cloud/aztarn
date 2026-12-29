@@ -10,7 +10,7 @@ A trunk is a connection with a carrier or a customer. With trunks defined, calls
 
 Aztarn works without any. The views show the calls by node, and the screen **Trunks** (`g` `t`) lists the addresses with most calls, to choose which ones to define. Nothing becomes a trunk by itself.
 
-Everybody who can see calls sees the trunks. Defining them needs the permission `settings.manage` on a token without a limit of nodes.
+Everybody who can see calls sees the trunks, except people limited to some [tenants](tenants.md) or trunks, who see only theirs. Defining them needs the permission `settings.manage`, without limits.
 
 ![The trunks with their calls in progress and their last hour](../images/trunks.png)
 

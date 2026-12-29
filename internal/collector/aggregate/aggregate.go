@@ -4,6 +4,7 @@
 package aggregate
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -12,6 +13,7 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -50,7 +52,32 @@ const (
 	FlushEvery = 5 * time.Second
 )
 
-type key struct{ node, src, kind, name string }
+type key struct {
+	node, src, kind, name string
+	// tenants and trunks are the sets of a call, joined.
+	tenants, trunks string
+}
+
+// between separates the names of a set. No name has it.
+const between = "\x00"
+
+// set joins the names of a call, in one order so that it has one row.
+func set(a, b string) string {
+	if a > b {
+		a, b = b, a
+	}
+	if a == "" || a == b {
+		return b
+	}
+	return a + between + b
+}
+
+func names(set string) []string {
+	if set == "" {
+		return nil
+	}
+	return strings.Split(set, between)
+}
 
 // Aggregator counts per minute, node, source address and method or call
 // outcome, and flushes minute m at m + 1 min + 10 s. A contribution to a
@@ -97,11 +124,15 @@ func name(s string) string {
 
 // Add counts n under its minute and key.
 func (a *Aggregator) Add(at time.Time, node string, src netip.Addr, kind, nm string, n uint64) {
+	a.add(at, key{node: node, kind: kind, name: nm}, src, n)
+}
+
+func (a *Aggregator) add(at time.Time, k key, src netip.Addr, n uint64) {
 	if n == 0 {
 		return
 	}
 	m := at.UTC().Truncate(time.Minute).Unix()
-	k := key{node: node, kind: kind, name: name(nm)}
+	k.name = name(k.name)
 	if src.IsValid() {
 		k.src = src.Unmap().String()
 	}
@@ -117,21 +148,26 @@ func (a *Aggregator) Add(at time.Time, node string, src netip.Addr, kind, nm str
 		target[m] = counts
 	}
 	if _, ok := counts[k]; !ok && a.keyCap > 0 && len(counts) >= a.keyCap {
-		k = key{node: Other, kind: kind, name: Other}
+		k = key{node: Other, kind: k.kind, name: Other} // of nobody in particular
 		a.reg.Counter("collector_drops_total", ReasonKeysCap).Inc()
 	}
 	counts[k] += n
 }
 
-// Call counts a closed call's outcome in the minute it started.
-func (a *Aggregator) Call(c *assembly.Call) {
+// Call counts a closed call's outcome in the minute it started. Each set of
+// tenants and trunks has its own row, so that a limit counts a call once,
+// whatever it is made of (008 R-09).
+func (a *Aggregator) Call(c *assembly.Call) { a.ended(c, c.Named()) }
+
+func (a *Aggregator) ended(c *assembly.Call, of assembly.Named) {
 	node := ""
 	if len(c.Hops) > 0 && len(c.Hops[0].Observations) > 0 {
 		node = c.Hops[0].First().Node
 	} else if len(c.Nodes) > 0 {
 		node = c.Nodes[0]
 	}
-	a.Add(time.Unix(0, c.FirstNS), node, c.Src.Addr(), KindOutcome, c.Result(), 1)
+	k := key{node: node, kind: KindOutcome, name: c.Result(), tenants: set(of.Tenant, of.TenantOut), trunks: set(of.TrunkIn, of.TrunkOut)}
+	a.add(time.Unix(0, c.FirstNS), k, c.Src.Addr(), 1)
 }
 
 // Dropped counts an initial INVITE dropped at the active-call cap, by its
@@ -157,20 +193,27 @@ func (a *Aggregator) Item(it ingest.Item) {
 	}
 }
 
-// Pending calls add for the outcomes that Flush did not write yet, of the
-// nodes of a scope.
+// Pending calls add for the outcomes that Flush did not write yet, that
+// a scope allows.
 func (a *Aggregator) Pending(s access.Scope, add func(minute time.Time, outcome string, n uint64)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, minutes := range []map[int64]map[key]uint64{a.open, a.fixes} {
 		for m, counts := range minutes {
 			for k, n := range counts {
-				if k.kind == KindOutcome && s.AllowsNode(k.node) {
+				if k.kind == KindOutcome && s.Allows(k.places()) {
 					add(time.Unix(m, 0).UTC(), k.name, n)
 				}
 			}
 		}
 	}
+}
+
+func (k *key) places() (p access.Places) {
+	copy(p.Tenants[:], names(k.tenants))
+	copy(p.Trunks[:], names(k.trunks))
+	p.Nodes = []string{k.node}
+	return p
 }
 
 // Flush writes every minute whose flush time passed, and the corrections
@@ -234,7 +277,7 @@ func compareKeys(x, y writeq.AggregateRow) int {
 			return 1
 		}
 	}
-	return 0
+	return cmp.Or(slices.Compare(x.Tenants, y.Tenants), slices.Compare(x.Trunks, y.Trunks))
 }
 
 // row builds a row whose ID hashes its key and the flush sequence, so a
@@ -245,13 +288,13 @@ func row(m int64, k key, n uint64, correction bool, seq uint64) writeq.Aggregate
 	binary.BigEndian.PutUint64(b[:8], uint64(m))
 	binary.BigEndian.PutUint64(b[8:], seq)
 	h.Write(b[:])
-	for _, s := range []string{k.node, k.src, k.kind, k.name} {
+	for _, s := range []string{k.node, k.src, k.kind, k.name, k.tenants, k.trunks} {
 		h.Write([]byte(s))
 		h.Write([]byte{0})
 	}
 	return writeq.AggregateRow{
 		RowID: hex.EncodeToString(h.Sum(nil)[:16]), Minute: time.Unix(m, 0).UTC(), Node: k.node, SourceAddr: k.src,
-		Kind: k.kind, Name: k.name, Count: n, Correction: correction,
+		Kind: k.kind, Name: k.name, Count: n, Correction: correction, Tenants: names(k.tenants), Trunks: names(k.trunks),
 	}
 }
 

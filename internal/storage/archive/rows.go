@@ -340,8 +340,9 @@ func openRows(r io.ReaderAt, size int64, t *storage.DayTable) (next func() ([]an
 		return fail(err)
 	}
 	cols := leaves(t)
-	if old := t.Older(); old != nil && parquet.EqualNodes(f.Schema(), schemaOf(old)) {
-		cols = leaves(old) // the others are absent
+	older := t.Older()
+	if i := slices.IndexFunc(older, func(o *storage.DayTable) bool { return parquet.EqualNodes(f.Schema(), schemaOf(o)) }); i >= 0 {
+		cols = leaves(older[i]) // the others are absent
 	} else if !parquet.EqualNodes(f.Schema(), schemaOf(t)) {
 		return fail(fmt.Errorf("the columns are not those of %s", t.Name))
 	}

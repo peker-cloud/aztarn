@@ -45,7 +45,7 @@ An error of the server is 500 with AZ-1326 and the request ID; the cause is only
 | `GET /openapi.json` | none | – | – |
 | `GET /fields` | `calls.view` | yes | – |
 | `GET /calls` | `calls.view` | yes | access, first page |
-| `GET /calls/{uuid}` | `calls.view` | yes | access, when raw SIP is included |
+| `GET /calls/{uuid}` | `calls.view` | yes | access: `call.read_raw` with raw SIP, and without it `call.open` once an hour (008) |
 | `GET /live/calls` | `calls.view` | yes | access |
 | `GET /live/events` | `calls.view` | yes | access, start and end |
 | `GET /aggregates/calls` | `calls.view` | yes | – |
@@ -108,6 +108,8 @@ Range, `step` (`1m`, `5m`, `15m`, `1h`, `1d`; default: the shortest with at most
 
 `group` is the position in `groups`, from 0. Without `by` there is one group, `{}`. `other` is true when groups that are not listed were added together, in the points with the group `null`. Steps without calls are absent from `points`; `complete_from` tells zero from unknown. A call is counted once, under the node that observed it first (`counted_by: first_node`), so a node can have fewer calls here than a search by that node finds. Traffic outside calls counts the messages that each node saw (`counted_by: every_node`): a message that two nodes saw counts in both.
 
+> **Added by 008**: `incomplete`: the caller is limited, and in the range there are counts over the limit of combinations of 002, of which is not known whose they are. They are not in the answer. Traffic outside calls has neither trunk nor tenant: only a limit by nodes gives it.
+
 ## Transactions: `GET /transactions` and `GET /transactions/{uuid}`
 
 As the search and the detail of calls. A row has `transaction_uuid`, `method`, `start_at`, `end_at`, `node`, `final_status`, `from_uri`, `to_uri`, `src`, `dst` and `messages` (how many). The detail has `transaction`, `detail_state`, `corrections`, `messages` and `raw_withheld`. Only what was stored in full (`non_invite.store_full`) is found.
@@ -131,7 +133,7 @@ As the search and the detail of calls. A row has `transaction_uuid`, `method`, `
 | `ready` | The current calls have been sent; `calls` says how many |
 | `call_closed` | Final row and the reason |
 | `call_left` | The call goes on but no longer matches; `call_uuid` |
-| `end` | `expired`, `revoked`, `permissions_changed` (006), `max_duration` or `shutdown` |
+| `end` | `expired`, `revoked`, `permissions_changed` (006), `disabled`, `deleted`, `withdrawn`, `limits_changed` or `owner_stopped` (008), `max_duration` or `shutdown` |
 
 At most one `call` event per call and second. A comment line every 15 s keeps the connection open. Events have an `id`; a client that connects again names the last one in `Last-Event-ID`, as browsers do, and gets a `gap` first.
 

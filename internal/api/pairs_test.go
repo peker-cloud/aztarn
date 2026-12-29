@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
@@ -84,6 +85,7 @@ func TestSendOnly(t *testing.T) {
 	r := newRig(t)
 	sender(r)
 	for _, e := range r.s.routes.table {
+		r.clk.Advance(time.Second) // below the rate
 		if e.path == "/correlation/pairs" || e.rule.Public || e.rule.Permission == "" {
 			continue
 		}

@@ -179,7 +179,7 @@ func (q *request) findingTable(calls []api.CallFindings) html.Node {
 			return html.Tr(
 				html.DataAttr("row", c.CallUUID),
 				html.Td(html.A(html.Href(q.to("/calls/{uuid}", c.CallUUID)), html.Time(html.Class("time"), html.DateTime(c.FirstAt.UTC().Format(time.RFC3339Nano)), html.Data(times.Cell(c.FirstAt))))),
-				html.Td(or(c.Caller), html.Data(" → "), or(c.Callee)), html.Td(outcome(&c.Call)), html.Td(or(new(q.trunksOf(deref(c.TrunkIn), deref(c.TrunkOut))))),
+				html.Td(or(c.Caller), html.Data(" → "), or(c.Callee)), html.Td(outcome(&c.Call)), html.Td(or(new(q.trunksOf(&c.Whose)))),
 				html.Td(html.Ul(html.Class("reviewed"), html.Each(c.Findings, func(f api.ListedFinding) html.Node { return q.listedFinding(&f, said) }))),
 			)
 		})),

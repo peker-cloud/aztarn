@@ -360,7 +360,7 @@ func (c *Call) Row() *live.IndexRow {
 		Caller: UserPart(c.FromURI), Callee: UserPart(c.ToURI), FromURI: c.FromURI, ToURI: c.ToURI,
 		NodeIDs: slices.Clone(c.Nodes), Src: src, Dst: dst, FirstAt: time.Unix(0, c.FirstNS).UTC(),
 		Hops: len(c.Hops), Flows: len(c.Flows), Media: c.liveMedia(), Provisional: c.look.found,
-		TrunkIn: c.named.TrunkIn, TrunkOut: c.named.TrunkOut, CallerDigits: c.named.Caller, CalleeDigits: c.named.Callee,
+		TrunkIn: c.named.TrunkIn, TrunkOut: c.named.TrunkOut, Tenant: c.named.Tenant, TenantOut: c.named.TenantOut, CallerDigits: c.named.Caller, CalleeDigits: c.named.Callee,
 	}
 }
 

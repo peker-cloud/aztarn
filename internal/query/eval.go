@@ -8,6 +8,8 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+
+	"github.com/peker-cloud/aztarn/internal/access"
 )
 
 // Truth is a value of three-valued logic, as SQL has it: a comparison with
@@ -70,11 +72,17 @@ type Values struct {
 	TrunkIn     *string // where the call comes from
 	TrunkOut    *string // where it goes
 	Destination *string // group
+	Tenant      *string
+	TenantOut   *string // of the outgoing trunk, when it is another one
 	// Analyzed tells whether the rules were evaluated. Without it, nothing is
 	// known of the findings, and "without findings" does not match.
 	Analyzed bool
 	Findings []string // rules
 	Severity *int     // from 1, as a position in Severities
+
+	// Scope is that of who asks, when it hides names of trunks and tenants:
+	// the others are as if they did not exist (008 FR-020). nil for all.
+	Scope *access.Scope
 }
 
 // Loss is the share of RTP packets lost of those expected, in percent.
@@ -88,6 +96,20 @@ func Loss(packets, lost uint64) *float64 {
 
 // Match tells whether a call matches: only True does.
 func (q *Query) Match(v *Values) bool { return q.Root == nil || q.Root.Eval(v) == True }
+
+// MatchWithin is Match for somebody with a scope, whose names are the only
+// ones that match. The scope itself is not tested.
+func (q *Query) MatchWithin(v *Values, s *access.Scope) bool {
+	if q.Root == nil {
+		return true
+	}
+	if s.SeesAllNames() {
+		return q.Match(v)
+	}
+	own := *v
+	own.Scope = s
+	return q.Match(&own)
+}
 
 // Eval evaluates the node on the values of a call.
 func (n *Node) Eval(v *Values) Truth {
@@ -127,6 +149,8 @@ func (c *Condition) eval(v *Values) Truth {
 	var f found
 	c.collect(v, &f)
 	switch {
+	case c.Op == OpNone && !f.any && c.Field.Name == "tenant" && v.Scope != nil && !v.Scope.SeesAllNames():
+		return Unknown // calls without a tenant are for who has no limit
 	case c.Op == OpNone:
 		if !f.any && !v.Analyzed && (c.Field.Name == "finding" || c.Field.Name == "severity") {
 			return Unknown
@@ -202,12 +226,16 @@ func (c *Condition) collect(v *Values, f *found) {
 	case "media":
 		c.text(f, v.Media)
 	case "trunk":
-		c.text(f, v.TrunkIn)
-		c.text(f, v.TrunkOut)
+		c.trunk(f, v.TrunkIn, v.Scope)
+		c.trunk(f, v.TrunkOut, v.Scope)
 	case "trunk.in":
-		c.text(f, v.TrunkIn)
+		c.trunk(f, v.TrunkIn, v.Scope)
 	case "trunk.out":
-		c.text(f, v.TrunkOut)
+		c.trunk(f, v.TrunkOut, v.Scope)
+	case "tenant":
+		for _, t := range [...]*string{v.Tenant, v.TenantOut} {
+			f.add(t != nil, t != nil && (v.Scope == nil || v.Scope.SeesTenant(*t)) && c.matches(*t))
+		}
 	case "destination":
 		c.text(f, v.Destination)
 	case "mos":
@@ -219,7 +247,6 @@ func (c *Condition) collect(v *Values, f *found) {
 	case "group":
 		f.add(true, c.Legs != nil && c.Legs.Has(v.Call))
 	}
-	// The fields of 008 are absent until then.
 }
 
 func (c *Condition) party(f *found, p Party) {
@@ -231,6 +258,10 @@ func (c *Condition) party(f *found, p Party) {
 }
 
 func (c *Condition) text(f *found, s *string) { f.add(s != nil, s != nil && c.matches(*s)) }
+
+func (c *Condition) trunk(f *found, s *string, who *access.Scope) {
+	f.add(s != nil, s != nil && (who == nil || who.SeesTrunk(*s)) && c.matches(*s))
+}
 
 func (c *Condition) list(f *found, l []string) {
 	f.add(len(l) > 0, slices.ContainsFunc(l, c.matches))

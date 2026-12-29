@@ -1,0 +1,159 @@
+[
+  {
+    "id": "64f046a8d5d34c13",
+    "secret_sha256": "VYsiZZ+1+GmIb4I9L68J/m8jbILmBboKZRo121qH7+k=",
+    "name": "everything",
+    "permissions": [
+      "calls.view",
+      "calls.view_raw",
+      "deep_search",
+      "nodes.manage",
+      "settings.manage",
+      "rules.manage",
+      "findings.acknowledge",
+      "correlation.manage",
+      "correlation.send"
+    ],
+    "created_at": "2026-12-01T09:00:00Z",
+    "created_by": {
+      "uid": 0,
+      "user": "root"
+    },
+    "expires_at": "2027-12-01T09:00:00Z"
+  },
+  {
+    "id": "46abcae60463ea29",
+    "secret_sha256": "vM7S7++JDOQ8w3kEWcuB+TfP5/dKnHHMNh55LowNwXY=",
+    "name": "support",
+    "permissions": [
+      "calls.view",
+      "calls.view_raw",
+      "deep_search",
+      "findings.acknowledge"
+    ],
+    "created_at": "2026-12-01T09:01:00Z",
+    "created_by": {
+      "uid": 0,
+      "user": "root"
+    },
+    "expires_at": "2027-12-01T09:01:00Z"
+  },
+  {
+    "id": "125151f822c6bf03",
+    "secret_sha256": "lyHtzL1oV7H47F4cNJkvA/oVzk8CNn7B282RWWtwCYQ=",
+    "name": "wall display",
+    "permissions": [
+      "calls.view"
+    ],
+    "created_at": "2026-12-01T09:02:00Z",
+    "created_by": {
+      "uid": 0,
+      "user": "root"
+    },
+    "expires_at": "2027-12-01T09:02:00Z"
+  },
+  {
+    "id": "4f267de51b84d376",
+    "secret_sha256": "rqkDYkzHCkh7kEY19Q1SrZmRV6HENZKzAYnMedSgsls=",
+    "name": "one node",
+    "permissions": [
+      "calls.view",
+      "calls.view_raw"
+    ],
+    "nodes": [
+      "edge-1"
+    ],
+    "created_at": "2026-12-01T09:03:00Z",
+    "created_by": {
+      "uid": 0,
+      "user": "root"
+    },
+    "expires_at": "2027-12-01T09:03:00Z"
+  },
+  {
+    "id": "00c803ba81f8e7f1",
+    "secret_sha256": "AlHfQ2AYF8iEvmyAt5+V9YisR/zqtcRHumwOGhZlkuE=",
+    "name": "settings of one node",
+    "permissions": [
+      "calls.view",
+      "settings.manage",
+      "rules.manage"
+    ],
+    "nodes": [
+      "edge-1",
+      "edge-2"
+    ],
+    "created_at": "2026-12-01T09:04:00Z",
+    "created_by": {
+      "uid": 0,
+      "user": "root"
+    },
+    "expires_at": "2027-12-01T09:04:00Z"
+  },
+  {
+    "id": "843daac81f9aa989",
+    "secret_sha256": "+ObrPsAvJ2QhBtFS+47wcXACCzIpTvfUMfMBiRxU7k0=",
+    "name": "pairs",
+    "permissions": [
+      "correlation.send"
+    ],
+    "created_at": "2026-12-01T09:05:00Z",
+    "created_by": {
+      "uid": 0,
+      "user": "root"
+    },
+    "expires_at": "2027-12-01T09:05:00Z"
+  },
+  {
+    "id": "304741780bbd156f",
+    "secret_sha256": "mTu2bnsIwyq9yJ8rmSs5C6qwLFCiTZY12lzHFXwkvsU=",
+    "name": "short",
+    "permissions": [
+      "calls.view"
+    ],
+    "created_at": "2026-12-01T09:06:00Z",
+    "created_by": {
+      "uid": 0,
+      "user": "root"
+    },
+    "expires_at": "2026-12-01T10:06:00Z"
+  },
+  {
+    "id": "83af0cef5ebfa43a",
+    "secret_sha256": "Qdxwlsz//rPlyWfOzlmSV59FvmllKiwvG/sOrgYiDe4=",
+    "name": "revoked",
+    "permissions": [
+      "calls.view"
+    ],
+    "created_at": "2026-12-01T09:07:00Z",
+    "created_by": {
+      "uid": 0,
+      "user": "root"
+    },
+    "expires_at": "2027-12-01T09:07:00Z",
+    "revoked": {
+      "at": "2026-12-01T09:09:00Z",
+      "actor": "root"
+    }
+  },
+  {
+    "id": "0bd5e584d7708a66",
+    "secret_sha256": "P1V7CitiikB2WGLr78A3rzPphQeKecL+HJC0uQa1iOY=",
+    "name": "renewed",
+    "permissions": [
+      "calls.view"
+    ],
+    "created_at": "2026-12-01T09:08:00Z",
+    "created_by": {
+      "uid": 0,
+      "user": "root"
+    },
+    "expires_at": "2027-12-01T09:09:00Z",
+    "generation": 1,
+    "renewed_at": "2026-12-01T09:09:00Z",
+    "renewed_by": {
+      "uid": 0,
+      "user": "root"
+    }
+  }
+]

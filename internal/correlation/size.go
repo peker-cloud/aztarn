@@ -3,6 +3,8 @@
 
 package correlation
 
+import "github.com/peker-cloud/aztarn/internal/access/places"
+
 // Levels is how far the group of a row in a list is followed (007 R-14).
 const Levels = 4
 
@@ -15,9 +17,9 @@ type Size struct {
 // Version changes whenever a link begins or ceases to join two legs.
 func (e *Engine) Version() uint64 { return e.version.Load() }
 
-// Sizes returns the size of the group of each leg, with the legs whose nodes
+// Sizes returns the size of the group of each leg, with the legs that
 // allow accepts. A leg that is linked with no other one is absent.
-func (e *Engine) Sizes(legs []ID, allow func(nodes []string) bool) map[ID]Size {
+func (e *Engine) Sizes(legs []ID, allow func(places.Places) bool) map[ID]Size {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	var out map[ID]Size
@@ -31,7 +33,7 @@ func (e *Engine) Sizes(legs []ID, allow func(nodes []string) bool) map[ID]Size {
 			switch {
 			case y == nil: // it closed long ago: nobody knows here who may see it
 				s.More = true
-			case allow(y.Nodes):
+			case allow(y.Places()):
 				s.Legs++
 			}
 		}) || s.More

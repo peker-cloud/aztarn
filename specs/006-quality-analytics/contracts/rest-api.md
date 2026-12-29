@@ -8,7 +8,7 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules. 
 | `GET /quality/breakdown` | `calls.view` | yes | – |
 | `GET /concurrency` | `calls.view` | yes | – |
 | `GET /findings` | `calls.view` | yes | access, first page |
-| `GET /calls/{uuid}/analysis` | `calls.view` | yes | – |
+| `GET /calls/{uuid}/analysis` | `calls.view` | yes | `call.open`, once an hour (008) |
 | `PUT /calls/{uuid}/findings/{rule}/acknowledgement` | `findings.acknowledge` | yes | access |
 | `DELETE /calls/{uuid}/findings/{rule}/acknowledgement` | `findings.acknowledge` | yes | access |
 | `GET /rules` | `calls.view` | yes | – |
@@ -16,7 +16,7 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules. 
 | `GET /trunks/candidates` | `settings.manage` | no | – |
 | `GET /definitions` | `rules.manage` or `settings.manage` | no | – |
 | `PUT /definitions` | that of each section that changes | no | audit |
-| `POST /definitions/preview` | `settings.manage` | no | access, with samples |
+| `POST /definitions/preview` | `settings.manage` or `users.manage` (tenants, 008) | no | access, with samples |
 | `POST /definitions/confirm` | `rules.manage` | no | audit |
 | `GET /suppressions` | `calls.view` | yes | – |
 | `POST /suppressions`, `POST /suppressions/{id}/end` | `rules.manage` | no | audit |
@@ -41,6 +41,8 @@ Range and `tz` as in 004. `metric` (one or more of [rules.md](./rules.md#thresho
 - `1m` exists for the last 30 days; an older range is refused with the finest step available.
 - At most 1,500 steps, and 100 groups per page or as many as make 20,000 cells, `cursor` for more. The cursor keeps the range of the first page; the other parameters are repeated.
 - `range` is in whole steps. `counted_by` is `every_trunk` by trunk, where a call can count in two (`sum_exceeds_total`), and `first_node` otherwise.
+
+> **Added by 008**: `by=tenant`, the filter `tenant` and `tenant` in a group; `counted_by: every_tenant`; `counted_twice`: a call can count more than once in a value, because the caller is limited by, or asked for, several trunks or tenants. Whoever is limited reads the rows of their tenants, trunks or nodes. Statistics are not kept for a tenant with a node and a trunk, or with a node and a destination: refused (AZ-1308). A name that the caller may not know gives what one that does not exist gives. `/quality/breakdown` and `/concurrency` have the same; `/concurrency` takes one `tenant`.
 
 ## `GET /quality/breakdown`
 
@@ -98,12 +100,12 @@ Without parameters: what was stored. With `profile`: evaluated now, `stored: fal
 
 - `GET` gives the document and `ETag: "<version>"`. `effective=true` adds the value of every rule and scope with its origin. A token that has only one of the two permissions sees everything and can change its part. 503 with AZ-1507 while the saved definitions cannot be read.
 - `PUT` takes the whole document and needs `If-Match`; without it, 428. Another version: 412 with AZ-1502. Not valid: 400 with AZ-1501 and all the errors in `error.values`, each with its `path` and `message`. `dry_run=true` only validates.
-- `preview`: body with `definitions`, the document, and `last` (24 h at most). Per trunk: calls, share, those that have it now, and samples of numbers before and after; and `without`, `overlaps` and `destinations`. The samples need `calls.view` too: without it, `withheld: true`. `details` and `not_read` say how many calls had their header compared or not.
+- `preview`: body with `definitions`, the document, and `last` (24 h at most). Per trunk: calls, share, those that have it now, and samples of numbers before and after; and `without`, `overlaps` and `destinations`. Since 008, per tenant `calls`, `share` and those that have it now, with `without_tenant` and `shared`, the calls of two. The samples need `calls.view` too: without it, `withheld: true`. `details` and `not_read` say how many calls had their header compared or not.
 - `confirm`: `rule` or `metric`, or `all: true`, with `version` in the body: the one that was read. Writes the values in use.
 
 ## `/trunks`
 
-- `GET /trunks`: every trunk with `name`, `label`, `enabled`, `priority` and its calls in progress that the caller may see: `incoming`, `outgoing` and `calls`, where one that has it on both sides counts once; `without` counts those without a trunk. Its addresses are in `/definitions`.
+- `GET /trunks`: every trunk (since 008, whose name the caller may know) with `name`, `label`, `enabled`, `priority` and its calls in progress that the caller may see: `incoming`, `outgoing` and `calls`, where one that has it on both sides counts once; `without` counts those without a trunk. Its addresses are in `/definitions`.
 - `GET /trunks/candidates`: up to 20 addresses in no network of a trunk, with the calls that came `from` them in the last 24 h and those of the last hour that went `to` them.
 
 ## Errors

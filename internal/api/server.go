@@ -26,10 +26,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/live"
@@ -98,8 +100,11 @@ type Options struct {
 	Quality      *quality.Views   // nil without a database
 	Forms        query.Forms      // of the numbers; nil without other ones
 	Sessions     *session.Store   // nil without the web interface
-	// Token returns who a token is now: false once it is not valid.
-	Token func(id string) (*access.Identity, bool)
+	Accounts     *accounts.Store
+	SSO          SSO   // nil without providers
+	Audit        Audit // both records
+	// Current returns who an identity is now: false once it is not valid.
+	Current func(access.Ref) (*access.Identity, bool)
 }
 
 // Server serves the API on its own listener.
@@ -113,9 +118,13 @@ type Server struct {
 
 	perIdentity, perAddress, failures *rate
 	streams                           streams
-	evaluating                        chan struct{} // one place for each call that is evaluated again
+	tenants                           atomic.Pointer[[]definitions.Tenant] // for which streams began
+	opens                             accesslog.Once                       // who has which call open
+	evaluating                        chan struct{}                        // one place for each call that is evaluated again
 
 	answerWithin, sendWithin time.Duration
+
+	trials trials // sign-ins at a provider that let nobody in
 }
 
 // New returns a server; Listen opens it.
@@ -142,6 +151,9 @@ func newServer(o Options, table []endpoint) (*Server, error) {
 	s.srv = &http.Server{
 		Handler: s, ReadHeaderTimeout: headerWithin, IdleTimeout: idleFor, MaxHeaderBytes: maxHeader,
 		ErrorLog: slog.NewLogLogger(o.Log.Handler(), slog.LevelDebug),
+	}
+	if o.Definitions != nil {
+		o.Definitions.Watch(s.tenantsChanged)
 	}
 	return s, nil
 }
@@ -276,7 +288,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx, timer, cancel := s.bound(w, r)
 	defer cancel(nil)
 	defer timer.Stop()
-	c := &call{Caller: Caller{s: s, ctx: ctx, id: requestID(began), place: "other"}, w: w, r: r, timer: timer}
+	c := &call{Caller: Caller{s: s, ctx: ctx, id: requestID(began), client: userAgent(r), place: "other"}, w: w, r: r, timer: timer}
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
@@ -344,6 +356,7 @@ func (c *call) run() (err error) {
 	if c.scope, err = access.Decide(c.who, ep.rule); err != nil {
 		return err
 	}
+	c.who, c.scope = c.s.within(c.who, c.scope)
 	if c.params, err = ep.query(c.r.URL.RawQuery); err != nil {
 		return err
 	}
@@ -366,7 +379,8 @@ func (c *call) authenticate() error {
 	if len(h) == 0 {
 		site := SameSite(c.r)
 		by := c.r.Header.Get(HeaderPassive) != "" || c.ep != nil && len(c.ep.events) > 0
-		if x, who := c.s.identify(c.r, !by && site == nil); who != nil {
+		// Who is still signing in has nobody's rights yet.
+		if x, who := c.s.identify(c.r, !by && site == nil); who != nil && x.Kind != session.Setup {
 			c.who, c.session = who, x.ID
 			if site != nil {
 				return site
@@ -410,7 +424,7 @@ func tooLarge(most int64) error {
 // refuse answers with an error.
 func (c *call) refuse(err error) {
 	l := i18n.For(i18n.Fallback)
-	x := c.s.refused(c.ctx, err, refusedRequest{c.id, c.place, c.from, c.who}, l)
+	x := c.s.refused(c.ctx, err, refusedRequest{c.id, c.place, c.from, c.client, c.who, nil}, l)
 	h := c.w.Header()
 	if x.Status == http.StatusUnauthorized {
 		h.Set("WWW-Authenticate", "Bearer")
@@ -530,7 +544,9 @@ func (c *call) open(status int, long bool) io.Writer {
 	c.timer.Stop()
 	_ = http.NewResponseController(c.w).SetWriteDeadline(time.Now().Add(c.s.sendWithin))
 	h := c.w.Header()
-	h.Set("Content-Type", "application/json; charset=utf-8")
+	if h.Get("Content-Type") == "" {
+		h.Set("Content-Type", "application/json; charset=utf-8")
+	}
 	h.Set("Vary", "Accept-Encoding")
 	c.status = status
 	if !long || !AcceptsGzip(c.r) {

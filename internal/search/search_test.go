@@ -98,7 +98,7 @@ func (s *script) Search(ctx context.Context, q storage.SearchStep) (*storage.Sea
 		if r.FirstAt.Before(q.From) {
 			break
 		}
-		if !q.Scope.Allows(r.Nodes) || !q.Query.Match(storage.QueryValues(&r)) ||
+		if !q.Scope.Allows(r.Places()) || !q.Query.Match(storage.QueryValues(&r)) ||
 			q.Before != nil && newestFirst(r, storage.CallRow{FirstAt: q.Before.Start, UUID: q.Before.UUID}) <= 0 {
 			continue
 		}
@@ -235,7 +235,7 @@ func TestDefaultsAndLimits(t *testing.T) {
 	if len(p.Calls) != DefaultLimit || !p.DefaultRange || p.Range.To.Sub(p.Range.From) != time.Hour || p.Next == "" || p.Partial {
 		t.Errorf("%d calls, default range %t, %+v", len(p.Calls), p.DefaultRange, p.Range)
 	}
-	if p = b.page(t, ask("tenant:a", "1h", 1)); p.DefaultRange || !slices.Equal(p.NotMeasured, []string{"tenant"}) {
+	if p = b.page(t, ask("tenant:a", "1h", 1)); p.DefaultRange || len(p.NotMeasured) != 0 {
 		t.Errorf("default range %t, not measured %v", p.DefaultRange, p.NotMeasured)
 	}
 	for name, c := range map[string]struct {

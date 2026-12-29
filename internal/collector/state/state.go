@@ -46,9 +46,13 @@ const (
 	// (006 R-08).
 	FileDefinitions  = "definitions.json"
 	FileSuppressions = "suppressions.json"
-	fileNodes        = "nodes.json"
-	fileTokens       = "tokens.json"
-	tempPrefix       = ".tmp-"
+	// FileAccounts has the people, their roles, and the hashes of their
+	// passwords; FileAccountUse, when each signed in last (008 R-02).
+	FileAccounts   = "accounts.json"
+	FileAccountUse = "account-use.json"
+	fileNodes      = "nodes.json"
+	fileTokens     = "tokens.json"
+	tempPrefix     = ".tmp-"
 )
 
 // ErrDirMode: the directory is missing or readable by others (AZ-1101).
@@ -82,31 +86,82 @@ type NodeRecord struct {
 	LastAppliedSeq uint64      `json:"last_applied_seq,omitempty"`
 }
 
-// Actor is who performed an admin action (from SO_PEERCRED).
+// Kinds of Actor.
+const (
+	ActorProcess = "process" // of the server: a command through the socket
+	ActorToken   = "token"
+	ActorUser    = "user"
+)
+
+// Actor is who performed an administrative action.
 type Actor struct {
-	UID  uint32 `json:"uid"`
-	User string `json:"user"`
-	// APIToken is the ID of the token of a request to the API; User is then
-	// its name, and there is no UID.
-	APIToken string `json:"api_token,omitempty"`
+	Kind string
+	// ID of the token or account. UID is that of a process.
+	ID  string
+	UID uint32
+	// User is the name: of the account of the system that ran the process, of
+	// the token, or of the person.
+	User string
+	// From and Client say where a request came from.
+	From, Client string
+	// Token is the ID of the token through which a person acted.
+	Token string
+}
+
+type actorJSON struct {
+	Kind     string  `json:"kind,omitempty"`
+	ID       string  `json:"id,omitempty"`
+	UID      *uint32 `json:"uid,omitempty"`
+	User     string  `json:"user"`
+	APIToken string  `json:"api_token,omitempty"` // as before 008
+	From     string  `json:"from,omitempty"`
+	Client   string  `json:"client,omitempty"`
+	Token    string  `json:"token,omitempty"`
 }
 
 // MarshalJSON leaves the UID out where there is none: 0 would name root.
 func (a Actor) MarshalJSON() ([]byte, error) {
-	if a.APIToken == "" {
-		type local Actor
-		return json.Marshal(local(a))
+	out := actorJSON{Kind: a.Kind, ID: a.ID, User: a.User, From: a.From, Client: a.Client, Token: a.Token}
+	switch a.Kind {
+	case ActorUser:
+	case ActorToken:
+		out.APIToken = a.ID
+	default:
+		out.Kind, out.UID = ActorProcess, &a.UID
 	}
-	return json.Marshal(struct {
-		User     string `json:"user"`
-		APIToken string `json:"api_token"`
-	}{a.User, a.APIToken})
+	return json.Marshal(out)
+}
+
+// UnmarshalJSON reads also what the versions before 008 wrote.
+func (a *Actor) UnmarshalJSON(b []byte) error {
+	var in actorJSON
+	if err := json.Unmarshal(b, &in); err != nil {
+		return err
+	}
+	*a = Actor{Kind: in.Kind, ID: in.ID, User: in.User, From: in.From, Client: in.Client, Token: in.Token}
+	if in.UID != nil {
+		a.UID = *in.UID
+	}
+	if a.Kind == "" {
+		a.Kind = ActorProcess
+		if in.APIToken != "" {
+			a.Kind, a.ID = ActorToken, in.APIToken
+		}
+	}
+	return nil
+}
+
+// Bare is an actor as it is kept beside what they made: without where they
+// were.
+func (a Actor) Bare() Actor {
+	a.From, a.Client = "", ""
+	return a
 }
 
 // String names the actor in one word or two.
 func (a Actor) String() string {
-	if a.APIToken != "" {
-		return "API token " + a.APIToken
+	if a.Kind == ActorToken {
+		return "API token " + a.ID
 	}
 	return a.User
 }

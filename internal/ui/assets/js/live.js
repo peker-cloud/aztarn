@@ -76,8 +76,10 @@ function party(td, text) {
 }
 
 /** way writes both trunks of a call; empty without any. */
-function way({ trunk_in: from, trunk_out: to }) {
-  const side = (name) => (name ? (trunks.get(name) ?? name) : absent);
+function way({ trunk_in: from, trunk_out: to, trunk_hidden: hidden }) {
+  const other = hidden ? t("ui.js.live.other_trunk") : absent;
+  if (hidden && !from && !to) return other;
+  const side = (name) => (name ? (trunks.get(name) ?? name) : other);
   return from || to ? `${side(from)} → ${side(to)}` : "";
 }
 
@@ -293,13 +295,14 @@ function searched(text, at, to = at + 60_000) {
   return `${page.search}?${new URLSearchParams({ q: text, from: time(at), to: time(to) })}`;
 }
 
-function numbers({ today, today_from: from, minutes, last_week: week, reason }) {
+function numbers({ today, today_from: from, minutes, last_week: week, incomplete, reason }) {
   const kpi = byID("today");
   write(kpi, format.number(today ?? Number.NaN));
   if (today === null) kpi.title = t("ui.js.absent");
   else kpi.removeAttribute("title");
   write(byID("today-from"), t("ui.js.live.today.from", format.time(from)));
   byID("no-counts").hidden = reason === null;
+  byID("incomplete").hidden = !incomplete;
   write(byID("reason"), reason ?? "");
   byID("no-week").hidden = reason !== null || week !== null;
 
@@ -401,7 +404,7 @@ function linked(href, child) {
 // The newest hour is seen first where not all of them fit.
 byID("strip").closest(".strip").scrollLeft = 1e6;
 
-function strip({ by, bounds, all, rows, reason }) {
+function strip({ by, bounds, all, rows, twice, reason }) {
   byID("no-quality").hidden = reason === null;
   write(byID("quality-reason"), reason ?? "");
   figures.forEach((name, i) => {
@@ -411,6 +414,7 @@ function strip({ by, bounds, all, rows, reason }) {
   });
   if (reason !== null) return; // what is there stays
   byID("no-strip").hidden = rows.length > 0;
+  byID("twice").hidden = !twice;
   byID("strip").closest(".strip").hidden = rows.length === 0;
   if (by !== byID("quality").dataset.by) location.reload(); // the first trunk was defined
   const times = bounds.map((x) => Date.parse(x));

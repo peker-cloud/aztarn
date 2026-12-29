@@ -131,6 +131,18 @@ code, pre { font: 11.5px/1.55 var(--mono); }
 .toolbar .title { margin-right: auto; }
 .content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; padding: 18px; }
 
+/* The QR code is black on white in both themes: phones read it so. */
+.qr { display: block; width: 200px; height: 200px; margin: 0 auto; background: #fff; fill: #000; border-radius: 8px; }
+.key-text { overflow-wrap: anywhere; user-select: all; }
+.codes { columns: 2; font-size: 13px; }
+.narrow { max-width: 460px; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 8px 16px; margin-top: 6px; max-height: 320px; overflow-y: auto; }
+.checks label.check { align-items: flex-start; overflow-wrap: anywhere; }
+.checks input { flex: none; margin-top: 1px; }
+.bullets { list-style: disc; padding-left: 20px; display: grid; gap: 4px; }
+.tabs { justify-self: start; flex-wrap: wrap; }
+td.limits { white-space: normal; min-width: 160px; overflow-wrap: anywhere; }
+
 /* A page without frame: sign-in and errors. */
 .alone { display: grid; place-items: center; min-height: 100vh; padding: 18px; }
 .alone .card { display: grid; gap: 16px; width: min(400px, 100%); padding: 28px; }
@@ -440,6 +452,15 @@ tr[aria-current] { box-shadow: inset 3px 0 var(--accent); }
 .pairs-of-legs td:last-child { min-width: 320px; }
 .pairs-of-legs td > * + * { margin-top: 6px; }
 #legs details .pairs, #whole details .pairs { margin-top: 8px; }
+
+/* A record of the audit: what it was about, one part in each line. */
+#records td { vertical-align: top; }
+#records td:not(.time) { min-width: 110px; max-width: 260px; white-space: normal; overflow-wrap: anywhere; }
+#chain { margin-bottom: 12px; }
+#records td.wide { min-width: 300px; max-width: 520px; }
+.about-record { overflow-wrap: anywhere; }
+.record { margin-top: 6px; }
+.record pre { margin-top: 6px; max-height: 320px; }
 
 /* A value beyond its threshold: the sign says it. It has color only when an
    administrator set or confirmed that threshold. */

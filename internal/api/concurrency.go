@@ -33,7 +33,7 @@ type ConcurrencyPoint struct {
 // when the collector was not running.
 type ConcurrencyValues struct {
 	Max *int64 `json:"max"` // most calls at once
-	// MaxAtMost: the maxima of several nodes were added, so there could have
+	// MaxAtMost: the maxima of several nodes, trunks or tenants were added, so there could have
 	// been fewer calls at once.
 	MaxAtMost       bool     `json:"max_at_most"`
 	Mean            *float64 `json:"mean"`
@@ -44,10 +44,11 @@ func concurrencyEndpoints() []endpoint {
 	return []endpoint{{
 		method: http.MethodGet, path: "/concurrency", doc: "Calls in progress by time step.", rule: access.Rule{Permission: access.ViewCalls}, answer: Concurrency{},
 		params: append(rangeParams[:len(rangeParams):len(rangeParams)],
-			param{name: "by", doc: "trunk or node. Everything together by default."},
+			param{name: "by", doc: "trunk, node or tenant. Everything together by default."},
 			param{name: "step", doc: "Length of a time step: 1m, 15m, 30m, 1h or 1d, with at most 1,500 steps. By the length of the range by default. 1m is kept for 30 days."},
 			param{name: "trunk", doc: "Only this trunk; none for the calls without one."},
 			param{name: "node", doc: "Only the calls that this node observed first."},
+			param{name: "tenant", doc: "Only the calls of this tenant. Not with a node and a trunk."},
 			param{name: "weeks", doc: "1 compares with the same local time of the week before. 0 by default.", kind: "integer"},
 			param{name: "cursor", doc: "The groups after those of the page that gave it. The other parameters must be the same."},
 		),

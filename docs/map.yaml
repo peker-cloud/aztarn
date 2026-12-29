@@ -68,6 +68,7 @@ sections:
     title: {en: Administration, es: Administración}
     pages:
       - administration/users-and-roles.md
+      - administration/tenants.md
       - administration/sso-and-tokens.md
       - administration/nodes.md
       - administration/analysis-rules.md
@@ -103,6 +104,7 @@ sections:
       - security/agent-hardening.md
       - security/firewall.md
       - security/reduction-mode.md
+      - security/account-recovery.md
       - security/audit-log.md
       - security/vulnerabilities.md
   - id: 10

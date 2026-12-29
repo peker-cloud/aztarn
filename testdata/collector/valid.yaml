@@ -58,3 +58,9 @@ correlation:
   max_bytes: 32MiB
   # A PBX that Aztarn reads (platforms) takes its secret from a variable or a
   # file, so it is not in this example, which validates anywhere.
+sign_in:
+  lock_max: 10m
+audit:
+  max_bytes: 512MiB
+  syslog:
+    address: tls://logs.example.com:6514

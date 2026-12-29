@@ -12,8 +12,8 @@ An aggregate is a count that Aztarn keeps per minute, in addition to the calls t
 
 | Aggregate | One value per | Kept |
 |---|---|---|
-| Closed calls | minute, node, source address and outcome (`answered` or the final status) | 396 days |
-| Quality and calls in progress | minute, and trunk, destination and node | 30 days |
+| Closed calls | minute, node, source address, outcome (`answered` or the final status), and the trunks and [tenants](../administration/tenants.md) of the call | 396 days |
+| Quality and calls in progress | minute, and trunk, destination and node; and the same for each tenant | 30 days |
 | The same | quarter of an hour | 396 days |
 | Messages outside calls, such as `REGISTER` and `OPTIONS` | minute, node, source address and method | 7 days |
 

@@ -87,7 +87,7 @@ At most 1,000. In backups. Deleted when the token is revoked or no longer listed
 | id | 16 random bytes | Given by the page each time it is opened |
 | recorded_at | time | Of its `call.read_raw`; forgotten one hour later |
 
-The first reading of raw SIP of a visit leaves one `call.read_raw`; the following ones none.
+The first reading of raw SIP of a visit leaves one `call.read_raw`; the following ones none. That the call was opened is another record, `call.open` (008).
 
 ## Comparison *(memory)*
 

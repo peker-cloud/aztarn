@@ -29,7 +29,7 @@ func TestCallerIsTheAPI(t *testing.T) {
 	r.rebuild(func(o *Options) { o.Nodes = registry })
 	r.s.perIdentity, r.s.perAddress = unlimited(), unlimited()
 	view := access.Rule{Permission: access.ViewCalls}
-	all := []accesslog.Action{accesslog.Search, accesslog.CallReadRaw, accesslog.LiveSearch}
+	all := []accesslog.Action{accesslog.Search, accesslog.CallReadRaw, accesslog.CallOpen, accesslog.LiveSearch}
 	id := uid(1).String()
 	for token, who := range r.who {
 		c, err := r.s.Caller(t.Context(), Request{ID: "x", From: netip.MustParseAddr("192.0.2.1"), Who: who, Rule: view, Place: "/page", Records: all})
@@ -62,6 +62,7 @@ func TestCallerIsTheAPI(t *testing.T) {
 			r.recorded()
 			w := r.do(asked{path: x.path, token: token})
 			byAPI := r.recorded()
+			r.s.opens = accesslog.Once{} // in the same hour it leaves no other
 			v, err := x.run()
 			byPage := r.recorded()
 			if err != nil {
@@ -107,8 +108,21 @@ func TestCallerIsTheAPI(t *testing.T) {
 	if _, err := c.OpenCall(id, true); err == nil {
 		t.Error("raw SIP without its record")
 	}
-	if o, err := c.OpenCall(id, false); err != nil || *o.RawWithheld != "request" {
-		t.Error(err)
+	r.s.opens = accesslog.Once{}
+	if _, err := c.OpenCall(id, false); err == nil {
+		t.Error("a call without its record")
+	}
+	if c, err = r.s.Caller(t.Context(), Request{Who: who, Rule: view, Place: "/page", Records: all}); err != nil {
+		t.Fatal(err)
+	}
+	r.recorded()
+	for range 3 {
+		if o, err := c.OpenCall(id, false); err != nil || *o.RawWithheld != "request" {
+			t.Error(err)
+		}
+	}
+	if rec := r.recorded(); len(rec) != 1 || rec[0].Action != accesslog.CallOpen || rec[0].Object.Call != id {
+		t.Errorf("%+v", rec)
 	}
 }
 

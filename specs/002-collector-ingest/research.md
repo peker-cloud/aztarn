@@ -216,7 +216,7 @@ Decisions for [plan.md](./plan.md). Each entry gives the decision, why, and what
   - **Audit.** Every token and revocation action is passed to an `AuditSink` with actor (uid and user name), action, target, result and time. In 002 the sink is an append-only file, `state.dir/audit/audit-NNNN.jsonl`:
     - opened with `O_APPEND`, mode 0600, one JSON record per line, `fsync` after each record, never rewritten;
     - each record carries the SHA-256 of the previous line, so a removed or edited record breaks the chain, and `aztarn collector status --diag` reports whether the chain verifies;
-    - files rotate at 16 MiB, and at most 16 files are kept. When the limit is reached, admin actions are refused with AZ-1152 instead of deleting audit data (Principle III bounds disk use; Principle IV keeps the log append-only).
+    - files rotate at 16 MiB, and at most 16 files are kept. When the limit is reached, admin actions are refused with AZ-1152 instead of deleting audit data (Principle III bounds disk use; Principle IV keeps the log append-only). Since 008 the files are limited by age and size, and the period that is deleted leaves a record of its own (008 R-10).
 
     The action is refused (AZ-1152) if its audit record cannot be written. 008 imports these files into its audit log and then takes over through the same interface.
 

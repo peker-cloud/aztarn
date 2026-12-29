@@ -37,8 +37,8 @@ func (r *chosenRig) reopen() {
 	r.t.Helper()
 	var err error
 	if r.Preferences, err = OpenPreferences(PreferenceOptions{
-		State: r.st, Identity: func(id string) (*access.Identity, bool) { w, ok := r.who[id]; return w, ok },
-		Gone: func(id string) bool { return r.gone[id] }, Expired: func() map[string]time.Time { return r.expired }, Log: slog.New(slog.NewTextHandler(&r.log, nil)),
+		State: r.st, Current: func(o Owner) (*access.Identity, bool) { w, ok := r.who[o.ID]; return w, ok },
+		Gone: func(o Owner) bool { return r.gone[o.ID] }, Expired: func() map[string]time.Time { return r.expired }, Log: slog.New(slog.NewTextHandler(&r.log, nil)),
 	}); err != nil {
 		r.t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestPreferencesEndWithTheToken(t *testing.T) {
 	was := r.who["a"]
 	delete(r.who, "a")
 	for _, why := range []access.TokenState{access.TokenExpired, access.TokenRenewed} {
-		if n := r.Preferences.EndToken("a", why); n != 0 {
+		if n := r.Preferences.EndOf(access.Ref{Kind: access.KindToken, ID: "a"}, why); n != 0 {
 			t.Errorf("%s: %d deleted", why, n)
 		}
 	}
@@ -162,11 +162,11 @@ func TestPreferencesEndWithTheToken(t *testing.T) {
 	r.reopen()
 	r.want("after its renewal", "a", full)
 
-	if n := r.Preferences.EndToken("a", access.TokenRevoked) + r.Preferences.EndToken("a", access.TokenRevoked); n != 1 {
+	if n := r.Preferences.EndOf(access.Ref{Kind: access.KindToken, ID: "a"}, access.TokenRevoked) + r.Preferences.EndOf(access.Ref{Kind: access.KindToken, ID: "a"}, access.TokenRevoked); n != 1 {
 		t.Errorf("%d deleted", n)
 	}
 	r.want("revoked", "a", DefaultChoice)
-	r.Preferences.EndToken("b", access.TokenForgotten)
+	r.Preferences.EndOf(access.Ref{Kind: access.KindToken, ID: "b"}, access.TokenForgotten)
 	r.want("no longer listed", "b", DefaultChoice)
 	r.gone["c"] = true // while the collector was stopped
 	r.reopen()
@@ -202,4 +202,34 @@ func TestPreferencesAreBounded(t *testing.T) {
 	}
 	r.want("the others", "t1", dark)
 	r.want("the others", "new0", dark)
+}
+
+// Requirements: 008/FR-024
+func TestPreferencesOfAnOwner(t *testing.T) {
+	r := newChosen(t)
+	r.token("wall")
+	r.token("other")
+	maria := &access.Identity{Kind: access.KindUser, ID: "u1", Name: "maria"}
+	r.who["u1"] = maria
+	owned := func(id string) *access.Identity {
+		return &access.Identity{Kind: access.KindToken, ID: id, Owner: &access.Person{ID: "u1", Name: "maria"}}
+	}
+	r.set("wall", full)
+	r.Pass(r.who["wall"].Ref(), maria.Ref())
+	r.reopen()
+	if a, b := r.Get(maria), r.Get(owned("wall")); a != full || b != full {
+		t.Errorf("%+v %+v", a, b)
+	}
+	// Who has some keeps them, and the screen of the token its own.
+	light := full
+	light.Theme = "light"
+	r.set("other", light)
+	r.Pass(r.who["other"].Ref(), maria.Ref())
+	if a, b := r.Get(maria), r.Get(owned("other")); a != full || b != light {
+		t.Errorf("%+v %+v", a, b)
+	}
+	r.Pass(access.Ref{Kind: access.KindToken, ID: "none"}, maria.Ref())
+	if r.Get(maria) != full {
+		t.Error("lost")
+	}
 }
