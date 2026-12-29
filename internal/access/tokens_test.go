@@ -85,7 +85,7 @@ func TestTokenIsAnIdentity(t *testing.T) {
 		}
 		i.Permissions[0] = ManageNodes // a copy
 		i, ok = e.Authenticate(ltext)
-		if !ok || !slices.Equal(i.Scope.List(), []string{"edge-a", "edge-b"}) || i.Scope.All() || !slices.Equal(i.Permissions, []Permission{ViewCalls, ViewRaw, DeepSearch}) {
+		if !ok || !i.Scope.AllowsNode("edge-a") || !i.Scope.AllowsNode("edge-b") || i.Scope.AllowsNode("edge-c") || i.Scope.All() || !slices.Equal(i.Permissions, []Permission{ViewCalls, ViewRaw, DeepSearch}) {
 			t.Fatalf("%+v %t", i, ok)
 		}
 		if n, ok := e.Identity(limited.ID); !ok || n.Scope.All() {
@@ -142,7 +142,7 @@ func TestTokenSecretIsNotKept(t *testing.T) {
 func TestTokenRules(t *testing.T) {
 	e := newTokens(t)
 	e.make(NewToken{Name: "taken"})
-	many := make([]string, MaxNodes+1)
+	many := make([]string, MaxNames+1)
 	for i := range many {
 		many[i] = fmt.Sprintf("node-%d", i)
 	}
@@ -169,7 +169,7 @@ func TestTokenRules(t *testing.T) {
 		}
 	}
 	for _, n := range []NewToken{
-		{Name: strings.Repeat("ñ", 64), TTL: time.Hour, Nodes: many[:MaxNodes]},
+		{Name: strings.Repeat("ñ", 64), TTL: time.Hour, Nodes: many[:MaxNames]},
 		{Name: "all", TTL: 365 * 24 * time.Hour, Permissions: Permissions},
 	} {
 		e.make(n)

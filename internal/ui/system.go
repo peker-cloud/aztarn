@@ -80,6 +80,11 @@ var systemEvents = map[string]string{
 	string(observe.EventPlatformRefused):      i18n.Key("ui.system.event.platform_refused"),
 	string(observe.EventPlatformSilent):       i18n.Key("ui.system.event.platform_silent"),
 	string(observe.EventPlatformNoCallID):     i18n.Key("ui.system.event.platform_no_call_id"),
+	string(observe.EventProviderState):        i18n.Key("ui.system.event.provider_state"),
+	string(observe.EventRecordAltered):        i18n.Key("ui.system.event.record_altered"),
+	string(observe.EventRecordsExpired):       i18n.Key("ui.system.event.records_expired"),
+	string(observe.EventRecordsNotForwarded):  i18n.Key("ui.system.event.records_not_forwarded"),
+	string(observe.EventAccountsUnreadable):   i18n.Key("ui.system.event.accounts_unreadable"),
 	string(observe.EventRulesSkipped):         i18n.Key("ui.system.event.rules_skipped"),
 }
 

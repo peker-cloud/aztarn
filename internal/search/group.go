@@ -204,6 +204,7 @@ func liveRow(r *live.IndexRow, id writeq.UUID, ref correlation.Ref) storage.Call
 	out := storage.CallRow{
 		UUID: id, Day: storage.Date(ref.Day), CallID: r.CallID, Partial: r.Partial, FirstAt: r.FirstAt, Nodes: r.NodeIDs, Hops: r.Hops, Flows: r.Flows,
 		Caller: text(r.Caller), Callee: text(r.Callee), FromURI: text(r.FromURI), ToURI: text(r.ToURI), Trunk: text(r.TrunkIn), TrunkOut: text(r.TrunkOut),
+		Tenant: text(r.Tenant), TenantOut: text(r.TenantOut),
 	}
 	if r.Src.IsValid() {
 		out.Src = &r.Src
@@ -286,13 +287,13 @@ func start(l *Leg) int64 {
 	return l.Row.FirstAt.UnixNano()
 }
 
-func visible(l *Leg, s access.Scope) bool { return l != nil && s.Allows(l.Row.Nodes) }
+func visible(l *Leg, s access.Scope) bool { return l != nil && s.Allows(l.Row.Places()) }
 
 func place(l *Leg, s access.Scope) correlation.Place {
 	switch {
 	case l == nil:
 		return correlation.Place{Expired: true}
-	case !s.Allows(l.Row.Nodes):
+	case !s.Allows(l.Row.Places()):
 		return correlation.Place{Hidden: true}
 	}
 	return correlation.Place{Start: start(l)}
@@ -308,12 +309,12 @@ func (g *Groups) Legs(ctx context.Context, call string, s access.Scope) ([]strin
 	}
 	ref := correlation.Ref{ID: correlation.ID(id)}
 	if r, _, ok := g.Index.Find(call); ok {
-		if !s.Allows(r.NodeIDs) {
+		if !s.Allows(r.Places()) {
 			return nil, nil
 		}
 		ref.CallID, ref.Start, ref.Day = r.CallID, r.FirstAt.UnixNano(), int32(storage.DateOf(r.FirstAt.UTC()))
 	} else if r, _ := g.Queue.Find(id); r != nil {
-		if !s.Allows(r.Nodes) {
+		if !s.Allows(r.Places()) {
 			return nil, nil
 		}
 		ref = RefOf(r)

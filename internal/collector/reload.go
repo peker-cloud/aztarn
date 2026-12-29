@@ -91,7 +91,7 @@ func (rt *Runtime) auditReload(code errcode.Code, changes ...string) error {
 }
 
 func processActor() state.Actor {
-	a := state.Actor{User: "collector"}
+	a := state.Actor{Kind: state.ActorProcess, User: "collector"}
 	if uid := os.Getuid(); uid >= 0 {
 		a.UID = uint32(uid)
 	}

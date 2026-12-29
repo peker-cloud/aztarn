@@ -5,12 +5,14 @@ package collector
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/api"
+	"github.com/peker-cloud/aztarn/internal/audit"
 	"github.com/peker-cloud/aztarn/internal/build"
 	"github.com/peker-cloud/aztarn/internal/collector/assembly"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -42,10 +44,12 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 		StateDir: cfg.State.Dir, Clock: rt.Clock, Metrics: rt.Metrics, Event: rt.Events.Add,
 		Retention: func() time.Duration { return rt.Config().AccessLog.Retention.D() },
 		MaxBytes:  func() int64 { return int64(rt.Config().AccessLog.MaxBytes) },
+		Written:   rt.Forwarder.Access,
 	})
 	if err != nil {
 		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
 	}
+	rt.Verifier.Access = log
 	key, err := search.LoadKey(rt.State)
 	if err != nil {
 		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
@@ -55,7 +59,7 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 		Authenticate: rt.APITokens.Authenticate, AccessLog: log, Clock: rt.Clock, Metrics: rt.Metrics, Event: rt.Events.Add, Log: rt.Log,
 		Opener: &search.Opener{Index: rt.Index, Shards: rt.Shards, Closer: rt.Closer, Queue: rt.Queue, Clock: rt.Clock},
 		Groups: &search.Groups{Memory: rt.correlator.engine, Said: func(id correlation.ID) []correlation.Outcome { return rt.correlator.Outcomes(assembly.UUID(id)) }, Index: rt.Index, Queue: rt.Queue},
-		Nodes:  rt.Nodes, Admin: rt.Admin, Collector: rt, Live: rt.Hub, Token: rt.APITokens.Identity,
+		Nodes:  rt.Nodes, Admin: rt.Admin, Collector: rt, Live: rt.Hub, Current: rt.identity, Accounts: rt.Accounts, SSO: rt.SignOn, Audit: records{rt.Verifier, audit.NewReader(cfg.State.Dir, rt.Clock)},
 		Definitions: rt.Definitions, Suppressions: rt.Suppressions, Forms: rt.Names.Forms,
 	}
 	if rt.store != nil {
@@ -77,14 +81,21 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 	}
 	if o.Saved, err = saved.Open(saved.Options{
 		State: rt.State, MaxPerOwner: func() int { return rt.Config().SavedSearches.MaxPerOwner }, MaxRange: func() time.Duration { return rt.Config().Search.MaxRange.D() },
-		Token: rt.APITokens.Identity, Gone: rt.APITokens.Gone, Clock: rt.Clock,
+		Current: rt.identity, Gone: rt.gone, Clock: rt.Clock,
+		Role: func(who *access.Identity, id string) bool {
+			if !who.Can(access.ManageUsers) {
+				return slices.Contains(who.Roles, id)
+			}
+			_, err := rt.Accounts.Role(id)
+			return err == nil
+		},
 	}); err != nil {
 		return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
 	}
 	var s *api.Server
 	if cfg.ServesUI() {
 		if o.Sessions, err = session.Open(session.Options{
-			State: rt.State, Config: func() config.UI { return rt.Config().UI }, Identity: rt.APITokens.Identity, Used: rt.APITokens.Used,
+			State: rt.State, Config: func() config.UI { return rt.Config().UI }, Identity: rt.ofSession, Used: rt.usedBySession,
 			Clock: rt.Clock, Metrics: rt.Metrics, Log: rt.Log,
 			Ended: func(x session.Session, who *access.Identity, why session.Reason) {
 				s.EndSession(x.ID, why)
@@ -96,7 +107,7 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 	}
 	if o.Sessions != nil {
 		if rt.Preferences, err = session.OpenPreferences(session.PreferenceOptions{
-			State: rt.State, Identity: rt.APITokens.Identity, Gone: rt.APITokens.Gone, Expired: rt.expired, Log: rt.Log,
+			State: rt.State, Current: rt.identity, Gone: rt.gone, Expired: rt.expired, Log: rt.Log,
 		}); err != nil {
 			return nil, errcode.Wrap(errcode.CollectorStateDir, err, cfg.State.Dir)
 		}
@@ -128,16 +139,92 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 		return nil, err
 	}
 	rt.API, rt.AccessLog, rt.Deep, rt.Sessions = s, log, o.Deep, o.Sessions
-	rt.APITokens.OnEnd(access.EndedStreams, s.EndStreams)
-	rt.APITokens.OnEnd(access.EndedSaved, o.Saved.EndToken)
+	rt.onEnd(access.EndedStreams, s.EndStreams)
+	rt.APITokens.OnOwner(func(token, owner string) {
+		u, err := rt.Accounts.User(owner)
+		if err != nil {
+			return
+		}
+		from, to := access.Ref{Kind: access.KindToken, ID: token}, &access.Identity{Kind: access.KindUser, ID: u.ID, Name: u.Name}
+		o.Saved.Pass(from, to)
+		if rt.Preferences != nil {
+			rt.Preferences.Pass(from, to.Ref())
+		}
+	})
+	rt.onEnd(access.EndedSaved, o.Saved.EndOf)
 	if rt.Sessions != nil {
-		rt.APITokens.OnEnd(access.EndedSessions, rt.Sessions.EndToken)
-		rt.APITokens.OnEnd(access.EndedPreferences, rt.Preferences.EndToken)
+		rt.onEnd(access.EndedSessions, rt.Sessions.EndOf)
+		rt.onEnd(access.EndedPreferences, rt.Preferences.EndOf)
 	}
 	if rt.Deep != nil {
-		rt.APITokens.OnEnd(access.EndedDeepSearches, rt.Deep.EndToken)
+		rt.onEnd(access.EndedDeepSearches, rt.Deep.EndOf)
 	}
 	return s.Close, nil
+}
+
+// onEnd registers what a token or an account leaves when it ends.
+func (rt *Runtime) onEnd(kind string, fn func(who access.Ref, why access.TokenState) int) {
+	of := func(k access.Kind) func(string, access.TokenState) int {
+		return func(id string, why access.TokenState) int { return fn(access.Ref{Kind: k, ID: id}, why) }
+	}
+	rt.APITokens.OnEnd(kind, of(access.KindToken))
+	rt.Accounts.OnEnd(kind, func(id string, why access.TokenState) int {
+		n := of(access.KindUser)(id, why)
+		if kind == access.EndedSaved || kind == access.EndedPreferences {
+			return n // which their tokens keep until they are revoked
+		}
+		// What a token does ends with what its owner can do.
+		for _, t := range rt.APITokens.Of(id) {
+			n += of(access.KindToken)(t.ID, why)
+		}
+		return n
+	})
+}
+
+// identity returns who somebody is now, false when they are not valid.
+func (rt *Runtime) identity(who access.Ref) (*access.Identity, bool) {
+	switch who.Kind {
+	case access.KindToken:
+		return rt.APITokens.Identity(who.ID)
+	case access.KindUser:
+		return rt.Accounts.Identity(who.ID)
+	}
+	return nil, false
+}
+
+// gone tells whether somebody does not come back.
+func (rt *Runtime) gone(who access.Ref) bool {
+	switch who.Kind {
+	case access.KindToken:
+		return rt.APITokens.Gone(who.ID)
+	case access.KindUser:
+		// While the file of accounts cannot be read, nothing of theirs is
+		// deleted.
+		return rt.Accounts.Unreadable() == nil && !rt.Accounts.Exists(who.ID)
+	}
+	return true
+}
+
+// ofSession is identity for a session. That of a token goes on only while
+// tokens open what it shows (008 FR-016).
+func (rt *Runtime) ofSession(who access.Ref, kind session.Kind) (*access.Identity, bool) {
+	return rt.behind(who, kind, rt.APITokens.Identity)
+}
+
+func (rt *Runtime) usedBySession(who access.Ref, kind session.Kind) (*access.Identity, bool) {
+	return rt.behind(who, kind, rt.APITokens.Used)
+}
+
+func (rt *Runtime) behind(who access.Ref, kind session.Kind, token func(string) (*access.Identity, bool)) (*access.Identity, bool) {
+	switch {
+	case who.Kind == access.KindUser && kind == session.Setup:
+		return rt.Accounts.Setup(who.ID)
+	case who.Kind == access.KindUser:
+		return rt.Accounts.Identity(who.ID)
+	case kind == session.Monitoring || kind == session.Normal && rt.Accounts.TokensOpenAll():
+		return token(who.ID)
+	}
+	return nil, false
 }
 
 // expired returns when the API tokens that are not valid any more ended.
@@ -162,7 +249,7 @@ func (rt *Runtime) recordEnd(log *accesslog.Log, x session.Session, who *access.
 		Action: accesslog.SessionEnd, Who: accesslog.WhoIs(who), Result: accesslog.OK,
 		Object: &accesslog.Object{Session: string(x.Kind), Reason: string(why)},
 	}
-	if r.Who == nil { // its token is not valid any more
+	if r.Who == nil { // its token or account is not valid any more
 		r.Who = &accesslog.Who{Kind: x.Identity.Kind, ID: x.Identity.ID}
 	}
 	if err := log.Write(r); err != nil {

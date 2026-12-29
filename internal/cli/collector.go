@@ -39,6 +39,9 @@ type AdminRequest struct {
 	Permissions []string `json:"permissions,omitempty"`
 	Nodes       []string `json:"nodes,omitempty"`
 	All         bool     `json:"all,omitempty"`
+	Tenants     []string `json:"tenants,omitempty"`
+	Trunks      []string `json:"trunks,omitempty"`
+	Owner       string   `json:"owner,omitempty"`
 	// Of the definitions of trunks and rules.
 	Version   *int64          `json:"version,omitempty"`
 	Document  json.RawMessage `json:"definitions,omitempty"`
@@ -47,6 +50,8 @@ type AdminRequest struct {
 	Day    string `json:"day,omitempty"`
 	Part   int    `json:"part,omitempty"`
 	DryRun bool   `json:"dry_run,omitempty"`
+	// Of who may sign in with a token.
+	To string `json:"to,omitempty"`
 }
 
 // Collector entry points provided by internal/collector, which sets them
@@ -95,12 +100,18 @@ func runCollector(ctx context.Context, env *Env, args []string) int {
 		return ExitUsage
 	case "api-token":
 		return runCollectorAPIToken(ctx, env, args[1:])
+	case "user":
+		return runCollectorUser(ctx, env, args[1:])
+	case "sign-in":
+		return runCollectorSignIn(ctx, env, args[1:])
 	case "statistics":
 		return runCollectorStatistics(ctx, env, args[1:])
 	case "definitions":
 		return runCollectorDefinitions(ctx, env, args[1:])
 	case "access-record":
 		return runCollectorAccessRecord(ctx, env, args[1:])
+	case "audit":
+		return runCollectorAudit(ctx, env, args[1:])
 	case "agent":
 		if len(args) > 1 {
 			switch args[1] {
@@ -206,9 +217,9 @@ func admin(ctx context.Context, env *Env, socket string, req AdminRequest) ([]by
 			exit = CollectorExitNotRunning
 		case errcode.CollectorAdminDenied.Number:
 			exit = CollectorExitDenied
-		case errcode.CollectorTokenLimit.Number, errcode.APITokenLimit.Number:
+		case errcode.CollectorTokenLimit.Number, errcode.APITokenLimit.Number, errcode.AccountsLimit.Number, errcode.LastAdministrator.Number:
 			exit = CollectorExitLimit
-		case errcode.CollectorNodeUnknown.Number, errcode.APITokenUnknown.Number, errcode.APITokenNoRenewal.Number:
+		case errcode.CollectorNodeUnknown.Number, errcode.APITokenUnknown.Number, errcode.APITokenNoRenewal.Number, errcode.AccountUnknown.Number:
 			exit = CollectorExitUnknown
 		case errcode.CollectorAuditUnwritable.Number:
 			exit = CollectorExitAudit

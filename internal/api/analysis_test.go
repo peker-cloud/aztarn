@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/analysis"
 	"github.com/peker-cloud/aztarn/internal/analysis/lab"
 	"github.com/peker-cloud/aztarn/internal/analysis/rules"
@@ -132,7 +133,7 @@ func testAnalysis(t *testing.T, open opener) {
 	if s := x.Series; len(s) != 2 || s[1].Lost[1] != 50 || *s[0].JitterMS[0] != 1.5 || s[0].JitterMS[1] != nil || !slices.Equal(s[0].Gaps, []uint32{1}) || !s[0].StartAt.Equal(t0.Add(-59*time.Second)) {
 		t.Errorf("%+v", s)
 	}
-	if rec := r.recorded(); len(rec) != 0 {
+	if rec := r.recorded(); len(rec) != 1 || slices.ContainsFunc(rec, func(x accesslog.Record) bool { return x.Action != accesslog.CallOpen }) {
 		t.Errorf("records without captured text: %+v", rec)
 	}
 	c := answer[CallDetail](r, asked{path: "/calls/" + uid(31).String() + "?raw=false", token: "all"}).Call

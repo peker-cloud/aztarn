@@ -34,9 +34,10 @@ A role itself has no limits, so the combination is checked when it reaches a per
 ## Rules of giving (FR-019)
 
 1. Somebody gives only permissions that they have, and limits inside their own. As `users.manage` has no limit, in practice this concerns the tokens that people create for themselves.
-2. There is always one active local user without limits and with `users.manage`, whose setup is complete. What would leave none gives AZ-1706, also through a change of a role, a new password or the removal of the second factor by somebody else. Only `aztarn collector user recover` can do that with the last one.
-3. A token of a person: permissions and limits at each request are what the token and the person both have. When an owner is given to a token, the screen says what the token would lose.
-4. A token cannot create, renew or change anything under `/me` (AZ-1716), whatever its permissions. With `users.manage` it uses `/tokens`, under rule 1 with its own permissions.
+2. Somebody who gives another person a one-time password, removes their second factor or enables their account has every permission of that account (AZ-1710): otherwise they could sign in as somebody with more.
+3. There is always one active local user without limits and with `users.manage`, whose setup is complete. What would leave none gives AZ-1706, also through a change of a role, a new password or the removal of the second factor by somebody else. Only `aztarn collector user recover` can do that with the last one.
+4. A token of a person: permissions and limits at each request are what the token and the person both have. When an owner is given to a token, the screen says what the token would lose.
+5. A token cannot create, renew or change anything under `/me` (AZ-1716), whatever its permissions. With `users.manage` it uses `/tokens`, under rule 1 with its own permissions.
 
 ## What a limit reaches
 

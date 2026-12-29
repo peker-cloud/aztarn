@@ -4,8 +4,8 @@ Additions to [004](../../004-search-api/contracts/rest-api.md), with its rules. 
 
 | Method and path | Permission | Nodes | Record |
 |---|---|---|---|
-| `GET /calls/{uuid}/group` | `calls.view` | yes | – |
-| `GET /calls/{uuid}/group/flow` | `calls.view` | yes | – |
+| `GET /calls/{uuid}/group` | `calls.view` | yes | `call.open`, once an hour (008) |
+| `GET /calls/{uuid}/group/flow` | `calls.view` | yes | `call.open` of each leg, once an hour (008) |
 | `PUT /calls/{uuid}/links/{other}/review` | `correlation.manage` | yes, with both legs | audit |
 | `DELETE /calls/{uuid}/links/{other}/review` | `correlation.manage` | yes, with both legs | audit |
 | `GET /correlation/links` | `calls.view` | yes | access, first page |

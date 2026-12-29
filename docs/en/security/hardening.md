@@ -33,7 +33,10 @@ The limits of requests, connections, streams and searches in `api` and `search` 
 
 It uses the address, the certificate and the limits of the API. If nobody uses it, `ui.enabled: false` turns it off.
 
-- **One token per person**, never a shared one: the [access record](audit-log.md#access-record) names the token, and revoking it signs out only that person. See [A token for a person](../administration/sso-and-tokens.md#a-token-for-a-person).
+- **An account for each person**, never a shared one: the [access record](audit-log.md#access-record) names who searched or read. Give each one the [role](../administration/users-and-roles.md) that they need, and disable the account when they leave.
+- **A second factor**: administrators always have one. Require it from others with a role of your own, or let the provider of your organization ask for it, with [single sign-on](../administration/sso-and-tokens.md#single-sign-on).
+- **Two administrators**, so that nobody is left outside, and one of them a local account for when the provider does not answer.
+- **The records outside the host**: with `audit.syslog.address` each one is also sent to another server. See [Audit log](audit-log.md).
 - **Sessions**: the browser keeps a cookie that scripts cannot read and that other sites cannot use. The collector keeps only its hash. Shorten `ui.session_idle` where people share computers.
 - **A monitoring screen** stays signed in without a limit of time. Whoever stands in front of it sees numbers and addresses. It opens only the live panel, but give it a token of its own with `calls.view` and nothing else, limited to nodes if that is enough.
 - **Addresses have what was searched**: `/search?q=from:5550100` stays in the history of the browser and in the access log of a reverse proxy. Treat that log like the access record: limit who reads it and how long it is kept, or leave the query out. In nginx, a `log_format` with `$uri` in place of `$request` does it.

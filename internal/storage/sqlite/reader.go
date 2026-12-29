@@ -254,7 +254,7 @@ func (r *Reader) ReadCall(ctx context.Context, ref storage.CallRef, s access.Sco
 			if err != nil {
 				return err
 			}
-			if row != nil && !s.Allows(row.Nodes) {
+			if row != nil && !s.Allows(row.Places()) {
 				return nil
 			}
 			if row != nil {

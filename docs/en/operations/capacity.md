@@ -56,7 +56,7 @@ With the default retention of 30 and 15 days:
 Add to that:
 
 - 1 GB for the write-ahead log, or your value of `max_wal_size`;
-- the statistics of quality and concurrent calls. With 50 calls per second over 50 trunks, 10 nodes and 20 destination groups, a day takes 463 MiB by minute (30 days are kept) and 42 MiB by quarter of an hour (13 months): 14 GB and 16 GB in full. In standalone mode, a day by minute takes 314 MiB. They depend on the combinations that have calls, not on the number of calls;
+- the statistics of quality and concurrent calls. With 50 calls per second over 50 trunks, 10 nodes and 20 destination groups, a day takes 463 MiB by minute (30 days are kept) and 42 MiB by quarter of an hour (13 months): 14 GB and 16 GB in full. In standalone mode, a day by minute takes 314 MiB. 20 tenants add 362 MiB and 38 MiB, or 256 MiB and 35 MiB in standalone mode. They depend on the combinations that have calls, not on the number of calls;
 - the free space that `storage.disk.min_free_pct` keeps, 10 % of the volume;
 - room for ten seconds of writes, because free space is measured at that interval: use a volume of 10 GB or more;
 - days that wait for the [archive](../administration/archive.md), if it is enabled and the service does not answer for a time.
@@ -103,6 +103,20 @@ Opening a call reads by its key in one day, so the time depends on the size of a
 A leg stays in memory while it is in progress and 5 minutes more, and takes about 1 KB, or 2 KB with its media. The limit of 64 MiB (`correlation.max_bytes`) is enough for this load. For several times as many calls per second, watch `collector_correlation_bytes` and raise it.
 
 Similarity compares each leg with those that began or ended close to it in the same host, so its cost grows faster than the calls. It is off at first.
+
+## Accounts, tenants and the audit
+
+| Operation | Data set | Measured |
+|---|---|---|
+| Decide who may ask, with everything else that a small request does | 2,000 accounts, tokens of 200 of them | 0.2 ms on average, p99 0.7 ms |
+| 50 people sign in at once | More than 5,000 simultaneous calls, 50 new ones per second | Nothing dropped. The last one entered after 3.4 s. The collector used at most 816 MiB, against 470 MiB without them, and live latency stayed at p99 1.1 s |
+| Look for who opened a call in the whole access record | 256 MiB, 700,000 records | At most 0.8 s. The newest 100: 2 ms |
+| Search the calls of a tenant that has 30 % of the day, 0.1 % or none | The day of [Searches and the API](#searches-and-the-api) | p95 at most 17 ms with PostgreSQL, 7 ms with SQLite |
+| The statistics of a day | 50 trunks, 10 nodes, 20 destination groups | 4.2 % of the space of its calls with PostgreSQL, 3.0 % with SQLite |
+| What 20 tenants add to them | The same | 3.4 % and 2.4 % more |
+
+- **Memory**: each password that is checked takes 19 MiB for less than a tenth of a second, two at a time. What it leaves behind is given back a while later, so the most that a round of 50 used is more than that.
+- **Tenants**: without any, nothing is added. With them, each call also counts in the statistics of its tenant. The counts per minute have a row for each combination of tenants and trunks: 400 rows became 1,088 for 3,000 calls whose sources reach three outgoing trunks, and there is never more than one row for each call.
 
 ## Searches and the API
 

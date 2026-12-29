@@ -26,7 +26,7 @@ func (a *Analysis) Wait(c *assembly.Call) (shortest, longest time.Duration, ok b
 	set, n := a.Set(), c.Named()
 	for _, rule := range inProgress {
 		for _, node := range c.Nodes {
-			s := set.Rule(rule, node, n.TrunkIn, n.TrunkOut)
+			s := set.Rule(rule, definitions.Of{Tenant: n.Tenant, TenantOut: n.TenantOut, Node: node, Trunk: n.TrunkIn, TrunkOut: n.TrunkOut})
 			if !s.Enabled {
 				continue
 			}

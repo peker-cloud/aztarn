@@ -79,4 +79,4 @@ The same conditions are served by `/readyz` on `observe.listen`, with 503 while 
 
 Creating a token, revoking an agent and reloading the configuration are written to `state.dir/audit/`, with the user, the target and the result. Each record holds the hash of the previous one, so a changed or missing record is detected; `aztarn collector status --diag` reports the check.
 
-An action whose record cannot be written is refused (AZ-1152). The files are never deleted by the collector: at 16 files of 16 MiB it refuses new actions until you archive the oldest files elsewhere.
+An action whose record cannot be written is refused (AZ-1152). The oldest files are deleted after `storage.retention.audit` or at `audit.max_bytes`, and a record says which period they had.

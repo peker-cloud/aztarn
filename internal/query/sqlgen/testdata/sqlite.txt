@@ -344,8 +344,8 @@ calls: group:00000000-0000-0000-0000-000000000001
 	((call_uuid IN (?1, ?2)))
 	[[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1] [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 255]]
 calls: tenant:a*
-	((instr(lower(tenant), ?1) = 1))
-	[a]
+	((instr(tenant, ?1) = 1 OR instr(tenant_out, ?2) = 1))
+	[a a]
 calls: from:1* code:>=500
 	((((caller_digits >= ?1 AND caller_digits < ?2)) AND (final_status >= ?3)))
 	[1 2 500]

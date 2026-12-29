@@ -38,7 +38,7 @@ const (
 
 // readings counts the records of captured text that was read.
 func readings(r *webrig.Rig) (n int) {
-	files, _ := filepath.Glob(filepath.Join(r.Config().State.Dir, accesslog.Dir, "*"))
+	files, _ := filepath.Glob(filepath.Join(r.Config().State.Dir, accesslog.Dir, "*.jsonl"))
 	for _, f := range files {
 		b, _ := os.ReadFile(f)
 		n += strings.Count(string(b), `"call.read_raw"`)
@@ -217,7 +217,7 @@ func TestCallWithoutThePermission(t *testing.T) {
 	n := readings(r)
 	p.Click(".hop .way")
 	p.Until(selected + ` !== ""`)
-	if !strings.Contains(p.Text("#flow"), "does not have the permission to read raw SIP") || browser.Eval[bool](p, `!!document.getElementById("raw")`) || readings(r) != n {
+	if !strings.Contains(p.Text("#flow"), "You do not have the permission to read raw SIP") || browser.Eval[bool](p, `!!document.getElementById("raw")`) || readings(r) != n {
 		t.Error("no notice, or a reading")
 	}
 	if browser.Eval[int](p, `document.querySelectorAll("#streams tr").length`) == 0 {

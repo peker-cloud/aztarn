@@ -12,7 +12,9 @@ import (
 	"net/http"
 	"net/netip"
 	"slices"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
@@ -39,12 +41,13 @@ import (
 // to what the caller may see and write the access record before they return
 // anything (spec 005 R-02).
 type Caller struct {
-	s     *Server
-	ctx   context.Context
-	id    string // of the request
-	from  netip.Addr
-	who   *access.Identity // nil for a public endpoint
-	scope access.Scope
+	s      *Server
+	ctx    context.Context
+	id     string // of the request
+	from   netip.Addr
+	client string           // User-Agent, for the records
+	who    *access.Identity // nil for a public endpoint
+	scope  access.Scope
 
 	session string // ID, for a request with a session
 
@@ -56,9 +59,9 @@ type Caller struct {
 type Request struct {
 	ID      string
 	From    netip.Addr
+	Client  string // User-Agent
 	Who     *access.Identity
 	Rule    access.Rule
-	Anyone  bool               // instead of Rule: whoever is signed in, without data
 	Session string             // ID; empty without one
 	Place   string             // the path in the page table
 	Records []accesslog.Action // that it may write; others are refused
@@ -66,26 +69,18 @@ type Request struct {
 
 // Caller decides about a request of a page, as the API does about its own.
 func (s *Server) Caller(ctx context.Context, r Request) (*Caller, error) {
-	var scope access.Scope
-	var err error
-	if !r.Anyone {
-		scope, err = access.Decide(r.Who, r.Rule)
-	} else if r.Who == nil {
-		err = errcode.New(errcode.APIUnauthenticated)
-	}
+	scope, err := access.Decide(r.Who, r.Rule)
 	if err != nil {
 		return nil, err
 	}
-	return &Caller{s: s, ctx: ctx, id: r.ID, from: r.From, who: r.Who, scope: scope, session: r.Session, place: r.Place, records: r.Records}, nil
+	who, scope := s.within(r.Who, scope)
+	return &Caller{s: s, ctx: ctx, id: r.ID, from: r.From, client: r.Client, who: who, scope: scope, session: r.Session, place: r.Place, records: r.Records}, nil
 }
 
 // current tells whether who asked is still who they were, for a stream: its
 // end can come before the stream is counted.
 func (c *Caller) current() bool {
-	if c.who.Kind != access.KindToken {
-		return true
-	}
-	now, ok := c.s.o.Token(c.who.ID)
+	now, ok := c.s.o.Current(c.who.Ref())
 	return ok && now.Generation == c.who.Generation && now.Can(access.ViewCalls) && (c.session == "" || c.s.o.Sessions.Open(c.session))
 }
 
@@ -95,7 +90,7 @@ func (c *Caller) record(r accesslog.Record) error {
 	if !slices.Contains(c.records, r.Action) {
 		return errors.New("api: " + c.place + " does not declare the record " + string(r.Action))
 	}
-	r.ID, r.Who = c.id, accesslog.WhoIs(c.who)
+	r.ID, r.Who, r.Client = c.id, accesslog.WhoIs(c.who), c.client
 	if c.from.IsValid() {
 		r.From = c.from.String()
 	}
@@ -143,9 +138,9 @@ func (c *Caller) Search(r SearchRequest) (*Calls, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := Calls{Calls: make([]FoundCall, len(p.Calls)), PageInfo: pageInfo(p)}
+	out := Calls{Calls: make([]FoundCall, len(p.Calls)), PageInfo: c.pageInfo(p)}
 	for i := range p.Calls {
-		out.Calls[i] = foundCall(p, i)
+		out.Calls[i] = foundCall(p, i, &c.scope)
 	}
 	if err := c.countLegs(p.Calls, func(i int) *Call { return &out.Calls[i].Call }); err != nil {
 		return nil, err
@@ -182,9 +177,9 @@ func legsOf(n correlation.Size) (*int, bool) {
 	return &n.Legs, n.More
 }
 
-func foundCall(p *search.Page, i int) FoundCall {
+func foundCall(p *search.Page, i int, s *access.Scope) FoundCall {
 	r := &p.Calls[i]
-	f := FoundCall{Call: callRow(r, false), Detail: "expired"}
+	f := FoundCall{Call: callRow(r, false, s), Detail: "expired"}
 	var stored bool
 	if stored, f.Rehydrated = p.Detail(r.Day); stored {
 		f.Detail = "stored"
@@ -215,7 +210,7 @@ func (c *Caller) SearchTransactions(r SearchRequest) (*Transactions, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := Transactions{Transactions: make([]Transaction, len(p.Transactions)), PageInfo: pageInfo(p)}
+	out := Transactions{Transactions: make([]Transaction, len(p.Transactions)), PageInfo: c.pageInfo(p)}
 	for i := range p.Transactions {
 		out.Transactions[i] = transaction(&p.Transactions[i])
 	}
@@ -276,6 +271,35 @@ func (c *Caller) OpenCall(uuid string, raw bool) (*Opened, error) {
 	return c.open(uuid, raw, always)
 }
 
+// look reads a call for an action that leaves a record of its own.
+func (c *Caller) look(uuid string) (*Opened, error) {
+	id, _, err := c.opening(uuid, false)
+	if err != nil {
+		return nil, err
+	}
+	found, err := c.find(id)
+	if err != nil {
+		return nil, err
+	}
+	return c.opened(found, new("request"), nil)
+}
+
+func (c *Caller) find(id writeq.UUID) (*search.OpenedCall, error) {
+	found, err := c.s.o.Opener.Open(c.ctx, id, c.scope)
+	if errors.Is(err, assembly.ErrCopies) {
+		return nil, errcode.Wrap(errcode.SearchBusy, err)
+	}
+	return found, err
+}
+
+// recordOpen says that somebody opened a call without its captured text,
+// once an hour.
+func (c *Caller) recordOpen(call string) error {
+	return c.s.opens.Do(string(c.who.Kind)+"/"+c.who.ID+"/"+call, c.s.o.Clock.Now(), func() error {
+		return c.record(accesslog.Record{Action: accesslog.CallOpen, Object: &accesslog.Object{Call: call}})
+	})
+}
+
 // OpenCallOnce opens a call with its captured text for somebody who may have
 // read it a moment ago. once gets what leaves the record, and calls it
 // unless there is one of the same visit.
@@ -314,14 +338,18 @@ func (c *Caller) open(uuid string, raw bool, read reading) (*Opened, error) {
 	if err != nil {
 		return nil, err
 	}
-	found, err := c.s.o.Opener.Open(c.ctx, id, c.scope)
-	if errors.Is(err, assembly.ErrCopies) {
-		return nil, errcode.Wrap(errcode.SearchBusy, err)
+	found, err := c.find(id)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.opened(found, withheld, read)
+	if err == nil && (withheld != nil || out.Count == 0) {
+		err = c.recordOpen(found.Row.UUID.String())
 	}
 	if err != nil {
 		return nil, err
 	}
-	return c.opened(found, withheld, read)
+	return out, nil
 }
 
 func (c *Caller) opened(found *search.OpenedCall, withheld *string, read reading) (out *Opened, err error) {
@@ -330,7 +358,7 @@ func (c *Caller) opened(found *search.OpenedCall, withheld *string, read reading
 	}
 	d := found.Detail
 	out = &Opened{found: found, CallHead: CallHead{
-		State: found.Where, Call: callRow(&found.Row, found.Where == search.CallLive), DetailState: string(found.State), Archived: found.Archived, Rehydrated: found.Rehydrated,
+		State: found.Where, Call: callRow(&found.Row, found.Where == search.CallLive, &c.scope), DetailState: string(found.State), Archived: found.Archived, Rehydrated: found.Rehydrated,
 		OrderConflict: d.GetOrderConflict(), Overflow: counts(d.GetOverflow()), RawWithheld: withheld,
 		Corrections: corrections(d.GetCorrections()), Flows: flows(d.GetFlows()), RTCP: rtcp(d.GetRtcp()),
 	}}
@@ -375,7 +403,7 @@ func (c *Caller) messages(d *callv1.CallDetail, late []*callv1.LateAddition, rea
 	}
 	return func(yield func(Message) bool) {
 		for i, h := range hops {
-			if !yield(message(i+1, h, read != nil)) {
+			if !yield(message(i+1, h, read != nil, c.who.Can(access.ListenAudio))) {
 				return
 			}
 		}
@@ -390,7 +418,7 @@ func (c *Caller) LiveCalls(text string) (*LiveCalls, error) {
 		rows, out.More = c.s.o.Live.Query(q, s, live.MaxRows)
 		sizes := c.s.o.Live.Sizes(rows, s)
 		for _, r := range rows {
-			out.Calls = append(out.Calls, liveCall(r, sizes[r.CallUUID]))
+			out.Calls = append(out.Calls, liveCall(r, sizes[r.CallUUID], &c.scope))
 		}
 		return len(rows)
 	}); err != nil {
@@ -427,7 +455,7 @@ func (c *Caller) LookLive(text string, look func(*query.Query, access.Scope) int
 func (c *Caller) Nodes() *Nodes {
 	out := Nodes{Nodes: []Node{}}
 	for _, n := range c.s.o.Nodes.List() {
-		if c.scope.AllowsNode(n.ID) {
+		if c.scope.SeesNode(n.ID) {
 			out.Nodes = append(out.Nodes, node(&n))
 		}
 	}
@@ -436,7 +464,36 @@ func (c *Caller) Nodes() *Nodes {
 }
 
 // actor is who asked, for the audit.
-func (c *Caller) actor() state.Actor { return state.Actor{User: c.who.Name, APIToken: c.who.ID} }
+func (c *Caller) actor() state.Actor {
+	a := state.Actor{Kind: string(c.who.Kind), ID: c.who.ID, User: c.who.Name, Client: c.client}
+	if o := c.who.Owner; o != nil {
+		a.Kind, a.ID, a.User, a.Token = string(access.KindUser), o.ID, o.Name, c.who.ID
+	}
+	if c.from.IsValid() {
+		a.From = c.from.String()
+	}
+	return a
+}
+
+// userAgent is what the client says that it is, for the records: 256
+// printable characters at most.
+func userAgent(r *http.Request) string {
+	n := 0
+	return strings.Map(func(c rune) rune {
+		if n++; n > 256 || !unicode.IsPrint(c) || c == unicode.ReplacementChar {
+			return -1
+		}
+		return c
+	}, clipBytes(r.UserAgent(), 1024))
+}
+
+// clipBytes cuts a text that is longer than n bytes.
+func clipBytes(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
 
 // CreateEnrollmentToken creates a token with which one agent can enroll.
 func (c *Caller) CreateEnrollmentToken(r EnrollmentRequest) (*EnrollmentToken, error) {
@@ -484,14 +541,14 @@ func (c *Caller) savedSearch(x saved.Search, err error) (*SavedSearch, error) {
 	if err != nil {
 		return nil, err
 	}
-	return new(savedSearch(c.s.o.Saved, &x)), nil
+	return new(c.toSavedSearch(&x)), nil
 }
 
 // SavedSearches returns those of the caller, and those that others share.
 func (c *Caller) SavedSearches() *SavedSearches {
 	out := SavedSearches{SavedSearches: []SavedSearch{}}
 	for _, x := range c.s.o.Saved.List(c.who) {
-		out.SavedSearches = append(out.SavedSearches, savedSearch(c.s.o.Saved, &x))
+		out.SavedSearches = append(out.SavedSearches, c.toSavedSearch(&x))
 	}
 	return &out
 }
@@ -569,17 +626,15 @@ func (c *Caller) CreateDeepSearch(in DeepSearchRequest) (*DeepSearch, error) {
 	if err != nil {
 		return nil, err
 	}
-	// A token that ended before there was a job did not cancel it.
-	if c.who.Kind == access.KindToken {
-		now, valid := c.s.o.Token(c.who.ID)
-		if !valid {
-			m.EndToken(c.who.ID, access.TokenRevoked)
-			return nil, errcode.New(errcode.APIUnauthenticated)
-		}
-		if missing := access.Missing(now.Permissions, access.DeepSearch); len(missing) > 0 {
-			m.EndToken(c.who.ID, access.TokenChanged)
-			return nil, errcode.New(errcode.APIPermissionMissing, string(missing[0]))
-		}
+	// An identity that ended before there was a job did not cancel it.
+	now, valid := c.s.o.Current(c.who.Ref())
+	if !valid {
+		m.EndOf(c.who.Ref(), access.TokenRevoked)
+		return nil, errcode.New(errcode.APIUnauthenticated)
+	}
+	if missing := access.Missing(now.Permissions, access.DeepSearch); len(missing) > 0 {
+		m.EndOf(c.who.Ref(), access.TokenChanged)
+		return nil, errcode.New(errcode.APIPermissionMissing, string(missing[0]))
 	}
 	return new(deepSearch(&j)), nil
 }
@@ -628,7 +683,7 @@ func (c *Caller) DeepSearchMatches(id, cursor string, limit int) (*DeepSearchMat
 		x := &p.Matches[i]
 		out.Matches[i] = DeepSearchMatch{
 			CallUUID: x.CallUUID.String(), FirstAt: x.FirstAt, Seq: x.Hop, Late: x.Late, Node: x.Node, Message: x.Message,
-			CapturedAt: x.CapturedAt, Offset: x.Offset, Context: x.Context, ContextEncoding: x.Encoding,
+			CapturedAt: x.CapturedAt, Offset: x.Offset, Context: x.Context, ContextEncoding: x.Encoding, KeysHidden: x.KeysHidden,
 		}
 	}
 	return &out, nil

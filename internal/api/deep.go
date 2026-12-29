@@ -42,10 +42,11 @@ type DeepSearch struct {
 	Method        *string            `json:"method"`
 	Code          *int               `json:"code"`
 	NodeIDs       []string           `json:"node_ids"`     // the limit of its owner: only calls that one of these nodes observed; empty without a limit
+	Limits        []Limits           `json:"limits"`       // those of its owner, when they are not only nodes: each one has to allow the call
 	Slow          bool               `json:"slow"`         // the text has no part that can be tested quickly: every message is read whole
 	NotMeasured   []string           `json:"not_measured"` // fields of the query that this installation does not measure
 	State         string             `json:"state"`        // `queued`, `running` or `paused`, and at the end `finished`, `stopped` (by a limit), `failed`, `cancelled` or `interrupted` (the collector stopped)
-	Reason        *string            `json:"reason"`       // of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, `token_revoked`, `token_expired` or `token_permissions_changed`
+	Reason        *string            `json:"reason"`       // of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, or `token_` and what happened to who started it: `revoked`, `expired`, `permissions_changed`, `limits_changed`, `disabled`, `deleted`, `withdrawn` or `owner_stopped`
 	Position      *int               `json:"position"`     // in the queue, from 1; null when it does not wait
 	Progress      DeepSearchProgress `json:"progress"`
 	Matches       int                `json:"matches"`      // found until now
@@ -103,6 +104,7 @@ type DeepSearchMatch struct {
 	Offset          int       `json:"offset"`           // where the match begins in the message, in bytes
 	Context         string    `json:"context"`          // raw SIP around it, at most 256 bytes
 	ContextEncoding string    `json:"context_encoding"` // `utf8` or `base64`
+	KeysHidden      bool      `json:"keys_hidden"`      // the message has media keys: they are not searched, and are `[hidden]` in the context
 }
 
 func deepEndpoints() []endpoint {
@@ -161,9 +163,12 @@ func deepSearch(j *deep.Job) DeepSearch {
 	out := DeepSearch{
 		ID: j.ID, Owner: DeepSearchOwner{string(j.Owner.Kind), j.Owner.ID, j.Owner.Name}, Query: j.Query, Range: DeepSearchRange{j.From.UTC(), j.To.UTC()},
 		Text: text(j.Text), Regex: j.Regex, CaseSensitive: j.CaseSensitive, Header: text(j.Header), Method: text(j.Method),
-		NodeIDs: array(j.Nodes), Slow: j.Slow, NotMeasured: array(j.NotMeasured), State: string(j.State), Reason: text(j.Reason),
+		NodeIDs: array(j.Nodes), Limits: []Limits{}, Slow: j.Slow, NotMeasured: array(j.NotMeasured), State: string(j.State), Reason: text(j.Reason),
 		Progress: DeepSearchProgress{Calls: j.Progress.Calls, CompleteFrom: j.Progress.CompleteFrom.UTC(), ReadBytes: j.Progress.Bytes},
 		Matches:  j.Matches, Skipped: j.Skipped, DroppedDays: []string{}, CreatedAt: j.CreatedAt, StartedAt: j.StartedAt, EndedAt: j.EndedAt, ExpiresAt: j.ExpiresAt,
+	}
+	for _, l := range j.Limits {
+		out.Limits = append(out.Limits, Limits{array(l.Tenants), array(l.Trunks), array(l.Nodes)})
 	}
 	if j.Code != 0 {
 		out.Code = &j.Code

@@ -18,6 +18,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -44,14 +45,15 @@ var t0 = time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 
 // rig is a server with identities and a record in memory.
 type rig struct {
-	defs *definitions.Store
-	t    *testing.T
-	s    *Server
-	clk  *clock.Fake
-	reg  *metrics.Registry
-	log  *bytes.Buffer
-	ix   *live.Index
-	hub  *live.Hub
+	defs   *definitions.Store
+	t      *testing.T
+	tokens *access.Tokens // of withAccounts
+	s      *Server
+	clk    *clock.Fake
+	reg    *metrics.Registry
+	log    *bytes.Buffer
+	ix     *live.Index
+	hub    *live.Hub
 
 	deep    *deep.Manager // runs only when a test runs it, with the real clock
 	jobs    *jobCalls     // its storage
@@ -130,11 +132,11 @@ func newRig(t *testing.T, extra ...endpoint) *rig {
 			w, ok := r.who[token]
 			return w, ok
 		},
-		Live: r.hub, Token: func(id string) (*access.Identity, bool) {
+		Live: r.hub, Current: func(ref access.Ref) (*access.Identity, bool) {
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			for _, w := range r.who {
-				if w.ID == id && !r.over {
+				if w.Ref() == ref && !r.over {
 					return w, true
 				}
 			}
@@ -163,7 +165,8 @@ func newRig(t *testing.T, extra ...endpoint) *rig {
 		t.Fatal(err)
 	}
 	if o.Saved, err = saved.Open(saved.Options{
-		State: files, MaxPerOwner: func() int { return r.savedMost }, MaxRange: func() time.Duration { return r.savedRange }, Token: o.Token, Gone: func(string) bool { return false }, Clock: r.clk,
+		State: files, MaxPerOwner: func() int { return r.savedMost }, MaxRange: func() time.Duration { return r.savedRange }, Current: o.Current, Gone: func(access.Ref) bool { return false }, Clock: r.clk,
+		Role: func(who *access.Identity, id string) bool { return slices.Contains(who.Roles, id) },
 	}); err != nil {
 		t.Fatal(err)
 	}

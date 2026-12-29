@@ -32,7 +32,7 @@ storage:
 - `details` cannot be longer than `calls`.
 - Days are UTC days. A call belongs to the day in which it started.
 - A day is removed only when it is **complete**: no call that started in it can still close. That is about 25 hours after its end, so with a retention of 1 day, data stays a little longer than that.
-- `storage.retention.audit` is for the audit log of users (specification 008).
+- `storage.retention.audit` is how long the [administrative record](../security/audit-log.md#how-long-they-are-kept) is kept.
 
 Change the keys and reload with `systemctl reload aztarn-collector`. **A shorter retention removes the expired days at once.** The change is written to the [audit files](../security/audit-log.md) first; if that fails, the reload is refused.
 

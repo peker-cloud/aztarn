@@ -197,7 +197,7 @@ Numbers FR-001 to FR-014 are stable; later requirements continue the sequence in
 
 **Audit**
 
-- **FR-012**: Besides what is already recorded (002, 004 FR-030, 005, 006, 007), the system MUST record: sign-ins (accepted, refused, limited) and sign-outs with their method, password and second-factor changes, the result of SSO mappings, changes to users, roles, limits, tenants, mappings and tokens with the values before and after, sessions ended by somebody else, exports of the audit log, and refusals for lack of permission. Every record names the person, and the token when one was used. Audio, captures, exports and alerts are added by 009 and 010.
+- **FR-012**: Besides what is already recorded (002, 004 FR-030, 005, 006, 007), the system MUST record: sign-ins (accepted, refused, limited) and sign-outs with their method, password and second-factor changes, the result of SSO mappings, changes to users, roles, limits, tenants, mappings and tokens with the values before and after, sessions ended by somebody else, exports of the audit log, calls opened without their raw SIP (once an hour for each person and call), and refusals for lack of permission. Every record names the person, and the token when one was used. Audio, captures, exports and alerts are added by 009 and 010.
 - **FR-013**: Records MUST be append-only: Aztarn MUST NOT offer a way to change or delete one, and a change from outside MUST be detectable, as with the records of 002 and 004. Administrative actions and accesses keep separate limits, so that many searches never prevent an administrative action. Both have a configurable retention (365 and 90 days by default) and size; deleting by age or size MUST be recorded with the period deleted. They MAY be forwarded to syslog; it is off by default, and a syslog that does not answer MUST NOT stop anything.
 - **FR-025**: The audit viewer MUST show both records in one list, filtered by person, token, action, object (a call, a number searched, a role), source address, result and time, with pages, and export what it shows as CSV and JSON. It MUST include the records from before this feature. Searching it MUST have a time range and a limit, like any search.
 
@@ -226,7 +226,7 @@ Numbers FR-001 to FR-014 are stable; later requirements continue the sequence in
 
 - **SC-001**: The access matrix covers 100 % of screens, endpoints, live streams and actions, with every permission present and absent, with zero unexpected answers.
 - **SC-002**: The isolation tests find zero data of another tenant in 100 % of the paths that return data, totals, suggestions and error messages included.
-- **SC-003**: Every action of FR-012 leaves exactly one record, and 100 % of the alterations made in the tests are detected.
+- **SC-003**: Every action of FR-012 leaves exactly one record, and 100 % of the alterations made in the tests are detected, those of the newest record included.
 - **SC-004**: Deciding the access adds under 5 ms on average to a request, and the search and call budgets of the constitution are met with a limit by tenant.
 - **SC-005**: On a new installation, a person reaches the live panel with their own account in under 5 minutes, second factor included, with one command on the server and without editing configuration.
 - **SC-006**: After an upgrade, 100 % of the existing tokens give the same answers as before, media keys apart (FR-010).

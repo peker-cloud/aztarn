@@ -48,6 +48,7 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_access_log_bytes` | gauge | - | Size of the access record. |
 | `collector_access_log_deleted_total` | counter | `reason` | Files of the access record deleted, by reason. |
 | `collector_access_log_records_total` | counter | `result` | Access records written, failed or summarized. |
+| `collector_access_scope_total` | counter | `limit` | Decisions by kind of limit: none, tenant, trunk, node or mixed. |
 | `collector_active_calls` | gauge | - | Calls in progress. |
 | `collector_agent_drops_total` | counter | `reason` | Drops reported by agents, by reason. |
 | `collector_agent_handshake_refused_total` | counter | `reason` | Agent sessions refused at the handshake, by reason. |
@@ -66,6 +67,8 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_api_tokens` | gauge | `state` | API tokens by state. |
 | `collector_archive_bytes_total` | counter | - | Bytes uploaded to the archive. |
 | `collector_archive_pending_age_seconds` | gauge | - | Age of the oldest complete day that is not archived; 0 when none waits or the archive is off. |
+| `collector_audit_bytes` | gauge | `record` | Size of each record on disk. |
+| `collector_audit_forward_dropped_total` | counter | - | Records that were not sent to syslog. The files have them. |
 | `collector_calls_closed_total` | counter | `reason` | Calls closed, by close reason. |
 | `collector_correlation_bytes` | gauge | - | Memory in use by correlation. |
 | `collector_correlation_dropped_total` | counter | `reason` | What correlation left out because of a limit, by reason. |
@@ -114,6 +117,10 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_series_bytes` | gauge | - | Memory of the points of the streams in progress. |
 | `collector_series_refused_total` | counter | - | Streams without points, because analysis.series_max_bytes was reached. |
 | `collector_shard_inbox_items` | gauge | `shard` | Items waiting in each shard's inbox. |
+| `collector_sign_in_seconds` | histogram | `method` | Time to answer a sign-in, with the wait for other checks of passwords. |
+| `collector_sign_ins_total` | counter | `method`, `result` | Sign-ins by method and result. |
+| `collector_sso_requests_total` | counter | `provider`, `result` | Requests to a provider by result. |
+| `collector_sso_up` | gauge | `provider` | 1 when the provider answered the last time, 0 when it did not. |
 | `collector_storage_bytes` | gauge | `type` | Size of the stored data with its indexes, by data type. |
 | `collector_storage_bytes_per_call` | gauge | - | Encoded size of a call's row and detail block, average of the last 10,000 calls. |
 | `collector_storage_free_ratio` | gauge | - | Free space of the storage volume, 0 to 1; absent when it is not measured. |
@@ -134,6 +141,7 @@ Every metric Aztarn exports, generated from the metric registry.
 | `collector_ui_sessions` | gauge | `kind` | Open sessions, by kind. |
 | `collector_ui_sessions_ended_total` | counter | `reason` | Sessions ended, by reason. |
 | `collector_ui_sign_ins_total` | counter | `result` | Attempts to sign in, by result. |
+| `collector_users` | gauge | `state` | Accounts by state. |
 | `collector_write_batch_records` | histogram | - | Records per write to the storage sink. |
 | `collector_write_queue_bytes` | gauge | - | Bytes of closed calls waiting to be written. |
 | `collector_write_seconds` | histogram | `result` | Duration of writes to the storage sink, by result. |

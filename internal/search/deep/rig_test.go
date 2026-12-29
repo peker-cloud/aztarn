@@ -65,7 +65,7 @@ func (s *calls) Search(_ context.Context, q storage.SearchStep) (*storage.Search
 	r := &storage.SearchResult{}
 	for _, c := range s.rows {
 		older := q.Before == nil || c.FirstAt.Before(q.Before.Start) || c.FirstAt.Equal(q.Before.Start) && slices.Compare(c.UUID[:], q.Before.UUID[:]) < 0
-		if c.FirstAt.Before(q.From) || !c.FirstAt.Before(q.To) || !older || !q.Scope.Allows(c.Nodes) || s.dropped["call "+c.Day.String()] {
+		if c.FirstAt.Before(q.From) || !c.FirstAt.Before(q.To) || !older || !q.Scope.Allows(c.Places()) || s.dropped["call "+c.Day.String()] {
 			continue
 		}
 		if len(r.Rows) == q.Limit {

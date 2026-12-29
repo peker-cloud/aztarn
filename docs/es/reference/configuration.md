@@ -4,7 +4,7 @@ title: Referencia de configuración
 section: 5
 status: complete
 generated: docgen:config
-source_sha256: 38649d953d53b59444efa585b91f087687d1449bf540918af8cb003318aecc9c
+source_sha256: 83d52bd92cabb2007a1d58c1f33145bc2bb32a128449f219c4ba2394eaeb31f9
 ---
 
 # Referencia de configuración
@@ -209,6 +209,17 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `correlation.queue` | `AZTARN_COLLECTOR_CORRELATION_QUEUE` | integer | `65536` | restart | Resúmenes de llamadas que pueden esperar a ser comparados. El que no entra se cuenta, y nunca demora una llamada. |
 | `correlation.pairs_max_age` | `AZTARN_COLLECTOR_CORRELATION_PAIRS_MAX_AGE` | duration | `24h` | `SIGHUP` | Antigüedad de las llamadas cuyos pares se aceptan de otras plataformas. |
 | `correlation.platforms` | `AZTARN_COLLECTOR_CORRELATION_PLATFORMS` | list of objects | - | `SIGHUP` | Centrales que el colector lee, con una cuenta que solo puede leer. Cada una tiene name, address, user, secret_env o secret_file, y opcionalmente ca_file o insecure. |
+| `sign_in.lock_max` | `AZTARN_COLLECTOR_SIGN_IN_LOCK_MAX` | duration | `15m` | `SIGHUP` | Espera máxima de una cuenta después de varios intentos de inicio de sesión. Las sesiones abiertas continúan. |
+| `sign_in.one_time_password` | `AZTARN_COLLECTOR_SIGN_IN_ONE_TIME_PASSWORD` | duration | `24h` | `SIGHUP` | Cuánto tiempo funciona la contraseña que crea un comando o un administrador. La persona la reemplaza en el primer inicio de sesión. |
+| `sso.public_url` | `AZTARN_COLLECTOR_SSO_PUBLIC_URL` | string | - | restart | Dirección con la que las personas abren Aztarn, como https://aztarn.example.com. Los proveedores OIDC devuelven allí a las personas, por eso nunca se toma de la solicitud. |
+| `sso.session_max` | `AZTARN_COLLECTOR_SSO_SESSION_MAX` | duration | `12h` | `SIGHUP` | Duración máxima de la sesión de una cuenta de un proveedor que no permite volver a leer sus grupos. |
+| `sso.check_every` | `AZTARN_COLLECTOR_SSO_CHECK_EVERY` | duration | `1h` | `SIGHUP` | Cada cuánto se vuelven a leer los grupos de una persona durante una sesión. |
+| `sso.token_max_unchecked` | `AZTARN_COLLECTOR_SSO_TOKEN_MAX_UNCHECKED` | duration | `30d` | `SIGHUP` | Los tokens de API de una persona de un proveedor dejan de funcionar cuando sus grupos no se confirmaron durante este tiempo. |
+| `sso.oidc` | `AZTARN_COLLECTOR_SSO_OIDC` | list of objects | - | restart | Proveedores de OpenID Connect. Cada uno tiene name, issuer, client_id, client_secret_env o client_secret_file y, opcionalmente, label, scopes, groups_claim, name_claim y ca_file. Qué grupo tiene qué rol se define en la interfaz web. |
+| `sso.ldap` | `AZTARN_COLLECTOR_SSO_LDAP` | list of objects | - | restart | Directorios LDAP, incluido Active Directory, siempre cifrados. Cada uno tiene name, url, bind_dn, bind_password_env o bind_password_file, user_base y, opcionalmente, label, starttls, ca_file, user_filter, id_attribute, name_attribute, groups, group_base, group_filter y nested. |
+| `audit.max_bytes` | `AZTARN_COLLECTOR_AUDIT_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Espacio en disco del registro administrativo. Los archivos más antiguos salen primero, y un registro dice qué período tenían. |
+| `audit.syslog.address` | `AZTARN_COLLECTOR_AUDIT_SYSLOG_ADDRESS` | string | - | `SIGHUP` | Servidor de syslog que recibe una copia de ambos registros: udp://, tcp:// o tls:// con host y puerto. Vacío: ninguno. |
+| `audit.syslog.ca_file` | `AZTARN_COLLECTOR_AUDIT_SYSLOG_CA_FILE` | string | - | `SIGHUP` | Autoridad del certificado del servidor de syslog. Vacío: las del sistema. |
 | `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Dirección del código fuente de esta versión. El valor predeterminado lleva a la versión o al commit que se ejecuta. Quien sirve una versión modificada debe apuntarla al código modificado. |
 | `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Dirección de /healthz, /readyz y /metrics. |
 | `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Ocupación de la cola de escritura, en porcentaje, por encima de la cual /readyz informa que no está listo. |

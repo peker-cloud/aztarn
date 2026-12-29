@@ -15,6 +15,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/clock"
+	cadmin "github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 )
 
@@ -33,7 +34,7 @@ func TestAccessRecordVerify(t *testing.T) {
 		}
 		return out
 	}
-	if out := verify(ExitOK); !strings.Contains(out, "No access records in") {
+	if out := verify(ExitOK); !strings.Contains(out, "No records in") {
 		t.Errorf("%s", out)
 	}
 	l, err := accesslog.Open(accesslog.Options{
@@ -76,5 +77,40 @@ func TestAccessRecordVerify(t *testing.T) {
 	}
 	if code, out, _ := run(t, "es", "collector", "access-record", "-h"); code != ExitOK || !strings.HasPrefix(out, "Uso: aztarn collector access-record") {
 		t.Errorf("%d %s", code, out)
+	}
+}
+
+// Requirements: 008/FR-013
+func TestAuditVerify(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "collector.yaml")
+	if err := os.WriteFile(cfg, fmt.Appendf(nil, "state: {dir: %q}\nstorage: {backend: memory}\n", dir), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sink, err := cadmin.OpenAudit(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		if err := sink.Write(cadmin.Record{At: time.Date(2026, 12, 23, 12, i, 0, 0, time.UTC), Action: cadmin.ActionUserCreate, Target: "maria", Result: cadmin.ResultOK}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, out, errOut := run(t, "en", "collector", "audit", "verify", "--config", cfg); code != ExitOK || !strings.Contains(out, "1 files, 3 records") {
+		t.Errorf("%d %s%s", code, out, errOut)
+	}
+	file := filepath.Join(dir, cadmin.AuditDir, "audit-0001.jsonl")
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(strings.Replace(string(b), "maria", "juana", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, _ := run(t, "en", "collector", "audit", "verify", "--config", cfg); code != CollectorExitRuntime || !strings.Contains(out, "audit-0001.jsonl:2") {
+		t.Errorf("%d %s", code, out)
+	}
+	if code, _, errOut := run(t, "en", "collector", "audit"); code != ExitUsage || !strings.HasPrefix(errOut, "Usage: aztarn collector audit") {
+		t.Errorf("%d %s", code, errOut)
 	}
 }

@@ -299,7 +299,7 @@ func TestLinkedEvent(t *testing.T) {
 	mine.want("call one confirmed", "ready 1")
 	row, _, _ := r.ix.Find("one")
 	link := func(state string, nodes ...string) {
-		r.hub.Publish(&live.Event{Type: live.CallLinked, CallUUID: "one", Row: row, Prev: row, Linked: &live.Linked{Other: "two", Method: "similarity", Kind: "probable", Confidence: 82, State: state, Nodes: nodes}})
+		r.hub.Publish(&live.Event{Type: live.CallLinked, CallUUID: "one", Row: row, Prev: row, Linked: &live.Linked{Other: "two", Method: "similarity", Kind: "probable", Confidence: 82, State: state, Places: access.Places{Nodes: nodes}}})
 	}
 	link("automatic", "edge-b")
 	link("withdrawn", "edge-a")
@@ -315,7 +315,7 @@ func TestWhatEndsAStream(t *testing.T) {
 	revoked.want("ready 0")
 	other.want("ready 0")
 	began := time.Now()
-	if n := r.s.EndStreams("all", access.TokenRevoked); n != 1 {
+	if n := r.s.EndStreams(access.Ref{Kind: access.KindToken, ID: "all"}, access.TokenRevoked); n != 1 {
 		t.Errorf("%d streams ended", n)
 	}
 	revoked.want("end revoked", "EOF")
@@ -324,7 +324,7 @@ func TestWhatEndsAStream(t *testing.T) {
 	}
 	r.change("one", live.Early, "edge-a")
 	other.want("call one early")
-	r.s.EndStreams("other", access.TokenExpired)
+	r.s.EndStreams(access.Ref{Kind: access.KindToken, ID: "other"}, access.TokenExpired)
 	other.want("end expired", "EOF")
 
 	long := r.follow(addr, "all", "")
@@ -427,7 +427,7 @@ func TestSlowReaderAffectsNobody(t *testing.T) {
 			gap = bytes.HasPrefix(line, []byte("data: {\"lost\":")) && !bytes.Contains(line, []byte("null"))
 		}
 	}
-	r.s.EndStreams("other", access.TokenRevoked)
+	r.s.EndStreams(access.Ref{Kind: access.KindToken, ID: "other"}, access.TokenRevoked)
 	until(t, "the slow stream stays", func() bool { return r.openStreams() == 1 })
 }
 

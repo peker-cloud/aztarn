@@ -2,7 +2,7 @@
 title: Guía de la API
 section: 10
 status: complete
-source_sha256: a12c4ae8cf31c64a08dc9c5aa45eeb8ec9333d3b7c911285369ebc727f0eca3c
+source_sha256: 123f5b5a781674051fd45723c8812834ead177a4f7b7a1be460437c2abf3a75f
 ---
 
 # Guía de la API
@@ -32,7 +32,15 @@ read -rs AZ_TOKEN
 api() { curl -sS --compressed -H @<(echo "Authorization: Bearer $AZ_TOKEN") "$@"; }
 ```
 
-Después de `read`, pegue el token y presione Enter. El encabezado va por un descriptor de archivo, así que otros usuarios del equipo no ven el token en la lista de procesos. Esto necesita `bash`. Los permisos, el vencimiento y la revocación están en [Tokens](../administration/sso-and-tokens.md).
+Después de `read`, pegue el token y presione Enter. El encabezado va por un descriptor de archivo, así que otros usuarios del equipo no ven el token en la lista de procesos. Esto necesita `bash`. Los permisos, los titulares, el vencimiento y la revocación están en [Tokens](../administration/sso-and-tokens.md).
+
+Quién es el token, y qué puede hacer ahora, está en `/me`. Un token de una persona puede hacer lo que ambos pueden, así que `effective` puede tener menos que `permissions`:
+
+```bash
+api http://127.0.0.1:9063/api/v1/me
+```
+
+Las claves de las llamadas cifradas (SDES) aparecen como `[hidden]` en los mensajes, y `keys_hidden` es verdadero, salvo que el token tenga `audio.listen`.
 
 ## Encontrar una llamada
 
@@ -207,7 +215,7 @@ data: {"calls": 1}
 | `call_closed` | Terminó una llamada que coincidía, con el motivo |
 | `call_left` | La llamada sigue pero ya no coincide: quítela de su lista |
 | `gap` | Faltan eventos: este cliente leyó demasiado lento (`lost` dice cuántos), o se volvió a conectar (`null`) |
-| `end` | Terminó el flujo: `expired`, `revoked` o `renewed` (el token), `max_duration` o `shutdown` |
+| `end` | Terminó el flujo: `expired`, `revoked`, `renewed` o `permissions_changed` (el token), `disabled`, `deleted`, `withdrawn`, `limits_changed` u `owner_stopped` (su titular), `max_duration` o `shutdown` |
 
 Una llamada tiene como máximo un evento `call` por segundo. Después de `max_duration`, una hora de forma predeterminada (`api.stream_max`), o de una conexión perdida, vuelva a conectarse: un flujo nuevo empieza con las llamadas actuales, así que reemplace su lista por ellas. Después de un `gap` en medio de un flujo, haga lo mismo, o consulte `/live/calls`.
 
@@ -243,7 +251,7 @@ api -G http://127.0.0.1:9063/api/v1/calls --data-urlencode 'q=to:'
 | Estado | Qué hacer |
 |---|---|
 | 400 | Corrija la solicitud. `details` da la posición en la consulta |
-| 401 | El token no es válido, venció o se revocó. La respuesta no dice cuál |
+| 401 | El token no es válido, venció o se revocó, o su titular no puede usarlo ahora. La respuesta no dice cuál |
 | 403 | Al token le falta el permiso que nombra el mensaje |
 | 404 | No existe, o el token no puede verlo |
 | 429, 503 | Espere los segundos del encabezado `Retry-After` y repita |
@@ -262,4 +270,4 @@ curl -sS -o aztarn-openapi.json http://127.0.0.1:9063/api/v1/openapi.json
 
 ## Qué se registra
 
-Buscar llamadas, seguir las que están en vivo y abrirlas con sus mensajes deja un registro: qué token, cuándo, desde qué dirección, y la consulta. Contar no lo deja. Si el registro no se puede escribir, la solicitud se rechaza (AZ-1341).
+Buscar llamadas, seguir las que están en vivo y abrirlas deja un registro: qué token y, si tiene, su titular, cuándo, desde qué dirección, y la consulta. Contar no lo deja. Si el registro no se puede escribir, la solicitud se rechaza (AZ-1341).

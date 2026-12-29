@@ -133,7 +133,7 @@ At most 64 segments kept per node (drift interpolation), 512 samples per estimat
 | `result` | enum | `ok`, `refused` with error code (`code`) |
 | `prev_sha256` | 32 bytes, hex | SHA-256 of the previous line; zeros for the first record |
 
-Written to `state.dir/audit/`, append-only (research R-16).
+Written to `state.dir/audit/`, append-only (research R-16). The file `end` has the hash of the newest record (008 research R-10).
 
 ## Per-minute aggregate
 
@@ -193,4 +193,4 @@ Written to `state.dir/audit/`, append-only (research R-16).
 | Unused tokens | 1,000 | fixed | AZ-1112 |
 | Nodes with per-node metrics | 1,000 | fixed | Sum into `other` |
 | Admin request | 64 KiB | fixed | Close |
-| Audit storage | 16 files of 16 MiB | fixed | Refuse admin actions with AZ-1152; never delete records |
+| Audit storage | 256 MiB, 365 days (008) | `audit.max_bytes`, `storage.retention.audit` | Delete the oldest files, with a record of their period |

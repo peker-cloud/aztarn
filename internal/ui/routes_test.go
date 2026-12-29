@@ -21,7 +21,7 @@ var calls = access.Rule{Permission: access.ViewCalls}
 func example(t *testing.T) *pages {
 	t.Helper()
 	p, err := newPages([]page{
-		{method: "GET", path: "/", anyone: true, monitoring: true, title: "a", serve: nothing},
+		{method: "GET", path: "/", rule: access.Rule{Anyone: true}, monitoring: true, title: "a", serve: nothing},
 		{method: "GET", path: "/sign-in", rule: access.Rule{Public: true}, params: []string{"next"}, title: "a", serve: nothing},
 		{method: "GET", path: "/system", rule: access.Rule{Permission: access.ManageSettings, Whole: true}, title: "a", navigation: &entry{order: 9, icon: "system"}, serve: nothing},
 		{method: "GET", path: "/search", rule: calls, params: []string{"q", "from"}, title: "a", navigation: &entry{order: 2, icon: "search"}, serve: nothing},
@@ -47,7 +47,7 @@ func TestTableIsChecked(t *testing.T) {
 		"nobody said who":         func(p *page) { p.rule = access.Rule{} },
 		"unknown permission":      func(p *page) { p.rule.Permission = "calls.all" },
 		"public and a permission": func(p *page) { p.rule.Public = true },
-		"anyone and a permission": func(p *page) { p.anyone = true },
+		"anyone and a permission": func(p *page) { p.rule.Anyone = true },
 		"public and whole":        func(p *page) { p.rule = access.Rule{Public: true, Whole: true} },
 		"no title":                func(p *page) { p.title = "" },
 		"a file with a title":     func(p *page) { p.file = true },
@@ -168,10 +168,10 @@ func TestTableIsTheContract(t *testing.T) {
 			declared[m[1]] = row{strings.Trim(cells[1], "`"), cells[2], cells[3], cells[4], strings.Join(records, " ")}
 		}
 	}
-	// Those of 006 and 007 have no column for the monitoring screens: none is
+	// Those of 006, 007 and 008 have no column for the monitoring screens: none is
 	// for them.
 	var later []byte
-	for _, name := range []string{"006-quality-analytics", "007-leg-correlation"} {
+	for _, name := range []string{"006-quality-analytics", "007-leg-correlation", "008-users-access-audit"} {
 		b, err := os.ReadFile("../../specs/" + name + "/contracts/pages.md")
 		if err != nil {
 			t.Fatal(err)
@@ -188,7 +188,11 @@ func TestTableIsTheContract(t *testing.T) {
 			records = append(records, m[1])
 		}
 		for _, m := range code.FindAllStringSubmatch(cells[0], -1) {
-			declared[m[1]] = row{strings.Trim(cells[1], "`"), cells[2], "no", "no", strings.Join(records, " ")}
+			passive := "no"
+			if cells[1] == "public" {
+				passive = "–"
+			}
+			declared[m[1]] = row{strings.Trim(cells[1], "`"), cells[2], "no", passive, strings.Join(records, " ")}
 		}
 	}
 	if len(declared) < 25 {
@@ -209,8 +213,10 @@ func TestTableIsTheContract(t *testing.T) {
 		switch {
 		case r.rule.Public:
 			got.permission, got.whole, got.passive = "public", "–", "–"
-		case r.anyone:
+		case r.rule.Anyone:
 			got.permission = "– (session)"
+		case r.rule.Person:
+			got.permission = "– (user)"
 		}
 		var records []string
 		for _, a := range r.records {

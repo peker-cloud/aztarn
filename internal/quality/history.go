@@ -33,7 +33,7 @@ type Point struct {
 	// At is the start of the minute with the most, or of the quarter of an
 	// hour in a view by quarter; zero when there were none.
 	At time.Time
-	// AtMost: the most of several nodes at different moments were added, so
+	// AtMost: the most of several nodes, trunks or tenants at different moments were added, so
 	// there could have been fewer at once.
 	AtMost     bool
 	FindingMax int64 // of the calls with a finding so far
@@ -44,13 +44,13 @@ type Point struct {
 }
 
 // Concurrency reads the calls in progress. Of the request it takes the range,
-// the step, By, Nodes, Trunks, Weeks and After.
+// the step, By, Nodes, Trunks, Tenants, Weeks and After.
 func (x *Views) Concurrency(ctx context.Context, r Request) (*History, error) {
 	if r.By == ByDestination || len(r.Destinations) > 0 {
 		return nil, invalid("the calls in progress are not kept by destination")
 	}
-	if len(r.Trunks) > 1 || len(r.Nodes) > 1 {
-		return nil, invalid("one trunk and one node at most")
+	if len(r.Trunks) > 1 || len(r.Nodes) > 1 || len(r.Tenants) > 1 {
+		return nil, invalid("one trunk, one node and one tenant at most")
 	}
 	if r.Weeks > MaxHistoryWeeks {
 		return nil, invalid("weeks is not 0–%d", MaxHistoryWeeks)
@@ -92,19 +92,19 @@ type moment struct {
 	at    int64 // Unix
 }
 
-// most are the maxima of one node in a moment.
+// most are the maxima of one place in a moment.
 type most struct{ calls, findings int64 }
 
-// peaks finds the most calls at once. Those of a node are exact; those of
-// several, which can be at different moments, are added.
+// peaks finds the most calls at once. Those of a node, trunk or tenant are
+// exact; those of several, which can be at different moments, are added.
 type peaks struct {
 	points  [][]Point
 	list    []window
-	several bool                       // one group can have rows of several nodes
-	open    map[moment]map[string]most // by node
+	several bool                       // one group can have rows of several places
+	open    map[moment]map[string]most // by place
 }
 
-func (k *peaks) add(m moment, node string, c *Concurrency) {
+func (k *peaks) add(m moment, key *Key, c *Concurrency) {
 	if c.Max == 0 && c.FindingMax == 0 {
 		return
 	}
@@ -115,8 +115,9 @@ func (k *peaks) add(m moment, node string, c *Concurrency) {
 	if k.open[m] == nil {
 		k.open[m] = map[string]most{}
 	}
-	x := k.open[m][node] // a minute has several rows after a restart
-	k.open[m][node] = most{max(x.calls, c.Max), max(x.findings, c.FindingMax)}
+	at := place(key)
+	x := k.open[m][at] // a minute has several rows after a restart
+	k.open[m][at] = most{max(x.calls, c.Max), max(x.findings, c.FindingMax)}
 }
 
 // close adds the moments before one to their points.
@@ -149,7 +150,8 @@ func (k *peaks) peak(m moment, x most, atMost bool) {
 // points reads the steps of a list of windows.
 func (x *Views) points(ctx context.Context, p *plan, out *View, list []window) ([][]Point, error) {
 	steps := len(out.Bounds) - 1
-	k := &peaks{points: make([][]Point, len(out.Groups)), list: list, several: !p.r.Identity.Scope.All() && p.r.By != ByNode && len(p.r.Nodes) == 0, open: map[moment]map[string]most{}}
+	several, _ := p.several()
+	k := &peaks{points: make([][]Point, len(out.Groups)), list: list, several: several, open: map[moment]map[string]most{}}
 	index := map[string]int{}
 	for i := range out.Groups {
 		k.points[i] = make([]Point, steps)
@@ -166,11 +168,11 @@ func (x *Views) points(ctx context.Context, p *plan, out *View, list []window) (
 			return
 		}
 		within(list, at, func(step int) { k.points[g][step].sum += v.Sum })
-		k.add(moment{g, at.Unix()}, key.Node, &v.Concurrency)
+		k.add(moment{g, at.Unix()}, key, &v.Concurrency)
 	}
 	observed := make([]int64, steps)
 	seen := func(at time.Time, v *Values) { within(list, at, func(step int) { observed[step] += v.Observed }) }
-	// With several nodes a day at a time, so that what waits for the others
+	// With several places a day at a time, so that what waits for the others
 	// is bounded. What the collector still has is of the last hour, or of
 	// longer ago while the storage is not available.
 	recent, length := p.now.Add(-time.Hour), to.Sub(from)
@@ -185,7 +187,7 @@ func (x *Views) points(ctx context.Context, p *plan, out *View, list []window) (
 		if end.After(to) {
 			end = to
 		}
-		if err := x.rows(ctx, p, p.page(out, day, end), func(r *writeq.QualityRow, v *Values) { each(r.At, &r.QualityKey, v) }); err != nil {
+		if err := x.each(ctx, p, p.page(out.Groups), day, end, each); err != nil {
 			return nil, err
 		}
 		if end.After(recent) {
@@ -197,7 +199,7 @@ func (x *Views) points(ctx context.Context, p *plan, out *View, list []window) (
 		return nil, err
 	}
 	x.o.Pending(p.quarters, from, to, func(at time.Time, key Key, v *Values) {
-		if p.has(&key) {
+		if in(p.parts, &key) {
 			each(at, &key, v)
 		}
 		if key == total {

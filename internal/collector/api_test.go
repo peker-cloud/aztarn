@@ -24,8 +24,14 @@ import (
 
 // asker asks a running collector with a new token.
 func asker(t *testing.T, rt *Runtime) func(method, path string, status int, into any) {
+	return askerAs(t, rt, access.NewToken{Name: "test", Permissions: access.Permissions})
+}
+
+// askerAs asks with a token that may have limits.
+func askerAs(t *testing.T, rt *Runtime, as access.NewToken) func(method, path string, status int, into any) {
 	t.Helper()
-	_, token, err := rt.APITokens.Create(access.NewToken{Name: "test", Permissions: access.Permissions, By: state.Actor{User: "root"}}, nil)
+	as.By = state.Actor{User: "root"}
+	_, token, err := rt.APITokens.Create(as, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

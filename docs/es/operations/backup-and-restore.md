@@ -2,7 +2,7 @@
 title: Respaldo y restauración
 section: 8
 status: complete
-source_sha256: 7bffb16136f919311e4c2a14296464edffd24d38f102158e6d27fb41d1fc04f1
+source_sha256: 19bec5a796355dc29b4c6fdcd34daaaa4afc2e5b4508c9225222aff980d00213
 ---
 
 # Respaldo y restauración
@@ -14,7 +14,7 @@ source_sha256: 7bffb16136f919311e4c2a14296464edffd24d38f102158e6d27fb41d1fc04f1
 | Contenido | Incluido |
 |---|---|
 | El archivo de configuración | Siempre |
-| El directorio de estado: autoridad interna, nodos enrolados, tokens, archivos de auditoría, registro de acceso, búsquedas guardadas, preferencias, y las troncales, números, reglas y supresiones | Siempre. Sin él, todos los agentes tienen que enrolarse de nuevo |
+| El directorio de estado: autoridad interna, nodos enrolados, cuentas con sus roles, tokens, archivos de auditoría, registro de accesos, búsquedas guardadas, preferencias, y las troncales, números, reglas y supresiones | Siempre. Sin él, todos los agentes tienen que enrolarse de nuevo |
 | Datos operativos de la base | Siempre |
 | Llamadas guardadas con sus hallazgos, reconocimientos y vínculos entre legs, y las estadísticas de calidad y de llamadas simultáneas | Con `--with-calls` |
 | Archivos de credenciales que nombra la configuración | Con `--with-secrets`; sin esa opción, el comando los lista |
@@ -36,7 +36,7 @@ Para un respaldo diario, ejecútelo desde un timer, copie el archivo a otro equi
 
 ### Cifrado
 
-Todo respaldo contiene la clave privada de la autoridad interna, y hashes de los tokens de enrolamiento y de la API. El registro de acceso tiene las consultas de las búsquedas, con sus números. Sin cifrado, el comando muestra una advertencia con lo que hay adentro. Hay dos formas de cifrar:
+Todo respaldo contiene la clave privada de la autoridad interna, hashes de las contraseñas y de los tokens de enrolamiento y de la API, y los secretos de los segundos factores. El registro de accesos tiene las consultas de las búsquedas, con sus números. Sin cifrado, el comando muestra una advertencia con lo que hay adentro. Hay dos formas de cifrar:
 
 - **Una clave pública** (recomendado): este equipo puede hacer respaldos y no puede leerlos. Cree el par en otra máquina con `age-keygen -pq -o backup-key.txt`, conserve ahí ese archivo, y use el valor `age1pq1…` que se muestra con `--recipient`.
 - **Una frase de contraseña** en un archivo con modo 0600: `--passphrase-file /etc/aztarn/backup-passphrase`. Guarde una copia en otro lugar: sin ella nadie puede abrir el respaldo.
@@ -92,7 +92,7 @@ Lee el archivo completo, compara cada parte con el manifiesto y no cambia nada. 
    sudo aztarn collector api-token renew ID
    ```
 
-   Las personas inician sesión de nuevo en la interfaz web: un respaldo no tiene sesiones.
+   Las personas inician sesión de nuevo en la interfaz web, con la contraseña y el segundo factor del respaldo: un respaldo no tiene sesiones.
 
    Para verlos todos:
 
@@ -113,7 +113,8 @@ sudo systemctl start aztarn-collector
 - Pide el nombre del equipo; `--yes` es para scripts.
 - Las llamadas guardadas ahora se eliminan, también cuando el respaldo no tiene ninguna.
 - El archivo de configuración del equipo queda. Si el del respaldo es distinto, se escribe al lado como `collector.yaml.from-backup`.
-- Los archivos de auditoría y el registro de acceso que había se conservan; vea [Registro de auditoría](../security/audit-log.md#después-de-una-restauración).
+- Los archivos de auditoría y el registro de accesos que había se conservan; vea [Registro de auditoría](../security/audit-log.md#después-de-una-restauración).
+- Las cuentas que se deshabilitaron o eliminaron aquí siguen así, también cuando el respaldo las tiene como activas.
 - Los tokens de la API que se revocaron aquí siguen revocados, también cuando el respaldo los tiene como válidos. Los que se renovaron aquí desde entonces conservan su secreto más nuevo. Los tokens creados después del respaldo desaparecen, y todos inician sesión de nuevo en la interfaz web.
 
 ## Versiones e interrupciones

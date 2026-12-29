@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Accounts, access and audit (spec 008 SC-004, SC-008): requests with 2,000
+# accounts, an access record of 256 MiB, and 50 people who sign in at once
+# during the load of collector-sustain. The searches with a limit by tenant
+# are in the profile search, over the same day of calls as the others.
+# AZTARN_BENCH_COLLECTOR_WINDOW_S changes the window of the load.
+schema: 1
+name: access
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+collector_limits: {cpus: 2, memory_gb: 4}
+rates: {collector_concurrent_calls: 5000, collector_new_cps: 50, duration_s: 120, trunks: 50, tenants: 20, one_way: 0.02, legs: 2}
+systems: [sign-ins, access]

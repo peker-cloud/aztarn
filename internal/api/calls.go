@@ -17,6 +17,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
 	"github.com/peker-cloud/aztarn/internal/ladder"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
@@ -59,8 +60,7 @@ type Call struct {
 	Flows           int               `json:"flows"`    // how many media flows
 	Overflow        map[string]uint64 `json:"overflow"` // messages beyond the limits of a call, by method
 
-	TrunkIn         *string   `json:"trunk_in"`
-	TrunkOut        *string   `json:"trunk_out"`
+	Whose
 	MOS             *float64  `json:"mos"`              // the lowest of both directions
 	MOSEstimated    *bool     `json:"mos_estimated"`    // false when the receiver reported it
 	MediaClass      *string   `json:"media_class"`      // `both`, `one_way` or `no_media`; null when it could not be observed, or nobody answered
@@ -105,6 +105,7 @@ type PageInfo struct {
 	Reason       *string    `json:"reason"`        // of a partial page: `timeout` or `day_dropped`
 	CompleteFrom time.Time  `json:"complete_from"` // every match from here on was returned
 	OldestStored *time.Time `json:"oldest_stored"` // start of the oldest stored day, when the range starts before it
+	DataSince    *time.Time `json:"data_since"`    // when the first of your tenants got its first trunk or node, when the range starts before it; there are no calls of before
 	NotMeasured  []string   `json:"not_measured"`  // fields of the query that this version does not measure
 	Next         *string    `json:"next"`          // cursor of the next page; null after the last one
 	TookMS       int64      `json:"took_ms"`
@@ -145,7 +146,8 @@ type Message struct {
 	CSeq           uint32        `json:"cseq"`        // number of the CSeq header
 	CSeqMethod     string        `json:"cseq_method"` // method of the CSeq header
 	Retransmission bool          `json:"retransmission"`
-	Late           bool          `json:"late"` // it arrived after the call was stored
+	Late           bool          `json:"late"`        // it arrived after the call was stored
+	KeysHidden     bool          `json:"keys_hidden"` // its text has media keys, shown as `[hidden]`: seeing them needs `audio.listen`
 	Observations   []Observation `json:"observations"`
 }
 
@@ -293,7 +295,7 @@ func searchParams(more ...param) []param {
 	}, more...)...)
 }
 
-var rawParam = []param{{name: "raw", doc: "false leaves the captured text out, and with it the access record. true by default.", kind: "boolean"}}
+var rawParam = []param{{name: "raw", doc: "false leaves the captured text out. true by default.", kind: "boolean"}}
 
 func callEndpoints() []endpoint {
 	view := access.Rule{Permission: access.ViewCalls}
@@ -315,7 +317,7 @@ func callEndpoints() []endpoint {
 		},
 		{
 			method: http.MethodGet, path: "/calls/{uuid}", doc: "A call with its messages, wherever it is: in progress, waiting to be stored, or stored.", rule: view,
-			params: rawParam, answer: CallDetail{}, records: []accesslog.Action{accesslog.CallReadRaw},
+			params: rawParam, answer: CallDetail{}, records: []accesslog.Action{accesslog.CallReadRaw, accesslog.CallOpen},
 			serve: func(c *call) error {
 				raw, err := c.flag("raw", true)
 				if err != nil {
@@ -417,7 +419,7 @@ func writeList[T any](ctx context.Context, w io.Writer, h []byte, field string, 
 	return err
 }
 
-func callRow(r *storage.CallRow, live bool) Call {
+func callRow(r *storage.CallRow, live bool, s *access.Scope) Call {
 	c := Call{
 		CallUUID: r.UUID.String(), CallID: r.CallID, Partial: r.Partial, FirstAt: r.FirstAt.UTC(), Caller: r.Caller, Callee: r.Callee,
 		FromURI: r.FromURI, ToURI: r.ToURI, NodeIDs: array(r.Nodes), Outcome: r.Outcome, FinalStatus: r.FinalStatus, ReleasedBy: r.ReleasedBy,
@@ -425,7 +427,8 @@ func callRow(r *storage.CallRow, live bool) Call {
 		UserAgents: array(r.UserAgents), Codecs: array(r.Codecs), RTPFromCaller: rtpTotals(r.RTPFwd), RTPFromCallee: rtpTotals(r.RTPRev),
 		Messages: r.Hops, Retransmissions: r.Retransmissions, Flows: r.Flows, Overflow: counts(r.Overflow),
 	}
-	c.TrunkIn, c.TrunkOut, c.MOSEstimated, c.MediaClass, c.Destination, c.CountNode, c.AnalysisRef = r.Trunk, r.TrunkOut, r.MOSEstimated, r.MediaClass, r.Destination, r.CountNode, r.AnalysisRef
+	c.Whose = whose(s, r.Places())
+	c.MOSEstimated, c.MediaClass, c.Destination, c.CountNode, c.AnalysisRef = r.MOSEstimated, r.MediaClass, r.Destination, r.CountNode, r.AnalysisRef
 	if r.MOSx100 != nil {
 		c.MOS = new(float64(*r.MOSx100) / 100)
 	}
@@ -461,7 +464,9 @@ func rtpTotals(t *storage.RTPTotals) *RTPTotals {
 	return out
 }
 
-func message(seq int, h ladder.Hop, raw bool) Message {
+// message writes a message; with raw it has its captured text, and with keys
+// also the media keys that are in it (008 FR-010).
+func message(seq int, h ladder.Hop, raw, keys bool) Message {
 	k := h.GetKey()
 	m := Message{Seq: seq, CSeq: k.GetCseqNum(), CSeqMethod: k.GetCseqMethod(), Retransmission: h.GetRetransmission(), Late: h.Late, Observations: []Observation{}}
 	if k.Method != nil {
@@ -476,7 +481,13 @@ func message(seq int, h ladder.Hop, raw bool) Message {
 			Src: address(ingest.Endpoint(o.GetSrc())), Dst: address(ingest.Endpoint(o.GetDst())), Transport: enum(o.GetTransport().String(), "TRANSPORT_"),
 		}
 		if raw {
-			x.Raw, x.RawEncoding = captured(o.GetRaw())
+			text := o.GetRaw()
+			if !keys {
+				var hidden bool
+				text, hidden = calldetail.HideKeys(text)
+				m.KeysHidden = m.KeysHidden || hidden
+			}
+			x.Raw, x.RawEncoding = captured(text)
 		}
 		m.Observations = append(m.Observations, x)
 	}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/analysis"
 	"github.com/peker-cloud/aztarn/internal/analysis/rules"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
@@ -232,7 +233,7 @@ func analysisEndpoint() endpoint {
 	return endpoint{
 		method: http.MethodGet, path: "/calls/{uuid}/analysis", rule: access.Rule{Permission: access.ViewCalls},
 		doc:    "The measurements of a call and what the rules gave when it closed. With a profile, what they give now; nothing is stored.",
-		params: []param{{name: "profile", doc: "Name of the profile with which to evaluate the call again."}}, answer: Analysis{},
+		params: []param{{name: "profile", doc: "Name of the profile with which to evaluate the call again."}}, records: []accesslog.Action{accesslog.CallOpen}, answer: Analysis{},
 		serve: func(c *call) error {
 			out, err := c.Analyze(c.vars["uuid"], c.params.Get("profile"))
 			if err != nil {
@@ -300,7 +301,7 @@ func (c *Caller) Analysis(o *Opened, profile string) (*Analysis, error) {
 			return nil, errcode.New(errcode.APIInternal)
 		}
 		out.measurements(r, d, func(rule int, node string) definitions.Settings {
-			return set.Rule(rule, node, deref(row.Trunk), deref(row.TrunkOut))
+			return set.Rule(rule, definitions.Of{Tenant: deref(row.Tenant), TenantOut: deref(row.TenantOut), Node: node, Trunk: deref(row.Trunk), TrunkOut: deref(row.TrunkOut)})
 		})
 		out.MediaClass = text(r.MediaClass)
 		if opt.Rules != nil {

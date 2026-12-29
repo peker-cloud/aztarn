@@ -12,11 +12,11 @@ Every page is declared once ([research R-02](../research.md)). *Whole*: not for 
 | `GET /live` | `calls.view` | no | yes | no | `live.search` | Live panel; `q` |
 | `GET /live/panel` | `calls.view` | no | yes | yes | `live.subscribe`, `live.end` | Stream, see [live-panel.md](./live-panel.md) |
 | `GET /search` | `calls.view` | no | no | no | `search` | `q`, `from`, `to`, `last`, `cursor`, `saved`; `field`, `op`, `value` are the assisted filter. Only `q` with absolute `from` and `to`, in UTC, answers with results; any other form is redirected to it, and `last` counts over `from` and `to`. `saved` alone is redirected to its query and range at that moment, and stays in the address: it only says which saved search the page offers to change. Without parameters nothing is searched, and the page lists the saved searches |
-| `GET /calls/{uuid}` | `calls.view` | no | no | no | – | Call detail without raw SIP; `m` brings a message into sight and does not read it, `page` without script |
-| `GET /calls/{uuid}/state` | `calls.view` | no | no | yes | – | JSON with the texts of the page, except its messages, for the script of a call in progress |
+| `GET /calls/{uuid}` | `calls.view` | no | no | no | `call.open`, once an hour (008) | Call detail without raw SIP; `m` brings a message into sight and does not read it, `page` without script |
+| `GET /calls/{uuid}/state` | `calls.view` | no | no | yes | `call.open`, once an hour (008) | JSON with the texts of the page, except its messages, for the script of a call in progress |
 | `GET /calls/{uuid}/raw` | `calls.view_raw` | no | no | no | `call.read_raw`, once per visit | JSON as in the API; `visit` |
 | `GET /calls/{uuid}/messages/{seq}` | `calls.view_raw` | no | no | no | `call.read_raw` | One message, for browsers without script |
-| `GET /compare` | `calls.view` | no | no | no | `call.read_raw`, one per call | `a` and `b`, the calls; `all` shows also what every call has of its own. `call`, twice, comes from the form of the search and leads to `a` and `b` |
+| `GET /compare` | `calls.view` | no | no | no | `call.read_raw`, one per call; without the permission `call.open` | `a` and `b`, the calls; `all` shows also what every call has of its own. `call`, twice, comes from the form of the search and leads to `a` and `b` |
 | `GET /deep-searches` | `deep_search` | no | no | no | – | List and form; `q`, `text`, `regex`, `case_sensitive`, `header`, `method`, `code`, `last`, `from`, `to` fill in the form and start nothing |
 | `POST /deep-searches` | `deep_search` | no | no | no | `deep_search.create` | The same fields |
 | `GET /deep-searches/{id}` | `deep_search` | no | no | no | `deep_search.read_matches` | State and matches, 100 on a page; `cursor`. The record is of the first page, as in the API |

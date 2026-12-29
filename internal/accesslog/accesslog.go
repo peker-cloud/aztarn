@@ -53,6 +53,7 @@ const (
 	DeepSearchCancel   Action = "deep_search.cancel"
 	DeepSearchMatches  Action = "deep_search.read_matches"
 	CallReadRaw        Action = "call.read_raw"
+	CallOpen           Action = "call.open" // without its captured text (008)
 	LiveSearch         Action = "live.search"
 	LiveSubscribe      Action = "live.subscribe"
 	LiveEnd            Action = "live.end"
@@ -63,6 +64,9 @@ const (
 	FindingAcknowledge Action = "finding.acknowledge"
 	FindingUndo        Action = "finding.undo"
 	CorrelationPairs   Action = "correlation.pairs"
+	AuditSearch        Action = "audit.search" // 008
+	SSOTest            Action = "sso.test"
+	RecordsExpired     Action = "records.expired"
 )
 
 // Result is how it ended.
@@ -81,6 +85,8 @@ type Who struct {
 	Kind access.Kind `json:"kind"`
 	ID   string      `json:"id"`
 	Name string      `json:"name"`
+	// Token is the ID of the token through which a person acted (008).
+	Token string `json:"token,omitempty"`
 }
 
 // WhoIs returns the Who of an identity, nil for nobody.
@@ -88,7 +94,10 @@ func WhoIs(i *access.Identity) *Who {
 	if i == nil {
 		return nil
 	}
-	return &Who{i.Kind, i.ID, i.Name}
+	if i.Owner != nil {
+		return &Who{Kind: access.KindUser, ID: i.Owner.ID, Name: i.Owner.Name, Token: i.ID}
+	}
+	return &Who{Kind: i.Kind, ID: i.ID, Name: i.Name}
 }
 
 // Object is what was searched or read. Only what applies is present.
@@ -102,9 +111,10 @@ type Object struct {
 	Header string `json:"header,omitempty"`
 	Call   string `json:"call,omitempty"`
 	// Rule of a finding, and what else the list of findings was asked for (006).
-	Rule     string `json:"rule,omitempty"`
-	State    string `json:"state,omitempty"`
-	Method   string `json:"method,omitempty"` // of the links that were listed (007)
+	Rule  string `json:"rule,omitempty"`
+	State string `json:"state,omitempty"`
+	// Method of the links that were listed (007), or of a sign-in (008).
+	Method   string `json:"method,omitempty"`
 	Severity string `json:"severity,omitempty"`
 	Job      string `json:"job,omitempty"`
 	// Transaction is the UUID of a request outside calls.
@@ -114,14 +124,25 @@ type Object struct {
 	// Pairs is how many pairs of Call-IDs were sent, never which (007).
 	Pairs  int    `json:"pairs,omitempty"`
 	Reason string `json:"reason,omitempty"`
+	// Provider confirmed who signed in, with the Groups that it gave, MaxGroups
+	// at most, and the Roles that came from them (008).
+	Provider string   `json:"provider,omitempty"`
+	Groups   []string `json:"groups,omitempty"`
+	Roles    []string `json:"roles,omitempty"`
+	// LastHash is that of the last record deleted, between From and To (008).
+	LastHash string `json:"last_sha256,omitempty"`
 }
+
+// MaxGroups is how many groups of a person a record has.
+const MaxGroups = 50
 
 // Record is data-model.md Access record.
 type Record struct {
 	At     time.Time  `json:"at"`
 	ID     string     `json:"id,omitempty"` // of the request
 	Who    *Who       `json:"who,omitempty"`
-	From   string     `json:"from,omitempty"` // client address
+	From   string     `json:"from,omitempty"`   // client address
+	Client string     `json:"client,omitempty"` // User-Agent, 256 characters at most
 	Action Action     `json:"action"`
 	Object *Object    `json:"object,omitempty"`
 	Result Result     `json:"result"`
@@ -140,6 +161,8 @@ type Options struct {
 	Clock     clock.Clock
 	Metrics   *metrics.Registry
 	Event     func(observe.Event)
+	// Written, when it is set, gets each record.
+	Written func(Record)
 }
 
 // Log is the access record: files of one UTC day and at most FileMax each,
@@ -155,6 +178,8 @@ type Log struct {
 	prev   chain.Link
 	dirty  bool
 	failed map[string]*failures
+	retry  time.Time // before it, files that could not be deleted are not tried again
+	owed   *Record   // of records that were deleted and that could not be written
 
 	create func(path string) (output, error) // replaced in tests
 }
@@ -204,18 +229,49 @@ func Open(o Options) (*Log, error) {
 		if err != nil {
 			return nil, err
 		}
-		if link, ok := chain.Last(whole(b)); ok {
+		if link, ok := chain.Last(chain.Whole(b)); ok {
 			l.prev = link
 			break
 		}
 	}
+	names := make([]string, len(l.files))
+	for i := range l.files {
+		names[i] = l.files[i].name
+	}
+	if l.prev, err = chain.Continue(l.dir, names, l.prev); err != nil {
+		return nil, err
+	}
+	if _, ok := chain.End(l.dir); !ok && len(l.files) > 0 {
+		_ = chain.SetEnd(l.dir, l.prev) // a version before 008 left none
+	}
 	l.measure()
-	return l, nil
+	return l, l.adopt()
 }
 
-// whole returns the lines of b that are complete.
-func whole(b []byte) []byte {
-	return b[:bytes.LastIndexByte(b, '\n')+1]
+// adopt says once where the record begins when a version before 008 deleted
+// files: it left no record of it.
+func (l *Log) adopt() error {
+	first := ""
+	for i := len(l.files) - 1; i >= 0; i-- {
+		b, err := os.ReadFile(filepath.Join(l.dir, l.files[i].name))
+		if err != nil {
+			return err
+		}
+		if bytes.Contains(b, []byte(`"action":"`+string(RecordsExpired)+`"`)) {
+			return nil
+		}
+		var r Record
+		if line, _, ok := bytes.Cut(b, []byte("\n")); ok && json.Unmarshal(line, &r) == nil {
+			first = r.Prev
+		}
+	}
+	if first == "" || first == (chain.Link{}).String() {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	_ = l.write(Record{Action: RecordsExpired, Object: &Object{To: &l.files[0].day, Reason: "earlier_version", LastHash: first}, Result: OK}, "written") // tried again at the next start
+	return nil
 }
 
 func list(dir string) ([]file, error) {
@@ -291,7 +347,18 @@ func (l *Log) append(r Record) error {
 			}
 		}
 	}
-	l.shrink(size)
+	if r.Action != RecordsExpired {
+		l.shrink(size)
+		if x := l.owed; x != nil {
+			if l.owed = nil; l.append(*x) != nil {
+				l.owed = x
+			}
+		}
+		r.Prev = l.prev.String()
+		if line, err = json.Marshal(r); err != nil {
+			return err
+		}
+	}
 	if l.f == nil {
 		next := file{day: day, n: 1}
 		if n := len(l.files); n > 0 && l.files[n-1].day.Equal(day) {
@@ -320,6 +387,9 @@ func (l *Log) append(r Record) error {
 	l.total += size
 	l.prev, l.dirty = chain.Of(line), true
 	l.measure()
+	if l.o.Written != nil {
+		l.o.Written(r)
+	}
 	return nil
 }
 
@@ -329,6 +399,9 @@ func (l *Log) close() error {
 		return nil
 	}
 	err := errors.Join(l.f.Sync(), l.f.Close())
+	if err == nil {
+		_ = chain.SetEnd(l.dir, l.prev)
+	}
 	l.f, l.dirty = nil, false
 	return err
 }
@@ -339,7 +412,8 @@ func (l *Log) measure() { l.o.Metrics.Gauge("collector_access_log_bytes").Set(fl
 // which period was lost.
 func (l *Log) shrink(size int64) {
 	limit := l.o.MaxBytes()
-	l.delete("size", func(f file) bool { return l.total+size > limit })
+	const said = 512 // bytes of the record of it
+	l.delete("size", func(file) bool { return l.total+size+said > limit })
 }
 
 // clean deletes the files whose retention is over.
@@ -349,30 +423,66 @@ func (l *Log) clean() {
 }
 
 // delete removes files from the oldest on while over tells to, but never the
-// one that is being written.
+// one that is being written. A record says which period is gone, with the
+// hash of its end: it goes first, unless it cannot be written.
 func (l *Log) delete(reason string, over func(file) bool) {
-	var from, to time.Time
-	before := l.total
-	for len(l.files) > 0 && (l.f == nil || len(l.files) > 1) && over(l.files[0]) {
-		f := l.files[0]
+	before, now := l.total, l.o.Clock.Now()
+	if now.Before(l.retry) {
+		return
+	}
+	n := 0
+	for n < len(l.files) && (l.f == nil || n < len(l.files)-1) && over(l.files[n]) {
+		l.total -= l.files[n].size // for over
+		n++
+	}
+	l.total = before
+	if n == 0 {
+		return
+	}
+	gone := slices.Clone(l.files[:n])
+	from, to := gone[0].day, gone[n-1].day.Add(24*time.Hour)
+	last := l.prev
+	for i := n - 1; i >= 0; i-- {
+		b, err := os.ReadFile(filepath.Join(l.dir, gone[i].name))
+		if link, ok := chain.Last(chain.Whole(b)); err == nil && ok {
+			last = link
+			break
+		}
+	}
+	why := Record{Action: RecordsExpired, Object: &Object{From: &from, To: &to, Reason: reason, LastHash: last.String()}, Result: OK}
+	if l.append(why) != nil {
+		why.At, l.owed = now.UTC(), &why
+	}
+	for _, f := range gone {
 		if err := os.Remove(filepath.Join(l.dir, f.name)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			break // tried again with the next record
+			l.retry = now.Add(cleanEvery / 2)
+			break
 		}
-		if from.IsZero() {
-			from = f.day
-		}
-		to = f.day.Add(24 * time.Hour)
 		l.files = l.files[1:]
 		l.total -= f.size
 		l.o.Metrics.Counter("collector_access_log_deleted_total", reason).Inc()
 	}
+	if len(l.files) == 0 { // its record could not be written: the end is gone with them
+		_ = os.Remove(filepath.Join(l.dir, chain.EndFile))
+	}
 	l.measure()
-	if reason == "size" && !from.IsZero() {
+	if reason == "size" {
 		l.o.Event(observe.Event{
 			Type: observe.EventAccessLogDeleted, Subject: from.Format(dayFormat) + "/" + to.Format(dayFormat),
 			Value: float64(before), Threshold: float64(l.o.MaxBytes()), Unit: "bytes",
 		})
 	}
+}
+
+// Tail is the file that is written, and how long it is; empty without one.
+func (l *Log) Tail() (name string, size int64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.files) == 0 {
+		return "", 0
+	}
+	last := l.files[len(l.files)-1]
+	return last.name, last.size
 }
 
 // Failure records a refused access. The first one of an address in a minute
@@ -481,13 +591,17 @@ func (l *Log) locked(fn func()) {
 // sync waits for the disk without holding up the records of others.
 func (l *Log) sync() {
 	l.mu.Lock()
-	f, dirty := l.f, l.dirty
+	f, dirty, end := l.f, l.dirty, l.prev
 	l.dirty = false
 	l.mu.Unlock()
 	if f == nil || !dirty {
 		return
 	}
-	if err := f.Sync(); err == nil || errors.Is(err, os.ErrClosed) {
+	err := f.Sync()
+	if err == nil {
+		_ = chain.SetEnd(l.dir, end)
+	}
+	if err == nil || errors.Is(err, os.ErrClosed) {
 		return // closing a file forces it to the disk first
 	}
 	l.mu.Lock()
@@ -508,26 +622,40 @@ type Verification struct {
 }
 
 // Verify checks the access record of a state directory. Older files are
-// deleted, so the chain begins where the first file that is left says. A
+// deleted, so the chain begins where the first file that is left says, and a
+// record of what was deleted has to agree. A
 // line that a power failure cut is not a record.
 func Verify(stateDir string) Verification {
-	dir := filepath.Join(stateDir, Dir)
+	for range 3 {
+		if v, changed := verify(filepath.Join(stateDir, Dir)); !changed {
+			return v
+		}
+	}
+	return Verification{Error: "the files change all the time"}
+}
+
+func verify(dir string) (v Verification, changed bool) {
+	w := chain.Begin(dir)
+	defer func() { v.Records = w.Records }()
 	files, err := list(dir)
 	if errors.Is(err, os.ErrNotExist) {
-		return Verification{Verified: true}
+		return Verification{Verified: true}, false
 	}
 	if err != nil {
-		return Verification{Error: err.Error()}
+		return Verification{Error: err.Error()}, false
 	}
-	v := Verification{Files: len(files)}
-	var prev chain.Link
+	v.Files = len(files)
 	begun := false
+	first, gone := "", map[string]bool{w.Prev.String(): true}
 	decode := func(line []byte) (string, error) {
 		var r Record
 		err := json.Unmarshal(line, &r)
+		if r.Action == RecordsExpired && r.Object != nil {
+			gone[r.Object.LastHash] = true
+		}
 		if !begun && err == nil {
-			begun = true
-			return prev.String(), nil
+			begun, first = true, r.Prev
+			return w.Prev.String(), nil
 		}
 		return r.Prev, err
 	}
@@ -539,12 +667,19 @@ func Verify(stateDir string) Verification {
 		}
 		if err != nil {
 			v.Error = err.Error()
-			return v
+			return v, false
 		}
-		if v.Error = chain.Verify(bytes.NewReader(whole(b)), f.name, longest, decode, &prev, &v.Records); v.Error != "" {
-			return v
+		if v.Error = chain.Verify(bytes.NewReader(chain.Whole(b)), f.name, longest, decode, w); v.Error != "" {
+			return v, false
 		}
 	}
+	if begun && !gone[first] {
+		v.Error = files[0].name + ":1: the records before it were removed"
+		return v, false
+	}
+	if v.Error, changed = w.Missing(gone); changed || v.Error != "" {
+		return v, changed
+	}
 	v.Verified = true
-	return v
+	return v, false
 }

@@ -23,21 +23,24 @@ import (
 // it; nothing else can answer a path.
 type page struct {
 	method, path string // {name} is a part that varies
-	// rule says who may open it. With anyone, whoever is signed in: such a
+	// rule says who may open it. With Anyone, whoever is signed in: such a
 	// page shows nothing that a permission protects.
 	rule       access.Rule
-	anyone     bool
 	monitoring bool // a monitoring screen may ask for it
+	setup      bool // a step of a sign-in: only a session of that kind opens it
 	passive    bool // it does not count as use of the session
 	records    []accesslog.Action
 	params     []string // of the address; every other one is refused
+	foreign    bool     // another site makes its address: what is not in params is left aside
 	several    string   // the one of params that can be given more than once
 	form       []string // fields of the body of a POST; every other one is refused
+	many       []string // those of form that can be given more than once
 	most       int64    // bytes of the body; 64 KiB when 0
 	title      string   // catalog key
 	file       bool     // it answers something that is not a page: a file, data or a stream
 	wide       bool     // it uses the full width
 	navigation *entry
+	group      string // of pages that lead to each other, with tabs
 	serve      func(*request) error
 }
 
@@ -46,6 +49,7 @@ type entry struct {
 	order int
 	icon  string
 	keys  string // its shortcut, such as "g l"
+	title string // catalog key, when it is not that of the page
 }
 
 // pages is the table.
@@ -69,12 +73,6 @@ func newPages(rows []page) (*pages, error) {
 			}
 			shape += "/" + part
 		}
-		declared := 0
-		for _, yes := range []bool{r.rule.Public, r.rule.Permission != "", r.anyone} {
-			if yes {
-				declared++
-			}
-		}
 		switch {
 		case r.method != http.MethodGet && r.method != http.MethodPost:
 			return nil, fmt.Errorf("ui: %s: unknown method", name)
@@ -82,14 +80,18 @@ func newPages(rows []page) (*pages, error) {
 			return nil, fmt.Errorf("ui: %s: not a path of the UI", name)
 		case seen[shape]:
 			return nil, fmt.Errorf("ui: %s: declared twice", name)
-		case declared != 1:
-			return nil, fmt.Errorf("ui: %s: does not say who may open it, or says it twice", name)
 		case r.rule.Permission != "" && !slices.Contains(access.Permissions, r.rule.Permission):
 			return nil, fmt.Errorf("ui: %s: unknown permission %q", name, r.rule.Permission)
+		case !r.rule.Says():
+			return nil, fmt.Errorf("ui: %s: does not say who may open it, or says it twice", name)
 		case r.rule.Whole && r.rule.Permission == "":
 			return nil, fmt.Errorf("ui: %s: only a permission can be about the whole installation", name)
 		case r.serve == nil || r.title == "" && !r.file:
 			return nil, fmt.Errorf("ui: %s: without title or code", name)
+		case r.setup && (!r.rule.Person || r.monitoring || r.file || r.navigation != nil):
+			return nil, fmt.Errorf("ui: %s: is not a step of a sign-in", name)
+		case r.foreign && (!r.rule.Public || r.navigation != nil):
+			return nil, fmt.Errorf("ui: %s: is not where another site returns to", name)
 		case r.file && (r.wide || r.title != ""):
 			return nil, fmt.Errorf("ui: %s: is not a page, and has a title or width of one", name)
 		case len(r.form) > 0 && r.method != http.MethodPost:
@@ -140,6 +142,9 @@ func (r *page) query(raw string) (url.Values, error) {
 	if err != nil {
 		return nil, errcode.New(errcode.APIRequestInvalid, "the query of the address is not encoded correctly")
 	}
+	if r.foreign {
+		return onlyKnown(got, r.params), nil
+	}
 	for name, values := range got {
 		if !slices.Contains(r.params, name) || len(values) > 1 && name != r.several {
 			return nil, errcode.New(errcode.APIRequestInvalid, fmt.Sprintf("unknown parameter %q, or given twice", name))
@@ -158,7 +163,7 @@ func (p *pages) next(raw string) (html.Address, bool) {
 	}
 	_, query, _ := strings.Cut(a.String(), "?")
 	r, _, _ := p.find(http.MethodGet, a.Path())
-	if r == nil || r.file || r.rule.Public {
+	if r == nil || r.file || r.setup || r.rule.Public {
 		return html.Address{}, false
 	}
 	if _, err := r.query(query); err != nil {
@@ -172,9 +177,6 @@ func (p *pages) next(raw string) (html.Address, bool) {
 func (r *page) open(who *access.Identity, monitoring bool) bool {
 	if monitoring && !r.monitoring {
 		return false
-	}
-	if r.anyone {
-		return who != nil
 	}
 	_, err := access.Decide(who, r.rule)
 	return err == nil

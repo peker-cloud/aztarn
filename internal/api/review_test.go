@@ -53,8 +53,8 @@ func (r *legsRig) similar(a, b byte, confidence, minute int) {
 	}
 }
 
-func newReviews(t *testing.T, calls byte) (*legsRig, *audit) {
-	r, log := newLegs(t, calls, 2), &audit{}
+func newReviews(t *testing.T, calls byte) (*legsRig, *auditDouble) {
+	r, log := newLegs(t, calls, 2), &auditDouble{}
 	r.rebuild(func(o *Options) {
 		o.Search = func() config.Search {
 			return config.Search{DefaultRange: conf.Duration(24 * time.Hour), MaxRange: conf.Duration(60 * 24 * time.Hour)}

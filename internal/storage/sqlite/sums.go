@@ -92,7 +92,10 @@ func sumRows(q *storage.SumStep, from, to time.Time, p *params) string {
 			out += " AND " + f.column + " IN " + p.list(f.values)
 		}
 	}
-	scope := sqlgen.Compile(sqlgen.SQLite, &query.Query{Place: query.Transactions}, q.Scope, len(*p)+1)
+	scope := sqlgen.CompileCounts(sqlgen.SQLite, q.Scope, len(*p)+1)
+	if q.Type == storage.TypeNonInvite {
+		scope = sqlgen.Compile(sqlgen.SQLite, &query.Query{Place: query.Transactions}, q.Scope, len(*p)+1)
+	}
 	*p = append(*p, scope.Args...)
 	return out + " AND " + scope.SQL
 }

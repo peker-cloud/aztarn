@@ -30,11 +30,11 @@ Open the rule, write the values and save. A field without a value uses the one w
 
 If somebody else saved meanwhile, nothing is lost: the page shows what is saved now below each field, beside what you wrote. Saving again puts yours in its place.
 
-## Values for a node, a trunk or a profile
+## Values for a tenant, a node, a trunk or a profile
 
-At the end of the page of a rule, **Applies to** opens the same rule for one node, one trunk or a profile of your own. When there are several values, the one furthest to the right wins, for each value separately:
+At the end of the page of a rule, **Applies to** opens the same rule for one tenant, one node, one trunk or a profile of your own. When there are several values, the one furthest to the right wins, for each value separately:
 
-default → profile → whole installation → node → incoming trunk → outgoing trunk
+default → profile → whole installation → tenant → node → incoming trunk → outgoing trunk
 
 For example, a node behind a satellite link can have 80 ms of jitter while the rest keeps 30 ms. In the list, the values of a node are below those of the rule.
 
@@ -74,7 +74,7 @@ The second table of the screen has the thresholds of the quality views. ASR, ACD
 
 **Profiles and levels** chooses the profile in use. To make your own, copy one, give it a name, and open its rules from the same page. The copied one stays as it is. The profile in use cannot be deleted.
 
-What was set for the whole installation, a node or a trunk wins over any profile. If a new profile seems to change nothing for a rule, look at the origin of its values in the list.
+What was set for the whole installation, a tenant, a node or a trunk wins over any profile. If a new profile seems to change nothing for a rule, look at the origin of its values in the list.
 
 ## Assistance
 

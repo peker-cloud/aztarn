@@ -110,6 +110,8 @@ type Visit struct {
 	ctx    context.Context
 	timer  *time.Timer
 	cancel context.CancelCauseFunc
+
+	attempt *accesslog.Object // of a sign-in, for its refusal
 }
 
 // Visit begins a request of a page. After an error only Refuse and Send can
@@ -144,10 +146,9 @@ func (v *Visit) Identify(use bool) error {
 
 func rateKey(who *access.Identity) string { return string(who.Kind) + "/" + who.ID }
 
-// Caller decides whether the page may be answered. For anyone who is signed
-// in, it has no data.
-func (v *Visit) Caller(rule access.Rule, anyone bool, place string, records []accesslog.Action) (*Caller, error) {
-	r := Request{ID: v.ID, From: v.From, Who: v.Who, Rule: rule, Place: place, Records: records, Anyone: anyone}
+// Caller decides whether the page may be answered.
+func (v *Visit) Caller(rule access.Rule, place string, records []accesslog.Action) (*Caller, error) {
+	r := Request{ID: v.ID, From: v.From, Client: userAgent(v.r), Who: v.Who, Rule: rule, Place: place, Records: records}
 	if v.Session != nil {
 		r.Session = v.Session.ID
 	}
@@ -155,8 +156,8 @@ func (v *Visit) Caller(rule access.Rule, anyone bool, place string, records []ac
 }
 
 // Form reads the fields of a form. One that is not in names is refused, or
-// given twice, and so is a body where there is no form.
-func (v *Visit) Form(names []string, most int64) (url.Values, error) {
+// given twice when it is not in many, and so is a body where there is no form.
+func (v *Visit) Form(names, many []string, most int64) (url.Values, error) {
 	most = cmp.Or(most, maxBody)
 	if v.r.Method != http.MethodPost {
 		if v.r.ContentLength != 0 {
@@ -183,7 +184,7 @@ func (v *Visit) Form(names []string, most int64) (url.Values, error) {
 		return nil, invalid("the form is not encoded correctly")
 	}
 	for name, values := range form {
-		if !slices.Contains(names, name) || len(values) > 1 {
+		if !slices.Contains(names, name) || len(values) > 1 && !slices.Contains(many, name) {
 			return nil, invalid("unknown field " + clip(name) + ", or given twice")
 		}
 	}
@@ -208,29 +209,39 @@ type Refusal struct {
 // Refuse logs, counts and records an error like those of the API, and says
 // how to answer it.
 func (v *Visit) Refuse(err error, place string, l i18n.Localizer) Refusal {
-	return v.s.refused(v.ctx, err, refusedRequest{v.ID, place, v.From, v.Who}, l)
+	return v.s.refused(v.ctx, err, refusedRequest{v.ID, place, v.From, userAgent(v.r), v.Who, v.attempt}, l)
 }
 
 // Stream answers with something that is long and is made while it is sent.
 func (v *Visit) Stream(kind string, write func(io.Writer) error) error {
+	v.w.Header().Set("Content-Type", kind)
+	w, end := v.Begin()
+	if err := write(w); err != nil {
+		return err
+	}
+	return end()
+}
+
+// Begin starts such an answer, whose headers are set. One that is not ended
+// must not look complete.
+func (v *Visit) Begin() (w io.Writer, end func() error) {
 	v.timer.Stop()
 	_ = http.NewResponseController(v.w).SetWriteDeadline(time.Now().Add(v.s.sendWithin))
 	h := v.w.Header()
-	h.Set("Content-Type", kind)
 	h.Set("Vary", "Accept-Encoding")
 	if !AcceptsGzip(v.r) {
 		v.w.WriteHeader(http.StatusOK)
-		return write(v.w)
+		return v.w, func() error { return nil }
 	}
 	h.Set("Content-Encoding", "gzip")
 	v.w.WriteHeader(http.StatusOK)
 	z := fast.Get().(*gzip.Writer)
-	defer fast.Put(z)
 	z.Reset(v.w)
-	if err := write(z); err != nil {
+	return z, func() error {
+		err := z.Close()
+		fast.Put(z)
 		return err
 	}
-	return z.Close()
 }
 
 // Follow answers with a live stream of a page. join gets what was asked and
@@ -277,7 +288,11 @@ func (v *Visit) Send(status int, kind string, body []byte) error {
 // the browser had ends.
 func (v *Visit) SignIn(c *Caller, token string, kind session.Kind, zone string) (string, error) {
 	result := "refused"
-	defer func() { v.s.o.Metrics.Counter("collector_ui_sign_ins_total", result).Inc() }()
+	defer func() {
+		v.s.o.Metrics.Counter("collector_ui_sign_ins_total", result).Inc()
+		v.s.o.Metrics.Counter("collector_sign_ins_total", methodToken, result).Inc()
+	}()
+	defer v.took(methodToken)()
 	who, ok := v.s.o.Authenticate(strings.TrimSpace(token))
 	if !ok {
 		if err := v.s.take(v.s.failures, host(v.From)); err != nil {
@@ -286,9 +301,13 @@ func (v *Visit) SignIn(c *Caller, token string, kind session.Kind, zone string) 
 		}
 		return "", errcode.New(errcode.SignInRefused)
 	}
+	if err := v.tokenEnters(kind); err != nil {
+		v.Who, v.attempt = who, &accesslog.Object{Method: methodToken}
+		return "", err
+	}
 	c.who = who
 	_, text, err := v.s.o.Sessions.Begin(who, kind, v.From, zone, func(session.Session) error {
-		return c.record(accesslog.Record{Action: accesslog.SessionBegin, Object: &accesslog.Object{Session: string(kind)}})
+		return c.record(accesslog.Record{Action: accesslog.SessionBegin, Object: &accesslog.Object{Session: string(kind), Method: methodToken}})
 	})
 	if err != nil {
 		if errcode.Is(err, errcode.SessionLimit) {

@@ -334,6 +334,10 @@ func CalleeNetworks(i, n int) (out []string) {
 	return out
 }
 
+// TenantOf returns which of n tenants has trunk i, for definitions that divide
+// the trunks evenly among them.
+func TenantOf(i, n int) string { return fmt.Sprintf("tenant-%02d", i%n) }
+
 // call generates one call attempt starting at t.
 func (g *gen) call(i int, t time.Time) {
 	ms := time.Millisecond

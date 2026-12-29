@@ -25,12 +25,12 @@ import (
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
-type audit struct {
+type auditDouble struct {
 	records []admin.Record
 	fail    error
 }
 
-func (a *audit) Write(r admin.Record) error {
+func (a *auditDouble) Write(r admin.Record) error {
 	if a.fail == nil {
 		a.records = append(a.records, r)
 	}
@@ -102,7 +102,7 @@ func openState(t *testing.T) state.State {
 // Requirements: 004/FR-010, 004/FR-035
 func TestNodeEndpoints(t *testing.T) {
 	r := newRig(t)
-	st, a := openState(t), &audit{}
+	st, a := openState(t), &auditDouble{}
 	store, err := state.OpenNodes(st)
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +140,7 @@ func TestNodeEndpoints(t *testing.T) {
 	if k := answer[EnrollmentToken](r, post("/enrollment-tokens", `{}`)); k.Node != nil || !k.ExpiresAt.Equal(r.clk.Now().Add(24*time.Hour)) {
 		t.Errorf("by default: %+v", k)
 	}
-	if len(a.records) != 2 || a.records[0].Action != admin.ActionTokenCreate || a.records[0].Target != k.TokenID || a.records[0].Actor != (state.Actor{User: "deploy", APIToken: "all"}) {
+	if len(a.records) != 2 || a.records[0].Action != admin.ActionTokenCreate || a.records[0].Target != k.TokenID || a.records[0].Actor != (state.Actor{Kind: state.ActorToken, ID: "all", User: "deploy", From: "192.0.2.1"}) {
 		t.Errorf("audit %+v", a.records)
 	}
 	for _, body := range []string{`{"ttl":"1s"}`, `{"ttl":"soon"}`, `{"node":"Edge C"}`, `{"address":"collector"}`, `{"name":"x"}`} {
@@ -226,7 +226,7 @@ func TestExpiredAndRevokedTokens(t *testing.T) {
 	every := func(token string, status int) {
 		t.Helper()
 		for _, e := range r.s.routes.table {
-			if e.rule.Public {
+			if e.rule.Public || e.rule.Person {
 				continue
 			}
 			r.s.perIdentity, r.s.perAddress, r.s.failures = unlimited(), unlimited(), unlimited()

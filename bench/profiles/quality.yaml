@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Statistics of quality (spec 006 SC-007, SC-009): 30 days by quarter of an
-# hour and one day by minute, with 50 trunks, 10 nodes and 20 groups of
-# destinations at 50 calls per second, in PostgreSQL and in SQLite (about
+# hour and one day by minute, with 50 trunks, 20 tenants, 10 nodes and 20 groups
+# of destinations at 50 calls per second, in PostgreSQL and in SQLite (about
 # 1 GB each).
 schema: 1
 name: quality

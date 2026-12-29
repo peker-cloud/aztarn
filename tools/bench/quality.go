@@ -23,6 +23,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/definitions"
+	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/quality"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/search"
@@ -38,13 +39,14 @@ import (
 // that of dataset.calls_target_day typical calls, of which some are stored to
 // know their size.
 func init() {
-	RegisterSystem(SystemBench{Name: "quality", Named: true, Budgets: []string{"quality.view_p95", "quality.size"}, Run: runQuality})
+	RegisterSystem(SystemBench{Name: "quality", Named: true, Budgets: []string{"quality.view_p95", "quality.size", "quality.tenants_size"}, Run: runQuality})
 }
 
 const (
 	qualityTrunks       = 50
 	qualityNodes        = 10
 	qualityDestinations = 20
+	qualityTenants      = 20
 	qualityRuns         = 60
 )
 
@@ -56,6 +58,18 @@ func benchTrunks(n int) []definitions.Trunk {
 		for _, network := range synth.CalleeNetworks(i, n) {
 			out[i].Matches = append(out[i].Matches, definitions.Match{Network: network})
 		}
+	}
+	return out
+}
+
+// benchTenants divide those trunks among n tenants.
+func benchTenants(trunks []definitions.Trunk, n int) (out []definitions.Tenant) {
+	for i := range min(n, len(trunks)) {
+		t := definitions.Tenant{Name: synth.TenantOf(i, n)}
+		for j := i; j < len(trunks); j += n {
+			t.Trunks = append(t.Trunks, trunks[j].Name)
+		}
+		out = append(out, t)
 	}
 	return out
 }
@@ -109,6 +123,10 @@ func qualityQuarter(calls int) (minutes, quarter []quarterRow) {
 		r := &writeq.CallRecord{
 			FirstAt: at, LastAt: at.Add(100 * time.Second), Nodes: []string{node}, CountNode: &node, Trunk: new(fmt.Sprintf("trunk-%02d", in)), TrunkOut: new(fmt.Sprintf("trunk-%02d", out)),
 			Destination: new(fmt.Sprintf("group-%02d", random.IntN(qualityDestinations))), SetupMS: new(int64(300 + random.ExpFloat64()*2500)),
+			Tenant: new(synth.TenantOf(in, qualityTenants)),
+		}
+		if other := synth.TenantOf(out, qualityTenants); other != *r.Tenant {
+			r.TenantOut = &other
 		}
 		status := []int{200, 200, 200, 200, 200, 200, 486, 487, 503, 404}[random.IntN(10)]
 		if r.FinalStatus = &status; status == 200 {
@@ -122,7 +140,10 @@ func qualityQuarter(calls int) (minutes, quarter []quarterRow) {
 			rule := &definitions.Rules[random.IntN(len(definitions.Rules))]
 			r.Findings = []writeq.Finding{{Rule: rule.ID, Severity: writeq.SeverityWarning}}
 		}
-		p := &quality.Presence{Node: node, TrunkIn: *r.Trunk, TrunkOut: *r.TrunkOut, Finding: len(r.Findings) > 0}
+		p := &quality.Presence{Node: node, TrunkIn: *r.Trunk, TrunkOut: *r.TrunkOut, Tenant: *r.Tenant, Finding: len(r.Findings) > 0}
+		if r.TenantOut != nil {
+			p.TenantOut = *r.TenantOut
+		}
 		c.Moved(nil, p)
 		ends = append(ends, end{r.LastAt, p, r})
 	}
@@ -134,8 +155,9 @@ func qualityQuarter(calls int) (minutes, quarter []quarterRow) {
 	return minutes, quarter
 }
 
-// fillQuality stores the days before until, and the last one by minute.
-func fillQuality(ctx context.Context, w storage.Writer, days int, until time.Time) (rows int, err error) {
+// fillQuality stores the days before until, and the last one by minute: the
+// rows that count the calls of everybody, or those of the tenants.
+func fillQuality(ctx context.Context, w storage.Writer, days int, until time.Time, tenants bool) (rows int, err error) {
 	minutes, quarter := qualityQuarter(int(50 * quality.Quarter / time.Second))
 	batch := &writeq.QualityRows{}
 	flush := func() error {
@@ -152,18 +174,29 @@ func fillQuality(ctx context.Context, w storage.Writer, days int, until time.Tim
 		if !at.Before(until.Add(-query.Day)) {
 			list = append(list[:len(list):len(list)], minutes...)
 		}
+		// The collector writes each minute when it ends, and the differences
+		// with the quarter: how full the pages are depends on it.
+		written := time.Duration(-1)
 		for _, x := range list {
-			x.row.At = at.Add(x.offset)
-			_, _ = rand.Read(x.row.ID[4:])
-			binary.BigEndian.PutUint32(x.row.ID[:4], uint32(x.row.At.Unix())) // as the collector does
-			if batch.Rows = append(batch.Rows, x.row); len(batch.Rows) == 20_000 {
+			if (x.row.Tenant != "") != tenants {
+				continue
+			}
+			if !x.row.Correction && !x.row.Quarter && x.offset != written {
 				if err := flush(); err != nil {
 					return rows, err
 				}
+				written = x.offset
 			}
+			x.row.At = at.Add(x.offset)
+			_, _ = rand.Read(x.row.ID[4:])
+			binary.BigEndian.PutUint32(x.row.ID[:4], uint32(x.row.At.Unix())) // as the collector does
+			batch.Rows = append(batch.Rows, x.row)
+		}
+		if err := flush(); err != nil {
+			return rows, err
 		}
 	}
-	return rows, flush()
+	return rows, nil
 }
 
 // qualityStorage is what the benchmark needs of both engines.
@@ -193,30 +226,43 @@ func runQuality(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	db, err := startBenchDB()
-	if err != nil {
-		return nil, err
-	}
-	defer db.stop()
-	pgStore, err := db.open(ctx, prepared...)
-	if err != nil {
-		return nil, err
-	}
-	defer pgStore.Close()
-	lite, err := sqlite.Open(ctx, sqlite.Options{Dir: filepath.Join(dir, "data"), Metrics: metrics.New()}, sqlite.StartOptions{Days: prepared})
-	if err != nil {
-		return nil, err
-	}
-	defer lite.Close()
-
 	type engine struct {
 		name  string
 		s     qualityStorage
-		share float64
+		share [2]float64 // of the rows of everybody, and of those of the tenants
 		about string
 		err   error
 	}
-	engines := []*engine{{name: "PostgreSQL", s: pgStore}, {name: "SQLite", s: lite}}
+	var engines []*engine
+	sink := os.Getenv("BENCH_SINK")
+	if sink != "" && sink != "postgres" && sink != "sqlite" {
+		return nil, fmt.Errorf("BENCH_SINK=%q is not postgres or sqlite", sink)
+	}
+	settle := func() error { return nil }
+	if sink != "sqlite" {
+		db, err := startBenchDB()
+		if err != nil {
+			return nil, err
+		}
+		defer db.stop()
+		s, err := db.open(ctx, prepared...)
+		if err != nil {
+			return nil, err
+		}
+		defer s.Close()
+		engines = append(engines, &engine{name: "PostgreSQL", s: s})
+		settle = func() error {
+			return db.admin(ctx, func(c *pgx.Conn) error { _, err := c.Exec(ctx, "VACUUM (FREEZE, ANALYZE)"); return err })
+		}
+	}
+	if sink != "postgres" {
+		s, err := sqlite.Open(ctx, sqlite.Options{Dir: filepath.Join(dir, "data"), Metrics: metrics.New()}, sqlite.StartOptions{Days: prepared})
+		if err != nil {
+			return nil, err
+		}
+		defer s.Close()
+		engines = append(engines, &engine{name: "SQLite", s: s})
+	}
 	var wg sync.WaitGroup
 	for _, e := range engines { // filled at the same time, measured one after the other
 		wg.Go(func() {
@@ -225,13 +271,13 @@ func runQuality(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 		})
 	}
 	wg.Wait()
-	var p95s, shares []float64
+	var p95s, shares, added []float64
 	for _, e := range engines {
 		if e.err != nil {
 			return nil, fmt.Errorf("%s: %w", e.name, e.err)
 		}
 	}
-	if err := db.admin(ctx, func(c *pgx.Conn) error { _, err := c.Exec(ctx, "VACUUM (FREEZE, ANALYZE)"); return err }); err != nil {
+	if err := settle(); err != nil {
 		return nil, err
 	}
 	for _, e := range engines {
@@ -240,41 +286,53 @@ func runQuality(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", e.name, err)
 		}
-		p95s, shares = append(p95s, p95), append(shares, e.share)
+		p95s, shares, added = append(p95s, p95), append(shares, e.share[0]), append(added, e.share[1])
 	}
-	return []Measurement{{BudgetID: "quality.view_p95", Values: p95s}, {BudgetID: "quality.size", Values: shares}}, nil
+	return []Measurement{{BudgetID: "quality.view_p95", Values: p95s}, {BudgetID: "quality.size", Values: shares}, {BudgetID: "quality.tenants_size", Values: added}}, nil
 }
 
 // qualitySize fills an engine and returns the statistics of a day as a
-// percentage of the calls of a day.
-func qualitySize(ctx context.Context, s qualityStorage, templates []*writeq.CallRecord, d Dataset, until time.Time) (share float64, about string, err error) {
+// percentage of the calls of a day, and what those of the tenants add.
+func qualitySize(ctx context.Context, s qualityStorage, templates []*writeq.CallRecord, d Dataset, until time.Time) (share [2]float64, about string, err error) {
 	start := time.Now()
 	size := func() (minutes, quarters, calls int64, err error) {
 		m, err := s.Measure(ctx)
 		return m[storage.TypeQualityMinute], m[storage.TypeMinute], m[storage.TypeCall] + m[storage.TypeDetail], err
 	}
-	m0, q0, c0, err := size()
+	_, _, c0, err := size()
 	if err != nil {
-		return 0, "", err
+		return share, "", err
 	}
 	const sample = 10_000
 	if _, err := fill(ctx, s, templates, storage.DateOf(until), sample, sample); err != nil {
-		return 0, "", err
+		return share, "", err
 	}
-	rows, err := fillQuality(ctx, s, d.Days, until)
+	m0, q0, c1, err := size()
 	if err != nil {
-		return 0, "", err
+		return share, "", err
 	}
-	m1, q1, c1, err := size()
-	if err != nil {
-		return 0, "", err
+	var minutes, quarters [2]float64
+	var rows [2]int
+	for i := range rows {
+		if rows[i], err = fillQuality(ctx, s, d.Days, until, i == 1); err != nil {
+			return share, "", err
+		}
+		var m1, q1 int64
+		// SQLite keeps what was written last beside the file for a while, so
+		// the calls are measured at the end.
+		if m1, q1, c1, err = size(); err != nil {
+			return share, "", err
+		}
+		minutes[i], quarters[i] = float64(m1-m0), float64(q1-q0)/float64(d.Days)
+		m0, q0 = m1, q1
 	}
-	day := float64(m1-m0) + float64(q1-q0)/float64(d.Days)
 	perCall := float64(c1-c0) / sample
-	calls := perCall * float64(d.CallsTargetDay)
-	share = 100 * day / calls
-	return share, fmt.Sprintf("%d rows written in %s; a day takes %.0f MiB by minute and %.1f MiB by quarter, %.1f %% of its %d calls of %.0f bytes", rows, time.Since(start).Round(time.Second),
-		float64(m1-m0)/(1<<20), float64(q1-q0)/float64(d.Days)/(1<<20), share, d.CallsTargetDay, perCall), nil
+	about = fmt.Sprintf("a day of %d calls of %.0f bytes", d.CallsTargetDay, perCall)
+	for i, of := range []string{"the statistics of everybody", "those of the tenants"} {
+		share[i] = 100 * (minutes[i] + quarters[i]) / (perCall * float64(d.CallsTargetDay))
+		about += fmt.Sprintf("; %s: %d rows, %.0f MiB by minute and %.1f MiB by quarter, %.1f %%", of, rows[i], minutes[i]/(1<<20), quarters[i]/(1<<20), share[i])
+	}
+	return share, fmt.Sprintf("%s; written in %s", about, time.Since(start).Round(time.Second)), nil
 }
 
 // measureViews returns the p95 of the slowest view, in milliseconds.
@@ -282,6 +340,7 @@ func measureViews(ctx context.Context, s qualityStorage, until time.Time) (float
 	cfg := config.Defaults().Search
 	sr := search.New(search.Options{Storage: s, Config: func() config.Search { return cfg }, Clock: clock.Real(), Metrics: metrics.New()})
 	doc := &definitions.Document{Trunks: benchTrunks(qualityTrunks)}
+	doc.Tenants = benchTenants(doc.Trunks, qualityTenants)
 	for i := range qualityDestinations {
 		doc.Destinations = append(doc.Destinations, definitions.Destination{Name: fmt.Sprintf("group-%02d", i), Prefixes: []string{fmt.Sprintf("555%02d", i)}})
 	}
@@ -303,6 +362,11 @@ func measureViews(ctx context.Context, s qualityStorage, until time.Time) (float
 	if err != nil {
 		return 0, err
 	}
+	tenant, err := access.Limit([]string{synth.TenantOf(7, qualityTenants)}, nil, nil)
+	if err != nil {
+		return 0, err
+	}
+	tenant = set.Named(tenant)
 	history := func(ctx context.Context, r quality.Request) error { _, err := views.Concurrency(ctx, r); return err }
 	view := func(ctx context.Context, r quality.Request) error { _, err := views.View(ctx, r); return err }
 	var slowest float64
@@ -317,6 +381,9 @@ func measureViews(ctx context.Context, s qualityStorage, until time.Time) (float
 		{"30 days of a trunk, every metric", true, quality.Request{Trunks: trunk, Metrics: all, Range: last(30 * query.Day)}, view},
 		{"the same with 4 weeks before", true, quality.Request{Trunks: trunk, Metrics: all, Range: last(30 * query.Day), Weeks: 4}, view},
 		{"12 hours of 50 trunks, limited to 3 nodes", true, quality.Request{By: quality.ByTrunk, Metrics: one, Range: last(12 * time.Hour), Identity: &access.Identity{ID: "few", Scope: few}}, view},
+		{"30 days of a tenant, every metric", true, quality.Request{Metrics: all, Range: last(30 * query.Day), Identity: &access.Identity{ID: "tenant", Scope: tenant}}, view},
+		{"12 hours of the trunks of a tenant", true, quality.Request{By: quality.ByTrunk, Metrics: one, Range: last(12 * time.Hour), Identity: &access.Identity{ID: "tenant", Scope: tenant}}, view},
+		{"12 hours of 20 tenants", true, quality.Request{By: quality.ByTenant, Metrics: one, Range: last(12 * time.Hour)}, view},
 		{"concurrent calls, 6 hours of a trunk by minute", false, quality.Request{Trunks: trunk, Range: last(6 * time.Hour), Weeks: 1}, history},
 		{"concurrent calls, 30 days of 50 trunks", false, quality.Request{By: quality.ByTrunk, Range: last(30 * query.Day)}, history},
 	} {
@@ -324,17 +391,23 @@ func measureViews(ctx context.Context, s qualityStorage, until time.Time) (float
 			x.r.Identity = &access.Identity{ID: "all", Scope: access.Everything()}
 		}
 		var took []float64
-		for range qualityRuns + 1 {
+		note := ""
+		for i := range qualityRuns + 1 {
 			start := time.Now()
-			if err := x.run(ctx, x.r); err != nil {
-				return 0, fmt.Errorf("%s: %w", x.name, err)
+			err := x.run(ctx, x.r)
+			if i == 0 && !x.budgeted && errcode.Is(err, errcode.SearchNoProgress) {
+				// With nothing in memory the disk decides; the next one finds it there.
+				note, err = ", which did not end in its time", nil
+			}
+			if err != nil {
+				return 0, fmt.Errorf("%s, after %.0f ms: %w", x.name, took, err)
 			}
 			took = append(took, float64(time.Since(start).Microseconds())/1000)
 		}
 		first := took[0]
 		took = took[1:] // the first one opens the connection and fills the caches
 		p95 := percentile(took, 95)
-		fmt.Fprintf(os.Stderr, "bench: quality:   %-50s p50 %7.1f ms  p95 %7.1f ms, the first %7.1f ms\n", x.name, median(took), p95, first)
+		fmt.Fprintf(os.Stderr, "bench: quality:   %-50s p50 %7.1f ms  p95 %7.1f ms, the first %7.1f ms%s\n", x.name, median(took), p95, first, note)
 		if x.budgeted {
 			slowest = max(slowest, p95)
 		}

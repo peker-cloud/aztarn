@@ -75,6 +75,21 @@ func TestAuthorizationMatrix(t *testing.T) {
 		}
 		// Expired and revoked tokens have no identity either (access.Tokens).
 		check("without identity", nil, 401, errcode.APIUnauthenticated)
+		if e.rule.Anyone || e.rule.Person {
+			status, code := 200, errcode.Code{}
+			if e.rule.Person {
+				status, code = 403, errcode.NeedsPerson
+			}
+			check("a token without permissions", id(nil, access.Everything()), status, code)
+			check("a token with all", id(access.Permissions, access.Everything()), status, code)
+			owned := id(access.Permissions, access.Everything())
+			if owned.Owner = (&access.Person{ID: "2", Name: "ann"}); e.rule.Reads {
+				status, code = 200, errcode.Code{}
+			}
+			check("a token of a person", owned, status, code)
+			check("a person", &access.Identity{Kind: access.KindUser, ID: "1"}, 200, errcode.Code{})
+			continue
+		}
 		check("without permissions", id(nil, access.Everything()), 403, errcode.APIPermissionMissing)
 		for _, p := range access.Missing(nil, e.rule.Permission) {
 			rest := slices.DeleteFunc(slices.Clone(access.Permissions), func(x access.Permission) bool { return x == p || slices.Contains(e.rule.Or, x) })
@@ -92,6 +107,70 @@ func TestAuthorizationMatrix(t *testing.T) {
 	}
 	if len(r.denied) == 0 {
 		t.Error("refusals leave no record")
+	}
+}
+
+// expected is a table of who may ask each row, written by hand: a row that is
+// not in it, or that the code answers in another way, fails.
+func expected(t *testing.T, path string) map[string][]string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]string{}
+	for l := range strings.Lines(string(b)) {
+		if f := strings.Fields(l); len(f) > 2 && f[0] != "#" {
+			out[f[0]+" "+f[1]] = f[2:]
+		}
+	}
+	return out
+}
+
+// One identity for each permission, with nothing else than what that one
+// needs, asks every endpoint.
+//
+// Requirements: 008/FR-007, 008/FR-027
+func TestEachPermissionAlone(t *testing.T) {
+	want := expected(t, "testdata/access.txt")
+	r := newRig(t)
+	for _, e := range r.s.routes.table {
+		e.serve = ok
+		name := e.method + " " + e.path
+		who, found := want[name]
+		if !found {
+			t.Errorf("%s is not in testdata/access.txt", name)
+			continue
+		}
+		delete(want, name)
+		ask := func(i *access.Identity) int {
+			r.who = map[string]*access.Identity{"x": i}
+			r.s.perIdentity, r.s.perAddress, r.s.failures = unlimited(), unlimited(), unlimited()
+			return r.do(asked{method: e.method, path: regexp.MustCompile(`{[^}]*}`).ReplaceAllString(e.path, "x"), token: "x"}).Code
+		}
+		for _, kind := range []access.Kind{access.KindToken, access.KindUser} {
+			for _, p := range access.Permissions {
+				have := access.Missing(nil, p)
+				may := slices.Contains(who, "public") || slices.Contains(who, "anyone") || slices.Contains(who, "person") && kind == access.KindUser ||
+					slices.ContainsFunc(have, func(p access.Permission) bool { return slices.Contains(who, string(p)) })
+				for _, limited := range []bool{false, true} {
+					i := &access.Identity{Kind: kind, ID: "1", Permissions: have, Scope: access.Everything()}
+					if limited {
+						i.Scope = limitedTo(t, "edge-a")
+					}
+					status := http.StatusForbidden
+					if may && !(limited && slices.Contains(who, "whole")) {
+						status = http.StatusOK
+					}
+					if got := ask(i); got != status {
+						t.Errorf("%s: a %s with %s, limited %t: %d, want %d", name, kind, p, limited, got, status)
+					}
+				}
+			}
+		}
+	}
+	for name := range want {
+		t.Errorf("%s does not exist", name)
 	}
 }
 

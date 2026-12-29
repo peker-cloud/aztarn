@@ -13,7 +13,7 @@ status: complete
 | Content | Included |
 |---|---|
 | The configuration file | Always |
-| The state directory: internal authority, enrolled nodes, tokens, audit files, access record, saved searches, preferences, and the trunks, numbers, rules and suppressions | Always. Without it every agent has to enroll again |
+| The state directory: internal authority, enrolled nodes, accounts with their roles, tokens, audit files, access record, saved searches, preferences, and the trunks, numbers, rules and suppressions | Always. Without it every agent has to enroll again |
 | Operational data in the database | Always |
 | Stored calls with their findings, acknowledgements and links between legs, and the statistics of quality and concurrent calls | With `--with-calls` |
 | Credential files that the configuration names | With `--with-secrets`; without it, the command lists them |
@@ -35,7 +35,7 @@ For a daily backup, run it from a timer, copy the file to another host, and dele
 
 ### Encryption
 
-Every backup holds the private key of the internal authority, and hashes of the enrollment and API tokens. The access record has the queries of the searches, with their numbers. Without encryption the command prints a warning with what is inside. There are two ways to encrypt:
+Every backup holds the private key of the internal authority, hashes of the passwords and of the enrollment and API tokens, and the secrets of the second factors. The access record has the queries of the searches, with their numbers. Without encryption the command prints a warning with what is inside. There are two ways to encrypt:
 
 - **A public key** (recommended): this host can make backups and cannot read them. Create the pair on another machine with `age-keygen -pq -o backup-key.txt`, keep that file there, and use the printed `age1pq1…` value with `--recipient`.
 - **A passphrase** in a file with mode 0600: `--passphrase-file /etc/aztarn/backup-passphrase`. Keep a copy elsewhere: without it nobody can open the backup.
@@ -91,7 +91,7 @@ It reads the whole file, compares every part with the manifest and changes nothi
    sudo aztarn collector api-token renew ID
    ```
 
-   People sign in to the web interface again: a backup has no sessions.
+   People sign in to the web interface again, with the password and the second factor of the backup: a backup has no sessions.
 
    To see all of them:
 
@@ -113,6 +113,7 @@ sudo systemctl start aztarn-collector
 - Call data that is stored now is removed, also when the backup has none.
 - The configuration file of the host stays. If the one of the backup differs, it is written beside it as `collector.yaml.from-backup`.
 - The audit files and the access record that were there are kept; see [Audit log](../security/audit-log.md#after-a-restore).
+- Accounts that were disabled or deleted here stay so, also when the backup has them as active.
 - API tokens that were revoked here stay revoked, also when the backup has them as valid. Tokens that were renewed here since keep their newer secret. Tokens created after the backup are gone, and everybody signs in to the web interface again.
 
 ## Versions and interruptions

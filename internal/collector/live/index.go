@@ -116,7 +116,7 @@ func (ix *Index) Rows(s access.Scope) iter.Seq[*IndexRow] {
 			rows = slices.AppendSeq(rows[:0], maps.Values(p.rows))
 			p.mu.RUnlock()
 			for _, r := range rows {
-				if s.Allows(r.NodeIDs) && !yield(r) {
+				if s.Allows(r.Places()) && !yield(r) {
 					return
 				}
 			}
@@ -135,7 +135,7 @@ func (ix *Index) current(q *query.Query, s access.Scope) []*IndexRow {
 		}
 		p.mu.RUnlock()
 	}
-	rows = slices.DeleteFunc(rows, func(r *IndexRow) bool { return !r.matches(q, s) })
+	rows = slices.DeleteFunc(rows, func(r *IndexRow) bool { return !r.matches(q, &s) })
 	slices.SortFunc(rows, func(a, b *IndexRow) int {
 		return cmp.Or(b.FirstAt.Compare(a.FirstAt), cmp.Compare(a.CallUUID, b.CallUUID))
 	})

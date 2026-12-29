@@ -36,7 +36,7 @@ async function read(row) {
   if (!texts.has(row.id)) {
     loading ??= ask(page.raw).then((call) => {
       identify(call);
-      for (const m of call.messages) for (const o of m.observations) texts.set(o.id, o);
+      for (const m of call.messages) for (const o of m.observations) texts.set(o.id, { ...o, keys: m.keys_hidden });
     }).finally(() => (loading = null));
     await loading;
   }

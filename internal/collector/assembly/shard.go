@@ -107,7 +107,8 @@ type Deps struct {
 type Presence struct {
 	Node              string // that observed it first
 	TrunkIn, TrunkOut string
-	Finding           bool // it has a finding so far that lasts and is not suppressed
+	Tenant, TenantOut string // the second one only when it is another one
+	Finding           bool   // it has a finding so far that lasts and is not suppressed
 }
 
 // present tells where a call in progress counts now, when that is new.
@@ -116,7 +117,7 @@ func (s *Shard) present(c *Call) {
 		return
 	}
 	n := c.Named()
-	now := Presence{TrunkIn: n.TrunkIn, TrunkOut: n.TrunkOut, Finding: slices.ContainsFunc(c.look.found, live.Provisional.Active)}
+	now := Presence{TrunkIn: n.TrunkIn, TrunkOut: n.TrunkOut, Tenant: n.Tenant, TenantOut: n.TenantOut, Finding: slices.ContainsFunc(c.look.found, live.Provisional.Active)}
 	if len(c.Hops) > 0 {
 		now.Node = c.Hops[0].First().Node
 	}

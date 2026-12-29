@@ -267,7 +267,7 @@ func TestDeepSearchStates(t *testing.T) {
 	of := map[string]deep.State{
 		"write_queue": deep.Paused, "drops": deep.Paused, "max_duration": deep.Stopped, "max_results": deep.Stopped, "max_pause": deep.Stopped, "max_space": deep.Stopped,
 		"disabled": deep.Stopped, "storage": deep.Failed, "disk": deep.Failed, "request": deep.Cancelled, "token_revoked": deep.Cancelled, "token_expired": deep.Cancelled,
-		"token_permissions_changed": deep.Cancelled,
+		"token_permissions_changed": deep.Cancelled, "token_owner_stopped": deep.Cancelled, "token_disabled": deep.Cancelled, "token_deleted": deep.Cancelled, "token_limits_changed": deep.Cancelled, "token_withdrawn": deep.Cancelled,
 	}
 	if len(of) != len(reasons) {
 		t.Errorf("%d reasons, %d looked at", len(reasons), len(of))

@@ -91,8 +91,13 @@ const (
 	ReasonTokenRevoked = reasonToken + string(access.TokenRevoked)
 	ReasonTokenExpired = reasonToken + string(access.TokenExpired)
 	ReasonTokenChanged = reasonToken + string(access.TokenChanged)
+	ReasonOwnerStopped = reasonToken + string(access.TokenStopped)
+	ReasonUserDisabled = reasonToken + string(access.UserDisabled) // of a person, or of the owner of a token
+	ReasonUserDeleted  = reasonToken + string(access.UserDeleted)
+	ReasonUserLimits   = reasonToken + string(access.UserLimits)
+	ReasonWithdrawn    = reasonToken + string(access.UserWithdrawn)
 
-	reasonToken = "token_" // with the state of the token
+	reasonToken = "token_" // with what happened to who started it: at first only tokens did
 )
 
 // Reasons why a call was not looked into, or not whole.
@@ -121,7 +126,8 @@ type Progress struct {
 type Job struct {
 	ID            string           `json:"id"`
 	Owner         Owner            `json:"owner"`
-	Nodes         []string         `json:"nodes"` // null for every node
+	Nodes         []string         `json:"nodes"`            // that limit who created it; null without that limit
+	Limits        []access.Limits  `json:"limits,omitempty"` // instead of Nodes, when they are not only nodes; all have to allow a call
 	Query         string           `json:"query"`
 	From          time.Time        `json:"from"`
 	To            time.Time        `json:"to"`
@@ -150,7 +156,9 @@ type Job struct {
 // Match is a message that matches: one line of the file of matches.
 type Match struct {
 	CallUUID   writeq.UUID `json:"call_uuid"`
-	Nodes      []string    `json:"nodes"` // that observed the call
+	Nodes      []string    `json:"nodes"`            // that observed the call
+	Trunks     *[2]string  `json:"trunks,omitempty"` // of the call, empty for none
+	Tenants    *[2]string  `json:"tenants,omitempty"`
 	FirstAt    time.Time   `json:"first_at"`
 	Hop        int         `json:"hop"` // position in the call, from 1
 	Late       bool        `json:"late"`
@@ -160,6 +168,30 @@ type Match struct {
 	Offset     int         `json:"offset"`
 	Context    string      `json:"context"`
 	Encoding   string      `json:"encoding"` // utf8 or base64
+	KeysHidden bool        `json:"keys_hidden,omitempty"`
+}
+
+// places are where the call was, for the limits of who asks.
+func (x *Match) places() access.Places {
+	p := access.Places{Nodes: x.Nodes}
+	if x.Trunks != nil {
+		p.Trunks = *x.Trunks
+	}
+	if x.Tenants != nil {
+		p.Tenants = *x.Tenants
+	}
+	return p
+}
+
+// setPlaces keeps them; what a call has not is not written.
+func (x *Match) setPlaces(p access.Places) {
+	x.Nodes = p.Nodes
+	if p.Trunks != [2]string{} {
+		x.Trunks = &p.Trunks
+	}
+	if p.Tenants != [2]string{} {
+		x.Tenants = &p.Tenants
+	}
 }
 
 // Request is a deep search as it was asked for.
@@ -394,8 +426,10 @@ func (m *Manager) prepare(who *access.Identity, r *Request, now time.Time) (*job
 		},
 		query: q, scope: who.Scope, match: match, walk: newWalk(rng),
 	}
-	if !who.Scope.All() {
-		j.Nodes = who.Scope.List()
+	if nodes, ok := who.Scope.OnlyNodes(); ok {
+		j.Nodes = nodes
+	} else {
+		j.Limits = who.Scope.Limits()
 	}
 	return j, nil
 }
@@ -491,7 +525,7 @@ func (m *Manager) promote(now time.Time) {
 // view is a copy of a job; m.mu is held.
 func (m *Manager) view(j *job) Job {
 	out := j.Job
-	out.Nodes, out.DroppedDays, out.Skipped = slices.Clone(j.Nodes), slices.Clone(j.DroppedDays), maps.Clone(j.Skipped)
+	out.Nodes, out.Limits, out.DroppedDays, out.Skipped = slices.Clone(j.Nodes), slices.Clone(j.Limits), slices.Clone(j.DroppedDays), maps.Clone(j.Skipped)
 	if j.State == Queued {
 		out.Position = 1
 		for _, x := range m.jobs {
@@ -560,17 +594,18 @@ func (m *Manager) Cancel(who *access.Identity, id string) (Job, error) {
 	return m.view(j), nil
 }
 
-// EndToken cancels the jobs of a token that ended, and returns how many
-// there were (access.Tokens OnEnd). Those of a renewed one go on.
-func (m *Manager) EndToken(id string, why access.TokenState) int {
-	if why != access.TokenRevoked && why != access.TokenExpired && why != access.TokenChanged {
+// EndOf cancels the jobs of an identity that ended or lost what they need,
+// and returns how many there were. Those of a renewed token go on.
+func (m *Manager) EndOf(who access.Ref, why access.TokenState) int {
+	switch why {
+	case access.TokenRenewed, access.TokenForgotten, access.UserSecret:
 		return 0
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := 0
 	for _, j := range m.jobs {
-		if !j.State.Final() && j.Owner.Kind == access.KindToken && j.Owner.ID == id {
+		if !j.State.Final() && j.Owner.Kind == who.Kind && j.Owner.ID == who.ID {
 			m.end(j, Cancelled, reasonToken+string(why))
 			n++
 		}
@@ -725,7 +760,7 @@ func (m *Manager) Matches(ctx context.Context, who *access.Identity, id, cursor 
 				return nil, fmt.Errorf("matches of a deep search: %w", err)
 			}
 			at += int64(len(line))
-			if who.Scope.Allows(x.Nodes) {
+			if who.Scope.Allows(x.places()) {
 				p.Matches = append(p.Matches, x)
 			}
 		}

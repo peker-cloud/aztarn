@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: e0cc8e6782d3326c6ad6c3f602af8591b14122cd30bb66010b4ce1dc817d4c66
+source_sha256: 71df559d0f020fe8058ab78070b19f20224c83327e756a265ff548012c01e274
 ---
 
 # Benchmarks y hardware de referencia
@@ -54,10 +54,16 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `analysis.live_share` | analizar las llamadas en curso usa como máximo el 3 % de un núcleo con la carga sostenida |
 | `quality.view_p95` | menos de 1000 ms en el p95 para 12 horas de 50 troncales, y 30 días de una troncal |
 | `quality.size` | las estadísticas de un día ocupan menos del 5 % del espacio de sus llamadas |
+| `quality.tenants_size` | las estadísticas de 20 tenants agregan menos del 5 % de ese espacio |
 | `correlation.store_added` | un lote de llamadas se escribe como máximo en 10 ms más con correlación, con 50 llamadas nuevas por segundo |
 | `correlation.link_delay` | un vínculo se avisa como máximo 5000 ms después del segundo leg |
 | `correlation.open_p95` | menos de 500 ms en el p95 para abrir una llamada completa de 4 legs y 200 mensajes |
 | `correlation.similarity_cpu` | la similitud usa como máximo el 5 % de un núcleo con 50 llamadas nuevas por segundo a través de un host |
+| `access.decision_mean` | una consulta pequeña tarda menos de 5 ms en promedio con 2.000 cuentas, incluida la decisión de acceso |
+| `access.search_p95` | menos de 500 ms en el p95 para las búsquedas de alguien limitado a un tenant |
+| `access.audit_search` | el mayor registro de accesos de los valores predeterminados se recorre en menos de 10.000 ms |
+| `access.sign_in_drops` | no se descarta nada mientras 50 personas inician sesión a la vez con la carga sostenida |
+| `access.sign_in_live` | mientras tanto, latencia en vivo menor de 2000 ms en el p99 |
 
 Los resultados de las últimas mediciones, con el tamaño de sus datos, están en [Planificación de capacidad](../operations/capacity.md). La búsqueda sobre 30 días de 2,4 millones de llamadas, y las búsquedas profundas junto a 5.000 llamadas simultáneas, esperan al hardware de referencia.
 
@@ -75,7 +81,7 @@ unshare -rn make bench-system BENCH_PROFILE=live-api
 unshare -rn make bench-system BENCH_PROFILE=ui-panels
 ```
 
-- `collector-sustain` mantiene 5.000 llamadas simultáneas a 50 llamadas nuevas por segundo, enviadas por agentes sintéticos con el protocolo del agente, durante diez minutos. Hay 50 troncales definidas, todas las reglas están activas, y 2 de cada 100 llamadas tienen audio en un solo sentido; la ejecución informa el tiempo de procesador de las llamadas en curso y la memoria de sus valores a lo largo del tiempo. `AZTARN_BENCH_COLLECTOR_WINDOW_S` cambia el tiempo medido. `AZTARN_BENCH_COLLECTOR_LOG` indica un archivo para el log del colector, con el retraso en vivo de cada minuto. La ejecución falla en lugar de informar un resultado cuando no se alcanzó la carga. Las llamadas cerradas van a memoria con una latencia de escritura simulada, o a PostgreSQL con `BENCH_SINK=postgres`.
+- `collector-sustain` mantiene 5.000 llamadas simultáneas a 50 llamadas nuevas por segundo, enviadas por agentes sintéticos con el protocolo del agente, durante diez minutos. Hay 50 troncales de 20 tenants definidas, todas las reglas están activas, y 2 de cada 100 llamadas tienen audio en un solo sentido; la ejecución informa el tiempo de procesador de las llamadas en curso y la memoria de sus valores a lo largo del tiempo. `AZTARN_BENCH_COLLECTOR_WINDOW_S` cambia el tiempo medido. `AZTARN_BENCH_COLLECTOR_LOG` indica un archivo para el log del colector, con el retraso en vivo de cada minuto. La ejecución falla en lugar de informar un resultado cuando no se alcanzó la carga. Las llamadas cerradas van a memoria con una latencia de escritura simulada, o a PostgreSQL con `BENCH_SINK=postgres`.
 - `collector-idle` lee la memoria residente del colector tras 60 segundos sin entrada.
 - `live-api` pone 100 suscriptores de `GET /live/events`, con 25 tokens y varias consultas, sobre la carga de `collector-sustain`. Mide desde la captura del mensaje más nuevo de un evento hasta que el cliente lo tiene (`api.live_p95`). El reloj de una máquina virtual puede adelantarse a saltos. `live-api` y `collector-sustain` los dejan fuera de las demoras, e informan cuántos hubo y las demoras con ellos.
 - `ui-panels` pone 20 paneles en vivo de la interfaz web, con 5 filtros, sobre la misma carga. Se ejecuta dos veces, así que tarda el doble: primero sin paneles, para la memoria, y después con partes de la ventana sin ellos y con ellos, para el procesador.
@@ -102,7 +108,7 @@ Un perfil mide las búsquedas:
 make bench-system BENCH_PROFILE=search
 ```
 
-`search` carga un día con 2,4 millones de llamadas sin su detalle en PostgreSQL y 500.000 en SQLite, y las busca con el servicio de búsqueda, de a una por vez. Informa el tiempo de la primera página de cada tipo de búsqueda, y cuánto se exceden de su límite de tiempo las búsquedas amplias cuando corren tres a la vez. Necesita unos 5 GB; `AZTARN_BENCH_STORAGE_CALLS` define un día más chico. Durante la medición no llegan llamadas.
+`search` carga un día con 2,4 millones de llamadas sin su detalle en PostgreSQL y 500.000 en SQLite, y las busca con el servicio de búsqueda, de a una por vez. Informa el tiempo de la primera página de cada tipo de búsqueda, y cuánto se exceden de su límite de tiempo las búsquedas amplias cuando corren tres a la vez. Necesita unos 5 GB; `AZTARN_BENCH_STORAGE_CALLS` define un día más chico. Durante la medición no llegan llamadas. Algunas búsquedas son de alguien limitado a un tenant que tiene el 30 % de las llamadas, el 0,1 % o ninguna.
 
 Otro mide la API:
 
@@ -110,7 +116,7 @@ Otro mide la API:
 make bench-system BENCH_PROFILE=api-open
 ```
 
-`api-open` llena los mismos 30 días que `storage-open`, ejecuta un colector sobre ellos y abre por HTTP llamadas elegidas al azar con su SIP sin procesar, de a una por vez. Cada una comprueba el token y escribe el registro de acceso. `AZTARN_BENCH_STORAGE_CALLS` define un día más lleno de menor tamaño.
+`api-open` llena los mismos 30 días que `storage-open`, ejecuta un colector sobre ellos y abre por HTTP llamadas elegidas al azar con su SIP sin procesar, de a una por vez. Cada una comprueba el token y escribe el registro de accesos. `AZTARN_BENCH_STORAGE_CALLS` define un día más lleno de menor tamaño.
 
 Otro mide las búsquedas profundas:
 
@@ -130,7 +136,7 @@ make bench-system BENCH_PROFILE=quality
 ```
 
 - `analysis` analiza las llamadas del corpus golden, y llamadas con 1.000 mensajes, como lo hace el colector cuando termina una llamada. No necesita un servidor de base de datos.
-- `quality` llena 30 días de estadísticas con 50 troncales, 10 nodos y 20 grupos de destinos, el último día por minuto, en PostgreSQL y en SQLite. Abre las vistas en el tiempo 60 veces cada una, y compara el espacio de un día con el de sus llamadas. Usa el mismo servidor de base de datos.
+- `quality` llena 30 días de estadísticas con 50 troncales, 20 tenants, 10 nodos y 20 grupos de destinos, el último día por minuto, en PostgreSQL y en SQLite. Abre las vistas en el tiempo 60 veces cada una, y compara el espacio de un día con el de sus llamadas. Usa el mismo servidor de base de datos; `BENCH_SINK=postgres` o `BENCH_SINK=sqlite` mide una sola base de datos.
 
 Otro mide las páginas en un navegador del mismo equipo, en cualquier plataforma:
 
@@ -147,6 +153,14 @@ make bench-system BENCH_PROFILE=correlation
 ```
 
 `correlation` da las mismas llamadas a un colector con correlación y a uno sin ella, durante un minuto a 50 por segundo y después tan rápido como las aceptan. Toma el tiempo hasta que se avisa un vínculo, abre una llamada completa 40 veces en un navegador, y compara los legs de un servidor que no conserva ningún identificador. Necesita Chromium, y ningún servidor de base de datos.
+
+Otro mide las cuentas, el acceso y la auditoría, en Linux:
+
+```bash
+unshare -rn make bench-system BENCH_PROFILE=access
+```
+
+`access` hace que 50 personas inicien sesión a la vez, tres veces, durante dos minutos de la carga de `collector-sustain`. Después crea 2.000 cuentas y consulta a un colector con los tokens de 200 de ellas, y llena un registro de accesos de 256 MiB para recorrerlo entero. No necesita un servidor de base de datos. Las búsquedas de alguien limitado a un tenant están en `search`.
 
 Sin un gestor de usuario de systemd, el colector se fija a 2 CPU y su pico de memoria se compara con el límite.
 

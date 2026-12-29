@@ -40,7 +40,7 @@ const (
 
 var (
 	mapParams   = []string{"metric", "by", "last", "from", "to", "step", "compare", "cursor"}
-	trendParams = []string{quality.ByTrunk, quality.ByNode, quality.ByDestination, "last", "from", "to", "step", "compare"}
+	trendParams = []string{quality.ByTrunk, quality.ByNode, quality.ByDestination, quality.ByTenant, "last", "from", "to", "step", "compare"}
 
 	qualityRanges = []recentRange{
 		{time.Hour, i18n.Key("ui.search.last.1h")},
@@ -132,8 +132,8 @@ func (q *request) trendAddress(a *qualityAsked, by, name string) html.Address {
 func qualityPage(q *request) error {
 	a, err := q.qualityAsked(comparedWeeks, quality.MaxWeeks)
 	a.By = cmp.Or(q.params.Get("by"), quality.ByTrunk)
-	if !q.params.Has("by") && !q.hasTrunks() {
-		a.By = quality.ByNode
+	if !q.params.Has("by") {
+		a.By = q.usualGroups()
 	}
 	var v *quality.View
 	if err == nil {
@@ -159,6 +159,31 @@ func qualityPage(q *request) error {
 		body = append(body, notice("", "about", html.P(html.ID("no-trunks"), html.T("ui.quality.no_trunks"), define)))
 	}
 	return q.show(http.StatusOK, view{title: html.T("ui.quality.title"), body: append(append(body, q.partly(v)...), q.qualityMap(a, v)), script: "quality.js"})
+}
+
+// usualGroups are the trunks, or the nodes while there is none.
+func (q *request) usualGroups() string {
+	if q.hasTrunks() && quality.Divides(q.Who.Scope, quality.ByTrunk) || !quality.Divides(q.Who.Scope, quality.ByNode) {
+		return quality.ByTrunk
+	}
+	return quality.ByNode
+}
+
+type division struct{ by, key string }
+
+// dividedBy are what a view can be divided by for who looks at it. The
+// tenants are there for who knows them all: to the people of one, nothing
+// says that there are others.
+func (q *request) dividedBy(l ...division) []division {
+	if q.hasTenants() && q.SeesAllNames() {
+		l = append(l, division{quality.ByTenant, i18n.Key("ui.tenants.title")})
+	}
+	return slices.DeleteFunc(l, func(x division) bool { return !quality.Divides(q.Who.Scope, x.by) })
+}
+
+// countedTwice says that a number can be over the calls there were.
+func countedTwice(v *quality.View) html.Node {
+	return html.P(html.If(!v.Twice, html.Hidden), html.Class("secondary"), html.ID("twice"), html.T("ui.quality.twice"))
 }
 
 func (q *request) partly(v *quality.View) []html.Part {
@@ -220,7 +245,7 @@ func (q *request) qualityForm(a *qualityAsked, to html.Address, compared []int, 
 		html.P(html.Class("caption"), html.T("ui.search.zone", cmp.Or(q.zone(), "UTC"))))
 }
 
-// groupName is how a trunk, node or destination is shown.
+// groupName is how a trunk, node, destination or tenant is shown.
 func groupName(by string, g quality.Group) html.Text {
 	switch {
 	case g.Name == quality.None && by == quality.ByTrunk:
@@ -262,18 +287,23 @@ func (q *request) metricValue(metric int, x *quality.Value) html.Node {
 func (q *request) qualityMap(a *qualityAsked, v *quality.View) html.Node {
 	f := q.format
 	metric := definitions.ViewMetrics[a.Metrics[0]]
-	byNames := []struct{ by, key string }{{quality.ByTrunk, i18n.Key("ui.trunks.title")}, {quality.ByDestination, i18n.Key("ui.quality.destinations")}, {quality.ByNode, i18n.Key("ui.nodes.title")}}
+	byNames := q.dividedBy([]division{{quality.ByTrunk, i18n.Key("ui.trunks.title")}, {quality.ByDestination, i18n.Key("ui.quality.destinations")}, {quality.ByNode, i18n.Key("ui.nodes.title")}}...)
 	head := html.Header(
 		html.H2(html.ID("map-title"), html.T(viewMetricNames[metric.Name])),
-		html.Div(html.Class("segmented"), html.Role("group"), html.AriaLabel(html.T("ui.quality.by")), html.Each(byNames, func(x struct{ by, key string }) html.Node {
+		html.Div(html.Class("segmented"), html.Role("group"), html.AriaLabel(html.T("ui.quality.by")), html.Each(byNames, func(x division) html.Node {
 			return html.A(html.Href(q.mapAddress(a, x.by)), html.If(x.by == v.By, html.Aria("current", "true")), html.T(x.key))
 		})),
 		html.If(v.By != quality.ByDestination, html.A(html.Class("button"), html.ID("concurrency"), html.Href(q.concurrencyAddress(a, v.By, "", "")), html.T("ui.concurrency.title"))),
 	)
 	about := []html.Part{html.Class("body form"), html.P(html.Class("secondary"), html.T(shareNames[metric.Name]), html.Data(" "), html.T("ui.quality.map.about", html.T(stepNames[quality.StepText(v.Step)]).In(q.loc)))}
 	if v.Exceeds {
-		about = append(about, html.P(html.Class("secondary"), html.ID("exceeds"), html.T("ui.quality.exceeds")))
+		exceeds := html.T("ui.quality.exceeds")
+		if v.By == quality.ByTenant {
+			exceeds = html.T("ui.quality.exceeds.tenants")
+		}
+		about = append(about, html.P(html.Class("secondary"), html.ID("exceeds"), exceeds))
 	}
+	about = append(about, countedTwice(v))
 	if len(v.Groups) == 0 {
 		return html.Div(html.Class("card"), head, html.Div(about...), html.P(html.Class("empty"), html.T("ui.quality.none")))
 	}
@@ -380,17 +410,17 @@ func (q *request) mapCell(v *quality.View, c *quality.Cell, link *html.Address, 
 	return html.Td(parts...)
 }
 
-// trendPage shows every metric of one trunk, node or destination, or of all
+// trendPage shows every metric of one trunk, node, destination or tenant, or of all
 // the calls.
 func trendPage(q *request) error {
 	a, err := q.qualityAsked(comparedWeeks, quality.MaxWeeks)
 	name := ""
-	for _, by := range trendParams[:3] {
+	for _, by := range trendParams[:4] {
 		if !q.params.Has(by) {
 			continue
 		}
 		if name = q.params.Get(by); err == nil && (a.By != "" || name == "") {
-			err = errcode.New(errcode.APIRequestInvalid, "it needs one trunk, node or destination, or none")
+			err = errcode.New(errcode.APIRequestInvalid, "it needs one trunk, node, destination or tenant, or none")
 		}
 		a.By = by
 	}
@@ -403,6 +433,8 @@ func trendPage(q *request) error {
 			r.Nodes = one
 		case quality.ByDestination:
 			r.Destinations = one
+		case quality.ByTenant:
+			r.Tenants = one
 		}
 	}
 	by := a.By
@@ -420,14 +452,19 @@ func trendPage(q *request) error {
 		filter(&r, by)
 		whole, all, err = q.QualityBreakdown(r)
 	}
-	body := []html.Part{q.qualityForm(a, q.to("/quality/trend"), []int{0, 1, comparedWeeks}, q.kept(trendParams[:3]...))}
+	body := []html.Part{q.qualityForm(a, q.to("/quality/trend"), []int{0, 1, comparedWeeks}, q.kept(trendParams[:4]...))}
 	if err != nil {
 		x := q.refusal(err)
 		return q.show(x.Status, view{title: html.T("ui.quality.trend"), body: append(body, html.Div(html.ID("why"), html.Role("alert"), q.why(&x)))})
 	}
 	g := quality.Group{Name: name}
-	if by == quality.ByTrunk {
+	switch by {
+	case quality.ByTrunk:
 		g.Label = q.trunkName(name)
+	case quality.ByTenant:
+		if q.SeesTenant(name) {
+			g.Label = q.tenantName(name)
+		}
 	}
 	title := html.T("ui.quality.all")
 	if by != "" {
@@ -443,10 +480,10 @@ func trendPage(q *request) error {
 	body = append(body, q.partly(v)...)
 	body = append(body,
 		html.Div(html.Class("card"), html.Header(
-			html.H2(html.ID("trend-title"), title), html.A(html.Class("button"), html.Href(q.mapAddress(a, cmp.Or(by, quality.ByTrunk))), html.T("ui.quality.map")),
+			html.H2(html.ID("trend-title"), title), html.A(html.Class("button"), html.Href(q.mapAddress(a, cmp.Or(by, q.usualGroups()))), html.T("ui.quality.map")),
 			html.If(by != quality.ByDestination, html.A(html.Class("button"), html.ID("concurrency"), html.Href(q.concurrencyAddress(a, "", by, name)), html.T("ui.concurrency.title"))),
 			html.If(t.found, html.A(html.Class("button"), html.ID("calls"), html.Href(q.searched(t.calls, from, to)), html.T("ui.quality.calls", q.format.Number(max(all.Counts[quality.Calls], 0))))),
-		), html.Div(html.Class("body form"), html.P(html.Class("secondary"), html.T("ui.quality.trend.about", q.format.Time(from), q.format.Time(to), html.T(stepNames[quality.StepText(v.Step)]).In(q.loc))), t.key())),
+		), html.Div(html.Class("body form"), html.P(html.Class("secondary"), html.T("ui.quality.trend.about", q.format.Time(from), q.format.Time(to), html.T(stepNames[quality.StepText(v.Step)]).In(q.loc))), countedTwice(whole), t.key())),
 		t.charts(), t.table(), t.breakdown(),
 	)
 	return q.show(http.StatusOK, view{title: html.T("ui.quality.trend"), body: body, script: "quality.js"})

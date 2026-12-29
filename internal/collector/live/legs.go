@@ -15,7 +15,7 @@ import (
 // moment ago (correlation.Engine).
 type Legs interface {
 	Version() uint64
-	Sizes(legs []correlation.ID, allow func(nodes []string) bool) map[correlation.ID]correlation.Size
+	Sizes(legs []correlation.ID, allow func(access.Places) bool) map[correlation.ID]correlation.Size
 	Reached(from []correlation.ID) []correlation.ID
 }
 
@@ -103,11 +103,11 @@ func (h *Hub) follow(s *Subscription, e *Event) {
 		rows, was := make([]*IndexRow, len(changed)), make([]bool, len(changed))
 		for i, id := range changed {
 			rows[i], _, _ = h.index.Find(id)
-			was[i] = rows[i].matches(s.query, s.scope)
+			was[i] = rows[i].matches(s.query, &s.scope)
 		}
 		l.Set(now)
 		for i, r := range rows {
-			is := r.matches(s.query, s.scope)
+			is := r.matches(s.query, &s.scope)
 			if is == was[i] {
 				continue
 			}

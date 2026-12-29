@@ -63,7 +63,7 @@ The rule says that it is suppressed, where and until when. **End now** ends it b
 
 You need the permission `rules.manage` in a token without a limit of nodes. Creating and ending one leave a record in the [audit log](../security/audit-log.md).
 
-To turn a rule off permanently in a node or a trunk, [change the rule](../administration/analysis-rules.md#values-for-a-node-a-trunk-or-a-profile) there instead.
+To turn a rule off permanently in a node or a trunk, [change the rule](../administration/analysis-rules.md#values-for-a-tenant-a-node-a-trunk-or-a-profile) there instead.
 
 ## With the API
 

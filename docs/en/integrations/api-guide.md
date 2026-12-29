@@ -31,7 +31,15 @@ read -rs AZ_TOKEN
 api() { curl -sS --compressed -H @<(echo "Authorization: Bearer $AZ_TOKEN") "$@"; }
 ```
 
-After `read`, paste the token and press Enter. The header goes through a file descriptor, so other users of the host do not see the token in the list of processes. This needs `bash`. Permissions, expiry and revocation are in [Tokens](../administration/sso-and-tokens.md).
+After `read`, paste the token and press Enter. The header goes through a file descriptor, so other users of the host do not see the token in the list of processes. This needs `bash`. Permissions, owners, expiry and revocation are in [Tokens](../administration/sso-and-tokens.md).
+
+Who the token is, and what it can do now, is in `/me`. A token of a person can do what both can, so `effective` may have less than `permissions`:
+
+```bash
+api http://127.0.0.1:9063/api/v1/me
+```
+
+The keys of encrypted calls (SDES) appear as `[hidden]` in the messages, and `keys_hidden` is true, unless the token has `audio.listen`.
 
 ## Find a call
 
@@ -206,7 +214,7 @@ data: {"calls": 1}
 | `call_closed` | A call that matched ended, with the reason |
 | `call_left` | The call goes on but no longer matches: take it off your list |
 | `gap` | Events are missing: this client read too slowly (`lost` says how many), or it connected again (`null`) |
-| `end` | The stream is over: `expired`, `revoked` or `renewed` (the token), `max_duration` or `shutdown` |
+| `end` | The stream is over: `expired`, `revoked`, `renewed` or `permissions_changed` (the token), `disabled`, `deleted`, `withdrawn`, `limits_changed` or `owner_stopped` (its owner), `max_duration` or `shutdown` |
 
 A call has at most one `call` event per second. After `max_duration`, one hour by default (`api.stream_max`), or a lost connection, connect again: a new stream begins with the current calls, so replace your list with them. After a `gap` in the middle of a stream, do the same, or ask `/live/calls`.
 
@@ -242,7 +250,7 @@ api -G http://127.0.0.1:9063/api/v1/calls --data-urlencode 'q=to:'
 | Status | What to do |
 |---|---|
 | 400 | Correct the request. `details` gives the position in the query |
-| 401 | The token is not valid, expired or was revoked. The answer does not tell which |
+| 401 | The token is not valid, expired or was revoked, or its owner cannot use it now. The answer does not tell which |
 | 403 | The token lacks the permission that the message names |
 | 404 | It does not exist, or the token may not see it |
 | 429, 503 | Wait the seconds of the header `Retry-After` and repeat |
@@ -261,4 +269,4 @@ curl -sS -o aztarn-openapi.json http://127.0.0.1:9063/api/v1/openapi.json
 
 ## What is recorded
 
-Searching calls, following live ones and opening calls with their messages leaves a record: which token, when, from which address, and the query. Counting does not. If the record cannot be written, the request is refused (AZ-1341).
+Searching calls, following live ones and opening calls leaves a record: which token and, if it has one, its owner, when, from which address, and the query. Counting does not. If the record cannot be written, the request is refused (AZ-1341).

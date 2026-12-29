@@ -10,19 +10,19 @@
 | `sso.session_max` | `12h` | sighup | 1 hour to 7 days |
 | `sso.check_every` | `1h` | sighup | 5 minutes to 24 hours |
 | `sso.token_max_unchecked` | `720h` | sighup | 1 day to 365 days. Tokens of people of a provider stop when their groups were not confirmed for this time |
-| `sso.oidc[]` | – | restart | `name`, `label`, `issuer` (`https`), `client_id`, `client_secret_file`, `scopes` (`openid profile groups`), `groups_claim` (`groups`), `name_claim` (`preferred_username`), `ca_file` |
-| `sso.ldap[]` | – | restart | `name`, `label`, `url` (`ldaps://`, or `ldap://` with `starttls: true`), `ca_file`, `bind_dn`, `bind_password_file`, `user_base`, `user_filter` (with `{name}` once), `id_attribute`, `name_attribute`, `groups` (`member_of` or `search`), `group_base`, `group_filter`, `nested` |
+| `sso.oidc[]` | – | restart | `name`, `label`, `issuer` (`https`), `client_id`, `client_secret_env` or `client_secret_file`, `scopes` (`openid profile groups`), `groups_claim` (`groups`), `name_claim` (`preferred_username`), `ca_file` |
+| `sso.ldap[]` | – | restart | `name`, `label`, `url` (`ldaps://`, or `ldap://` with `starttls: true`), `ca_file`, `bind_dn`, `bind_password_env` or `bind_password_file`, `user_base`, `user_filter` (with `{name}` once), `id_attribute`, `name_attribute`, `groups` (`member_of` or `search`), `group_base`, `group_filter`, `nested` |
 | `audit.max_bytes` | `256MiB` | sighup | At least 32 MiB |
 | `audit.syslog.address` | – | sighup | `udp://`, `tcp://`, `tls://`. Empty: off |
 | `audit.syslog.ca_file` | – | sighup | |
 
-Up to 8 providers in total. Secrets also come from the environment (`AZTARN_COLLECTOR_SSO_…`), as those of the platforms of 007; never from the file itself. `storage.retention.audit` takes effect with this feature.
+Up to 8 providers in total. A secret comes from a variable or a file, as those of the platforms of 007, never from the configuration itself. `storage.retention.audit` takes effect with this feature.
 
 Nothing has to be set to use local accounts.
 
 ## Commands
 
-By the admin socket, for root and its group, with a record.
+By the admin socket, for root, as those of the tokens of 004, with a record.
 
 | Command | Does |
 |---|---|
@@ -46,4 +46,4 @@ The one-time password goes to standard output and nowhere else. With `--json`, i
 
 ## Backup and restore
 
-The backup already takes the state directory; its warning names password hashes and second-factor secrets. Over an existing installation, accounts that it knows as disabled or deleted stay so, and sessions are not restored. On a new host, accounts work with the password of the backup.
+The backup already takes the state directory; its warning names password hashes and second-factor secrets. Over an existing installation, accounts that it knows as disabled or deleted stay so, and sessions are not restored. An account that both know keeps the password, second factor and recovery codes that it has here, unless those of the backup are newer: a backup must not bring back a password that was replaced or a code that was used. The command names the accounts that stay disabled or deleted. On a new host, accounts work with the password of the backup.

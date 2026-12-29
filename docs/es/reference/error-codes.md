@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: 63a499b734e4ff43de0d6190efce1c8f430ffa2fb1705aaf81b0d8035c05d18b
+source_sha256: c0ce87293d7be4c81e8c5189f92889cf5baf1aa21ed7283f252769b21a1103cf
 ---
 
 # Códigos de error
@@ -85,26 +85,26 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1303` | la consulta supera un límite: … | Una consulta tiene un largo, una profundidad y un número de condiciones máximos. | Divídala en varias búsquedas. |
 | `AZ-1304` | el rango de tiempo no es válido: … | El inicio, el fin, la duración o la zona horaria no se pueden usar. | Use horas como 2026-12-23T15:30:00Z, o una duración como 24h. |
 | `AZ-1305` | el rango de tiempo es más largo que el máximo de … | Las búsquedas sobre filas de llamadas tienen un rango máximo. Solo un número o Call-ID exacto se puede buscar en todos los días almacenados. | Use un rango más corto, o los conteos por minuto para rangos más largos. |
-| `AZ-1306` | el cursor no corresponde a esta solicitud | Un cursor solo es válido para la consulta, el rango y el token que lo produjeron, y solo si lo emitió este colector. | Comience la búsqueda de nuevo sin cursor. |
-| `AZ-1307` | demasiadas búsquedas al mismo tiempo | El número de búsquedas simultáneas está limitado, en total y por token. | Intente de nuevo después del tiempo indicado. |
+| `AZ-1306` | el cursor no corresponde a esta solicitud | Un cursor solo es válido para la consulta, el rango y la cuenta o el token que lo produjeron, y solo si lo emitió este colector. | Comience la búsqueda de nuevo sin cursor. |
+| `AZ-1307` | demasiadas búsquedas al mismo tiempo | El número de búsquedas simultáneas está limitado, en total y para cada cuenta o token. | Intente de nuevo después del tiempo indicado. |
 | `AZ-1308` | la solicitud no es válida: … | Un parámetro o el cuerpo de la solicitud no se puede usar. | Compare la solicitud con la referencia de la API. |
 | `AZ-1309` | la búsqueda no pudo cubrir ni un minuto dentro de su tiempo | Las condiciones son lentas y la base de datos está ocupada. | Agregue una condición sobre un número, dirección, código o Call-ID, o aumente search.timeout. |
 | `AZ-1310` | la API no se abre a la red sin una conexión cifrada | Las respuestas contienen llamadas capturadas, así que otra dirección que no sea el host local necesita cifrado. | Configure api.tls.cert_file y api.tls.key_file, o declare el proxy inverso en api.trusted_proxies. |
 | `AZ-1311` | el certificado de la API no se puede usar: … | Los archivos nuevos no se cargan. El certificado anterior sigue en uso. | Revise que el certificado y la clave correspondan entre sí y se puedan leer. |
 | `AZ-1312` | el certificado de la API es válido hasta … | Vence dentro de 14 días, o ya venció. | Renuévelo. Los archivos nuevos se usan en un minuto, sin reiniciar. |
 | `AZ-1320` | no autenticado | La solicitud no tiene token, o tiene uno que no es válido, venció o fue revocado. | Envíe un token válido en el encabezado Authorization. aztarn collector api-token list muestra su estado. |
-| `AZ-1321` | falta el permiso … | El token no tiene el permiso que necesita esta solicitud. | Cree un token con ese permiso. |
-| `AZ-1322` | no disponible para un token limitado a nodos | La solicitud trata de toda la instalación. | Use un token sin límite de nodos. |
-| `AZ-1323` | no encontrado | No existe, o está fuera de lo que el token puede ver. La respuesta es la misma en ambos casos. | Revise la dirección y los nodos del token. |
-| `AZ-1324` | demasiadas solicitudes | El token o la dirección del cliente supera su tasa de solicitudes. | Intente de nuevo después del tiempo indicado. |
+| `AZ-1321` | falta el permiso … | La cuenta o el token no tiene el permiso que necesita esta solicitud. | Pida a un administrador un rol con ese permiso, o cree un token que lo tenga. |
+| `AZ-1322` | no disponible con límites | La solicitud trata de toda la instalación. | Use una cuenta o un token sin límites. |
+| `AZ-1323` | no encontrado | No existe, o está fuera de lo que usted puede ver. La respuesta es la misma en ambos casos. | Revise la dirección, y los límites de la cuenta o del token. |
+| `AZ-1324` | demasiadas solicitudes | La cuenta, el token o la dirección del cliente supera su tasa de solicitudes. | Intente de nuevo después del tiempo indicado. |
 | `AZ-1325` | el almacenamiento no está disponible temporalmente | La base de datos no responde. Las llamadas en vivo siguen funcionando. | Intente de nuevo; vea aztarn collector status. |
 | `AZ-1326` | error interno | No se pudo completar la solicitud. La causa solo está en el registro. | Busque el ID de la solicitud en el registro del colector. |
-| `AZ-1327` | demasiados flujos en vivo | El número de flujos en vivo está limitado, en total y por token. | Cierre un flujo, o aumente api.max_streams. |
+| `AZ-1327` | demasiados flujos en vivo | El número de flujos en vivo está limitado, en total y para cada cuenta o token. | Cierre un flujo, o aumente api.max_streams. |
 | `AZ-1330` | la cola de búsquedas profundas está llena | Las búsquedas profundas esperan su turno, hasta un máximo. | Espere a que termine una, o cancele una. |
 | `AZ-1331` | la búsqueda profunda está desactivada | deep_search.enabled es false. | Consulte a quien administra el colector. |
 | `AZ-1332` | la expresión no es válida: … | La expresión regular no compila. | Corrija la expresión. Su sintaxis es la de Go, sin referencias hacia atrás. |
 | `AZ-1333` | la búsqueda guardada cambió mientras tanto | Alguien la cambió después de que fue leída. | Léala de nuevo y repita el cambio. |
-| `AZ-1334` | demasiadas búsquedas guardadas | El número de búsquedas guardadas por token está limitado, y también su total (2.000). | Borre una, o aumente saved_searches.max_per_owner. |
+| `AZ-1334` | demasiadas búsquedas guardadas | El número de búsquedas guardadas de cada cuenta o token está limitado, y también su total (2.000). | Borre una, o aumente saved_searches.max_per_owner. |
 | `AZ-1340` | se borraron registros de accesos de … a … antes de su retención | El registro de accesos alcanzó access_log.max_bytes. | Aumente access_log.max_bytes, o copie los archivos a otro lugar con más frecuencia. |
 | `AZ-1341` | no se puede escribir el registro de accesos | Una búsqueda o la lectura de una llamada se rechaza cuando no se puede registrar. | Revise el espacio libre y los permisos del directorio de estado. |
 | `AZ-1350` | token de API desconocido … | Ningún token de API tiene este ID. | Vea los ID con aztarn collector api-token list --all. |
@@ -137,6 +137,29 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1612` | la plataforma … envía canales sin su Call-ID | Sin el Call-ID, sus canales no se pueden relacionar con llamadas. | Agregue channelvars = CHANNEL(pjsip,call-id) a la sección general de manager.conf, y recargue la plataforma. |
 | `AZ-1613` | se apartó un valor constante del encabezado … (troncal: …) | El mismo valor llegó en llamadas que no tienen relación, así que no vincula nada y sus vínculos se retiraron. | Mire los ajustes de correlación, que muestran el valor, y corrija el equipo que lo envía si quiere usar ese encabezado. |
 | `AZ-1614` | la correlación llegó a su límite de memoria | Las llamadas más antiguas ya no se comparan. Las llamadas se reciben y se guardan como siempre. | Suba correlation.max_bytes si el servidor tiene memoria libre. |
+| `AZ-1701` | no se aceptó el inicio de sesión | La respuesta es la misma para todos los motivos: una contraseña o un código incorrecto, una cuenta que no existe, está deshabilitada o debe esperar después de varios intentos. | Revise el nombre y la contraseña. Después de varios intentos, espere hasta 15 minutos o consulte a un administrador. |
+| `AZ-1702` | demasiados inicios de sesión al mismo tiempo | Verificar contraseñas consume recursos, por eso solo se verifican unas pocas a la vez. | Vuelva a intentarlo en unos segundos. |
+| `AZ-1703` | la contraseña no se acepta: … | Una contraseña tiene al menos 12 caracteres y no está entre las comunes. No hay otra regla. | Elija otra. Varias palabras sin relación entre sí funcionan bien. |
+| `AZ-1704` | el código no es el actual | Mientras se agrega un segundo factor, el código de la aplicación demuestra que quedó agregado en ella. | Escriba el código que la aplicación muestra ahora y revise que el reloj del teléfono esté en hora. |
+| `AZ-1705` | alguien lo cambió mientras tanto | El cambio se basaba en una versión que no es la actual, así que desharía lo que hizo otra persona. | Ábralo de nuevo y repita el cambio. |
+| `AZ-1706` | no quedaría ningún administrador | Siempre hay un administrador local activo, sin límites y con su configuración completa. | Prepare antes a otro administrador. En el servidor, aztarn collector user recover funciona también con el último. |
+| `AZ-1707` | … actúa sobre toda la instalación y no puede tener un límite | Los usuarios, los nodos, los ajustes, las reglas y la auditoría son de toda la instalación, por eso no se combinan con un límite a tenants, troncales o nodos. | Quite el límite o elija un rol sin ese permiso. |
+| `AZ-1708` | proviene de los grupos del proveedor | Los roles y límites de una cuenta de un proveedor son los de la asignación de sus grupos. | Cambie la asignación o los grupos de la persona en el proveedor. |
+| `AZ-1709` | primero deshabilite la cuenta | Solo se puede eliminar una cuenta deshabilitada. Deshabilitar conserva todo y se puede deshacer. | Deshabilítela y elimínela solo si no se necesita nada de ella. |
+| `AZ-1710` | es más de lo que usted tiene: … | Nadie da un permiso o un límite más amplio que el propio. | Elija entre lo que usted tiene o consulte a un administrador. |
+| `AZ-1711` | no se pueden crear más: el límite es … | La cantidad de usuarios, roles, asignaciones y tokens está limitada, para que iniciar sesión tarde siempre un tiempo conocido. | Elimine los que no se usan. |
+| `AZ-1712` | los tokens de API solo abren la pantalla de monitoreo | Las personas inician sesión con su propia cuenta desde que existe el primer administrador. La API funciona con tokens como antes. | Inicie sesión con su cuenta o elija la pantalla de monitoreo. Un administrador puede volver a permitirlo. |
+| `AZ-1713` | ninguno de sus grupos da acceso | El proveedor confirmó quién es usted, pero ninguno de sus grupos tiene un rol en Aztarn. | Consulte a un administrador, que ve en la auditoría qué grupos llegaron. |
+| `AZ-1714` | el proveedor … no respondió como se esperaba | El proveedor no respondió a tiempo o su respuesta no es válida. | Vuelva a intentarlo o inicie sesión con una cuenta local. La página de SSO muestra el estado de cada proveedor. |
+| `AZ-1715` | el nombre no es válido o está en uso | Un nombre tiene de 1 a 64 letras, dígitos, puntos, guiones, guiones bajos o @, y no se repite. | Elija otro nombre. |
+| `AZ-1716` | esto necesita la sesión de una persona, no un token | Un token no puede obtener otro token para su dueño ni cambiar su cuenta. | Inicie sesión en la interfaz web con su cuenta. |
+| `AZ-1717` | cuenta desconocida … | Ninguna cuenta tiene este nombre, o lo tienen varias de distintos proveedores. | Vea los nombres con aztarn collector user list. |
+| `AZ-1718` | el inicio de sesión en el proveedor terminó | Tardó más de 10 minutos, ya se usó, o empezó en otro navegador o con otra dirección de Aztarn. | Empiece de nuevo desde la página de inicio de sesión, con la dirección de sso.public_url. |
+| `AZ-1720` | proveedor …: … | Un proveedor de cuentas dejó de responder o volvió a responder. | Las cuentas locales funcionan mientras tanto. Revise la dirección, el certificado y la red del proveedor. |
+| `AZ-1721` | un registro fue alterado o quitado desde afuera: … | Cada registro tiene el hash del anterior, y uno de ellos no coincide. | Compare el archivo con el último respaldo y averigüe quién tiene acceso al directorio. |
+| `AZ-1722` | se eliminaron registros por …: … | El registro administrativo conserva un tiempo y un tamaño, y el primer registro después de eliminar dice qué período ya no está. | Para conservarlos más tiempo, aumente storage.retention.audit o audit.max_bytes, o reenvíe los registros. |
+| `AZ-1723` | … registros no se enviaron a syslog | El servidor de syslog no los recibió a tiempo. Los archivos del colector los tienen todos. | Revise la dirección de audit.syslog y el servidor. |
+| `AZ-1724` | no se pueden leer las cuentas: … | El archivo accounts.json está dañado o es de una versión más nueva. Se deja como está, las cuentas no pueden iniciar sesión y los tokens de API siguen funcionando. | Restaure el archivo desde un respaldo del directorio de estado y vuelva a iniciar el colector. |
 | `AZ-2100` | argumentos no válidos para … | Falta una opción o un argumento, o tiene un formato incorrecto. Ejecute el comando con -h para ver sus opciones. | Ejecute el comando con -h y compare las opciones y argumentos que pasó. |
 | `AZ-2101` | comando desconocido … | El primer argumento debe ser el nombre de un comando. Ejecute 'aztarn --help' para ver la lista de comandos. | Ejecute 'aztarn --help' y revise cómo escribió el comando. |
 | `AZ-2110` | no se puede interpretar la captura … | La entrada no es un archivo pcap o pcapng válido, o usa un tipo de enlace no admitido (Ethernet, 802.1Q, Linux SLL y SLL2, IPv4 e IPv6 sin encapsulado). | Abra el archivo en un visor de capturas para confirmar que es pcap o pcapng, y revise su tipo de enlace. |

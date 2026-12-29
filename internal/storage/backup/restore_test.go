@@ -24,6 +24,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -562,7 +563,7 @@ func TestRestoreTokensAndAccessRecord(t *testing.T) {
 		}
 		b2, _ := h.backup(t, nil)
 		a, err := Verify(t.Context(), bytes.NewReader(b2), nil)
-		if err != nil || len(hashes(a, "state/access-replaced-")) != 4 { // each opening began a file
+		if err != nil || len(hashes(a, "state/access-replaced-")) != 6 { // each opening began a file, and each directory has its end
 			t.Errorf("%v %v", hashes(a, "state/access-replaced-"), err)
 		}
 
@@ -573,6 +574,81 @@ func TestRestoreTokensAndAccessRecord(t *testing.T) {
 			t.Errorf("on a new server: %+v %v", res, err)
 		}
 		verified(t, other)
+	})
+}
+
+// people opens the accounts of a host.
+func (h *host) people(t *testing.T) *accounts.Store {
+	t.Helper()
+	st, err := state.Open(filepath.Join(h.dir, "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := accounts.Open(accounts.Options{State: st, Config: func() config.SignIn { return config.Defaults().SignIn }, Clock: clock.Real(), Metrics: metrics.New()})
+	if err := s.Unreadable(); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// Whoever was disabled or deleted on this host stays so; on a new one the
+// accounts are those of the backup.
+//
+// Requirements: 008/FR-001, 008/FR-029
+func TestRestoreAccounts(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e engine) {
+		h, other := newHost(t, e), newHost(t, e)
+		h.fill(t, 1)
+		empty, _ := h.backup(t, nil)
+		by := accounts.By{Actor: state.Actor{User: "operator"}}
+		ids, first := map[string]string{}, map[string]string{}
+		for _, n := range []string{"ann", "off", "gone"} {
+			u, one, err := h.people(t).CreateUser(t.Context(), by, accounts.UserValues{Name: n, Roles: []string{accounts.RoleViewer}}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids[n], first[n] = u.ID, one
+		}
+		b, _ := h.backup(t, nil)
+		s := h.people(t)
+		for _, n := range []string{"off", "gone"} {
+			if _, _, err := s.SetState(by, ids[n], accounts.Disabled, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := s.DeleteUser(ids["gone"], nil); err != nil {
+			t.Fatal(err)
+		}
+		names := func(h *host) (out []string) {
+			for _, u := range h.people(t).Users() {
+				out = append(out, u.Name+" "+string(u.State))
+			}
+			return out
+		}
+		// A backup without accounts between both does not forget them.
+		for _, backup := range [][]byte{b, empty, b} {
+			res, err := h.restore(t, backup, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if &backup[0] == &empty[0] {
+				if h.people(t).Count() != 0 {
+					t.Error("accounts that the backup does not have")
+				}
+				continue
+			}
+			// After the second one, "off" is not known as disabled but as gone.
+			if got := names(h); !slices.Contains(got, "ann active") || slices.Contains(got, "off active") || slices.ContainsFunc(got, func(s string) bool { return strings.HasPrefix(s, "gone") }) || !slices.Contains(res.AccountsDeleted, "gone") {
+				t.Errorf("%q %+v", got, res)
+			}
+		}
+		res, err := other.restore(t, b, false)
+		if got := names(other); err != nil || len(got) != 3 || slices.ContainsFunc(got, func(s string) bool { return !strings.HasSuffix(s, " active") }) || len(res.AccountsDeleted)+len(res.AccountsDisabled) != 0 {
+			t.Errorf("a new host: %q %v", got, err)
+		}
+		if _, err := other.people(t).SignIn(t.Context(), "gone", first["gone"]); err != nil {
+			t.Errorf("with the password of the backup: %v", err)
+		}
 	})
 }
 

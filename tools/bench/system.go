@@ -70,6 +70,8 @@ type Rates struct {
 	// collector's calls with media in one direction (spec 006).
 	Trunks int     `yaml:"trunks"`
 	OneWay float64 `yaml:"one_way"`
+	// Tenants divide the trunks (spec 008).
+	Tenants int `yaml:"tenants"`
 	// Legs is 2 when every two of the collector's calls are the legs of one
 	// through a B2BUA (spec 007).
 	Legs int `yaml:"legs"`

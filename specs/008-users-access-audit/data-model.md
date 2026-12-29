@@ -7,19 +7,20 @@ Decisions: [research.md](./research.md). Files are in the state directory of the
 | Field | Type | Rule |
 |---|---|---|
 | `id` | 8 bytes, hexadecimal | Never used again |
-| `name` | text 1–64 | Letters, digits and `. _ - @`; compared without case; unique among those of its kind and provider |
+| `name` | text 1–64 | Letters, digits and `. _ - @`; compared without case; unique among the local ones. Of a provider: what it says, with `-` for any other character |
 | `display_name` | text ≤ 100 | Can be absent |
 | `kind` | `local`, `provider` | Never changes |
 | `provider`, `subject` | text | Only of `provider`; unique together |
 | `state` | `active`, `disabled` | |
-| `roles` | list of role IDs, 0–16 | Of a provider: those of the last check of its groups |
-| `limits` | Limits | |
+| `mappings` | list of mapping IDs | Only of `provider`: those that matched at the last check of its groups. The groups themselves are not kept |
+| `roles` | list of role IDs, 0–16 | Of a provider: the sum of its mappings, at most 100 |
+| `limits` | Limits | Of a provider: the sum of its mappings, at most 1,000 of each kind |
 | `password` | argon2id with its parameters | Only `local` |
 | `must_change`, `password_until` | bool, time | One-time password, 24 h |
 | `totp` | secret, `last_step`, `enrolled_at` | Absent without a second factor |
 | `recovery` | list ≤ 10 of SHA-256 | |
 | `generation` | integer | Grows with a new password or a removed second factor; ends other sessions |
-| `groups_checked_at` | time | Only of `provider`: when its groups were last confirmed (FR-017) |
+| `groups_checked_at` | time | Only of `provider`: when its groups were last confirmed (FR-017). Absent: the access was withdrawn, by its groups, by the provider or because no mapping is left. Everything of theirs ends with the reason `withdrawn`, their tokens stop, and the next sign-in that is accepted brings it back |
 | `version` | integer | A change based on an older one gives AZ-1705 |
 | `created_at`, `created_by`, `changed_at` | | |
 
@@ -40,7 +41,7 @@ Decisions: [research.md](./research.md). Files are in the state directory of the
 
 ## Mapping (`accounts.json`)
 
-`id`, `provider` (name in the configuration), `group` (text ≤ 512, exact), `roles` (1–16), `limits`, `version` (as that of a role). Someone with several gets the sum. When one of them has no limits, there is none.
+`id`, `provider` (name in the configuration), `group` (text ≤ 512, exact), `roles` (1–16), `limits`, `version` (as that of a role). Someone with several gets the sum. When one of them has no limits, there is none. `provider` and `group` do not change: for another group there is another mapping. A change or the end of a mapping reaches at once whoever has it; a new one, at the next check of the groups.
 
 ## Sign-in with tokens (`accounts.json`)
 
@@ -61,11 +62,11 @@ Decisions: [research.md](./research.md). Files are in the state directory of the
 
 ## API token (`api-tokens.json`, additive)
 
-`owner` (user ID, can be absent), `tenants`, `trunks` (beside `nodes`). A file of the previous version opens unchanged.
+`owner` (user ID, can be absent), `tenants`, `trunks` (beside `nodes`). A file of the previous version opens unchanged. `name` is unique among the valid tokens of the same owner, and among those without one.
 
 ## Session (`sessions.json`, additive)
 
-`identity.kind` also `user`. `kind` also `setup` (15 minutes, not kept over a restart). `provider_until` (end by `sso.session_max`).
+`identity.kind` also `user`. `kind` also `setup` (15 minutes, not kept over a restart). `provider_until` (end by `sso.session_max`). `permissions`: those that its person had when its secret was made; with more of them it gets another secret, and the former one works for one minute more, for what the open page still asks for (R-05).
 
 ## In memory
 
@@ -89,7 +90,7 @@ Index `call_tenant_out`, only on days created from then on, as `call_trunk_out`.
 | Table | Column | Rule |
 |---|---|---|
 | `minute_aggregate` | `tenants`, `trunks` | Set of the call, empty when it has none. A new row for each different set |
-| `quality_minute`, `quality_quarter` | `tenant` | Empty in the rows of 006. With a value, `scope` is `total`, `node`, `trunk` or `destination` |
+| `quality_minute`, `quality_quarter` | `tenant` | Empty in the rows of 006. With a value, `scope` is `total`, `node`, `trunk` or `destination`. First column of the index `(tenant, scope, trunk, at)` |
 
 ## Audit record (002, additive)
 
@@ -97,11 +98,21 @@ Index `call_tenant_out`, only on days created from then on, as `call_trunk_out`.
 
 `user.create`, `user.change`, `user.disable`, `user.enable`, `user.delete`, `user.password`, `user.second_factor`, `user.unlock`, `user.sessions_end`, `role.create`, `role.change`, `role.delete`, `mapping.create`, `mapping.change`, `mapping.delete`, `api_token.owner`, `sign_in.tokens` (R-14), `audit.export`, `audit.expired` (period, reason, last hash).
 
+A record `audit.expired` has `expired`: `from`, `to`, `records`, `reason` (`age`, `size`) and `last_sha256`.
+
 Passwords, codes, secrets and their hashes are never in a record.
 
 ## Access record (004, additive)
 
 `who.kind` also `user`; `who.token`; `client`. `session.begin` gains `object.method` (`password`, `token`, `oidc`, `ldap`), `object.provider` and, for a provider, `object.groups` (≤ 50) and the roles that they gave. A sign-in that is not accepted is `access.denied` with its code and `object.method`, and for a provider `object.provider` and `object.groups`, so that a refusal for lack of a mapping can be explained; the name that was typed is recorded only when the account exists, because people type passwords there by mistake.
+
+`audit.search` is a search of the viewer, once and not per page, with its filters in `object.query`. `records.expired` says which period was deleted, with `object.from`, `object.to`, `object.reason` (`retention`, `size`, or `earlier_version` once after an upgrade from a version that did not record it) and `object.last_sha256`, that of the end of what was deleted.
+
+`sso.test` is a look at what a person of a provider would get, by name in a directory or by a trial sign-in, with `object.method`, `object.provider`, `object.groups` and `object.roles`: it leaves neither an account nor a session. The trial is recorded when its result is shown, once.
+
+Opening a call leaves `call.open`, in every way of opening it (page, analysis, legs, comparison, API) and also for who may not read SIP messages: once an hour for each identity and call, so that a page that follows a call in progress does not fill the record. Reading its captured text leaves `call.read_raw` as until now, once per visit (005). Who opened a call is in both; the button of the call looks for the call in the actions `call.*`.
+
+The hour is kept in memory for 10,000 pairs of identity and call; the oldest is forgotten first, and a restart forgets them: that only leaves one more record.
 
 ## Bounds
 

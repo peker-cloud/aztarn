@@ -713,10 +713,18 @@ func (t *turn) messages(row *storage.CallRow, d *callv1.CallDetail, late []*call
 			if !ok {
 				continue
 			}
-			x := Match{
-				CallUUID: row.UUID, Nodes: row.Nodes, FirstAt: row.FirstAt.UTC(), Hop: i + 1, Late: h.Late, Node: o.GetNodeId(), Message: message,
-				CapturedAt: time.Unix(0, o.GetCorrectedNs()).UTC(), Offset: at, Encoding: "utf8",
+			// Media keys are not found nor shown, to nobody (008 R-15).
+			raw, hidden := calldetail.HideKeys(raw)
+			if hidden {
+				if at, n, ok = t.j.match.message(method, code, raw); !ok {
+					continue
+				}
 			}
+			x := Match{
+				CallUUID: row.UUID, FirstAt: row.FirstAt.UTC(), Hop: i + 1, Late: h.Late, Node: o.GetNodeId(), Message: message,
+				CapturedAt: time.Unix(0, o.GetCorrectedNs()).UTC(), Offset: at, Encoding: "utf8", KeysHidden: hidden,
+			}
+			x.setPlaces(row.Places())
 			around := excerpt(raw, at, n)
 			if x.Context = string(around); !utf8.Valid(around) {
 				x.Context, x.Encoding = base64.StdEncoding.EncodeToString(around), "base64"

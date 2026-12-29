@@ -63,7 +63,7 @@ func callValues(r *writeq.CallRecord, day storage.Date) []any {
 		rows.Integer(r.Hops), rows.Integer(r.Retransmissions), rows.Integer(r.Flows),
 		rows.JSON(r.Corrections, r.Corrections == nil), rows.JSON(r.Overflow, r.Overflow == nil), rows.OptText(r.AnalysisRef),
 		rows.OptText(r.Trunk), rows.OptText(r.TrunkOut), rows.OptInteger(r.MOSx100), r.MOSEstimated, rows.OptText(r.MediaClass), rows.OptText(r.CountNode), rows.OptText(r.Destination),
-		rows.Texts(r.FindingRules), rows.OptInteger((*int)(r.FindingSeverity)), rows.JSON(r.Findings, r.Findings == nil),
+		rows.Texts(r.FindingRules), rows.OptInteger((*int)(r.FindingSeverity)), rows.JSON(r.Findings, r.Findings == nil), rows.OptText(r.Tenant), rows.OptText(r.TenantOut),
 	}
 }
 
@@ -90,7 +90,7 @@ func scanCall(row pgx.CollectableRow, more ...any) (*storage.CallRow, error) {
 		&fwdP, &fwdB, &fwdL, &fwdJ, &revP, &revB, &revL, &revJ,
 		&r.Hops, &r.Retransmissions, &r.Flows, &corrections, &overflow, &r.AnalysisRef,
 		&r.Trunk, &r.TrunkOut, &r.MOSx100, &r.MOSEstimated, &r.MediaClass, &r.CountNode, &r.Destination,
-		&r.FindingRules, &severity, &findings,
+		&r.FindingRules, &severity, &findings, &r.Tenant, &r.TenantOut,
 	}, more...)...)
 	if err != nil {
 		return nil, err
@@ -126,11 +126,15 @@ func additionValues(r *writeq.LateAddition, day storage.Date) []any {
 }
 
 func aggregateValues(r *writeq.AggregateRow, day storage.Date) []any {
-	return []any{pgDate(day), pgUUID(rows.ID(r.RowID)), r.Minute, rows.Text(r.Node), rows.Text(r.SourceAddr), rows.Text(r.Name), rows.Count(r.Count), r.Correction}
+	out := []any{pgDate(day), pgUUID(rows.ID(r.RowID)), r.Minute, rows.Text(r.Node), rows.Text(r.SourceAddr), rows.Text(r.Name), rows.Count(r.Count), r.Correction}
+	if r.Kind != writeq.KindMethod {
+		out = append(out, rows.Texts(r.Tenants), rows.Texts(r.Trunks))
+	}
+	return out
 }
 
 func qualityValues(r *writeq.QualityRow, day storage.Date) []any {
-	return []any{pgDate(day), pgUUID(r.ID), r.At, r.Scope, rows.Text(r.Node), rows.Text(r.Trunk), rows.Text(r.Destination), r.Correction, r.Values}
+	return []any{pgDate(day), pgUUID(r.ID), r.At, r.Scope, rows.Text(r.Node), rows.Text(r.Trunk), rows.Text(r.Destination), r.Correction, r.Values, rows.Text(r.Tenant)}
 }
 
 func txValues(r *writeq.NonInviteTx, day storage.Date) []any {

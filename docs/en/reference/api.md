@@ -67,7 +67,7 @@ Answer 200: [Calls](#calls).
 
 ### GET /calls/uuid
 
-A call with its messages, wherever it is: in progress, waiting to be stored, or stored. Permission: `calls.view`. It leaves an access record: `call.read_raw`.
+A call with its messages, wherever it is: in progress, waiting to be stored, or stored. Permission: `calls.view`. It leaves an access record: `call.read_raw`. It leaves an access record: `call.open`.
 
 ```text
 GET /api/v1/calls/{uuid}
@@ -76,13 +76,13 @@ GET /api/v1/calls/{uuid}
 | Parameter | Type | Description |
 |---|---|---|
 | `uuid` | string | UUID, as a search returns it. |
-| `raw` | boolean | false leaves the captured text out, and with it the access record. true by default. |
+| `raw` | boolean | false leaves the captured text out. true by default. |
 
 Answer 200: [CallDetail](#calldetail).
 
 ### GET /calls/uuid/analysis
 
-The measurements of a call and what the rules gave when it closed. With a profile, what they give now; nothing is stored. Permission: `calls.view`.
+The measurements of a call and what the rules gave when it closed. With a profile, what they give now; nothing is stored. Permission: `calls.view`. It leaves an access record: `call.open`.
 
 ```text
 GET /api/v1/calls/{uuid}/analysis
@@ -97,7 +97,7 @@ Answer 200: [Analysis](#analysis).
 
 ### GET /calls/uuid/group
 
-The legs of the whole call that a call belongs to, their links and what each method did. Permission: `calls.view`.
+The legs of the whole call that a call belongs to, their links and what each method did. Permission: `calls.view`. It leaves an access record: `call.open`.
 
 ```text
 GET /api/v1/calls/{uuid}/group
@@ -112,7 +112,7 @@ Answer 200: [CallGroup](#callgroup).
 
 ### GET /calls/uuid/group/flow
 
-The messages of several legs of a whole call in one order. Permission: `calls.view`.
+The messages of several legs of a whole call in one order. Permission: `calls.view`. It leaves an access record: `call.open`.
 
 ```text
 GET /api/v1/calls/{uuid}/group/flow
@@ -183,7 +183,7 @@ Answer 200: [Links](#links).
 
 ### GET /correlation/status
 
-The state of the correlation of legs: its memory, links and sources, and the header values that are not used. Permission: `correlation.manage`. Not for a token limited to nodes.
+The state of the correlation of legs: its memory, links and sources, and the header values that are not used. Permission: `correlation.manage`. Not for who has limits.
 
 ```text
 GET /api/v1/correlation/status
@@ -193,7 +193,7 @@ Answer 200: [CorrelationState](#correlationstate).
 
 ### POST /correlation/pairs
 
-Takes pairs of Call-IDs that another platform knows to be of one call. The answer never says whether a call exists, and sending a pair again has no effect. Permission: `correlation.send`. Not for a token limited to nodes. It leaves an access record: `correlation.pairs`.
+Takes pairs of Call-IDs that another platform knows to be of one call. The answer never says whether a call exists, and sending a pair again has no effect. Permission: `correlation.send`. Not for who has limits. It leaves an access record: `correlation.pairs`.
 
 ```text
 POST /api/v1/correlation/pairs
@@ -205,7 +205,7 @@ Answer 200: [PairsAnswer](#pairsanswer).
 
 ### POST /correlation/recalibration
 
-Proposes a threshold and weights of similarity from the links that people reviewed, and says what they and those in use would do with links that did not serve to propose. It changes nothing: PUT /definitions applies them. It needs 50 confirmed and 50 rejected links. Permission: `correlation.manage`. Not for a token limited to nodes. It leaves an access record: `search`.
+Proposes a threshold and weights of similarity from the links that people reviewed, and says what they and those in use would do with links that did not serve to propose. It changes nothing: PUT /definitions applies them. It needs 50 confirmed and 50 rejected links. Permission: `correlation.manage`. Not for who has limits. It leaves an access record: `search`.
 
 ```text
 POST /api/v1/correlation/recalibration
@@ -280,7 +280,7 @@ Answer 200: [Suppressions](#suppressions).
 
 ### POST /suppressions
 
-Suppresses a rule for a time: its findings are stored, marked with the suppression, and give a call no severity. It leaves an audit record. Permission: `rules.manage`. Not for a token limited to nodes.
+Suppresses a rule for a time: its findings are stored, marked with the suppression, and give a call no severity. It leaves an audit record. Permission: `rules.manage`. Not for who has limits.
 
 ```text
 POST /api/v1/suppressions
@@ -292,7 +292,7 @@ Answer 201: [Suppression](#suppression).
 
 ### POST /suppressions/id/end
 
-Ends a suppression that is planned or active. It leaves an audit record. Permission: `rules.manage`. Not for a token limited to nodes.
+Ends a suppression that is planned or active. It leaves an audit record. Permission: `rules.manage`. Not for who has limits.
 
 ```text
 POST /api/v1/suppressions/{id}/end
@@ -363,11 +363,12 @@ GET /api/v1/quality
 | `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
 | `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
 | `metric` | string | One of ner, asr, ser, seer, ineffective, attempts, acd, srd_p95, one_way, no_media, loss, jitter_p95, mos_p50. All by default. Can be repeated. |
-| `by` | string | trunk, node or destination. Everything together by default. |
+| `by` | string | trunk, node, destination or tenant. Everything together by default. |
 | `step` | string | Length of a time step: 1m, 15m, 30m, 1h or 1d, with at most 1,500 steps. By the length of the range by default. 1m is kept for 30 days. |
 | `trunk` | string | Only these trunks; none for the calls without one. Not together with destination. Can be repeated. |
 | `node` | string | Only the calls that these nodes observed first. Can be repeated. |
 | `destination` | string | Only these destinations; none for the calls without one. Can be repeated. |
+| `tenant` | string | Only the calls of these tenants. Not with a node together with a trunk or a destination. Can be repeated. |
 | `weeks` | integer | Compare with the same local time of up to 8 weeks before. 0 by default. |
 | `cursor` | string | The groups after those of the page that gave it. The other parameters must be the same. |
 
@@ -390,6 +391,7 @@ GET /api/v1/quality/breakdown
 | `trunk` | string | Only this trunk; none for the calls without one. Not together with destination. |
 | `node` | string | Only the calls that this node observed first. |
 | `destination` | string | Only this destination; none for the calls without one. |
+| `tenant` | string | Only the calls of this tenant. Not with a node together with a trunk or a destination. |
 
 Answer 200: [QualityBreakdown](#qualitybreakdown).
 
@@ -407,10 +409,11 @@ GET /api/v1/concurrency
 | `to` | string | End of the range, which is not included. Now by default. |
 | `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
 | `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
-| `by` | string | trunk or node. Everything together by default. |
+| `by` | string | trunk, node or tenant. Everything together by default. |
 | `step` | string | Length of a time step: 1m, 15m, 30m, 1h or 1d, with at most 1,500 steps. By the length of the range by default. 1m is kept for 30 days. |
 | `trunk` | string | Only this trunk; none for the calls without one. |
 | `node` | string | Only the calls that this node observed first. |
+| `tenant` | string | Only the calls of this tenant. Not with a node and a trunk. |
 | `weeks` | integer | 1 compares with the same local time of the week before. 0 by default. |
 | `cursor` | string | The groups after those of the page that gave it. The other parameters must be the same. |
 
@@ -447,7 +450,7 @@ GET /api/v1/transactions/{uuid}
 | Parameter | Type | Description |
 |---|---|---|
 | `uuid` | string | UUID, as a search returns it. |
-| `raw` | boolean | false leaves the captured text out, and with it the access record. true by default. |
+| `raw` | boolean | false leaves the captured text out. true by default. |
 
 Answer 200: [TransactionDetail](#transactiondetail).
 
@@ -558,7 +561,7 @@ Answer 200: [DeepSearch](#deepsearch).
 
 ### GET /saved-searches
 
-The saved searches of the token, and those that others share. Permission: `calls.view`.
+The saved searches of the caller, and those that others share with them. Permission: `calls.view`.
 
 ```text
 GET /api/v1/saved-searches
@@ -634,7 +637,7 @@ Answer 200: [Nodes](#nodes).
 
 ### POST /enrollment-tokens
 
-Creates a token with which one agent can enroll. It leaves an audit record. Permission: `nodes.manage`. Not for a token limited to nodes.
+Creates a token with which one agent can enroll. It leaves an audit record. Permission: `nodes.manage`. Not for who has limits.
 
 ```text
 POST /api/v1/enrollment-tokens
@@ -646,7 +649,7 @@ Answer 201: [EnrollmentToken](#enrollmenttoken).
 
 ### POST /nodes/id/revoke
 
-Revokes a node and ends its session. It leaves an audit record. Permission: `nodes.manage`. Not for a token limited to nodes.
+Revokes a node and ends its session. It leaves an audit record. Permission: `nodes.manage`. Not for who has limits.
 
 ```text
 POST /api/v1/nodes/{id}/revoke
@@ -670,7 +673,7 @@ Answer 200: [Rules](#rules).
 
 ### GET /definitions
 
-What an administrator defined: trunks, numbers, rules, thresholds and the correlation of legs. The ETag of the answer is its version. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. `correlation.manage` is enough too, for its own part. Not for a token limited to nodes.
+What an administrator defined: trunks, numbers, rules, thresholds, the correlation of legs and tenants. The ETag of the answer is its version. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. `correlation.manage` is enough too, for its own part. `users.manage` is enough too, for its own part. Not for who has limits.
 
 ```text
 GET /api/v1/definitions
@@ -684,7 +687,7 @@ Answer 200: [Definitions](#definitions).
 
 ### PUT /definitions
 
-Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, and the rest rules.manage. It leaves an audit record with the values before and after. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. `correlation.manage` is enough too, for its own part. Not for a token limited to nodes.
+Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, tenants users.manage, and the rest rules.manage. It leaves an audit record with the values before and after. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. `correlation.manage` is enough too, for its own part. `users.manage` is enough too, for its own part. Not for who has limits.
 
 ```text
 PUT /api/v1/definitions
@@ -700,7 +703,7 @@ Answer 200: [Definitions](#definitions).
 
 ### POST /definitions/confirm
 
-Confirms the thresholds in use of a rule, of a metric or of all, so that what crosses them has the color of its severity. It leaves an audit record. Permission: `rules.manage`. Not for a token limited to nodes.
+Confirms the thresholds in use of a rule, of a metric or of all, so that what crosses them has the color of its severity. It leaves an audit record. Permission: `rules.manage`. Not for who has limits.
 
 ```text
 POST /api/v1/definitions/confirm
@@ -722,7 +725,7 @@ Answer 200: [Trunks](#trunks).
 
 ### GET /trunks/candidates
 
-Addresses with many calls that are in no trunk. Nothing becomes a trunk by itself. Permission: `settings.manage`. Not for a token limited to nodes.
+Addresses with many calls that are in no trunk. Nothing becomes a trunk by itself. Permission: `settings.manage`. Not for who has limits.
 
 ```text
 GET /api/v1/trunks/candidates
@@ -732,7 +735,7 @@ Answer 200: [TrunkCandidates](#trunkcandidates).
 
 ### POST /definitions/preview
 
-What trunks and rules for numbers would do with recent calls, without changing anything. The samples of numbers need calls.view too, and leave an access record. Permission: `settings.manage`. Not for a token limited to nodes. It leaves an access record: `search`.
+What trunks, rules for numbers and tenants would do with recent calls, without changing anything. The samples of numbers need calls.view too, and leave an access record. Permission: `settings.manage`. `users.manage` is enough too, for its own part. Not for who has limits. It leaves an access record: `search`.
 
 ```text
 POST /api/v1/definitions/preview
@@ -742,9 +745,19 @@ Body: [PreviewRequest](#previewrequest).
 
 Answer 200: [Preview](#preview).
 
+### GET /tenants
+
+The tenants with their trunks, nodes and calls in progress. They are changed with the definitions. Permission: `calls.view`.
+
+```text
+GET /api/v1/tenants
+```
+
+Answer 200: [Tenants](#tenants).
+
 ### GET /collector/status
 
-The state of the collector, as aztarn collector status --json shows it. Permission: `settings.manage`. Not for a token limited to nodes.
+The state of the collector, as aztarn collector status --json shows it. Permission: `settings.manage`. Not for who has limits.
 
 ```text
 GET /api/v1/collector/status
@@ -754,7 +767,7 @@ Answer 200: [Status](#status).
 
 ### GET /collector/events
 
-The latest events of the collector, the newest first. Permission: `settings.manage`. Not for a token limited to nodes.
+The latest events of the collector, the newest first. Permission: `settings.manage`. Not for who has limits.
 
 ```text
 GET /api/v1/collector/events
@@ -768,13 +781,492 @@ Answer 200: [Events](#events).
 
 ### GET /collector/storage
 
-The state of the storage: its size, days and last maintenance. Permission: `settings.manage`. Not for a token limited to nodes.
+The state of the storage: its size, days and last maintenance. Permission: `settings.manage`. Not for who has limits.
 
 ```text
 GET /api/v1/collector/storage
 ```
 
 Answer 200: [StorageStatus](#storagestatus).
+
+### GET /me
+
+Who the request is of, with their permissions and limits. Any valid token or session.
+
+```text
+GET /api/v1/me
+```
+
+Answer 200: [Me](#me).
+
+### GET /me/sessions
+
+The open sessions of the person who asks. A token with an owner can read them too. For a person who signed in, or a token of theirs.
+
+```text
+GET /api/v1/me/sessions
+```
+
+Answer 200: [Sessions](#sessions).
+
+### DELETE /me/sessions/id
+
+Ends one of the own sessions. Only for a person who signed in: no token can do it (AZ-1716). It leaves an access record: `session.end`.
+
+```text
+DELETE /api/v1/me/sessions/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [Sessions](#sessions).
+
+### GET /users
+
+The accounts. Permission: `users.manage`. Not for who has limits.
+
+```text
+GET /api/v1/users
+```
+
+Answer 200: [Users](#users).
+
+### POST /users
+
+Creates a local account with a one-time password. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+POST /api/v1/users
+```
+
+Body: [UserRequest](#userrequest).
+
+Answer 201: [CreatedUser](#createduser).
+
+### GET /users/id
+
+One account. Permission: `users.manage`. Not for who has limits.
+
+```text
+GET /api/v1/users/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [User](#user).
+
+### PUT /users/id
+
+Changes, disables or enables an account. Of one of a provider only the state and the display name change: the rest comes from its groups. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+PUT /api/v1/users/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Body: [UserChange](#userchange).
+
+Answer 200: [ChangedUser](#changeduser).
+
+### DELETE /users/id
+
+Deletes a disabled account with its password, second factor, preferences and private searches, and revokes its tokens. Its records stay, with its name; its shared searches pass to who deletes it. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+DELETE /api/v1/users/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [ChangedUser](#changeduser).
+
+### POST /users/id/reset-password
+
+Gives a local account a new one-time password, and ends its sessions. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+POST /api/v1/users/{id}/reset-password
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [CreatedUser](#createduser).
+
+### POST /users/id/remove-second-factor
+
+Removes the second factor of somebody who lost it, and ends their sessions. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+POST /api/v1/users/{id}/remove-second-factor
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [ChangedUser](#changeduser).
+
+### POST /users/id/unlock
+
+Ends the wait after wrong attempts to sign in. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+POST /api/v1/users/{id}/unlock
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [ChangedUser](#changeduser).
+
+### POST /users/id/end-sessions
+
+Ends the sessions of an account. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+POST /api/v1/users/{id}/end-sessions
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [ChangedUser](#changeduser).
+
+### GET /sign-in/tokens
+
+What an API token opens in the web interface. Permission: `users.manage`. Not for who has limits.
+
+```text
+GET /api/v1/sign-in/tokens
+```
+
+Answer 200: [SignInTokens](#signintokens).
+
+### PUT /sign-in/tokens
+
+Changes what an API token opens in the web interface: `until_first_admin`, `monitoring` or `always`. The use of tokens in the API does not change. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+PUT /api/v1/sign-in/tokens
+```
+
+Body: [SignInTokens](#signintokens).
+
+Answer 200: [SignInTokens](#signintokens).
+
+### GET /me/tokens
+
+The tokens of the person who asks. A token with an owner can read them too. For a person who signed in, or a token of theirs.
+
+```text
+GET /api/v1/me/tokens
+```
+
+Answer 200: [APITokens](#apitokens).
+
+### POST /me/tokens
+
+Creates a token of the person who asks, with permissions that they have. It never does more than they can at that moment. It leaves an audit record. Only for a person who signed in: no token can do it (AZ-1716).
+
+```text
+POST /api/v1/me/tokens
+```
+
+Body: [OwnTokenRequest](#owntokenrequest).
+
+Answer 201: [CreatedToken](#createdtoken).
+
+### POST /me/tokens/id/renew
+
+Gives an own token another secret and expiry. The previous secret ends at once. It leaves an audit record. Only for a person who signed in: no token can do it (AZ-1716).
+
+```text
+POST /api/v1/me/tokens/{id}/renew
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Body: [RenewRequest](#renewrequest).
+
+Answer 200: [CreatedToken](#createdtoken).
+
+### DELETE /me/tokens/id
+
+Revokes an own token, which cannot be undone. It leaves an audit record. Only for a person who signed in: no token can do it (AZ-1716).
+
+```text
+DELETE /api/v1/me/tokens/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [ChangedToken](#changedtoken).
+
+### GET /tokens
+
+The tokens of everybody, and those of programs, without an owner. Permission: `users.manage`. Not for who has limits.
+
+```text
+GET /api/v1/tokens
+```
+
+Answer 200: [APITokens](#apitokens).
+
+### POST /tokens
+
+Creates a token for a program or for a person, with permissions that who asks has. A token cannot create one for its own owner. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+POST /api/v1/tokens
+```
+
+Body: [TokenRequest](#tokenrequest).
+
+Answer 201: [CreatedToken](#createdtoken).
+
+### PUT /tokens/id/owner
+
+Gives a token to a person, or to nobody. It can do what both can, from the next request on; its saved searches and preferences pass to the person. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+PUT /api/v1/tokens/{id}/owner
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Body: [OwnerRequest](#ownerrequest).
+
+Answer 200: [ChangedToken](#changedtoken).
+
+### POST /tokens/id/renew
+
+Gives a token another secret and expiry. The previous secret ends at once. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+POST /api/v1/tokens/{id}/renew
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Body: [RenewRequest](#renewrequest).
+
+Answer 200: [CreatedToken](#createdtoken).
+
+### DELETE /tokens/id
+
+Revokes a token, which cannot be undone. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+DELETE /api/v1/tokens/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [ChangedToken](#changedtoken).
+
+### GET /roles
+
+The roles, with how many people have each one. Permission: `users.manage`. Not for who has limits.
+
+```text
+GET /api/v1/roles
+```
+
+Answer 200: [Roles](#roles).
+
+### POST /roles
+
+Creates a role. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+POST /api/v1/roles
+```
+
+Body: [RoleRequest](#rolerequest).
+
+Answer 201: [Role](#role).
+
+### PUT /roles/id
+
+Changes a role. Whoever has it has the new permissions with their next request. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+PUT /api/v1/roles/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Body: [RoleRequest](#rolerequest).
+
+Answer 200: [ChangedRole](#changedrole).
+
+### DELETE /roles/id
+
+Deletes a role that nobody has. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+DELETE /api/v1/roles/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [Role](#role).
+
+### GET /sso/providers
+
+The providers of accounts of the configuration, and whether they answer. Permission: `users.manage`. Not for who has limits.
+
+```text
+GET /api/v1/sso/providers
+```
+
+Answer 200: [Providers](#providers).
+
+### POST /sso/providers/name/test
+
+Asks a provider now and, with a directory, says what a person would get. It creates nothing. With a name it leaves an access record. Permission: `users.manage`. Not for who has limits. It leaves an access record: `sso.test`.
+
+```text
+POST /api/v1/sso/providers/{name}/test
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `name` | string | Name of a provider in the configuration. |
+
+Body: [ProviderTestRequest](#providertestrequest).
+
+Answer 200: [ProviderTest](#providertest).
+
+### GET /sso/mappings
+
+What each group of a provider gives. Permission: `users.manage`. Not for who has limits.
+
+```text
+GET /api/v1/sso/mappings
+```
+
+Answer 200: [Mappings](#mappings).
+
+### POST /sso/mappings
+
+Gives roles and limits to a group of a provider. People have it from their next sign-in or check. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+POST /api/v1/sso/mappings
+```
+
+Body: [MappingRequest](#mappingrequest).
+
+Answer 201: [Mapping](#mapping).
+
+### PUT /sso/mappings/id
+
+Changes the roles and limits of a mapping, at once for whoever has it. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+PUT /api/v1/sso/mappings/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Body: [MappingChange](#mappingchange).
+
+Answer 200: [ChangedMapping](#changedmapping).
+
+### DELETE /sso/mappings/id
+
+Deletes a mapping. Whoever has no other one loses the access at once. It leaves an audit record. Permission: `users.manage`. Not for who has limits.
+
+```text
+DELETE /api/v1/sso/mappings/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [ChangedMapping](#changedmapping).
+
+### GET /audit
+
+What everybody did: the administrative record and the access record in one list, the newest first. It needs a range. Permission: `audit.view`. Not for who has limits. It leaves an access record: `audit.search`.
+
+```text
+GET /api/v1/audit
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `from` | string | Start of the range: a time with its offset, or a local time with tz. |
+| `to` | string | End of the range, which is not included. Now by default. |
+| `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
+| `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
+| `user` | string | ID or name of a person, or the name of who ran a command on the server. |
+| `token` | string | ID or name of a token, also of the one that a person used. |
+| `action` | string | Such as call.read_raw or user.change, whole, or a family of them such as call.*. |
+| `object` | string | Exact text inside of what it was about: a call, a number, a name. |
+| `address` | string | Address that it came from. |
+| `result` | string | ok, partial, refused or error. |
+| `record` | string | administrative or access. Both by default. |
+| `limit` | integer | Records per page, 1 to 1,000. 100 by default. |
+| `cursor` | string | The value of next of the page before, with the same range and filters. |
+
+Answer 200: [AuditRecords](#auditrecords).
+
+### GET /audit/export
+
+The records of a range and filters, 100,000 at most, as a table or in JSON. It leaves an audit record. Permission: `audit.view`. Not for who has limits.
+
+```text
+GET /api/v1/audit/export
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `from` | string | Start of the range: a time with its offset, or a local time with tz. |
+| `to` | string | End of the range, which is not included. Now by default. |
+| `last` | string | A duration before now, such as 15m, 24h or 7d, instead of from and to. |
+| `tz` | string | IANA name of the time zone of times without an offset. UTC by default. |
+| `user` | string | ID or name of a person, or the name of who ran a command on the server. |
+| `token` | string | ID or name of a token, also of the one that a person used. |
+| `action` | string | Such as call.read_raw or user.change, whole, or a family of them such as call.*. |
+| `object` | string | Exact text inside of what it was about: a call, a number, a name. |
+| `address` | string | Address that it came from. |
+| `result` | string | ok, partial, refused or error. |
+| `record` | string | administrative or access. Both by default. |
+| `format` | string | csv or json. csv by default. In a table, a text that a spreadsheet would run as a formula has an apostrophe before it, and a last row with the result incomplete says from when it has everything. |
+
+Answer 200: [AuditExport](#auditexport).
 
 ## Objects
 
@@ -792,6 +1284,36 @@ The API part of the status view.
 | `connections` | integer | Open now. |
 | `streams` | integer | Of live calls, open now. |
 | `deep_searches` | object with values of type integer | Counts them by state; a state without any is absent. |
+
+### APIToken
+
+A token of the API, without its secret.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `name` | string |  |
+| `owner` | [TokenOwner](#tokenowner) or null | Null for one of a program. |
+| `state` | string | `valid`, `expired` or `revoked`. |
+| `permissions` | list of string | Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `limits` | [Limits](#limits) |  |
+| `effective` | [Effective](#effective) or null | What it can do now; null when nothing. |
+| `stopped` | string or null | Why it is valid and does nothing for now: `owner_disabled`, `owner_setup_pending`, `owner_unconfirmed`, `owner_deleted` or `accounts_unreadable`. |
+| `stops_at` | string (RFC 3339) or null | When the provider has to have confirmed the groups of its owner again. |
+| `created_at` | string (RFC 3339) |  |
+| `created_by` | string |  |
+| `expires_at` | string (RFC 3339) |  |
+| `renewed_at` | string (RFC 3339) or null |  |
+| `revoked_at` | string (RFC 3339) or null |  |
+| `last_used_at` | string (RFC 3339) or null |  |
+
+### APITokens
+
+The answer of GET /tokens and GET /me/tokens.
+
+| Field | Type | Description |
+|---|---|---|
+| `tokens` | list of [APIToken](#apitoken) | The oldest first, those that ended in the last 90 days among them. |
 
 ### AcknowledgeRequest
 
@@ -851,6 +1373,7 @@ The answer of GET /aggregates/….
 | `groups` | list of object with values of type string | The largest ones, by the names in by. Without by there is one, which is everything. |
 | `other` | boolean | Points with the group null add the groups that are not listed. |
 | `counted_by` | string | `first_node` counts a call once, under the node that observed it first; `every_node` counts a message under each node that did. |
+| `incomplete` | boolean | The caller is limited, and there were so many different sources, trunks or tenants that some calls were counted without them. They are not in these counts. |
 | `partial` | boolean |  |
 | `reason` | string or null | Of a partial answer: `timeout` or `day_dropped`. |
 | `complete_from` | string (RFC 3339) | Before it, a missing point is unknown and not zero. |
@@ -913,6 +1436,27 @@ How much the screens say beside the measurements: `off`, `metrics`, `findings` o
 | `maximum` | string |  |
 | `suggestions` | boolean | Whether they are offered. |
 
+### AuditExport
+
+The answer of GET /audit/export in JSON.
+
+| Field | Type | Description |
+|---|---|---|
+| `records` | list of [JSONEntry](#jsonentry) | The newest first. |
+| `complete` | boolean | False when it has the most that an export can, or took too long. |
+| `complete_from` | string (RFC 3339) or null | Time from which it has everything; null when it is complete. |
+
+### AuditRecords
+
+The answer of GET /audit.
+
+| Field | Type | Description |
+|---|---|---|
+| `records` | list of [JSONEntry](#jsonentry) | The newest first. |
+| `next` | string or null | Cursor of the next page; null at the end. |
+| `partial` | boolean | The time of a search ended: next goes on. |
+| `chain` | [Chain](#chain) or null | The last verification, which is done at start and once a day; null before the first one. |
+
 ### Call
 
 The row of a call. What is not known is null.
@@ -949,8 +1493,12 @@ The row of a call. What is not known is null.
 | `retransmissions` | integer |  |
 | `flows` | integer | How many media flows. |
 | `overflow` | object with values of type integer | Messages beyond the limits of a call, by method. |
-| `trunk_in` | string or null |  |
-| `trunk_out` | string or null |  |
+| `trunk_in` | string or null | Where the call comes from; null without a trunk. |
+| `trunk_out` | string or null | Where it goes. |
+| `trunk_hidden` | boolean | It has a trunk that is not one of yours, whose name is not given. |
+| `tenant` | string or null | Of the incoming trunk, or else of the outgoing one, or else of the node that observed it first. |
+| `tenant_out` | string or null | Of the outgoing trunk, when it is another one. |
+| `tenant_hidden` | boolean | It also belongs to a tenant that is not yours, whose name is not given. |
 | `mos` | number or null | The lowest of both directions. |
 | `mos_estimated` | boolean or null | False when the receiver reported it. |
 | `media_class` | string or null | `both`, `one_way` or `no_media`; null when it could not be observed, or nobody answered. |
@@ -1026,8 +1574,12 @@ A call with all its findings.
 | `retransmissions` | integer |  |
 | `flows` | integer | How many media flows. |
 | `overflow` | object with values of type integer | Messages beyond the limits of a call, by method. |
-| `trunk_in` | string or null |  |
-| `trunk_out` | string or null |  |
+| `trunk_in` | string or null | Where the call comes from; null without a trunk. |
+| `trunk_out` | string or null | Where it goes. |
+| `trunk_hidden` | boolean | It has a trunk that is not one of yours, whose name is not given. |
+| `tenant` | string or null | Of the incoming trunk, or else of the outgoing one, or else of the node that observed it first. |
+| `tenant_out` | string or null | Of the outgoing trunk, when it is another one. |
+| `tenant_hidden` | boolean | It also belongs to a tenant that is not yours, whose name is not given. |
 | `mos` | number or null | The lowest of both directions. |
 | `mos_estimated` | boolean or null | False when the receiver reported it. |
 | `media_class` | string or null | `both`, `one_way` or `no_media`; null when it could not be observed, or nobody answered. |
@@ -1062,9 +1614,57 @@ The answer of GET /calls.
 | `reason` | string or null | Of a partial page: `timeout` or `day_dropped`. |
 | `complete_from` | string (RFC 3339) | Every match from here on was returned. |
 | `oldest_stored` | string (RFC 3339) or null | Start of the oldest stored day, when the range starts before it. |
+| `data_since` | string (RFC 3339) or null | When the first of your tenants got its first trunk or node, when the range starts before it; there are no calls of before. |
 | `not_measured` | list of string | Fields of the query that this version does not measure. |
 | `next` | string or null | Cursor of the next page; null after the last one. |
 | `took_ms` | integer |  |
+
+### Chain
+
+What the last verification found.
+
+| Field | Type | Description |
+|---|---|---|
+| `administrative` | string | `ok` or `altered`. |
+| `access` | string |  |
+| `where` | list of string | File and line of what was altered. |
+| `checked_at` | string (RFC 3339) |  |
+
+### ChangedMapping
+
+The answer to a change of a mapping.
+
+| Field | Type | Description |
+|---|---|---|
+| `mapping` | [Mapping](#mapping) |  |
+| `ended` | [Ended](#ended) | Of whom had it. |
+
+### ChangedRole
+
+The answer to a change of a role.
+
+| Field | Type | Description |
+|---|---|---|
+| `role` | [Role](#role) |  |
+| `ended` | [Ended](#ended) | Of whom had it. |
+
+### ChangedToken
+
+The answer to a change of a token.
+
+| Field | Type | Description |
+|---|---|---|
+| `api_token` | [APIToken](#apitoken) |  |
+| `ended` | [Ended](#ended) |  |
+
+### ChangedUser
+
+The answer to a change of an account.
+
+| Field | Type | Description |
+|---|---|---|
+| `user` | [User](#user) |  |
+| `ended` | [Ended](#ended) |  |
 
 ### Concurrency
 
@@ -1075,8 +1675,9 @@ The answer of GET /concurrency.
 | `range` | [Range](#range) | In whole steps. |
 | `step` | string | `1m`, `15m`, `30m`, `1h` or `1d`. |
 | `by` | string or null | As in the request. |
-| `counted_by` | string | `first_node` counts a call once, under the node that observed it first; `every_trunk` counts it under the trunk that it came from and the one that it went to. |
+| `counted_by` | string | `first_node` counts a call once, under the node that observed it first; `every_trunk` counts it under the trunk that it came from and the one that it went to; `every_tenant` under each tenant that it is of. |
 | `sum_exceeds_total` | boolean | A call can count in more than one group. |
+| `counted_twice` | boolean | A call can count more than once in a value, because the caller is limited by, or asked for, several trunks or tenants. |
 | `groups` | list of [QualityGroup](#qualitygroup) |  |
 | `weeks` | integer | That it is compared with. |
 | `partial` | boolean | The comparison did not end in time. |
@@ -1092,7 +1693,7 @@ Has the calls in progress of a group during one step.
 | `at` | string (RFC 3339) | Start of the step. |
 | `group` | integer | Position in groups, from 0. |
 | `max` | integer or null | Most calls at once. |
-| `max_at_most` | boolean | The maxima of several nodes were added, so there could have been fewer calls at once. |
+| `max_at_most` | boolean | The maxima of several nodes, trunks or tenants were added, so there could have been fewer calls at once. |
 | `mean` | number or null |  |
 | `observed_seconds` | number | How long the collector was running. |
 | `max_at` | string (RFC 3339) or null | The start of the minute with the maximum, or of the quarter of an hour with a step of 15 minutes or more. Null without calls. |
@@ -1106,7 +1707,7 @@ The calls in progress during a time. They are null when the collector was not ru
 | Field | Type | Description |
 |---|---|---|
 | `max` | integer or null | Most calls at once. |
-| `max_at_most` | boolean | The maxima of several nodes were added, so there could have been fewer calls at once. |
+| `max_at_most` | boolean | The maxima of several nodes, trunks or tenants were added, so there could have been fewer calls at once. |
 | `mean` | number or null |  |
 | `observed_seconds` | number | How long the collector was running. |
 
@@ -1178,6 +1779,27 @@ The correlation part of the status view. The counts of links are since the start
 | `set_aside` | integer | Header values that are not used, because calls that are not related have them. |
 | `sources` | list of [PlatformStatus](#platformstatus) | Platforms of the configuration, and those that sent pairs. |
 
+### CreatedToken
+
+The answer to a new token or secret. The token is shown this once.
+
+| Field | Type | Description |
+|---|---|---|
+| `token` | string |  |
+| `api_token` | [APIToken](#apitoken) |  |
+| `ended` | [Ended](#ended) | By the previous secret. |
+
+### CreatedUser
+
+The answer to a new account or password. The password is shown this once.
+
+| Field | Type | Description |
+|---|---|---|
+| `user` | [User](#user) |  |
+| `one_time_password` | string | It has to be changed at the first sign-in. |
+| `password_until` | string (RFC 3339) |  |
+| `ended` | [Ended](#ended) |  |
+
 ### DeepSearch
 
 A deep search and how far it is.
@@ -1195,10 +1817,11 @@ A deep search and how far it is.
 | `method` | string or null |  |
 | `code` | integer or null |  |
 | `node_ids` | list of string | The limit of its owner: only calls that one of these nodes observed; empty without a limit. |
+| `limits` | list of [Limits](#limits) | Those of its owner, when they are not only nodes: each one has to allow the call. |
 | `slow` | boolean | The text has no part that can be tested quickly: every message is read whole. |
 | `not_measured` | list of string | Fields of the query that this installation does not measure. |
 | `state` | string | `queued`, `running` or `paused`, and at the end `finished`, `stopped` (by a limit), `failed`, `cancelled` or `interrupted` (the collector stopped). |
-| `reason` | string or null | Of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, `token_revoked`, `token_expired` or `token_permissions_changed`. |
+| `reason` | string or null | Of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, or `token_` and what happened to who started it: `revoked`, `expired`, `permissions_changed`, `limits_changed`, `disabled`, `deleted`, `withdrawn` or `owner_stopped`. |
 | `position` | integer or null | In the queue, from 1; null when it does not wait. |
 | `progress` | [DeepSearchProgress](#deepsearchprogress) |  |
 | `matches` | integer | Found until now. |
@@ -1225,6 +1848,7 @@ A message that matches.
 | `offset` | integer | Where the match begins in the message, in bytes. |
 | `context` | string | Raw SIP around it, at most 256 bytes. |
 | `context_encoding` | string | `utf8` or `base64`. |
+| `keys_hidden` | boolean | The message has media keys: they are not searched, and are `[hidden]` in the context. |
 
 ### DeepSearchMatches
 
@@ -1312,6 +1936,7 @@ The answer of GET /definitions: what an administrator defined. A value that nobo
 | `metrics` | [Metrics](#metrics) | Can be absent. |
 | `assistance` | [Assistance](#assistance) | Can be absent. |
 | `correlation` | [Correlation](#correlation) | Can be absent. |
+| `tenants` | list of [Tenant](#tenant) | Can be absent. |
 | `effective` | list of [EffectiveRule](#effectiverule) | With `effective=true`: the values in use of every rule, and of those that a node or trunk changes, with their origin. Can be absent. |
 
 ### Destination
@@ -1343,6 +1968,16 @@ What an administrator defined. A value that nobody set or confirmed is absent.
 | `metrics` | [Metrics](#metrics) | Can be absent. |
 | `assistance` | [Assistance](#assistance) | Can be absent. |
 | `correlation` | [Correlation](#correlation) | Can be absent. |
+| `tenants` | list of [Tenant](#tenant) | Can be absent. |
+
+### Effective
+
+What a token and its owner can do both.
+
+| Field | Type | Description |
+|---|---|---|
+| `permissions` | list of string | Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `limits` | list of [Limits](#limits) | Each one has to allow what is seen; empty for everything. |
 
 ### EffectiveRule
 
@@ -1383,6 +2018,20 @@ What the ends reported about a source, as one node captured it. Null is "not rep
 | `jitter_mean_ms` | number or null |  |
 | `jitter_max_ms` | number or null |  |
 | `voip` | [VoIPMetrics](#voipmetrics) or null | Of RTCP-XR. |
+
+### Ended
+
+What a change ended or deleted.
+
+| Field | Type | Description |
+|---|---|---|
+| `sessions` | integer |  |
+| `streams` | integer |  |
+| `deep_searches` | integer |  |
+| `saved_searches` | integer | Private ones, deleted. |
+| `preferences` | integer | Deleted. |
+| `passed_on` | integer | Shared searches that have a new owner: who deleted the account. |
+| `tokens` | integer | API tokens of the account that was deleted, revoked. |
 
 ### EnrollmentRequest
 
@@ -1455,7 +2104,7 @@ Something that the collector measured: the value is shown next to its threshold.
 
 | Field | Type | Description |
 |---|---|---|
-| `type` | string | Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`, `header_value_set_aside`, `correlation_memory`, `platform_refused`, `platform_silent`, `platform_no_call_id`. |
+| `type` | string | Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`, `header_value_set_aside`, `correlation_memory`, `platform_refused`, `platform_silent`, `platform_no_call_id`, `provider_state`, `record_altered`, `records_expired`, `records_not_forwarded`, `accounts_unreadable`. |
 | `subject` | string | What it is about, such as a node or a day. |
 | `value` | number |  |
 | `threshold` | number |  |
@@ -1530,6 +2179,7 @@ The answer of GET /findings.
 | `reason` | string or null | Of a partial page: `timeout` or `day_dropped`. |
 | `complete_from` | string (RFC 3339) | Every match from here on was returned. |
 | `oldest_stored` | string (RFC 3339) or null | Start of the oldest stored day, when the range starts before it. |
+| `data_since` | string (RFC 3339) or null | When the first of your tenants got its first trunk or node, when the range starts before it; there are no calls of before. |
 | `not_measured` | list of string | Fields of the query that this version does not measure. |
 | `next` | string or null | Cursor of the next page; null after the last one. |
 | `took_ms` | integer |  |
@@ -1581,6 +2231,7 @@ A message of a leg. Its captured text is in GET /calls/{uuid}.
 | `cseq_method` | string | Method of the CSeq header. |
 | `retransmission` | boolean |  |
 | `late` | boolean | It arrived after the call was stored. |
+| `keys_hidden` | boolean | Its text has media keys, shown as `[hidden]`: seeing them needs `audio.listen`. |
 | `observations` | list of [Observation](#observation) |  |
 
 ### FoundCall
@@ -1619,8 +2270,12 @@ A call of a search.
 | `retransmissions` | integer |  |
 | `flows` | integer | How many media flows. |
 | `overflow` | object with values of type integer | Messages beyond the limits of a call, by method. |
-| `trunk_in` | string or null |  |
-| `trunk_out` | string or null |  |
+| `trunk_in` | string or null | Where the call comes from; null without a trunk. |
+| `trunk_out` | string or null | Where it goes. |
+| `trunk_hidden` | boolean | It has a trunk that is not one of yours, whose name is not given. |
+| `tenant` | string or null | Of the incoming trunk, or else of the outgoing one, or else of the node that observed it first. |
+| `tenant_out` | string or null | Of the outgoing trunk, when it is another one. |
+| `tenant_hidden` | boolean | It also belongs to a tenant that is not yours, whose name is not given. |
 | `mos` | number or null | The lowest of both directions. |
 | `mos_estimated` | boolean or null | False when the receiver reported it. |
 | `media_class` | string or null | `both`, `one_way` or `no_media`; null when it could not be observed, or nobody answered. |
@@ -1701,6 +2356,37 @@ A header whose value names a call.
 | `compare` | string | Text (the default) or session_id. Can be absent. |
 | `ignore_trunks` | list of string | Can be absent. |
 
+### JSONEntry
+
+An Entry as the API and the export write it.
+
+| Field | Type | Description |
+|---|---|---|
+| `at` | string (RFC 3339) |  |
+| `record` | string | `administrative` or `access`. |
+| `who` | [JSONWho](#jsonwho) or null | Null when nobody was known. |
+| `from` | string or null | Address of the client. |
+| `client` | string or null |  |
+| `action` | string |  |
+| `object` | object with values of type any | What it was about; only what applies. |
+| `changes` | list of string | `name: before -> after`. |
+| `result` | string | `ok`, `partial`, `refused` or `error`. |
+| `code` | string or null |  |
+| `calls` | integer or null | That it returned. |
+| `count` | integer | More than 1 when a record summarizes refused requests of a minute. |
+| `until` | string (RFC 3339) or null | The last of them. |
+
+### JSONWho
+
+Who did something.
+
+| Field | Type | Description |
+|---|---|---|
+| `kind` | string | `user`, `token` or `process`. |
+| `id` | string or null |  |
+| `name` | string |  |
+| `token` | string or null | ID of the token through which a person acted. |
+
 ### Leg
 
 A call of a group. What is not known is null.
@@ -1736,6 +2422,16 @@ How a clock was corrected in a leg.
 | `source` | string or null | `measured`, `estimated` or `none`. |
 | `confidence` | number | From 0 to 1. |
 | `estimated_against` | string or null | Node with which it was estimated. |
+
+### Limits
+
+The tenants, trunks and nodes that somebody is limited to. Without any, everything is visible.
+
+| Field | Type | Description |
+|---|---|---|
+| `tenants` | list of string |  |
+| `trunks` | list of string |  |
+| `nodes` | list of string |  |
 
 ### Link
 
@@ -1869,6 +2565,10 @@ A call in progress. What is not known is null.
 | `rtp_from_callee` | [LiveTotals](#livetotals) or null | Null while the direction is not known. |
 | `trunk_in` | string or null | Where the call comes from; null without a trunk. |
 | `trunk_out` | string or null | Where it goes. |
+| `trunk_hidden` | boolean | It has a trunk that is not one of yours, whose name is not given. |
+| `tenant` | string or null | Of the incoming trunk, or else of the outgoing one, or else of the node that observed it first. |
+| `tenant_out` | string or null | Of the outgoing trunk, when it is another one. |
+| `tenant_hidden` | boolean | It also belongs to a tenant that is not yours, whose name is not given. |
 | `provisional` | list of [LiveFinding](#livefinding) | Findings so far; those of the end of the call replace them. |
 | `legs` | integer or null | How many legs its whole call has, this one included; null without linked legs. |
 | `legs_more` | boolean | There may be others. |
@@ -1917,7 +2617,7 @@ The last event of a stream.
 
 | Field | Type | Description |
 |---|---|---|
-| `reason` | string | `expired`, `revoked`, `renewed` or `permissions_changed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`. |
+| `reason` | string | `expired`, `revoked`, `renewed` or `permissions_changed` (the token), `disabled`, `deleted`, `withdrawn` (by its provider), `limits_changed` or `owner_stopped` (the person, or the owner of the token), `sign_out`, `idle`, `max` or `limit` (the session), `tenants_changed` (connect again), `max_duration` or `shutdown`. |
 
 ### LiveFinding
 
@@ -2009,6 +2709,49 @@ The last maintenance: failed when a step of the last day did not succeed in its 
 | `at` | string (RFC 3339) |  |
 | `result` | string | `ok` or `failed`. |
 
+### Mapping
+
+Gives roles and limits to the people of a group of a provider.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `provider` | string |  |
+| `group` | string |  |
+| `roles` | list of string | IDs. |
+| `limits` | [Limits](#limits) |  |
+| `users` | integer | That have it since the last check of their groups. |
+| `version` | integer |  |
+
+### MappingChange
+
+The body of PUT /sso/mappings/{id}.
+
+| Field | Type | Description |
+|---|---|---|
+| `roles` | list of string | Can be absent. |
+| `limits` | [Limits](#limits) | Can be absent. |
+| `version` | integer | The one that was read. Can be absent. |
+
+### MappingRequest
+
+The body of POST /sso/mappings.
+
+| Field | Type | Description |
+|---|---|---|
+| `provider` | string | Can be absent. |
+| `group` | string | As the provider writes it. Can be absent. |
+| `roles` | list of string | Can be absent. |
+| `limits` | [Limits](#limits) | Can be absent. |
+
+### Mappings
+
+The answer of GET /sso/mappings.
+
+| Field | Type | Description |
+|---|---|---|
+| `mappings` | list of [Mapping](#mapping) |  |
+
 ### Match
 
 One way to know a trunk; every part that is present must agree.
@@ -2019,6 +2762,25 @@ One way to know a trunk; every part that is present must agree.
 | `ports` | list of string | Can be absent. |
 | `nodes` | list of string | Can be absent. |
 | `header` | [HeaderMatch](#headermatch) | Can be absent. |
+
+### Me
+
+The answer of GET /me: who asks.
+
+| Field | Type | Description |
+|---|---|---|
+| `kind` | string | `user` or `token`. |
+| `id` | string |  |
+| `name` | string |  |
+| `display_name` | string or null |  |
+| `provider` | string or null | That confirms who the person is; null for a local account and a token. |
+| `roles` | list of string | IDs; empty for a token. |
+| `permissions` | list of string | That who asks has now. Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `limits` | [Limits](#limits) | Of its own. |
+| `second_factor` | boolean |  |
+| `expires_at` | string (RFC 3339) or null | Of a token. |
+| `owner` | [TokenOwner](#tokenowner) or null | Of a token; null for one of a program. |
+| `effective` | [Effective](#effective) | What this request can do: of a token with an owner, what both can. |
 
 ### MeasuredStream
 
@@ -2064,6 +2826,7 @@ A SIP message, once for every node that captured it.
 | `cseq_method` | string | Method of the CSeq header. |
 | `retransmission` | boolean |  |
 | `late` | boolean | It arrived after the call was stored. |
+| `keys_hidden` | boolean | Its text has media keys, shown as `[hidden]`: seeing them needs `audio.listen`. |
 | `observations` | list of [Observation](#observation) |  |
 
 ### MethodOutcome
@@ -2170,8 +2933,8 @@ Says where a value comes from.
 
 | Field | Type | Description |
 |---|---|---|
-| `kind` | string | `default`, `profile` (one that was cloned), `installation`, `node` or `trunk`; a value of `default` was not set or confirmed. |
-| `name` | string | Of the profile, node or trunk. Can be absent. |
+| `kind` | string | `default`, `profile` (one that was cloned), `installation`, `tenant`, `node` or `trunk`; a value of `default` was not set or confirmed. |
+| `name` | string | Of the profile, tenant, node or trunk. Can be absent. |
 
 ### Override
 
@@ -2181,6 +2944,25 @@ Changes rules for a scope.
 |---|---|---|
 | `scope` | [Scope](#scope) |  |
 | `rules` | object with values of type [RuleChange](#rulechange) |  |
+
+### OwnTokenRequest
+
+The body of POST /me/tokens.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | Can be absent. |
+| `permissions` | list of string | `calls.view` when empty. Can be absent. |
+| `limits` | [Limits](#limits) | Besides those of its owner. Can be absent. |
+| `ttl` | string | Such as 30d, from 1h to 365d; 90d when empty. Can be absent. |
+
+### OwnerRequest
+
+The body of PUT /tokens/{id}/owner.
+
+| Field | Type | Description |
+|---|---|---|
+| `user` | string or null | ID of an account; null for a program. Can be absent. |
 
 ### Pair
 
@@ -2273,6 +3055,9 @@ What definitions would do with recent calls. Nothing changed.
 | `without` | [PreviewTrunk](#previewtrunk) | Calls without a trunk. |
 | `overlaps` | list of [PreviewOverlap](#previewoverlap) | With most calls first. |
 | `destinations` | list of [PreviewDestination](#previewdestination) | Every group. |
+| `tenants` | list of [PreviewTenant](#previewtenant) | Every one, in the order of the definitions; a call of two counts in both. |
+| `without_tenant` | [PreviewTenant](#previewtenant) | Calls of no tenant. |
+| `shared` | integer | Calls of two tenants, which the people of both see. |
 
 ### PreviewDestination
 
@@ -2313,6 +3098,17 @@ The body of POST /definitions/preview.
 | `definitions` | [Document](#document) | That would be saved. Can be absent. |
 | `last` | string | Length of the range that ends now, at most 24h, which is the default. Can be absent. |
 
+### PreviewTenant
+
+What a tenant would have.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | Empty for the calls without a tenant. |
+| `calls` | integer |  |
+| `share` | number | Percentage of the calls. |
+| `before` | integer | How many of the calls have it now. |
+
 ### PreviewTrunk
 
 What a trunk would have. A call with two trunks counts in both.
@@ -2348,6 +3144,47 @@ One that an administrator cloned.
 | `base` | string |  |
 | `rules` | object with values of type [RuleChange](#rulechange) | Can be absent. |
 
+### Provider
+
+A provider of accounts of the configuration.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `label` | string | For people. |
+| `kind` | string | `oidc` or `ldap`. |
+| `state` | string | `answers`, `silent`, or `unknown` until something was asked. |
+| `since` | string (RFC 3339) or null | Of the state. |
+| `checked_at` | string (RFC 3339) or null | The last request to it. |
+| `error` | string or null | What happened, when it is silent. |
+
+### ProviderTest
+
+Says whether a provider answers, and what a person would get.
+
+| Field | Type | Description |
+|---|---|---|
+| `answers` | boolean |  |
+| `error` | string or null |  |
+| `found` | boolean or null | Null when nobody was looked for; false also for a disabled account. |
+| `person` | [WouldBeGiven](#wouldbegiven) or null | When it was found. |
+
+### ProviderTestRequest
+
+The body of POST /sso/providers/{name}/test.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | Of a person, for a directory; can be left out. Can be absent. |
+
+### Providers
+
+The answer of GET /sso/providers.
+
+| Field | Type | Description |
+|---|---|---|
+| `providers` | list of [Provider](#provider) |  |
+
 ### Quality
 
 The answer of GET /quality.
@@ -2357,8 +3194,9 @@ The answer of GET /quality.
 | `range` | [Range](#range) | In whole steps. |
 | `step` | string | `1m`, `15m`, `30m`, `1h` or `1d`. |
 | `by` | string or null | As in the request. |
-| `counted_by` | string | `first_node` counts a call once, under the node that observed it first; `every_trunk` counts it under the trunk that it came from and the one that it went to. |
+| `counted_by` | string | `first_node` counts a call once, under the node that observed it first; `every_trunk` counts it under the trunk that it came from and the one that it went to; `every_tenant` under each tenant that it is of. |
 | `sum_exceeds_total` | boolean | A call can count in more than one group. |
+| `counted_twice` | boolean | A call can count more than once in a value, because the caller is limited by, or asked for, several trunks or tenants. |
 | `groups` | list of [QualityGroup](#qualitygroup) |  |
 | `weeks` | integer | That it is compared with. |
 | `partial` | boolean | The comparison did not end in time. |
@@ -2383,6 +3221,7 @@ The answer of GET /quality/breakdown.
 |---|---|---|
 | `range` | [Range](#range) | In whole minutes, or quarters of an hour for an older one. |
 | `calls` | integer |  |
+| `counted_twice` | boolean | As in GET /quality. |
 | `codes` | list of [QualityCode](#qualitycode) | Of the attempts that were not answered. |
 | `findings` | list of [QualityFinding](#qualityfinding) | By rule. |
 | `setup_time` | [QualitySetup](#qualitysetup) |  |
@@ -2422,14 +3261,15 @@ Counts the calls with a finding.
 
 ### QualityGroup
 
-A trunk, a node or a destination: the one in by. Without by there is one group without any.
+A trunk, node, destination or tenant: the one in by. Without by there is one group without any.
 
 | Field | Type | Description |
 |---|---|---|
 | `trunk` | string or null | `none`: calls without a trunk; `other`: those over the limit. |
 | `node` | string or null |  |
 | `destination` | string or null |  |
-| `label` | string or null | Of a trunk that has one. |
+| `tenant` | string or null |  |
+| `label` | string or null | Of a trunk or tenant that has one. |
 
 ### QualityRange
 
@@ -2592,6 +3432,14 @@ A pair that cannot be of two calls.
 | `index` | integer | In the request, from 0. |
 | `reason` | string | `empty`, `too_long` or `equal`. |
 
+### RenewRequest
+
+The body of the renewal of a token.
+
+| Field | Type | Description |
+|---|---|---|
+| `ttl` | string | From now, such as 30d; 90d when empty. Can be absent. |
+
 ### ReviewRequest
 
 The body of PUT /calls/{uuid}/links/{other}/review.
@@ -2618,6 +3466,40 @@ The answer of POST /nodes/{id}/revoke.
 |---|---|---|
 | `node` | string |  |
 | `revoked_at` | string (RFC 3339) |  |
+
+### Role
+
+A set of permissions.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `name` | string |  |
+| `permissions` | list of string | Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `second_factor` | boolean | Whether it requires one. |
+| `built_in` | boolean | It cannot be changed; another one can be made like it. |
+| `users` | integer | That have it. |
+| `mappings` | integer | Of groups that give it. |
+| `version` | integer |  |
+
+### RoleRequest
+
+The body of POST /roles and PUT /roles/{id}.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | Can be absent. |
+| `permissions` | list of string | With those that each one needs. Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. Can be absent. |
+| `second_factor` | boolean | Can be absent. |
+| `version` | integer | The one that was read; not for a new role. Can be absent. |
+
+### Roles
+
+The answer of GET /roles.
+
+| Field | Type | Description |
+|---|---|---|
+| `roles` | list of [Role](#role) | Those of Aztarn first, then by name. |
 
 ### Rule
 
@@ -2664,6 +3546,7 @@ What a rule has of its own for a node or a trunk.
 
 | Field | Type | Description |
 |---|---|---|
+| `tenant` | string or null |  |
 | `node` | string or null |  |
 | `trunk` | string or null |  |
 | `enabled` | boolean or null |  |
@@ -2718,7 +3601,8 @@ A search with a name.
 | `query` | string | As it was written. |
 | `range` | [SavedSearchRange](#savedsearchrange) |  |
 | `owner` | [SavedSearchOwner](#savedsearchowner) |  |
-| `shared` | boolean | With every token that can view calls. |
+| `shared` | boolean | With everybody that can view calls. |
+| `roles` | list of string | With the people of these roles; whoever is not the owner only reads those that they could share with. |
 | `created_at` | string (RFC 3339) |  |
 | `updated_at` | string (RFC 3339) |  |
 | `version` | integer | Grows with every change. |
@@ -2736,7 +3620,8 @@ The body of PUT /saved-searches/{id}. It replaces every value: what is left out 
 | `from` | string | Start of a fixed range: a time with its offset, or a local time with tz. Can be absent. |
 | `to` | string | End of a fixed range, which is not included. Can be absent. |
 | `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Can be absent. |
-| `shared` | boolean | Every token that can view calls sees it and can run it; false by default. Can be absent. |
+| `shared` | boolean | Everybody that can view calls sees it and can run it; false by default. Can be absent. |
+| `roles` | list of string | IDs of up to 16 roles whose people see it and can run it: one's own, or any with `users.manage`. Can be absent. |
 | `version` | integer | The one that was read; it is refused when somebody changed the search since. Can be absent. |
 
 ### SavedSearchError
@@ -2781,7 +3666,8 @@ The body of POST /saved-searches. It needs last, or both from and to.
 | `from` | string | Start of a fixed range: a time with its offset, or a local time with tz. Can be absent. |
 | `to` | string | End of a fixed range, which is not included. Can be absent. |
 | `tz` | string | IANA name of the time zone of times without an offset; UTC by default. Can be absent. |
-| `shared` | boolean | Every token that can view calls sees it and can run it; false by default. Can be absent. |
+| `shared` | boolean | Everybody that can view calls sees it and can run it; false by default. Can be absent. |
+| `roles` | list of string | IDs of up to 16 roles whose people see it and can run it: one's own, or any with `users.manage`. Can be absent. |
 
 ### SavedSearches
 
@@ -2793,10 +3679,11 @@ The answer of GET /saved-searches.
 
 ### Scope
 
-A node or a trunk.
+A tenant, a node or a trunk.
 
 | Field | Type | Description |
 |---|---|---|
+| `tenant` | string | Only of an Override. Can be absent. |
 | `node` | string | Can be absent. |
 | `trunk` | string | Can be absent. |
 
@@ -2847,6 +3734,19 @@ A stream over time, in columns of the same length.
 | `jitter_ms` | list of number or null | The largest of each step. |
 | `gaps` | list of integer | Positions, from 0, whose values cover a jump of the counters. |
 
+### Session
+
+An open session of the web interface.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `kind` | string | `normal` or `monitoring`. |
+| `began_at` | string (RFC 3339) |  |
+| `last_used_at` | string (RFC 3339) |  |
+| `from` | string | Address. |
+| `current` | boolean | The one of this request. |
+
 ### SessionTimes
 
 The times of the signaling. Those that need a message that nobody captured are null.
@@ -2859,6 +3759,22 @@ The times of the signaling. Those that need a message that nobody captured are n
 | `srd_failed` | boolean | It is that of a call that nobody answered. |
 | `sdd_ms` | integer or null | Session disconnect delay of RFC 6076. |
 | `duration_ms` | integer or null | From the answer to the end. |
+
+### Sessions
+
+The answer of GET /me/sessions.
+
+| Field | Type | Description |
+|---|---|---|
+| `sessions` | list of [Session](#session) | The last one that was used first. |
+
+### SignInTokens
+
+Who may sign in to the web interface with an API token.
+
+| Field | Type | Description |
+|---|---|---|
+| `state` | string | `until_first_admin`, `monitoring` or `always`. Can be absent. |
 
 ### SimilarityLimits
 
@@ -2961,6 +3877,41 @@ The answer of GET /suppressions.
 |---|---|---|
 | `suppressions` | list of [Suppression](#suppression) | The newest first; one leaves 30 days after its end. |
 
+### Tenant
+
+A customer whose calls are kept apart from those of the others. Its name does not change, because it is stored with calls.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `label` | string | Can be absent. |
+| `trunks` | list of string | Each one in one tenant at most. Can be absent. |
+| `nodes` | list of string | For the calls without a trunk of any tenant. Can be absent. |
+| `since` | string (RFC 3339) | When it got its first trunk or node; the collector writes it. Can be absent. |
+
+### TenantInUse
+
+A customer whose calls are kept apart from those of the others.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `label` | string | The name when it has none. |
+| `trunks` | list of string | Whose calls it has. |
+| `nodes` | list of string | That give it the calls without a trunk of any tenant, when they observed them first. |
+| `since` | string (RFC 3339) or null | When it got its first trunk or node; null while it has none. Calls that were stored before have no tenant. |
+| `calls` | integer | In progress; a call of two tenants counts in both. |
+
+### Tenants
+
+The answer of GET /tenants.
+
+| Field | Type | Description |
+|---|---|---|
+| `version` | integer | Of the definitions. |
+| `tenants` | list of [TenantInUse](#tenantinuse) | Those that you can see, in the order of the definitions. |
+| `without` | integer | Calls in progress that you can see and that are of no tenant. |
+
 ### Threshold
 
 The one in use for a measurement of a stream.
@@ -2974,6 +3925,27 @@ The one in use for a measurement of a stream.
 | `origin` | string | `default`, or `set` once an administrator set or confirmed it. |
 | `active` | boolean | The rule is enabled. |
 | `severity` | string | Of the findings of the rule. |
+
+### TokenOwner
+
+The person to whom a token belongs.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `name` | string or null | Null when the account does not exist any more. |
+
+### TokenRequest
+
+The body of POST /tokens.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | Can be absent. |
+| `permissions` | list of string | `calls.view` when empty. Can be absent. |
+| `limits` | [Limits](#limits) | Can be absent. |
+| `ttl` | string | Such as 30d, from 1h to 365d; 90d when empty. Can be absent. |
+| `owner` | string or null | ID of an account; null for a program. Can be absent. |
 
 ### Transaction
 
@@ -3017,6 +3989,7 @@ The answer of GET /transactions.
 | `reason` | string or null | Of a partial page: `timeout` or `day_dropped`. |
 | `complete_from` | string (RFC 3339) | Every match from here on was returned. |
 | `oldest_stored` | string (RFC 3339) or null | Start of the oldest stored day, when the range starts before it. |
+| `data_since` | string (RFC 3339) or null | When the first of your tenants got its first trunk or node, when the range starts before it; there are no calls of before. |
 | `not_measured` | list of string | Fields of the query that this version does not measure. |
 | `next` | string or null | Cursor of the next page; null after the last one. |
 | `took_ms` | integer |  |
@@ -3086,6 +4059,59 @@ The web interface in the status view.
 | `enabled` | boolean |  |
 | `sessions` | object with values of type integer | Counts the open ones by kind, `normal` and `monitoring`. |
 
+### User
+
+An account.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `name` | string |  |
+| `display_name` | string or null |  |
+| `kind` | string | `local` or `provider`. |
+| `provider` | string or null | Its name in the configuration. |
+| `state` | string | `active` or `disabled`. |
+| `roles` | list of string | IDs. |
+| `limits` | [Limits](#limits) |  |
+| `second_factor` | boolean |  |
+| `setup_pending` | boolean | The password or the second factor is still to be chosen. |
+| `locked_until` | string (RFC 3339) or null | No sign-in before, after wrong attempts. |
+| `last_sign_in_at` | string (RFC 3339) or null |  |
+| `created_at` | string (RFC 3339) |  |
+| `version` | integer |  |
+
+### UserChange
+
+The body of PUT /users/{id}. What is left out becomes empty.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | Can be absent. |
+| `display_name` | string | Can be absent. |
+| `roles` | list of string | Can be absent. |
+| `limits` | [Limits](#limits) | Can be absent. |
+| `state` | string | `active` or `disabled`; disabling keeps everything and can be undone. Can be absent. |
+| `version` | integer | The one that was read. Can be absent. |
+
+### UserRequest
+
+The body of POST /users.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | Can be absent. |
+| `display_name` | string | Can be absent. |
+| `roles` | list of string | IDs. Can be absent. |
+| `limits` | [Limits](#limits) | Can be absent. |
+
+### Users
+
+The answer of GET /users.
+
+| Field | Type | Description |
+|---|---|---|
+| `users` | list of [User](#user) | By name. |
+
 ### ValueError
 
 A value that is not accepted.
@@ -3131,6 +4157,19 @@ Those of RFC 3611 in the units that a person reads.
 | `r` | number or null |  |
 | `mos_lq` | number or null |  |
 | `mos_cq` | number or null |  |
+
+### WouldBeGiven
+
+What a person of a provider would get with a sign-in.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `groups` | list of string |  |
+| `mappings` | list of string | IDs; none: they cannot enter. |
+| `roles` | list of string |  |
+| `limits` | [Limits](#limits) |  |
+| `permissions` | list of string | Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
 
 ### WriteQueue
 
@@ -3180,5 +4219,5 @@ The fields of the search language, which `GET /fields` also lists. Those marked 
 | `finding` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `live`, `deep_search` | - | Rule ID of a finding, suppressed ones included. none: analyzed and without findings. |
 | `severity` | enum | `equal`, `none` | `calls`, `live`, `deep_search` | - | At least this severity, without the suppressed findings. Known values: `info`, `notice`, `warning`, `critical`. |
 | `group` | text | `equal` | `calls`, `live`, `deep_search` | - | Legs of the whole call that a call belongs to, by the identifier of any of them |
-| `tenant` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `deep_search` | - | Tenant. Not measured by this version. |
+| `tenant` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `live`, `deep_search` | - | Tenant. Not measured by this version. |
 | `header` | text | `exists`, `contains` | `deep_search` | - | Header of a SIP message: its presence, or a text that it contains. |

@@ -80,6 +80,7 @@ var statuses = map[errcode.Code]int{
 	errcode.APINotFound:          http.StatusNotFound,
 	errcode.NotLinked:            http.StatusNotFound,
 	errcode.DefinitionNotFound:   http.StatusNotFound,
+	errcode.AccountUnknown:       http.StatusNotFound,
 
 	errcode.SignInRefused:     http.StatusUnauthorized,
 	errcode.OtherSite:         http.StatusForbidden,
@@ -109,6 +110,27 @@ var statuses = map[errcode.Code]int{
 	errcode.CollectorAuditUnwritable: http.StatusServiceUnavailable,
 	errcode.AccessLogUnwritable:      http.StatusServiceUnavailable,
 	errcode.DefinitionsUnreadable:    http.StatusServiceUnavailable,
+
+	errcode.AccountRefused:      http.StatusUnauthorized,
+	errcode.TokensOnlyMonitor:   http.StatusForbidden,
+	errcode.NoMappedGroup:       http.StatusForbidden,
+	errcode.NeedsPerson:         http.StatusForbidden,
+	errcode.AccountChanged:      http.StatusConflict,
+	errcode.SignInOver:          http.StatusConflict,
+	errcode.LastAdministrator:   http.StatusConflict,
+	errcode.FromProvider:        http.StatusConflict,
+	errcode.DisableFirst:        http.StatusConflict,
+	errcode.AccountsLimit:       http.StatusConflict,
+	errcode.APITokenLimit:       http.StatusConflict,
+	errcode.APITokenNoRenewal:   http.StatusConflict,
+	errcode.PasswordNotAccepted: http.StatusUnprocessableEntity,
+	errcode.FactorCodeWrong:     http.StatusUnprocessableEntity,
+	errcode.PermissionWithLimit: http.StatusUnprocessableEntity,
+	errcode.BeyondOwnRights:     http.StatusUnprocessableEntity,
+	errcode.AccountNameInvalid:  http.StatusUnprocessableEntity,
+	errcode.ProviderFailed:      http.StatusBadGateway,
+	errcode.SignInBusy:          http.StatusServiceUnavailable,
+	errcode.AccountsUnreadable:  http.StatusServiceUnavailable,
 }
 
 // statusError changes the status that the code of an error has.
@@ -172,7 +194,9 @@ func classify(err error, l i18n.Localizer) (e *errcode.Error, status int, detail
 type refusedRequest struct {
 	id, place string
 	from      netip.Addr
+	client    string
 	who       *access.Identity
+	object    *accesslog.Object // what of the attempt can be told
 }
 
 // refused logs, counts and records an error of a request.
@@ -195,7 +219,7 @@ func (s *Server) refused(ctx context.Context, err error, r refusedRequest, l i18
 	switch status {
 	case http.StatusUnauthorized, http.StatusForbidden:
 		// It is refused whether or not it can be recorded.
-		_ = s.o.AccessLog.Failure(r.from, accesslog.Record{ID: r.id, Who: accesslog.WhoIs(r.who), Code: e.Code.ID()})
+		_ = s.o.AccessLog.Failure(r.from, accesslog.Record{ID: r.id, Who: accesslog.WhoIs(r.who), Client: r.client, Object: r.object, Code: e.Code.ID()})
 	case http.StatusServiceUnavailable, http.StatusTooManyRequests:
 		out.Wait = 2
 		if x, ok := errors.AsType[waitError](err); ok {
@@ -210,7 +234,7 @@ func refusal(status int, c errcode.Code) string {
 	switch {
 	case status == http.StatusRequestEntityTooLarge:
 		return "size"
-	case c == errcode.APIUnauthenticated || c == errcode.SignInRefused:
+	case c == errcode.APIUnauthenticated || c == errcode.SignInRefused || c == errcode.AccountRefused:
 		return "unauthenticated"
 	case c == errcode.APIPermissionMissing:
 		return "permission"

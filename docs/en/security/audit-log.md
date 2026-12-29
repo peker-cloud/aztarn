@@ -6,7 +6,29 @@ status: complete
 
 # Audit log
 
-The collector writes a record of every action that changes who may connect or which data is kept. The records are in files of its state directory, so that they exist also when the database does not answer. Who searched and read calls is in the [access record](#access-record), which is separate. What somebody does in the web interface leaves the same records as in the API, with the token that they signed in with. Users are added with specification 008.
+Aztarn writes down who did what, when and from where, in two records:
+
+- the **administrative record**: every action that changes who may enter, what is defined or which data is kept;
+- the [access record](#access-record): who signed in, searched, opened calls and read their SIP messages.
+
+They are files in the state directory of the collector, so that they exist also when the database does not answer. They are separate, so that many searches never prevent an administrative action. Nothing in Aztarn changes a record or deletes a single one.
+
+## Look something up
+
+Open **Audit** in the web interface. It needs the permission `audit.view`, which the role Administrator has.
+
+![Audit with its filters and the newest records of both](../images/audit.png)
+
+- **Who opened a call?** Open the call and press **Who opened it**. The list has who opened it or read its messages, when and from which address.
+- **What did somebody do?** Write their name in **Person** and choose the time. A name in the list does the same.
+- **Who searched for a number?** Write it in **About**. It finds exact text inside a record: a call, a number, the name of a role.
+- **Whole record** shows every part of it, as the API gives it.
+
+A search takes 10 seconds at most. If the time is not enough for the range, the page says so and goes on from there with **Go on**. Reading the audit leaves a record too, once for each search.
+
+**Export as CSV** and **Export as JSON** save what the filters give, up to 100,000 records, and leave a record of the export. In CSV, a text that a spreadsheet would run as a formula begins with an apostrophe.
+
+Programs use `GET /api/v1/audit` and `GET /api/v1/audit/export`; see the [API](../reference/api.md).
 
 ## What is recorded
 
@@ -23,10 +45,18 @@ The collector writes a record of every action that changes who may connect or wh
 | `suppression.create`, `suppression.end` | A rule was suppressed for a time, or somebody ended that before. `changes` has the rule, the scope, the times and the reason | The suppression ID |
 | `link.review` | Somebody confirmed or rejected a link between two legs, or undid it. `changes` has the state before and after | Both calls, by their internal ID |
 | `statistics.recompute` | The statistics of a day were counted again | The day |
+| `user.create`, `user.change`, `user.disable`, `user.enable`, `user.delete` | An account was created, changed, disabled, enabled or deleted. `changes` has its roles and limits before and after | The ID of the account |
+| `user.password`, `user.second_factor`, `user.unlock`, `user.sessions_end` | A password or a second factor changed, an account did not have to wait any more, or its sessions were ended. Never the password or a code | The ID of the account |
+| `role.create`, `role.change`, `role.delete` | A role was created, changed or deleted, with its permissions before and after | The ID of the role |
+| `mapping.create`, `mapping.change`, `mapping.delete` | What a group of an identity provider gives was changed | The ID of the mapping |
+| `api_token.owner` | A token was given to another person | The token ID |
+| `sign_in.tokens` | Whether people sign in with a token was changed | The new value |
+| `audit.export` | Records were exported. `changes` has the format and the filters | The period |
+| `audit.expired` | The oldest records were deleted by age or size | The period |
 
 **The record comes first.** If it cannot be written, the action does not take place (AZ-1152) and the command says so.
 
-## Read it
+## Read the files
 
 The files are `state.dir/audit/audit-0001.jsonl` and so on, with one JSON record per line:
 
@@ -38,27 +68,50 @@ sudo jq -r 'select(.action == "config_reload" and .changes) | [.at, .actor.user,
 | Field | Content |
 |---|---|
 | `at` | Time, UTC |
-| `actor` | User ID and name of the process that asked. For the web interface and the API, the name of the token in `user` and its ID in `api_token` |
+| `actor` | `kind` is `user`, `token` or `process` (a command on the server), with `id`, the name in `user`, the address in `from` and the browser or program in `client`. `token` is the token that a person used |
 | `action`, `target` | See above |
 | `result` | `ok`, or `refused` with its `code` |
 | `changes` | Settings that changed |
 | `prev_sha256` | SHA-256 of the record before this one |
 
-## Verify it
+## Verify them
 
-Each record holds the hash of the previous one, also from one file to the next, so a record that was changed or removed is detected:
+Each record holds the hash of the previous one, also from one file to the next, so a record that was changed or removed is detected. The file `end` beside them has the hash of the newest one. The collector checks both records once a day and when it starts, and **Audit** says when it did and what it found. To check them now:
 
 ```bash
-aztarn collector status --diag | jq .audit
+sudo aztarn collector audit verify
+sudo aztarn collector access-record verify
 ```
 
-The result names the file and the line of the first difference. Somebody who controls the service user could write the whole chain again: copy the files to another host regularly if you need proof against that.
+Each names the file and the line of the first difference, and exits with 1.
 
-## Size
+- When Aztarn deletes the oldest files, a record has their period and their last hash. Files that are missing without it are reported.
+- Somebody who controls the service user could write the whole chain again, or delete `end` and then change the newest record. Send a [copy to syslog](#send-a-copy-to-syslog), or copy the files to another host, if you need proof against that.
+- A power failure can lose the records of the last second of the access record. A change made in that second to a record that is not in `end` yet is not detected either.
 
-A file holds 16 MiB and at most 16 files are kept, enough for several hundred thousand records. Nothing is ever deleted or overwritten: when the last file is full, actions that need a record are refused until you make space. To do that, stop the collector, move the whole `audit` directory to a safe place, and start it. A new chain begins.
+## How long they are kept
 
-Moving only the oldest files is reported as a missing file by the verification.
+| | Time | Size |
+|---|---|---|
+| Administrative record | `storage.retention.audit`, 365 days | `audit.max_bytes`, 256 MiB |
+| Access record | `access_log.retention`, 90 days | `access_log.max_bytes`, 256 MiB |
+
+At either limit the oldest files are deleted, and a record says which period they had: `audit.expired` or `records.expired`. By size, it is also the event AZ-1722 or AZ-1340. If that record cannot be written, nothing is deleted.
+
+## Send a copy to syslog
+
+It is off by default. A copy on another host shows what was there if somebody changes the files.
+
+```yaml
+audit:
+  syslog:
+    address: tls://syslog.example.com:6514   # or tcp:// or udp://
+    ca_file: /etc/aztarn/syslog-ca.pem       # empty: the authorities of the system
+```
+
+Reload with `systemctl reload aztarn-collector`. Each record is one message of RFC 5424 with its JSON. **It has the numbers that people searched for**: use `tls://` unless the network is yours.
+
+A server that does not answer stops nothing: 10,000 records wait in memory, and then the oldest are dropped and counted in `collector_audit_forward_dropped_total`. The files of the collector always have them all. With `tcp://` and `udp://`, what is sent while the server closes the connection can be lost without a count.
 
 ## After a restore
 
@@ -68,7 +121,7 @@ The [access record](#access-record) is kept in the same way as `access-replaced-
 
 ## Access record
 
-Every search and every reading of raw SIP through the API leaves a record of who did it, from where, and what was asked. A search without its record does not take place: if it cannot be written, the request is refused (AZ-1341). Revoking a token still works then, because the audit files are separate.
+Every search, and every call that is opened or read, leaves a record of who did it, from where, and what was asked. A search without its record does not take place: if it cannot be written, the request is refused (AZ-1341). Revoking a token still works then, because the audit files are separate.
 
 The files are `state.dir/access/access-DAY-NUMBER.jsonl`, with one JSON record per line:
 
@@ -80,31 +133,25 @@ sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @t
 | `action` | When |
 |---|---|
 | `search`, `transactions.search`, `live.search` | A search. Its next pages leave no other record |
-| `call.read_raw` | A call was opened with its raw SIP |
+| `call.open` | A call was opened, without its raw SIP. Once an hour for each person and call |
+| `call.read_raw` | The SIP messages of a call were read |
 | `live.subscribe`, `live.end` | A live stream began and ended |
 | `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches` | Deep searches |
 | `correlation.pairs` | A program sent pairs of Call-IDs. Of the pairs there is only how many |
 | `finding.acknowledge`, `finding.undo` | Somebody [acknowledged](../user-guide/findings.md) the findings of a rule in a call, or set them as pending again |
-| `session.begin`, `session.end` | Somebody signed in to the web interface, and the session ended. `object` has its kind and the reason of the end: `sign_out`, `idle`, `max`, `token` (expired, revoked or renewed) or `limit` |
+| `session.begin`, `session.end` | Somebody signed in to the web interface, and the session ended. `object` has how they signed in, the kind of session and the reason of the end |
+| `audit.search` | Somebody read the audit, with the filters |
+| `sso.test` | Somebody looked at what a person of a provider would get |
+| `records.expired` | The oldest records were deleted by age or size |
 | `access.denied` | A sign-in that was not accepted (AZ-1400), a request without a valid token, or without the permission. The first of an address in a minute has its own record; the others are one record with `count` and `until` |
 
 | Field | Content |
 |---|---|
 | `at`, `id` | Time, UTC, and ID of the request, which the answer also has |
-| `who` | Kind, ID and name of the token. A token that is not valid is never written, not even in part |
-| `from` | Address of the client |
+| `who` | Kind (`user` or `token`), ID and name, and in `token` the token that a person used. A token that is not valid is never written, not even in part. A name that was typed to sign in is only written when there is an account with it |
+| `from`, `client` | Address of the client, and its browser or program |
 | `object` | The query with its range, the saved search, the text of a deep search, or the call. Of the list of findings, also the state, the rule and the severity; of an acknowledgement, the call and the rule, not the note |
 | `result`, `code`, `calls` | `ok`, `partial`, `refused` or `error`, with the AZ code, and how many calls were returned |
 | `prev_sha256` | SHA-256 of the record before this one |
 
 **It holds the numbers that people searched for.** Give access to it as you would to the calls. Backups include it.
-
-It is kept for 90 days (`access_log.retention`) and up to 256 MiB (`access_log.max_bytes`). At that size the oldest file is deleted, and the event AZ-1340 names the period that was lost.
-
-To check that nothing was changed or removed:
-
-```bash
-sudo aztarn collector access-record verify
-```
-
-It names the file and the line of the first difference and exits with 1. The oldest files are deleted by age, so the check begins with the first one that is left. That somebody deleted only the oldest ones cannot be seen: copy the files to another host if you need proof of that. A power failure can lose the records of the last second.

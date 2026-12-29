@@ -18,6 +18,7 @@ import (
 func analyzed(r *writeq.CallRecord) {
 	at := r.FirstAt.Truncate(time.Microsecond)
 	r.Trunk, r.TrunkOut, r.Destination, r.CountNode = ptr("carrier-a"), ptr("carrier-b"), ptr("mobile"), ptr("edge-a")
+	r.Tenant, r.TenantOut = ptr("customer-a"), ptr("customer-b")
 	r.MOSx100, r.MOSEstimated, r.MediaClass, r.AnalysisRef = ptr(412), ptr(false), ptr(writeq.MediaOneWay), ptr("standard@12")
 	r.FindingRules, r.FindingSeverity = []string{"media.one-way", "clock.offset-applied"}, ptr(writeq.SeverityWarning)
 	r.Findings = []writeq.Finding{
@@ -41,6 +42,7 @@ func analysis(t *testing.T, s *suite) {
 	analyzed(limits)
 	name := strings.Repeat("t", 64)
 	limits.Trunk, limits.TrunkOut, limits.Destination, limits.CountNode = &name, &name, &name, ptr(strings.Repeat("n", 128))
+	limits.Tenant, limits.TenantOut = &name, &name
 	limits.AnalysisRef, limits.MOSx100, limits.FindingSeverity = ptr(strings.Repeat("p", 117)+"@"+fmt.Sprint(1<<32)), ptr(100), ptr(writeq.SeverityCritical)
 	limits.FindingRules, limits.Findings = nil, nil
 	for i := range writeq.MaxFindings {

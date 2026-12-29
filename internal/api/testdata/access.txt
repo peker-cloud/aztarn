@@ -1,0 +1,91 @@
+# Who may ask each endpoint (spec 008 T033), compared with the contracts by a person.
+# A new endpoint needs its line here. Permissions are alternatives; whole excludes who
+# has a limit.
+GET /version public
+GET /openapi.json public
+GET /fields calls.view
+GET /calls calls.view
+GET /calls/{uuid} calls.view
+GET /calls/{uuid}/analysis calls.view
+GET /calls/{uuid}/group calls.view
+GET /calls/{uuid}/group/flow calls.view
+PUT /calls/{uuid}/links/{other}/review correlation.manage
+DELETE /calls/{uuid}/links/{other}/review correlation.manage
+GET /correlation/links calls.view
+GET /correlation/status correlation.manage whole
+POST /correlation/pairs correlation.send whole
+POST /correlation/recalibration correlation.manage whole
+GET /findings calls.view
+PUT /calls/{uuid}/findings/{rule}/acknowledgement findings.acknowledge
+DELETE /calls/{uuid}/findings/{rule}/acknowledgement findings.acknowledge
+GET /suppressions calls.view
+POST /suppressions rules.manage whole
+POST /suppressions/{id}/end rules.manage whole
+GET /aggregates/calls calls.view
+GET /aggregates/outside-calls calls.view
+GET /quality calls.view
+GET /quality/breakdown calls.view
+GET /concurrency calls.view
+GET /transactions calls.view
+GET /transactions/{uuid} calls.view
+GET /live/calls calls.view
+GET /live/events calls.view
+POST /deep-searches deep_search
+GET /deep-searches deep_search
+GET /deep-searches/{id} deep_search
+GET /deep-searches/{id}/matches deep_search
+POST /deep-searches/{id}/cancel deep_search
+GET /saved-searches calls.view
+POST /saved-searches calls.view
+GET /saved-searches/{id} calls.view
+PUT /saved-searches/{id} calls.view
+DELETE /saved-searches/{id} calls.view
+GET /nodes calls.view
+POST /enrollment-tokens nodes.manage whole
+POST /nodes/{id}/revoke nodes.manage whole
+GET /rules calls.view
+GET /definitions rules.manage settings.manage correlation.manage users.manage whole
+PUT /definitions rules.manage settings.manage correlation.manage users.manage whole
+POST /definitions/confirm rules.manage whole
+GET /trunks calls.view
+GET /trunks/candidates settings.manage whole
+POST /definitions/preview settings.manage users.manage whole
+GET /tenants calls.view
+GET /collector/status settings.manage whole
+GET /collector/events settings.manage whole
+GET /collector/storage settings.manage whole
+GET /me anyone
+GET /me/sessions person reads
+DELETE /me/sessions/{id} person
+GET /users users.manage whole
+POST /users users.manage whole
+GET /users/{id} users.manage whole
+PUT /users/{id} users.manage whole
+DELETE /users/{id} users.manage whole
+POST /users/{id}/reset-password users.manage whole
+POST /users/{id}/remove-second-factor users.manage whole
+POST /users/{id}/unlock users.manage whole
+POST /users/{id}/end-sessions users.manage whole
+GET /me/tokens person reads
+POST /me/tokens person
+POST /me/tokens/{id}/renew person
+DELETE /me/tokens/{id} person
+GET /tokens users.manage whole
+POST /tokens users.manage whole
+PUT /tokens/{id}/owner users.manage whole
+POST /tokens/{id}/renew users.manage whole
+DELETE /tokens/{id} users.manage whole
+GET /sign-in/tokens users.manage whole
+PUT /sign-in/tokens users.manage whole
+GET /roles users.manage whole
+POST /roles users.manage whole
+PUT /roles/{id} users.manage whole
+DELETE /roles/{id} users.manage whole
+GET /sso/providers users.manage whole
+POST /sso/providers/{name}/test users.manage whole
+GET /sso/mappings users.manage whole
+POST /sso/mappings users.manage whole
+PUT /sso/mappings/{id} users.manage whole
+DELETE /sso/mappings/{id} users.manage whole
+GET /audit audit.view whole
+GET /audit/export audit.view whole

@@ -258,14 +258,11 @@ func (r *reference) ReadQuality(ctx context.Context, q storage.QualityRange, fn 
 	if err := r.wait(ctx); err != nil {
 		return err
 	}
-	filters, ok := q.Filters()
-	if !ok {
-		return nil
-	}
+	filters := q.Filters()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, x := range r.quality {
-		hidden := slices.ContainsFunc(filters, func(f storage.QualityFilter) bool { return !slices.Contains(f.Values, column(&x, f.Column)) })
+		hidden := slices.ContainsFunc(filters, func(f storage.QualityFilter) bool { return !f.Has(column(&x, f.Column)) })
 		if hidden || x.Quarter != q.Quarters || x.At.Before(q.From) || !x.At.Before(q.To) || !r.stored(q.Type(), storage.DateOf(x.At)) {
 			continue
 		}
@@ -276,12 +273,12 @@ func (r *reference) ReadQuality(ctx context.Context, q storage.QualityRange, fn 
 	return nil
 }
 
-func (r *reference) QualityNames(ctx context.Context, q storage.QualityRange) ([]string, error) {
-	if q.Column() == "" {
+func (r *reference) QualityNames(ctx context.Context, q storage.QualityRange, of storage.QualityName) ([]string, error) {
+	if !of.Valid() {
 		return nil, storage.ErrInvalid
 	}
 	names := map[string]bool{}
-	err := r.ReadQuality(ctx, q, func(x *writeq.QualityRow) error { names[column(x, q.Column())] = true; return nil })
+	err := r.ReadQuality(ctx, q, func(x *writeq.QualityRow) error { names[column(x, string(of))] = true; return nil })
 	return slices.Sorted(maps.Keys(names)), err
 }
 
@@ -374,7 +371,7 @@ func (r *reference) ReadCall(ctx context.Context, ref storage.CallRef, s access.
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	c, _ := r.recs["call:"+ref.UUID.String()].(*writeq.CallRecord)
-	if c == nil || !r.stored(storage.TypeCall, c.Day) || !s.Allows(c.Nodes) {
+	if c == nil || !r.stored(storage.TypeCall, c.Day) || !s.Allows(c.Places()) {
 		return &storage.StoredCall{State: storage.StateNotFound}, nil
 	}
 	out := &storage.StoredCall{State: storage.StateFound, Row: row(c)}

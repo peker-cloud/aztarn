@@ -154,7 +154,7 @@ func TestTrunksAndCandidates(t *testing.T) {
 	}
 	r.rebuild(func(o *Options) {
 		o.Live = live.NewHub(4, 16, hub, r.reg, time.Now)
-		o.Admin = admin.New(admin.Deps{Audit: &audit{}, Clock: r.clk, Log: r.s.o.Log})
+		o.Admin = admin.New(admin.Deps{Audit: &auditDouble{}, Clock: r.clk, Log: r.s.o.Log})
 	})
 	if x := answer[Trunks](r, asked{path: "/trunks", token: "view"}); len(x.Trunks) != 0 || x.Without != 1 {
 		t.Errorf("%+v", x)

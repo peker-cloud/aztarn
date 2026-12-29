@@ -24,9 +24,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/ingest"
+	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/definitions"
 	agentv1 "github.com/peker-cloud/aztarn/internal/proto/agent/v1"
 	"github.com/peker-cloud/aztarn/internal/testkit/openapi"
@@ -255,6 +257,7 @@ func (r *apiRig) calls(t *testing.T, token string) {
 	eventually(t, "the call without a trunk is stored", func() bool { return r.stored(t, token) == 1 })
 	d := r.rt.Definitions.Current().Document().Clone()
 	d.Trunks = []definitions.Trunk{{Name: "carrier-a", Matches: []definitions.Match{{Network: "198.51.100.0/24"}}}}
+	d.Tenants = []definitions.Tenant{{Name: "acme", Trunks: []string{"carrier-a"}}}
 	d.Destinations = []definitions.Destination{{Name: "mobile", Prefixes: []string{callee[:6]}}}
 	_, err := r.rt.Definitions.Change(d.Version, "root", d, func(_, _ *definitions.Document) error { return nil })
 	must(t, err)
@@ -619,7 +622,17 @@ func (r *apiRig) deepGuide(t *testing.T, setup string) {
 
 func (r *apiRig) tokenGuide(t *testing.T) {
 	var limited, id string
+	// A token works when its owner has finished the setup of the account.
+	ana, _, err := r.rt.Accounts.CreateUser(t.Context(), accounts.By{Actor: state.Actor{User: "root"}},
+		accounts.UserValues{Name: "ana", Roles: []string{accounts.RoleOperator}}, func(accounts.Changed) error { return nil })
+	must(t, err)
+	must(t, r.rt.Accounts.ChoosePassword(t.Context(), ana.ID, "a long phrase of ana", nil))
 	for _, block := range guides(t, "administration/sso-and-tokens.md") {
+		// The rest of the page prepares single sign-on, which tools/sso-lab
+		// checks.
+		if !strings.Contains(block.text, "api-token") {
+			continue
+		}
 		for line := range strings.Lines(block.text) {
 			line = strings.ReplaceAll(line, "/var/lib/aztarn/collector", r.state)
 			switch {
@@ -634,9 +647,9 @@ func (r *apiRig) tokenGuide(t *testing.T) {
 					t.Errorf("%s\n%s", line, out)
 				}
 				// Renewed or revoked: refused from the next request on. With
-				// other permissions it goes on.
+				// other permissions or an owner it goes on.
 				want := http.StatusUnauthorized
-				if strings.Contains(line, "set-permissions") {
+				if strings.Contains(line, "set-permissions") || strings.Contains(line, "set-owner") {
 					want = http.StatusOK
 				}
 				if status, b := r.ask(t, limited, "/calls"); status != want {

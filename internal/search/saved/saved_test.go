@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -43,6 +44,7 @@ type rig struct {
 	path  string
 	clk   *clock.Fake
 	ended map[string]bool // expired or gone
+	scope map[string]access.Scope
 	gone  map[string]bool
 	most  int
 }
@@ -57,7 +59,7 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &rig{t: t, st: &broken{State: st}, path: filepath.Join(dir, state.FileSavedSearches), clk: clock.NewFake(t0), ended: map[string]bool{}, gone: map[string]bool{}, most: 100}
+	r := &rig{t: t, st: &broken{State: st}, path: filepath.Join(dir, state.FileSavedSearches), clk: clock.NewFake(t0), ended: map[string]bool{}, scope: map[string]access.Scope{}, gone: map[string]bool{}, most: 100}
 	r.open()
 	return r
 }
@@ -67,8 +69,16 @@ func (r *rig) open() {
 	var err error
 	if r.Store, err = Open(Options{
 		State: r.st, MaxPerOwner: func() int { return r.most }, MaxRange: func() time.Duration { return 7 * 24 * time.Hour }, Clock: r.clk,
-		Token: func(id string) (*access.Identity, bool) { return nil, !r.ended[id] },
-		Gone:  func(id string) bool { return r.gone[id] },
+		Current: func(o access.Ref) (*access.Identity, bool) {
+			if x, ok := r.scope[o.ID]; ok {
+				return &access.Identity{Kind: o.Kind, ID: o.ID, Scope: x}, !r.ended[o.ID]
+			}
+			return nil, !r.ended[o.ID]
+		},
+		Gone: func(o access.Ref) bool { return r.gone[o.ID] },
+		Role: func(who *access.Identity, id string) bool {
+			return slices.Contains(who.Roles, id) || who.Can(access.ManageUsers) && id != "none"
+		},
 	}); err != nil {
 		r.t.Fatal(err)
 	}
@@ -149,7 +159,7 @@ func TestRules(t *testing.T) {
 	if after := r.List(a); len(after) != 4 || fmt.Sprint(names(after)) != fmt.Sprint(names(before)) || !after[1].Range.equal(before[1].Range) {
 		t.Errorf("%+v", after)
 	}
-	if g, err := r.Get(a, x.ID); err != nil || g != x {
+	if g, err := r.Get(a, x.ID); err != nil || !reflect.DeepEqual(g, x) {
 		t.Errorf("%+v %v", g, err)
 	}
 }
@@ -219,7 +229,7 @@ func TestChange(t *testing.T) {
 	if _, err = r.Delete(a, x.ID); err == nil {
 		t.Error("a deletion that is not written was accepted")
 	}
-	if g, err := r.Get(a, x.ID); err != nil || g != y || len(r.List(a)) != 2 {
+	if g, err := r.Get(a, x.ID); err != nil || !reflect.DeepEqual(g, y) || len(r.List(a)) != 2 {
 		t.Errorf("%+v %v", g, err)
 	}
 }
@@ -306,14 +316,14 @@ func TestEndOfTheOwner(t *testing.T) {
 		r.create(who, v)
 	}
 	// While it is expired its searches wait for the renewal.
-	if n := r.EndToken("a", access.TokenExpired) + r.EndToken("a", access.TokenRenewed); n != 0 {
+	if n := r.EndOf(access.Ref{Kind: access.KindToken, ID: "a"}, access.TokenExpired) + r.EndOf(access.Ref{Kind: access.KindToken, ID: "a"}, access.TokenRenewed); n != 0 {
 		t.Errorf("%d deleted by an expiry", n)
 	}
 	r.ended["a"], r.gone["a"] = true, true
-	if n := r.EndToken("a", access.TokenRevoked); n != 1 {
+	if n := r.EndOf(access.Ref{Kind: access.KindToken, ID: "a"}, access.TokenRevoked); n != 1 {
 		t.Errorf("%d deleted", n)
 	}
-	if n := r.EndToken("a", access.TokenRevoked); n != 0 {
+	if n := r.EndOf(access.Ref{Kind: access.KindToken, ID: "a"}, access.TokenRevoked); n != 0 {
 		t.Errorf("%d deleted again", n)
 	}
 	_, err = r.Create(a, day("after the end"))
@@ -346,7 +356,238 @@ func TestEndOfTheOwner(t *testing.T) {
 	c := token("c")
 	r.create(c, day("private"))
 	r.st.full, r.ended["c"] = true, true
-	if n := r.EndToken("c", access.TokenForgotten); n != 1 || len(r.List(c)) != 1 {
+	if n := r.EndOf(access.Ref{Kind: access.KindToken, ID: "c"}, access.TokenForgotten); n != 1 || len(r.List(c)) != 1 {
 		t.Errorf("%d, %v", n, names(r.List(c)))
+	}
+}
+
+func person(id string, roles ...string) *access.Identity {
+	return &access.Identity{Kind: access.KindUser, ID: id, Name: id, Permissions: []access.Permission{access.ViewCalls}, Scope: access.Everything(), Roles: roles}
+}
+
+// Requirements: 008/FR-023
+func TestSharedWithRoles(t *testing.T) {
+	r := newRig(t)
+	ann, ben, cat, admin := person("ann", "first", "second"), person("ben", "second"), person("cat", "third"), person("admin", "all")
+	admin.Permissions = append(admin.Permissions, access.ManageUsers)
+	v := day("ours")
+	v.Roles = []string{"second", "first", "second"}
+	x := r.create(ann, v)
+	if fmt.Sprint(x.Roles) != "[first second]" || x.Shared {
+		t.Errorf("%+v", x)
+	}
+	for who, want := range map[*access.Identity]int{ann: 1, ben: 1, cat: 0, admin: 0, token("first"): 0} {
+		if got := len(r.List(who)); got != want {
+			t.Errorf("%s sees %d", who.ID, got)
+		}
+	}
+	_, err := r.Get(cat, x.ID)
+	r.refused("of other roles", err, errcode.APINotFound)
+	if _, err := r.Change(ben, x.ID, 1, v); !errors.Is(err, ErrNotOwner) {
+		t.Errorf("another changes it: %v", err)
+	}
+	// A role of others is refused as one that does not exist.
+	v.Name, v.Roles = "x", []string{"third"}
+	_, theirs := r.Create(ann, v)
+	v.Roles = []string{"none"}
+	_, unknown := r.Create(ann, v)
+	r.refused("the role of others", theirs, errcode.APIRequestInvalid)
+	if theirs.Error() != unknown.Error() {
+		t.Errorf("%v, and %v", theirs, unknown)
+	}
+	if _, err := r.Create(admin, v); err == nil {
+		t.Error("an administrator shared with a role that does not exist")
+	}
+	v.Roles = []string{"third"}
+	r.create(admin, v)
+	if len(r.List(cat)) != 1 {
+		t.Error("not shared with the role of others")
+	}
+	v.Roles = nil
+	for i := range MaxRoles + 1 {
+		v.Roles = append(v.Roles, fmt.Sprint(i))
+	}
+	_, err = r.Create(admin, v)
+	r.refused("too many", err, errcode.APIRequestInvalid)
+
+	// Who loses a role loses its searches, and the owner can still change
+	// the ones that have it.
+	ben.Roles = nil
+	if len(r.List(ben)) != 0 {
+		t.Error("without the role it is still seen")
+	}
+	ann.Roles = []string{"first"}
+	v = day("renamed")
+	v.Roles = x.Roles
+	if x, err = r.Change(ann, x.ID, 1, v); err != nil || len(x.Roles) != 2 {
+		t.Errorf("%+v %v", x, err)
+	}
+	r.WithoutRole("first")
+	r.open()
+	if x, err = r.Get(ann, x.ID); err != nil || fmt.Sprint(x.Roles) != "[second]" || x.Version != 3 {
+		t.Errorf("%+v %v", x, err)
+	}
+	// Shared with nobody any more, it is private: it goes with its owner.
+	r.WithoutRole("second")
+	if n := r.EndOf(ann.Ref(), access.TokenRevoked); n != 1 {
+		t.Errorf("%d deleted", n)
+	}
+}
+
+// Requirements: 008/FR-026
+func TestPassedOn(t *testing.T) {
+	r := newRig(t)
+	ann, admin := person("ann", "first"), person("admin")
+	long := strings.Repeat("ñ", MaxName)
+	r.create(ann, day("private"))
+	for _, name := range []string{"ours", long} {
+		v := day(name)
+		v.Shared = name == "ours"
+		v.Roles = []string{"first"}
+		r.create(ann, v)
+		r.create(admin, day(name))
+	}
+	r.create(admin, day("ours (2)"))
+	r.ended["ann"], r.gone["ann"] = true, true
+	if n := r.EndOf(ann.Ref(), access.TokenRevoked); n != 1 {
+		t.Errorf("%d deleted", n)
+	}
+	if n := r.Pass(ann.Ref(), admin); n != 2 {
+		t.Errorf("%d passed", n)
+	}
+	r.open()
+	got := names(r.List(admin))
+	if want := []string{"ours", "ours (2)", "ours (3)", long, strings.Repeat("ñ", MaxName-4) + " (2)"}; len(got) != 5 || !slices.Contains(got, want[2]) || !slices.Contains(got, want[4]) {
+		t.Errorf("%q", got)
+	}
+	for _, x := range r.List(admin) {
+		if x.Owner != (Owner{admin.Kind, admin.ID, admin.Name}) {
+			t.Errorf("%+v", x)
+		}
+		if change, remove := r.May(admin, &x); !change || !remove {
+			t.Errorf("%s: %t %t", x.Name, change, remove)
+		}
+	}
+	if len(r.List(person("other", "first"))) != 2 {
+		t.Error("those who had them do not have them")
+	}
+	if n := r.Pass(ann.Ref(), admin); n != 0 {
+		t.Errorf("%d passed again", n)
+	}
+}
+
+// What somebody with limits shares only reaches who sees all that they do.
+//
+// Requirements: 008/FR-023
+func TestReachOfLimits(t *testing.T) {
+	r := newRig(t)
+	limit := func(tenants ...string) access.Scope {
+		s, err := access.Limit(tenants, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.Named(func(tenant string) (trunks, nodes []string) {
+			return []string{"carrier-" + strings.TrimPrefix(tenant, "customer-")}, nil
+		})
+	}
+	person := func(id string, s access.Scope) *access.Identity {
+		r.scope[id] = s
+		return &access.Identity{Kind: access.KindUser, ID: id, Name: id, Permissions: []access.Permission{access.ViewCalls}, Roles: []string{"viewer"}, Scope: s}
+	}
+	a, a2, both, b := person("a", limit("customer-a")), person("a2", limit("customer-a")), person("both", limit("customer-a", "customer-b")), person("b", limit("customer-b"))
+	root := person("root", access.Everything())
+	see := func(when, id, want string) {
+		t.Helper()
+		got := ""
+		for _, who := range []*access.Identity{a, a2, both, b, root} {
+			if _, err := r.Get(who, id); err == nil {
+				got += who.ID + " "
+			} else if !errcode.Is(err, errcode.APINotFound) {
+				t.Errorf("%s: %v", when, err)
+			}
+			if slices.ContainsFunc(r.List(who), func(x Search) bool { return x.ID == id }) != strings.Contains(" "+got, " "+who.ID+" ") {
+				t.Errorf("%s: the list of %s says something else", when, who.ID)
+			}
+		}
+		if got != want+" " {
+			t.Errorf("%s: %q sees it, want %q", when, got, want)
+		}
+	}
+	values := Values{Name: "mine", Query: "trunk:carrier-a", Range: query.RangeText{Last: "1h"}, Shared: true}
+	x, err := r.Create(a, values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	see("shared with everybody", x.ID, "a a2 both root")
+	values.Shared, values.Roles = false, []string{"viewer"}
+	if x, err = r.Change(a, x.ID, x.Version, values); err != nil {
+		t.Fatal(err)
+	}
+	see("shared with a role", x.ID, "a a2 both root")
+	r.scope["a"] = limit("customer-a", "customer-b")
+	see("its owner has more now", x.ID, "a both root")
+	r.scope["a"] = limit("customer-a")
+
+	r.Pass(access.Ref{Kind: access.KindUser, ID: "a"}, root)
+	r.ended["a"] = true
+	r.open()
+	see("passed on", x.ID, "a a2 both root")
+	if x, err = r.Get(root, x.ID); err != nil {
+		t.Fatal(err)
+	}
+	values.Name = "renamed"
+	if x, err = r.Change(root, x.ID, x.Version, values); err != nil {
+		t.Fatal(err)
+	}
+	see("renamed by who has no limit", x.ID, "a a2 both root")
+	values.Query = "code:503"
+	if x, err = r.Change(root, x.ID, x.Version, values); err != nil {
+		t.Fatal(err)
+	}
+	see("written again by who has no limit", x.ID, "a a2 both b root")
+}
+
+// What a token saves is of its owner, and what it had passes to whoever gets
+// it. A token with fewer limits than its owner does not see what names more.
+//
+// Requirements: 008/FR-011, 008/FR-020, 008/FR-024
+func TestSearchesOfAnOwner(t *testing.T) {
+	r := newRig(t)
+	program := token("t1")
+	maria := &access.Identity{Kind: access.KindUser, ID: "u1", Name: "maria", Permissions: []access.Permission{access.ViewCalls}, Scope: access.Everything()}
+	r.create(program, day("ours"))
+	r.create(program, day("errors"))
+	r.create(maria, day("ours"))
+	if n := r.Pass(program.Ref(), maria); n != 2 {
+		t.Errorf("%d passed", n)
+	}
+	r.open()
+	owned := token("t1")
+	owned.Owner = &access.Person{ID: "u1", Name: "maria"}
+	want := []string{"errors", "ours", "ours (2)"}
+	if got := names(r.List(maria)); !slices.Equal(got, want) {
+		t.Errorf("%q", got)
+	}
+	if got := names(r.List(owned)); !slices.Equal(got, want) {
+		t.Errorf("the token sees %q", got)
+	}
+	x := r.create(owned, day("by the token"))
+	if x.Owner != (Owner{access.KindUser, "u1", "maria"}) {
+		t.Errorf("%+v", x.Owner)
+	}
+	if change, remove := r.May(maria, &x); !change || !remove {
+		t.Error("it is not of the owner")
+	}
+	v := day("names")
+	v.Query = "trunk:carrier-2"
+	r.create(maria, v)
+	limited := token("t2")
+	limited.Owner = owned.Owner
+	var err error
+	if limited.Scope, err = access.Limit(nil, []string{"carrier-1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(r.List(limited)); !slices.Equal(got, []string{"by the token", "errors", "ours", "ours (2)"}) {
+		t.Errorf("a limited token sees %q", got)
 	}
 }

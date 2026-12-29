@@ -88,6 +88,10 @@ Generated from the project terminology. These terms are used in the interface, t
 | Baseline comparison (same weekday and time) | Comparación con línea de base |
 | Deep search | Búsqueda profunda |
 | Saved search | Búsqueda guardada |
-| API token | Token de API |
+| API token; owner of a token | Token de API; titular de un token |
+| Account; role; permission; limits (tenants, trunks and nodes of a person or a token) | Cuenta; rol; permiso; límites |
+| Second factor; recovery code | Segundo factor; código de recuperación |
+| Single sign-on (SSO); provider; mapping of a group; trial sign-in | Inicio de sesión único (SSO); proveedor; asignación de un grupo; ingreso de prueba |
+| Administrative record (audit log) | Registro administrativo (registro de auditoría) |
 | Access record (who searched or read what; separate from the audit of administrative actions) | Registro de accesos |
 | Enrollment | Enrolamiento |

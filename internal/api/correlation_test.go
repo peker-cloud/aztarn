@@ -35,7 +35,7 @@ func TestCorrelationStatus(t *testing.T) {
 // Requirements: 007/FR-023, 007/FR-027
 func TestCorrelationDefinitions(t *testing.T) {
 	r := newRig(t)
-	a := &audit{}
+	a := &auditDouble{}
 	r.rebuild(func(o *Options) { o.Admin = admin.New(admin.Deps{Audit: a, Clock: r.clk, Log: r.s.o.Log}) })
 	for name, p := range map[string]access.Permission{"rules": access.ManageRules, "settings": access.ManageSettings, "correlation": access.ManageCorrelation, "send": access.SendPairs} {
 		r.who[name] = &access.Identity{Kind: access.KindToken, ID: name, Name: "person", Permissions: []access.Permission{access.ViewCalls, p}, Scope: access.Everything()}

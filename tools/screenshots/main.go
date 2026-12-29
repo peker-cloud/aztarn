@@ -7,7 +7,7 @@
 // docs/{en,es}/images/<page>.png and <page>-dark.png. The golden calls have
 // only documentation addresses and fictitious numbers, and the clock of the
 // collector stands just after them, so the same code gives the same images on
-// the same computer. Exit 0 written, 1 something failed.
+// the same computer, except the key of a new second factor. Exit 0 written, 1 something failed.
 package main
 
 import (
@@ -25,11 +25,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/definitions"
+
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/testkit/browser"
+	"github.com/peker-cloud/aztarn/internal/testkit/ldap"
 	"github.com/peker-cloud/aztarn/internal/testkit/stage"
 	"github.com/peker-cloud/aztarn/internal/testkit/webrig"
 )
@@ -125,6 +129,38 @@ var images = []image{
 	{"correlation-settings", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/correlation/settings") }},
 }
 
+// people are the images of the accounts, for an administrator.
+var people = []image{
+	{"account-factor", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/account/second-factor") }},
+	{"account", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/account") }},
+	{"users", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/users") }},
+	{"user", func(p *browser.Page, r *webrig.Rig) {
+		p.Go(r.URL + "/users")
+		p.Follow("#users tbody tr:nth-child(3) a")
+	}},
+	{"tokens", func(p *browser.Page, r *webrig.Rig) {
+		programs(r)
+		p.Go(r.URL + "/tokens")
+	}},
+	{"token-owner", func(p *browser.Page, r *webrig.Rig) {
+		programs(r)
+		p.Go(r.URL + "/tokens")
+		p.Follow("#tokens tbody tr:nth-child(1) a")
+		browser.Eval[any](p, `(() => { const s = document.querySelector("#owner"); s.value = s.options[s.options.length - 1].value; return null })()`)
+		p.Follow("#choose-owner button")
+	}},
+	{"roles", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/roles") }},
+	{"sso", func(p *browser.Page, r *webrig.Rig) {
+		if len(r.Accounts.Mappings()) == 0 {
+			r.Map(webrig.OIDC, "voice-support", accounts.Limits{}, accounts.RoleOperator)
+			r.Map(webrig.LDAP, ldap.Group("noc"), accounts.Limits{Nodes: []string{"node-a", "node-b"}}, accounts.RoleViewer)
+		}
+		p.Go(r.URL + "/sso")
+		p.Type("#test-"+webrig.LDAP, "elena")
+		p.Follow("#providers tr:has(#test-" + webrig.LDAP + ") button")
+	}},
+}
+
 // busy are the images of a collector with trunks and a day of traffic.
 var busy = []image{
 	{"live", func(p *browser.Page, r *webrig.Rig) {
@@ -136,6 +172,55 @@ var busy = []image{
 	{"quality-trend", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/quality/trend?trunk=carrier-b") }},
 	{"concurrency", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/concurrency?last=24h&step=15m&compare=0") }},
 	{"trunks", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/trunks") }},
+	{"tenants", func(p *browser.Page, r *webrig.Rig) {
+		customers(r)
+		p.Go(r.URL + "/tenants")
+	}},
+	{"audit", func(p *browser.Page, r *webrig.Rig) {
+		customers(r)
+		p.Go(r.URL + "/calls/" + r.Calls["busy"][0].String())
+		p.Go(r.URL + "/audit")
+	}},
+}
+
+// programs makes the tokens of a team that begins with accounts, once.
+func programs(r *webrig.Rig) {
+	if slices.ContainsFunc(r.APITokens.List(false), func(t access.Token) bool { return t.Name == "wall display" }) {
+		return
+	}
+	r.Token("maria", []access.Permission{access.ViewCalls, access.ViewRaw, access.ManageRules})
+	r.Token("wall display", []access.Permission{access.ViewCalls})
+}
+
+// customers defines two tenants, once.
+func customers(r *webrig.Rig) {
+	d := r.Definitions.Current().Document()
+	if len(d.Tenants) > 0 {
+		return
+	}
+	next := d.Clone()
+	next.Tenants = []definitions.Tenant{{Name: "acme", Label: "Acme", Trunks: []string{"carrier-a"}}, {Name: "globex", Label: "Globex", Trunks: []string{"carrier-b"}, Nodes: []string{"edge-b"}}}
+	if _, err := r.Definitions.Change(d.Version, "ana", next, func(_, _ *definitions.Document) error { return nil }); err != nil {
+		panic(err)
+	}
+}
+
+// asAdministrator adds the accounts, and returns how their administrator
+// signs in.
+func asAdministrator(r *webrig.Rig) func(*browser.Page, string) {
+	ana := r.Person("ana", accounts.Limits{}, accounts.RoleAdmin)
+	r.Person("bruno", accounts.Limits{}, accounts.RoleOperator)
+	r.Person("carla", accounts.Limits{Nodes: []string{"edge-a"}}, accounts.RoleOperator, accounts.RoleListener)
+	r.Person("diego", accounts.Limits{}, accounts.RoleViewer)
+	return func(p *browser.Page, _ string) {
+		p.Go(r.URL + "/sign-in")
+		p.Type("#name", ana.Name)
+		p.Type("#password", webrig.Password)
+		browser.Eval[any](p, `(() => { document.querySelector("#with").value = ""; return null })()`)
+		p.Follow("#person button.primary")
+		p.Type("#code", r.Next(ana.Key))
+		p.Follow("#step button.primary")
+	}
 }
 
 // connected has two agents and a HEP source.
@@ -260,6 +345,10 @@ func Run(root string, args []string, stdout, stderr io.Writer) int {
 	err = stage.Run(context.Background(), stderr, func(t testing.TB) {
 		draw := func(r *webrig.Rig, images []image) {
 			_, secret := r.Token("operator", nil)
+			enter := signIn
+			if images[0].name == people[0].name {
+				enter = asAdministrator(r)
+			}
 			for _, lang := range []string{"en", "es"} {
 				dir := filepath.Join(*docs, lang, "images")
 				if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -269,7 +358,7 @@ func Run(root string, args []string, stdout, stderr io.Writer) int {
 					p := browser.Open(t, browser.Options{Lang: lang, Dark: dark, Width: width, Height: height, Calm: true})
 					p.Go(r.URL + "/search")
 					if images[0].show != nil {
-						signIn(p, secret)
+						enter(p, secret)
 					}
 					for _, im := range images {
 						if im.show != nil {
@@ -283,7 +372,7 @@ func Run(root string, args []string, stdout, stderr io.Writer) int {
 							n++
 						}
 						if im.show == nil {
-							signIn(p, secret)
+							enter(p, secret)
 						}
 					}
 					r.Clock.Forward(time.Minute) // below the limits of requests
@@ -293,6 +382,13 @@ func Run(root string, args []string, stdout, stderr io.Writer) int {
 		corpus := filepath.Join(root, "testdata", "golden")
 		if some(images, *only) {
 			draw(webrig.Start(t, corpus), images)
+		}
+		if some(people, *only) {
+			org := webrig.NewSSO(t)
+			org.LDAP.Person("elena", "noc", "sales")
+			r := webrig.Start(t, corpus, org.Config)
+			org.Join(r)
+			draw(r, people)
 		}
 		if some(busy, *only) {
 			r := webrig.Start(t, corpus)
@@ -337,7 +433,7 @@ func known(only string) error {
 		return nil
 	}
 	var names []string
-	for _, im := range slices.Concat(images, busy) {
+	for _, im := range slices.Concat(images, people, busy) {
 		names = append(names, im.name)
 	}
 	all := strings.Join(names, ",")

@@ -2,7 +2,7 @@
 title: Agregados
 section: 2
 status: complete
-source_sha256: 0ca88990e4c189a4515bc40a0f7baa6ff67a1702f3138d733a8cc93459efbadc
+source_sha256: d8ee8bac4e3e9041bbdf5dbcce11a2cdc1ff4aba2d75c20ac9301e9ec5fc851d
 ---
 
 # Agregados
@@ -13,8 +13,8 @@ Un agregado es una cantidad que Aztarn guarda por minuto, además de las propias
 
 | Agregado | Un valor por | Se conserva |
 |---|---|---|
-| Llamadas cerradas | minuto, nodo, dirección de origen y resultado (`answered` o el estado final) | 396 días |
-| Calidad y llamadas en curso | minuto, y troncal, destino y nodo | 30 días |
+| Llamadas cerradas | minuto, nodo, dirección de origen, resultado (`answered` o el estado final), y las troncales y los [tenants](../administration/tenants.md) de la llamada | 396 días |
+| Calidad y llamadas en curso | minuto, y troncal, destino y nodo; y lo mismo para cada tenant | 30 días |
 | Lo mismo | cuarto de hora | 396 días |
 | Mensajes fuera de llamadas, como `REGISTER` y `OPTIONS` | minuto, nodo, dirección de origen y método | 7 días |
 

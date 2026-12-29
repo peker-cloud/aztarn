@@ -39,38 +39,56 @@ var trunkFields = []string{"version", "of", "trunk", "name", "label", "priority"
 // trunkName is how a trunk is shown: its label, or its name.
 func (q *request) trunkName(name string) string {
 	for _, t := range q.InUse().Document().Trunks {
-		if t.Name == name {
+		if t.Name == name && q.SeesTrunk(name) {
 			return cmp.Or(t.Label, t.Name)
 		}
 	}
 	return name
 }
 
-// hasTrunks tells whether an administrator defined some.
-func (q *request) hasTrunks() bool { return len(q.InUse().Document().Trunks) > 0 }
+// hasTrunks tells whether an administrator defined some whose names this
+// person may know.
+func (q *request) hasTrunks() bool {
+	return slices.ContainsFunc(q.InUse().Document().Trunks, func(t definitions.Trunk) bool { return q.SeesTrunk(t.Name) })
+}
+
+// showsTrunks tells whether a list of calls has a column for them: also the
+// trunk of others shows, without its name.
+func (q *request) showsTrunks() bool { return len(q.InUse().Document().Trunks) > 0 }
 
 // trunkNames are the labels of the trunks by name, for the script.
 func (q *request) trunkNames() string {
 	names := map[string]string{}
 	for _, t := range q.InUse().Document().Trunks {
-		names[t.Name] = cmp.Or(t.Label, t.Name)
+		if q.SeesTrunk(t.Name) {
+			names[t.Name] = cmp.Or(t.Label, t.Name)
+		}
 	}
 	b, _ := json.Marshal(names) // texts always are JSON
 	return string(b)
 }
 
-// trunksOf writes both trunks of a call; empty without any.
-func (q *request) trunksOf(in, out string) string {
-	if in == "" && out == "" {
+// trunksOf writes both trunks of a call; empty without any. One that is not
+// for this person has no name.
+func (q *request) trunksOf(w *api.Whose) string {
+	other := html.T("ui.call.other_trunk").In(q.loc)
+	switch {
+	case w.TrunkIn != nil || w.TrunkOut != nil:
+	case w.TrunkHidden:
+		return other
+	default:
 		return ""
 	}
-	side := func(name string) string {
-		if name == "" {
-			return "–"
+	side := func(name *string) string {
+		switch {
+		case name != nil:
+			return q.trunkName(*name)
+		case w.TrunkHidden:
+			return other
 		}
-		return q.trunkName(name)
+		return "–"
 	}
-	return side(in) + " → " + side(out)
+	return side(w.TrunkIn) + " → " + side(w.TrunkOut)
 }
 
 func trunksPage(q *request) error {
@@ -277,7 +295,7 @@ func (q *request) trunkView(status int, name string, sent *typed, p *api.Preview
 		q.lines("addresses", html.T("ui.trunks.matches"), html.T("ui.trunks.matches.about"), written(t.Matches, writeMatch), sent),
 		q.lines("numbers", html.T("ui.trunks.numbers"), html.T("ui.trunks.numbers.about"), written(t.Numbers, writeNumberRule), sent),
 		check("enabled", on, html.T("ui.trunks.enabled")), check("early", early, html.T("ui.trunks.early")),
-		q.previewButtons(sent, "/trunks"),
+		q.previewButtons(sent, "/trunks", html.T("ui.trunks.back")),
 	}
 	remove := html.Group()
 	_, own := d.Metrics.Trunks[name]
@@ -286,6 +304,8 @@ func (q *request) trunkView(status int, name string, sent *typed, p *api.Preview
 	case name == "":
 	case own && !q.may(manageRules):
 		remove = html.P(html.Class("caption"), html.ID("remove-rules"), html.T("ui.trunks.remove.rules"))
+	case !q.may(manageUsers) && slices.ContainsFunc(d.Tenants, func(t definitions.Tenant) bool { return slices.Contains(t.Trunks, name) }):
+		remove = html.P(html.Class("caption"), html.ID("remove-tenant"), html.T("ui.trunks.remove.tenant"))
 	default:
 		remove = html.Form(
 			html.Class("card body form"), html.ID("remove"), html.Method("post"), html.Action(q.to("/trunks")), hidden("version", strconv.FormatInt(d.Version, 10)), hidden("of", "trunk"), hidden("trunk", name), hidden("remove", "1"),
@@ -297,15 +317,15 @@ func (q *request) trunkView(status int, name string, sent *typed, p *api.Preview
 }
 
 // previewButtons are Preview, before Save.
-func (q *request) previewButtons(sent *typed, back string) html.Node {
+func (q *request) previewButtons(sent *typed, path string, back html.Text) html.Node {
 	last := sent.text("last", "24h")
 	return html.Div(
 		html.Class("line"),
 		html.Div(html.Class("field"), html.Label(html.For("last"), html.T("ui.trunks.preview.last")), html.Select(html.ID("last"), html.Name("last"),
 			html.Option(html.Value("1h"), html.If(last == "1h", html.Selected), html.T("ui.trunks.preview.hour")), html.Option(html.Value("24h"), html.If(last != "1h", html.Selected), html.T("ui.trunks.preview.day")))),
-		html.Button(html.Type("submit"), html.ID("see"), html.FormAction(q.to("/trunks/preview")), html.T("ui.trunks.preview")),
+		html.Button(html.Type("submit"), html.ID("see"), html.FormAction(q.to(path+"/preview")), html.T("ui.trunks.preview")),
 		html.Button(html.Type("submit"), html.ID("save"), html.Class("primary"), html.T("ui.preferences.save")),
-		html.A(html.Class("button"), html.Href(q.to(back)), html.DataAttr("key", "Escape"), html.Icon("left"), html.T("ui.trunks.back")),
+		html.A(html.Class("button"), html.Href(q.to(path)), html.DataAttr("key", "Escape"), html.Icon("left"), back),
 	)
 }
 
@@ -320,7 +340,7 @@ func (q *request) numbersView(status int, sent *typed, p *api.Preview) error {
 			html.P(html.Class("secondary"), html.T("ui.numbers.about")),
 			q.lines("numbers", html.T("ui.numbers.rules"), html.T("ui.trunks.numbers.about"), written(d.Numbers, writeNumberRule), sent),
 			q.lines("destinations", html.T("ui.numbers.destinations"), html.T("ui.numbers.destinations.about"), written(d.Destinations, writeDestination), sent),
-			q.previewButtons(sent, "/trunks"),
+			q.previewButtons(sent, "/trunks", html.T("ui.trunks.back")),
 		),
 	}})
 }
@@ -344,6 +364,9 @@ func (q *request) changed() (next *definitions.Document, places map[string]func(
 		d.Overrides = slices.DeleteFunc(d.Overrides, func(o definitions.Override) bool { return o.Scope.Trunk == name })
 		if delete(d.Metrics.Trunks, name); len(d.Metrics.Trunks) == 0 {
 			d.Metrics.Trunks = nil
+		}
+		for i := range d.Tenants {
+			d.Tenants[i].Trunks = slices.DeleteFunc(d.Tenants[i].Trunks, func(x string) bool { return x == name })
 		}
 		return d, nil, nil
 	}

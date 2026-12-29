@@ -213,10 +213,14 @@ func (q *request) momentField(name string, label html.Text, value string) html.N
 // this version measures.
 func (q *request) assisted() html.Node {
 	fields := []html.Part{html.ID("field"), html.Name("field"), html.Option(html.Value(""), html.T("ui.search.filter.choose"))}
-	var nodes []string
-	for _, n := range q.Nodes().Nodes {
-		nodes = append(nodes, n.ID)
+	nodes := q.nodeNames()
+	var trunks []string
+	for _, t := range q.InUse().Document().Trunks {
+		if q.SeesTrunk(t.Name) {
+			trunks = append(trunks, t.Name)
+		}
 	}
+	tenants := q.tenantNames()
 	for i := range query.Fields() {
 		f := &query.Fields()[i]
 		if !f.Measured || !f.In(query.Calls) {
@@ -226,8 +230,16 @@ func (q *request) assisted() html.Node {
 		for i, o := range f.Operators {
 			ops[i] = string(o)
 		}
-		if f.Name == "node" {
+		switch f.Name {
+		case "node", "node.first":
 			values = nodes
+		case "trunk", "trunk.in", "trunk.out":
+			values = trunks
+		case "tenant":
+			if len(tenants) == 0 || !q.SeesAllNames() {
+				continue // who is limited does not need to know of them
+			}
+			values = tenants
 		}
 		fields = append(fields, html.Option(
 			html.Value(f.Name), html.DataAttr("ops", strings.Join(ops, " ")), html.DataAttr("values", strings.Join(values, " ")),
@@ -381,6 +393,9 @@ func (q *request) gaps(c *api.PageInfo, next html.Address) (out []html.Part) {
 	if c.OldestStored != nil {
 		out = append(out, notice("", "about", html.P(html.T("ui.search.oldest", q.format.Time(*c.OldestStored)))))
 	}
+	if c.DataSince != nil {
+		out = append(out, html.Div(html.ID("data-since"), notice("", "about", html.P(html.T("ui.search.data_since", q.format.Time(*c.DataSince))))))
+	}
 	return out
 }
 
@@ -450,8 +465,8 @@ func (q *request) callTable(c *api.Calls) html.Node {
 		{html.T("ui.call.nodes"), false, func(c *api.FoundCall) html.Node { return list(c.NodeIDs) }},
 		{html.T("ui.call.codecs"), false, func(c *api.FoundCall) html.Node { return list(c.Codecs) }},
 	}
-	if q.hasTrunks() || slices.ContainsFunc(c.Calls, func(c api.FoundCall) bool { return c.TrunkIn != nil || c.TrunkOut != nil }) {
-		columns = append(columns, column{html.T("ui.call.trunks"), false, func(c *api.FoundCall) html.Node { return or(new(q.trunksOf(deref(c.TrunkIn), deref(c.TrunkOut)))) }})
+	if q.showsTrunks() || slices.ContainsFunc(c.Calls, func(c api.FoundCall) bool { return c.TrunkIn != nil || c.TrunkOut != nil || c.TrunkHidden }) {
+		columns = append(columns, column{html.T("ui.call.trunks"), false, func(c *api.FoundCall) html.Node { return or(new(q.trunksOf(&c.Whose))) }})
 	}
 	if slices.ContainsFunc(c.Calls, func(c api.FoundCall) bool { return len(marks(&c)) > 0 }) {
 		columns = append(columns, column{html.T("ui.call.marks"), false, func(c *api.FoundCall) html.Node {

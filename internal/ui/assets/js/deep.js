@@ -64,6 +64,12 @@ function row(m) {
   const code = document.createElement("code");
   code.textContent = readable(m.context);
   context.append(code);
+  if (m.keys) {
+    const keys = document.createElement("span");
+    keys.className = "caption block";
+    keys.textContent = t("ui.js.deep.keys");
+    context.append(keys);
+  }
   el.append(at, message, cell(m.node), context, cell(m.start, "time"));
   return el;
 }

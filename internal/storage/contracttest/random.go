@@ -215,8 +215,8 @@ func (w *writer) text(field string, op query.Operator) string {
 		l = r.Codecs
 	case "finding":
 		l = r.FindingRules
-	case "trunk", "trunk.in", "trunk.out", "destination":
-		for _, s := range []*string{r.Trunk, r.TrunkOut, r.Destination} {
+	case "trunk", "trunk.in", "trunk.out", "destination", "tenant":
+		for _, s := range []*string{r.Trunk, r.TrunkOut, r.Destination, r.Tenant, r.TenantOut} {
 			if s != nil {
 				l = append(l, *s)
 			}
@@ -265,6 +265,10 @@ func searchRandom(t *testing.T, s *suite) {
 	w := &writer{Rand: rand.New(rand.NewPCG(4, 1800)), recs: recs}
 	core, err := access.Nodes("edge-a", "node-a")
 	s.ok(err)
+	limited := []access.Scope{core}
+	for _, name := range []string{"a tenant and its trunks", "mixed", "a tenant within nodes", "a trunk"} {
+		limited = append(limited, scopes(s, core, core, core)[name])
+	}
 	refused, useful := 0, 0
 	for i := range randomQueries {
 		text := w.query(2)
@@ -276,7 +280,7 @@ func searchRandom(t *testing.T, s *suite) {
 		}
 		q := s.step(text)
 		if i%4 == 0 {
-			q.Scope = core
+			q.Scope = limited[i/4%len(limited)]
 		}
 		if i%5 == 0 {
 			q.From = day1.Time().Add(time.Duration(w.IntN(24)) * time.Hour)

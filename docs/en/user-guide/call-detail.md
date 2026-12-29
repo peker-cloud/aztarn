@@ -14,7 +14,7 @@ Open a call from the list of the [search](screens.md#search), with a click or wi
 - **Ended by** is who released the call. Beside it are the final status, the `Reason` header and the Q.850 cause, when a message had them.
 - **First sender** and **Last receiver** are the two ends of the path that the nodes saw. They are not always the telephones.
 
-**Copy link** copies the address of the page. Whoever opens it needs a token that may see the call.
+**Copy link** copies the address of the page. Whoever opens it needs to be allowed to see the call. **Who opened it** is for those who may read the [audit](../security/audit-log.md).
 
 ## The ladder
 
@@ -45,7 +45,9 @@ Select a message to read it as it was captured. The text is loaded at that momen
 - **Copy** copies the message. With bytes that are not text, it copies what you see.
 - Long messages are shown in part; a button shows the rest.
 
-Your token needs the permission `calls.view_raw`. Without it you see the ladder and the measurements, and a notice.
+You need the permission `calls.view_raw`. Without it you see the ladder and the measurements, and a notice.
+
+**Media keys**: the messages of an encrypted call can have the key of its audio (`a=crypto`, `a=key-mgmt` and `k=` in the SDP). Without the permission `audio.listen` it is shown as `[hidden]`, with a notice, in every screen and in the API. Deep search does not search in keys for anybody. What is stored does not change.
 
 ### Keys
 
@@ -67,7 +69,7 @@ After the summary are the other [legs](../concepts/calls-legs-hops.md) of the sa
 - **Link** says how the leg is known to be part of this call: *Deterministic*, or *Probable* with its score. Below it is the method and, when the link is not with the open call, with which leg it is.
 - **How the links are known** has what each link is based on: the header and its value, how much of the audio is equal, or each signal that was compared.
 - **What each method observed** tells, for each method, whether it linked the call, compared it without a link, or could not be evaluated, with the reason.
-- Legs on nodes that your token cannot see are only a number.
+- Legs outside what you can see are only a number.
 
 In a call in progress, a leg appears by itself when it is linked.
 
@@ -94,7 +96,7 @@ Below, in two lists that open with a click, are the rules whose condition was no
 
 **Evaluate again** looks at the call with another profile and shows the result beside the stored one, which does not change.
 
-Below a finding you can [acknowledge it](findings.md#acknowledge-what-you-reviewed) or [suppress its rule for a time](findings.md#suppress-a-rule-for-a-time), if your token has the permissions.
+Below a finding you can [acknowledge it](findings.md#acknowledge-what-you-reviewed) or [suppress its rule for a time](findings.md#suppress-a-rule-for-a-time), if you have the permissions.
 
 How much is shown depends on your level of assistance, in [Preferences](screens.md). With "Findings with suggestions" there are also possible causes and what to look at next.
 
@@ -166,7 +168,7 @@ The messages and measurements of a call can be gone while its summary stays. The
 - **They are only in the archive.** An administrator can [bring them back](../administration/archive.md) with the command that the page shows.
 - **They were too large** to be stored, or cannot be read.
 
-A call that does not exist and one that your token may not see have the same page.
+A call that does not exist and one that you may not see have the same page.
 
 ## Without JavaScript
 

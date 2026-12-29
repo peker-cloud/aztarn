@@ -13,7 +13,8 @@ import (
 type Presence struct {
 	Node              string // that observed it first
 	TrunkIn, TrunkOut string
-	Finding           bool // it has a finding so far
+	Tenant, TenantOut string // the second one only when it is another one
+	Finding           bool   // it has a finding so far
 }
 
 // notRunning is the longest time between two looks at the clock. The
@@ -130,7 +131,7 @@ func (c *Collector) Moved(before, after *Presence) {
 		if x == nil {
 			return
 		}
-		for _, k := range places(x.Node, x.TrunkIn, x.TrunkOut) {
+		for _, k := range x.places() {
 			c.progress.count(k, calls, calls*int64(flag(x.Finding)), c.limit)
 		}
 	}

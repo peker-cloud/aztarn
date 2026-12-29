@@ -126,7 +126,7 @@ func Validate(d *Document) error {
 	for i := range d.Trunks {
 		trunk[d.Trunks[i].Name] = true
 	}
-	v.overrides(d.Overrides, trunk)
+	v.overrides(d.Overrides, trunk, d.Tenants)
 	v.metrics("metrics.all", d.Metrics.All)
 	for _, name := range slices.Sorted(maps.Keys(d.Metrics.Trunks)) {
 		path := "metrics.trunks." + name
@@ -137,6 +137,7 @@ func Validate(d *Document) error {
 	}
 	v.assistance(&d.Assistance)
 	v.correlation(&d.Correlation, trunk)
+	v.tenants(d.Tenants, trunk)
 	return v.errs.Err()
 }
 
@@ -401,20 +402,22 @@ func (p *Param) Write(f float64) any {
 	return f
 }
 
-func (v *validator) overrides(list []Override, trunk map[string]bool) {
+func (v *validator) overrides(list []Override, trunk map[string]bool, tenants []Tenant) {
 	v.most("overrides", len(list), MaxOverrides)
 	seen := map[Scope]bool{}
 	for i := range list {
 		o, path := &list[i], fmt.Sprintf("overrides[%d]", i)
 		switch s := o.Scope; {
-		case (s.Node == "") == (s.Trunk == ""):
+		case !exactlyOne(s.Tenant, s.Node, s.Trunk):
 			v.add(path+".scope", i18n.Key("definitions.error.scope"))
 		case s.Trunk != "" && !trunk[s.Trunk]:
 			v.add(path+".scope.trunk", i18n.Key("definitions.error.trunk"))
+		case s.Tenant != "" && !slices.ContainsFunc(tenants, func(t Tenant) bool { return t.Name == s.Tenant }):
+			v.add(path+".scope.tenant", i18n.Key("definitions.error.no_tenant"))
 		case !printable(s.Node, maxNode):
 			v.add(path+".scope.node", i18n.Key("definitions.error.text"), maxNode)
 		case seen[s]:
-			v.add(path+".scope", i18n.Key("definitions.error.repeated"), s.Node+s.Trunk)
+			v.add(path+".scope", i18n.Key("definitions.error.repeated"), s.Tenant+s.Node+s.Trunk)
 		}
 		seen[o.Scope] = true
 		v.rules(path+".rules", o.Rules)
@@ -462,4 +465,14 @@ func (v *validator) assistance(a *Assistance) {
 	if x := (&Set{doc: &Document{Assistance: *a}}).Assistance(); slices.Index(Levels, x.Default) > slices.Index(Levels, x.Maximum) {
 		v.add("assistance.default", i18n.Key("definitions.error.level"), x.Maximum)
 	}
+}
+
+func exactlyOne(names ...string) bool {
+	n := 0
+	for _, x := range names {
+		if x != "" {
+			n++
+		}
+	}
+	return n == 1
 }

@@ -82,7 +82,7 @@ The agent sends nothing for a stream that was announced and never arrived. An ab
 - **Not the database**: calls are given a trunk and evaluated while the database is down, and the state directory is already in the backup.
 - **A change** sends the version that it read. If another came first: AZ-1502 with what changed. It is validated whole, the audit record is written (values before and after), then the file, and then the compiled form is swapped in memory. Calls that close later use it: under a second.
 - **Only differences are stored.** A value that nobody changed is absent and follows the default of the version in use; "return to default" deletes it. This is also what decides color: a threshold has color when it is in the file. "Confirm" writes the present values into it. The values changed in a cloned profile count as set.
-- **Order in which overrides win**, from less to more: rule default, profile, global change, node, incoming trunk, outgoing trunk. For each parameter, not for the whole rule. The effective value always comes with its origin.
+- **Order in which overrides win**, from less to more: rule default, profile, global change, tenant (added by 008: that of the incoming trunk, then the other one), node, incoming trunk, outgoing trunk. For each parameter, not for the whole rule. The effective value always comes with its origin.
 - **Unreadable file**: it is left as it is, the defaults apply, event AZ-1510, notice on the screens, and changes are refused until someone restores or resets it with a command. Never a silent reset.
 - **Rejected**: Tables in the database. History inside the file: the audit has it.
 

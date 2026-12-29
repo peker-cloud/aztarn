@@ -38,12 +38,12 @@ func (l *links) Reached(from []correlation.ID) []correlation.ID {
 	return out
 }
 
-func (l *links) Sizes(legs []correlation.ID, allow func([]string) bool) map[correlation.ID]correlation.Size {
+func (l *links) Sizes(legs []correlation.ID, allow func(access.Places) bool) map[correlation.ID]correlation.Size {
 	out := map[correlation.ID]correlation.Size{}
 	for _, id := range legs {
 		s := correlation.Size{}
 		for _, o := range l.Reached([]correlation.ID{id}) {
-			if allow([]string{[]string{"node-b", "node-a"}[o[15]%2]}) {
+			if allow(access.Places{Nodes: []string{[]string{"node-b", "node-a"}[o[15]%2]}}) {
 				s.Legs++
 			}
 		}
@@ -81,7 +81,7 @@ func TestFollowAWholeCall(t *testing.T) {
 	link := func(a, b byte, state string) {
 		for _, x := range [][2]byte{{a, b}, {b, a}} {
 			r, _, _ := ix.Find(number(x[0]))
-			h.Publish(&Event{Type: CallLinked, CallUUID: r.CallUUID, Row: r, Prev: r, Linked: &Linked{Other: number(x[1]), State: state, Nodes: []string{[]string{"node-b", "node-a"}[x[1]%2]}}})
+			h.Publish(&Event{Type: CallLinked, CallUUID: r.CallUUID, Row: r, Prev: r, Linked: &Linked{Other: number(x[1]), State: state, Places: access.Places{Nodes: []string{[]string{"node-b", "node-a"}[x[1]%2]}}}})
 		}
 	}
 	said := func(s *Subscription) string {

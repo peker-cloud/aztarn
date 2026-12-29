@@ -2,7 +2,7 @@
 title: Diagnóstico del colector
 section: 8
 status: complete
-source_sha256: 34cdb05aad6f3d7f262fd72e73f2d333f646ae41304e428d4a39c6800f6a4949
+source_sha256: 3395816cd1b379d529e9407dce5b23043b3442e4db766c3b386bb73dc3c92900
 ---
 
 # Diagnóstico del colector
@@ -113,4 +113,4 @@ Si se vinculan legs que no van juntos, rechace el vínculo y mire en qué se bas
 aztarn collector status --diag > collector-diag.json
 ```
 
-El paquete contiene el estado, la configuración efectiva, los nodos, las métricas, los últimos 200 eventos, la verificación de los archivos de auditoría e información de compilación y ejecución. Las claves HEP aparecen como `<redacted>`; los tokens, las claves privadas y las contraseñas nunca están en él. Sí contiene nombres de nodos y las direcciones de su configuración: léalo antes de compartirlo.
+El paquete contiene el estado, la configuración efectiva, los nodos, las métricas, los últimos 200 eventos, la verificación de los archivos de auditoría e información de compilación y ejecución. Las claves HEP aparecen como `<redacted>`; los tokens, las claves privadas y las contraseñas nunca están en él, ni los nombres de las personas y sus grupos. Sí contiene nombres de nodos y las direcciones de su configuración: léalo antes de compartirlo.

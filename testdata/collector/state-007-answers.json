@@ -1,0 +1,248 @@
+[
+  {
+    "token": "aztapi_64f046a8d5d34c13_8d71729dba7b764a4c9cfb8cc87afb020ee1bba5a7a5908125c0c3cf1350f6c4",
+    "id": "64f046a8d5d34c13",
+    "name": "everything",
+    "valid": true,
+    "permissions": [
+      "calls.view",
+      "calls.view_raw",
+      "deep_search",
+      "nodes.manage",
+      "settings.manage",
+      "rules.manage",
+      "findings.acknowledge",
+      "correlation.manage",
+      "correlation.send"
+    ],
+    "decisions": {
+      "calls.view": "ok",
+      "calls.view/whole": "ok",
+      "calls.view_raw": "ok",
+      "calls.view_raw/whole": "ok",
+      "correlation.manage": "ok",
+      "correlation.manage/whole": "ok",
+      "correlation.send": "ok",
+      "correlation.send/whole": "ok",
+      "deep_search": "ok",
+      "deep_search/whole": "ok",
+      "findings.acknowledge": "ok",
+      "findings.acknowledge/whole": "ok",
+      "nodes.manage": "ok",
+      "nodes.manage/whole": "ok",
+      "rules.manage": "ok",
+      "rules.manage/whole": "ok",
+      "settings.manage": "ok",
+      "settings.manage/whole": "ok"
+    },
+    "cookie": "5e17c0c71a383dc5.58552d623b0f57c6bf70c6c6f94153107a6d43d1a335f90d56ed89d1dfc078f4"
+  },
+  {
+    "token": "aztapi_46abcae60463ea29_622a7632400f47367c9d84c486174bf3783dd2249ab18a3fd243f94f7805651b",
+    "id": "46abcae60463ea29",
+    "name": "support",
+    "valid": true,
+    "permissions": [
+      "calls.view",
+      "calls.view_raw",
+      "deep_search",
+      "findings.acknowledge"
+    ],
+    "decisions": {
+      "calls.view": "ok",
+      "calls.view/whole": "ok",
+      "calls.view_raw": "ok",
+      "calls.view_raw/whole": "ok",
+      "correlation.manage": "AZ-1321",
+      "correlation.manage/whole": "AZ-1321",
+      "correlation.send": "AZ-1321",
+      "correlation.send/whole": "AZ-1321",
+      "deep_search": "ok",
+      "deep_search/whole": "ok",
+      "findings.acknowledge": "ok",
+      "findings.acknowledge/whole": "ok",
+      "nodes.manage": "AZ-1321",
+      "nodes.manage/whole": "AZ-1321",
+      "rules.manage": "AZ-1321",
+      "rules.manage/whole": "AZ-1321",
+      "settings.manage": "AZ-1321",
+      "settings.manage/whole": "AZ-1321"
+    },
+    "cookie": "3aa893393b8bd56e.d07549a22a411632d0c68f8629b411e210524a770960a75c55d44ddf3d55c18d"
+  },
+  {
+    "token": "aztapi_125151f822c6bf03_cff8d78a5ca4ff9c1cdc68e3ce3b192ca8c4c30fb5a2eeba8f6ce2ce29ba4099",
+    "id": "125151f822c6bf03",
+    "name": "wall display",
+    "valid": true,
+    "permissions": [
+      "calls.view"
+    ],
+    "decisions": {
+      "calls.view": "ok",
+      "calls.view/whole": "ok",
+      "calls.view_raw": "AZ-1321",
+      "calls.view_raw/whole": "AZ-1321",
+      "correlation.manage": "AZ-1321",
+      "correlation.manage/whole": "AZ-1321",
+      "correlation.send": "AZ-1321",
+      "correlation.send/whole": "AZ-1321",
+      "deep_search": "AZ-1321",
+      "deep_search/whole": "AZ-1321",
+      "findings.acknowledge": "AZ-1321",
+      "findings.acknowledge/whole": "AZ-1321",
+      "nodes.manage": "AZ-1321",
+      "nodes.manage/whole": "AZ-1321",
+      "rules.manage": "AZ-1321",
+      "rules.manage/whole": "AZ-1321",
+      "settings.manage": "AZ-1321",
+      "settings.manage/whole": "AZ-1321"
+    },
+    "cookie": "ca6b686947c03125.f8ac1c957276094a8fa79909a0ca0640f5570ed73be2709c0656a4de01d09731"
+  },
+  {
+    "token": "aztapi_4f267de51b84d376_d7f09e5faf7e468696dbd9903f70cc2ef9102ed50ca07fe4a638f5a7db2e629c",
+    "id": "4f267de51b84d376",
+    "name": "one node",
+    "valid": true,
+    "permissions": [
+      "calls.view",
+      "calls.view_raw"
+    ],
+    "nodes": [
+      "edge-1"
+    ],
+    "decisions": {
+      "calls.view": "ok",
+      "calls.view/whole": "AZ-1322",
+      "calls.view_raw": "ok",
+      "calls.view_raw/whole": "AZ-1322",
+      "correlation.manage": "AZ-1321",
+      "correlation.manage/whole": "AZ-1321",
+      "correlation.send": "AZ-1321",
+      "correlation.send/whole": "AZ-1321",
+      "deep_search": "AZ-1321",
+      "deep_search/whole": "AZ-1321",
+      "findings.acknowledge": "AZ-1321",
+      "findings.acknowledge/whole": "AZ-1321",
+      "nodes.manage": "AZ-1321",
+      "nodes.manage/whole": "AZ-1321",
+      "rules.manage": "AZ-1321",
+      "rules.manage/whole": "AZ-1321",
+      "settings.manage": "AZ-1321",
+      "settings.manage/whole": "AZ-1321"
+    },
+    "cookie": "b87653a0836f1a1f.5d8fdffd8902fbfe6c8240a96e67a8ab07d1420c478589ee8147cd8e72eb72d2"
+  },
+  {
+    "token": "aztapi_00c803ba81f8e7f1_7b4250a9adb1279713bf78498233e33afa7628c9c13ce5f04d84304ad160a090",
+    "id": "00c803ba81f8e7f1",
+    "name": "settings of one node",
+    "valid": true,
+    "permissions": [
+      "calls.view",
+      "settings.manage",
+      "rules.manage"
+    ],
+    "nodes": [
+      "edge-1",
+      "edge-2"
+    ],
+    "decisions": {
+      "calls.view": "ok",
+      "calls.view/whole": "AZ-1322",
+      "calls.view_raw": "AZ-1321",
+      "calls.view_raw/whole": "AZ-1321",
+      "correlation.manage": "AZ-1321",
+      "correlation.manage/whole": "AZ-1321",
+      "correlation.send": "AZ-1321",
+      "correlation.send/whole": "AZ-1321",
+      "deep_search": "AZ-1321",
+      "deep_search/whole": "AZ-1321",
+      "findings.acknowledge": "AZ-1321",
+      "findings.acknowledge/whole": "AZ-1321",
+      "nodes.manage": "AZ-1321",
+      "nodes.manage/whole": "AZ-1321",
+      "rules.manage": "ok",
+      "rules.manage/whole": "AZ-1322",
+      "settings.manage": "ok",
+      "settings.manage/whole": "AZ-1322"
+    }
+  },
+  {
+    "token": "aztapi_843daac81f9aa989_9f7829f5bd7c6e260c8e841cba882b3fbc1d525846f450dbd84f87b1ef8695bf",
+    "id": "843daac81f9aa989",
+    "name": "pairs",
+    "valid": true,
+    "permissions": [
+      "correlation.send"
+    ],
+    "decisions": {
+      "calls.view": "AZ-1321",
+      "calls.view/whole": "AZ-1321",
+      "calls.view_raw": "AZ-1321",
+      "calls.view_raw/whole": "AZ-1321",
+      "correlation.manage": "AZ-1321",
+      "correlation.manage/whole": "AZ-1321",
+      "correlation.send": "ok",
+      "correlation.send/whole": "ok",
+      "deep_search": "AZ-1321",
+      "deep_search/whole": "AZ-1321",
+      "findings.acknowledge": "AZ-1321",
+      "findings.acknowledge/whole": "AZ-1321",
+      "nodes.manage": "AZ-1321",
+      "nodes.manage/whole": "AZ-1321",
+      "rules.manage": "AZ-1321",
+      "rules.manage/whole": "AZ-1321",
+      "settings.manage": "AZ-1321",
+      "settings.manage/whole": "AZ-1321"
+    }
+  },
+  {
+    "token": "aztapi_304741780bbd156f_492d1702814ed620760cb83e60ab51ee513f147f7ffcabcfb821e96801ed9b60",
+    "id": "304741780bbd156f",
+    "name": "short",
+    "valid": false
+  },
+  {
+    "token": "aztapi_83af0cef5ebfa43a_230b1b95dc6d340c94645c3fbc432f25add755b208bfc182be02e5e89bfeecbb",
+    "id": "83af0cef5ebfa43a",
+    "name": "revoked",
+    "valid": false
+  },
+  {
+    "token": "aztapi_0bd5e584d7708a66_1d73dd3f16e622a449037ff228e35ee30b1d118c63c988e1e10ff56df2ff0706",
+    "id": "0bd5e584d7708a66",
+    "name": "renewed",
+    "valid": true,
+    "permissions": [
+      "calls.view"
+    ],
+    "decisions": {
+      "calls.view": "ok",
+      "calls.view/whole": "ok",
+      "calls.view_raw": "AZ-1321",
+      "calls.view_raw/whole": "AZ-1321",
+      "correlation.manage": "AZ-1321",
+      "correlation.manage/whole": "AZ-1321",
+      "correlation.send": "AZ-1321",
+      "correlation.send/whole": "AZ-1321",
+      "deep_search": "AZ-1321",
+      "deep_search/whole": "AZ-1321",
+      "findings.acknowledge": "AZ-1321",
+      "findings.acknowledge/whole": "AZ-1321",
+      "nodes.manage": "AZ-1321",
+      "nodes.manage/whole": "AZ-1321",
+      "rules.manage": "AZ-1321",
+      "rules.manage/whole": "AZ-1321",
+      "settings.manage": "AZ-1321",
+      "settings.manage/whole": "AZ-1321"
+    }
+  },
+  {
+    "token": "aztapi_0bd5e584d7708a66_11e5606b32826c12668fcde869c3dae09cf0a38503913941c43ea280b571f99d",
+    "id": "0bd5e584d7708a66",
+    "name": "renewed, with its first secret",
+    "valid": false
+  }
+]

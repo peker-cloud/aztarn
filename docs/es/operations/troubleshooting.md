@@ -2,7 +2,7 @@
 title: Diagnóstico por síntoma
 section: 8
 status: stub
-source_sha256: 2fdce62b3ee1524c470beae1de81f6cc3379138139fe9d72e1bc3be182c8af45
+source_sha256: 72b1a15ca65c643bb0ae0d0ba9dba4bb5ea61c514ecc42f3e7361abc3d9db998
 ---
 
 # Diagnóstico por síntoma
@@ -26,12 +26,12 @@ Los síntomas de los medios se agregan con su especificación.
 | La conexión se cierra o se rechaza | Por defecto la API escucha solo en el equipo. Sin certificado propio acepta solo a los proxies de `api.trusted_proxies`. `aztarn collector status` muestra la dirección |
 | 400 con AZ-1310 | El proxy no envía `X-Forwarded-Proto: https`, o el cliente llegó a él sin cifrar |
 | 401 | El token venció, se revocó o no se envió: `aztarn collector api-token list --all` |
-| 403 | Falta un permiso (AZ-1321), o el token está limitado a nodos y pregunta por toda la instalación (AZ-1322) |
-| 404 para una llamada que existe | Ningún nodo del token la observó |
+| 403 | Falta un permiso (AZ-1321), o el token o la persona tiene límites y pregunta por toda la instalación (AZ-1322) |
+| 404 para una llamada que existe | Está fuera de los límites del token o de la persona |
 | 429 | Demasiadas solicitudes (AZ-1324) o transmisiones en vivo (AZ-1327). Espere los segundos de `Retry-After`, o cierre una transmisión |
-| 503 con AZ-1307 | Demasiadas búsquedas a la vez, en total o del token. Espere los segundos de `Retry-After` |
+| 503 con AZ-1307 | Demasiadas búsquedas a la vez, en total o del mismo token o persona. Espere los segundos de `Retry-After` |
 | 503 con AZ-1325 | La base de datos no responde. Las llamadas en vivo siguen funcionando |
-| 503 con AZ-1341 | No se puede escribir el registro de acceso: mire el espacio libre y los permisos de `state.dir` |
+| 503 con AZ-1341 | No se puede escribir el registro de accesos: mire el espacio libre y los permisos de `state.dir` |
 
 Un token revocado vuelve a funcionar: se restauró en otro equipo un respaldo hecho antes de la revocación. Revóquelo de nuevo; vea [Respaldo y restauración](backup-and-restore.md#restaurar-en-un-equipo-nuevo).
 
@@ -41,12 +41,14 @@ Un token revocado vuelve a funcionar: se restauró en otro equipo un respaldo he
 |---|---|
 | La página no abre desde otra computadora | Por defecto la API escucha solo en su equipo. Use SSH, o [ábrala a la red](../installation/collector-configuration.md#abrir-la-api-a-la-red) |
 | Una línea de JSON con AZ-1320 en lugar de la página de inicio de sesión | `ui.enabled` es `false` |
+| No se aceptan el nombre y la contraseña (AZ-1701) | La respuesta es la misma para un nombre que no existe, una contraseña incorrecta, una cuenta deshabilitada y una que espera después de 5 intentos fallidos. **Acceso** dice cuál es. Si ningún administrador puede ingresar, vea [Recuperación de cuentas](../security/account-recovery.md) |
+| Se rechaza el inicio de sesión único | Vea [Si alguien no puede ingresar](../administration/sso-and-tokens.md#si-alguien-no-puede-ingresar) |
 | No se acepta el token (AZ-1400) | No se copió completo, o venció o se revocó. La respuesta es la misma en todos los casos: `aztarn collector api-token list --all` dice cuál es |
 | Detrás de un proxy, la página de inicio de sesión vuelve una y otra vez | El proxy quita la cookie, o no envía `X-Forwarded-Proto: https` |
 | Un formulario se rechaza con AZ-1401 | El proxy cambia el encabezado `Host`. Páselo como lo envió el navegador |
-| Una pantalla no está en el menú | Al token le falta su permiso. Una pantalla de monitoreo tiene solo el panel en vivo (AZ-1402) |
+| Una pantalla no está en el menú | A su rol le falta su permiso. Una pantalla de monitoreo tiene solo el panel en vivo (AZ-1402) |
 | Todos tienen que iniciar sesión de nuevo | Se reinició el colector: las sesiones se guardan en memoria |
-| El panel en vivo dice que sus valores no están actualizados | Se perdió la conexión, o es el quinto panel del mismo token (AZ-1327): el límite es `api.max_streams_per_identity`. Detrás de un proxy, desactive su almacenamiento intermedio |
+| El panel en vivo dice que sus valores no están actualizados | Se perdió la conexión, o es el quinto panel de la misma persona o token (AZ-1327): el límite es `api.max_streams_per_identity`. Detrás de un proxy, desactive su almacenamiento intermedio |
 | El panel en vivo cambia solo cada 5 segundos | El colector está ocupado con las llamadas que llegan, y lo dice. Vea [Diagnóstico del colector](collector-troubleshooting.md) |
 | Las horas difieren en algunas horas | Mire la zona horaria, junto a cada hora. Es la del navegador, salvo que las [preferencias](../user-guide/screens.md#preferencias) digan otra |
 | La página pide que se cargue de nuevo | Se actualizó el colector mientras la página estaba abierta |

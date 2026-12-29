@@ -211,7 +211,7 @@ func TestFindingsEndpoints(t *testing.T) { testFindings(t, openSQLite) }
 // Requirements: 006/FR-015, 006/FR-016, 006/FR-037
 func TestSuppressionEndpoints(t *testing.T) {
 	r, _ := newEndpoints(t, openSQLite)
-	log := &audit{}
+	log := &auditDouble{}
 	r.rebuild(func(o *Options) { o.Admin = admin.New(admin.Deps{Audit: log, Clock: r.clk, Log: o.Log}) })
 	doc := &definitions.Document{Format: 1, Trunks: []definitions.Trunk{{Name: "carrier-a", Matches: []definitions.Match{{Network: "198.51.100.0/24"}}}}}
 	if _, err := r.defs.Change(0, "root", doc, func(_, _ *definitions.Document) error { return nil }); err != nil {

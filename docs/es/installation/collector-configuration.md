@@ -2,7 +2,7 @@
 title: Configuración del colector
 section: 4
 status: complete
-source_sha256: fb480384473c8463405017f2c64f97dc6bf8f02a040715a8dd6e408c72c17678
+source_sha256: d1c5d8de3740b7280dd0aacdb108c68d223039cca68e397204c91faa774340ce
 ---
 
 # Configuración del colector
@@ -130,7 +130,7 @@ server {
 ```
 
 - **`X-Forwarded-Proto`** debe ser `https`. El colector rechaza una solicitud que llegó al proxy sin cifrar (AZ-1310).
-- **`X-Forwarded-For`** da la dirección que usan los límites de solicitudes y el [registro de acceso](../security/audit-log.md#registro-de-acceso). El proxy debe agregar al final la dirección que vio. No se cree lo que un cliente escriba ahí.
+- **`X-Forwarded-For`** da la dirección que usan los límites de solicitudes y el [registro de accesos](../security/audit-log.md#registro-de-accesos). El proxy debe agregar al final la dirección que vio. No se cree lo que un cliente escriba ahí.
 - **`proxy_buffering off`** y un tiempo de lectura de más de 15 segundos dejan pasar los [eventos en vivo](../integrations/api-guide.md#seguir-llamadas-en-vivo) y el panel en vivo.
 - Con un proxy en el mismo equipo, los programas de ese equipo también tienen que usar el proxy: una solicitud que va directamente a 127.0.0.1:9063 se rechaza, porque no dice que se cifró.
 - Con el proxy en otro equipo, use en `api.listen` una dirección de una red interna: esa parte del camino no va cifrada. Para cifrarla también, defina además `api.tls`.
@@ -139,7 +139,7 @@ Después, permita el puerto solo a quienes lo necesitan: vea la [guía de firewa
 
 ## La interfaz web
 
-Es parte del colector: no hay nada más que instalar, y no carga nada de Internet. Abra la dirección de la API en un navegador, por ejemplo `https://collector.example.com:9063/`, e inicie sesión con un [token para una persona](../administration/sso-and-tokens.md#un-token-para-una-persona).
+Es parte del colector: no hay nada más que instalar, y no carga nada de Internet. Abra la dirección de la API en un navegador, por ejemplo `https://collector.example.com:9063/`, y [cree el primer administrador](../administration/users-and-roles.md#el-primer-administrador) con el comando que muestra la página.
 
 Mientras la API escucha solo en su equipo, llegue a ella desde su computadora por SSH y abra `http://127.0.0.1:9063/`:
 

@@ -2,7 +2,7 @@
 title: Planificación de capacidad y dimensionamiento
 section: 8
 status: complete
-source_sha256: 258e9cb54cf64e8ff6a75a2fad64c732de7cf067f7984a8d04d88816c2dc65b0
+source_sha256: 58092d6483c323e3e7fec5d6b851de8f3df4feffdf5aa064616f8fd65939f9cc
 ---
 
 # Planificación de capacidad y dimensionamiento
@@ -57,7 +57,7 @@ Con la retención por defecto de 30 y 15 días:
 A eso agregue:
 
 - 1 GB para el log de escritura anticipada, o su valor de `max_wal_size`;
-- las estadísticas de calidad y de llamadas simultáneas. Con 50 llamadas por segundo en 50 troncales, 10 nodos y 20 grupos de destinos, un día ocupa 463 MiB por minuto (se guardan 30 días) y 42 MiB por cuarto de hora (13 meses): 14 GB y 16 GB en total. En modo autónomo, un día por minuto ocupa 314 MiB. Dependen de las combinaciones que tienen llamadas, no de la cantidad de llamadas;
+- las estadísticas de calidad y de llamadas simultáneas. Con 50 llamadas por segundo en 50 troncales, 10 nodos y 20 grupos de destinos, un día ocupa 463 MiB por minuto (se guardan 30 días) y 42 MiB por cuarto de hora (13 meses): 14 GB y 16 GB en total. En modo autónomo, un día por minuto ocupa 314 MiB. 20 tenants agregan 362 MiB y 38 MiB, o 256 MiB y 35 MiB en modo autónomo. Dependen de las combinaciones que tienen llamadas, no de la cantidad de llamadas;
 - el espacio libre que mantiene `storage.disk.min_free_pct`, el 10 % del volumen;
 - lugar para diez segundos de escrituras, porque el espacio libre se mide con ese intervalo: use un volumen de 10 GB o más;
 - los días que esperan al [archivo](../administration/archive.md), si está habilitado y el servicio no responde por un tiempo.
@@ -105,6 +105,20 @@ Un leg queda en memoria mientras está en curso y 5 minutos más, y ocupa cerca 
 
 La similitud compara cada leg con los que empezaron o terminaron cerca de él en el mismo host, así que su costo crece más rápido que las llamadas. Al principio está desactivada.
 
+## Cuentas, tenants y la auditoría
+
+| Operación | Conjunto de datos | Medido |
+|---|---|---|
+| Decidir quién puede pedir algo, con todo lo demás que hace una consulta pequeña | 2.000 cuentas, tokens de 200 de ellas | 0,2 ms en promedio, p99 0,7 ms |
+| 50 personas inician sesión a la vez | Más de 5.000 llamadas simultáneas, 50 nuevas por segundo | No se descartó nada. La última entró después de 3,4 s. El colector usó como máximo 816 MiB, contra 470 MiB sin ellas, y la latencia en vivo quedó en 1,1 s en el p99 |
+| Buscar quién abrió una llamada en todo el registro de accesos | 256 MiB, 700.000 registros | Como máximo 0,8 s. Los 100 más nuevos: 2 ms |
+| Buscar las llamadas de un tenant que tiene el 30 % del día, el 0,1 % o ninguna | El día de [Búsquedas y la API](#búsquedas-y-la-api) | p95 de 17 ms como máximo con PostgreSQL, 7 ms con SQLite |
+| Las estadísticas de un día | 50 troncales, 10 nodos, 20 grupos de destinos | 4,2 % del espacio de sus llamadas con PostgreSQL, 3,0 % con SQLite |
+| Lo que les agregan 20 tenants | El mismo | 3,4 % y 2,4 % más |
+
+- **Memoria**: cada contraseña que se comprueba ocupa 19 MiB durante menos de una décima de segundo, de a dos por vez. Lo que deja se devuelve un rato después, así que el máximo que usó una ronda de 50 es mayor.
+- **Tenants**: sin ninguno, no se agrega nada. Con ellos, cada llamada cuenta también en las estadísticas de su tenant. Los recuentos por minuto tienen una fila por cada combinación de tenants y troncales: 400 filas pasaron a ser 1.088 para 3.000 llamadas cuyos orígenes llegan a tres troncales salientes, y nunca hay más de una fila por llamada.
+
 ## Búsquedas y la API
 
 | Primera página, un día (p95) | PostgreSQL, 2,4 millones de llamadas | SQLite, 500.000 llamadas |
@@ -130,7 +144,7 @@ Qué prever:
 
 - **Procesador**: medio núcleo para las búsquedas profundas (`deep_search.cpu_cores`) mientras una trabaja, y medio núcleo para 100 transmisiones en vivo de la API. Los paneles en vivo cuestan poco: los que tienen el mismo filtro comparten uno, sin importar quién los mira.
 - **Conexiones**: con PostgreSQL el colector usa como máximo 7 a la vez. Una de ellas es para las búsquedas profundas y está abierta solo mientras una trabaja; con `deep_search.cpu_cores` por encima de uno puede haber 10 en total.
-- **Disco de `state.dir`**: hasta 256 MiB para el registro de acceso, y las coincidencias de las búsquedas profundas durante 24 horas.
+- **Disco de `state.dir`**: hasta 256 MiB para el registro de accesos, y las coincidencias de las búsquedas profundas durante 24 horas.
 
 ## Dimensionar una troncal
 

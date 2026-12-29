@@ -12,7 +12,7 @@ Expected: the matrix covers every row of the tables of API and pages (SC-001); a
 
 ## 2. A new installation (SC-005)
 
-Start a standalone collector without configuration, and open its address.
+Start a standalone collector with the configuration of `docs/en/installation/standalone.md` and nothing else, and open its address.
 
 | Do | Must be true |
 |---|---|

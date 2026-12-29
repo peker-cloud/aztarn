@@ -37,9 +37,13 @@ curl -s http://127.0.0.1:9062/metrics | grep collector_ui_
 | `collector_ui_requests_total` | Pages by status. A status of 500 or more has its cause in the log, with the number of the request |
 | `collector_ui_sessions` | Open sessions; `kind="monitoring"` are the monitoring screens |
 | `collector_ui_sign_ins_total` | Attempts to sign in, by result. Many that were refused are also in the [access record](../security/audit-log.md#access-record), with their address |
-| `collector_ui_sessions_ended_total` | Why sessions ended: signed out, unused, at their longest time, with their token, or at the limit |
+| `collector_ui_sessions_ended_total` | Why sessions ended: signed out, unused, at their longest time, with their token or account, after a change of password or second factor, or at the limit |
 | `collector_ui_panels`, `collector_ui_boards` | Open live panels, and the boards that prepare them. Panels with the same filter and the same nodes share one board, so the second number is what costs |
 | `collector_ui_board_seconds` | Time to prepare one update of a board |
+
+| `collector_sign_ins_total` | Sign-ins with an account by method (password, `oidc`, `ldap`) and result. Many `refused` ones can be somebody trying passwords |
+| `collector_users` | Accounts by state |
+| `collector_sso_up` | 1 while a provider answers. An alert on 0 tells that people of the organization cannot enter; local accounts can |
 
 `aztarn collector status` also shows the open sessions. The screen **System** has the state of the collector for whoever may see it: see [Nodes and enrollment](../administration/nodes.md#the-state-of-the-system).
 

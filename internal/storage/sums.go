@@ -56,8 +56,10 @@ const (
 
 // SumStep selects counts and how they are added.
 type SumStep struct {
-	Type  DayType      // TypeMinute or TypeNonInvite
-	Scope access.Scope // by the node that a count belongs to; the zero value allows nothing
+	Type DayType // TypeMinute or TypeNonInvite
+	// Scope is by the node that a count belongs to and, of calls, by their
+	// tenants and trunks; the zero value allows nothing.
+	Scope access.Scope
 	// Bounds are whole minutes in ascending order. Time step i has the
 	// minutes with Bounds[i] <= minute < Bounds[i+1].
 	Bounds []time.Time

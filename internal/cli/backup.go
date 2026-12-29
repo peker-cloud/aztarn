@@ -105,7 +105,7 @@ func runBackup(ctx context.Context, env *Env, args []string) int {
 	}
 	if o.Recipient == nil {
 		fmt.Fprintln(env.Stderr, env.Loc.T("cli.backup.warning"))
-		kinds := []string{"ca_key", "tokens", "api_tokens", "access", "config"}
+		kinds := []string{"ca_key", "tokens", "api_tokens", "accounts", "access", "config"}
 		if *secrets {
 			kinds = append(kinds, "credentials")
 		}
@@ -254,6 +254,12 @@ func runRestore(ctx context.Context, env *Env, args []string) int {
 	if len(res.TokensExpired) > 0 {
 		say("tokens_renew")
 	}
+	if l := res.AccountsDisabled; len(l) > 0 {
+		say("accounts_disabled", strings.Join(l, ", "))
+	}
+	if l := res.AccountsDeleted; len(l) > 0 {
+		say("accounts_deleted", strings.Join(l, ", "))
+	}
 	if len(res.Missing) > 0 {
 		say("missing")
 		printKeyFiles(env.Stdout, res.Missing)
@@ -336,7 +342,7 @@ func confirmReplace(env *Env, c *config.Config) bool {
 }
 
 func actor() state.Actor {
-	a := state.Actor{UID: uint32(max(os.Getuid(), 0)), User: "unknown"} // -1 on Windows
+	a := state.Actor{Kind: state.ActorProcess, UID: uint32(max(os.Getuid(), 0)), User: "unknown"} // -1 on Windows
 	if u, err := user.Current(); err == nil {
 		a.User = u.Username
 	}

@@ -59,6 +59,14 @@ var contractNames = []string{
 	"collector_platform_last_event_seconds",
 	"collector_platform_errors_total",
 	"collector_pairs_total",
+	"collector_sign_ins_total",
+	"collector_sign_in_seconds",
+	"collector_users",
+	"collector_sso_up",
+	"collector_sso_requests_total",
+	"collector_audit_bytes",
+	"collector_audit_forward_dropped_total",
+	"collector_access_scope_total",
 }
 
 // The labels of search, API and web UI have fixed sets of values: none of them can
@@ -66,7 +74,7 @@ var contractNames = []string{
 //
 // Requirements: 004/FR-031, 005/FR-031
 func TestSearchLabels(t *testing.T) {
-	fixed := map[string]bool{"endpoint": true, "status": true, "reason": true, "state": true, "result": true, "kind": true, "page": true}
+	fixed := map[string]bool{"endpoint": true, "status": true, "reason": true, "state": true, "result": true, "kind": true, "page": true, "limit": true}
 	for _, f := range Families {
 		if !strings.HasPrefix(f.Name, "collector_api_") && !strings.Contains(f.Name, "search") && !strings.HasPrefix(f.Name, "collector_access_") && !strings.HasPrefix(f.Name, "collector_ui_") {
 			continue
@@ -139,7 +147,33 @@ func TestCorrelationLabels(t *testing.T) {
 	}
 }
 
-// Requirements: 002/FR-022, 003/FR-024, 004/FR-031, 005/FR-031, 006/FR-040, 007/FR-010
+// The labels are the method, the result, the kind of limit, and the name that
+// the configuration gives to a provider, 8 at most. A person, a group, a
+// tenant or an address is never one.
+//
+// Requirements: 008/FR-028
+func TestAccountLabels(t *testing.T) {
+	fixed := map[string]bool{"method": true, "result": true, "state": true, "provider": true, "record": true, "limit": true}
+	n := 0
+	for _, f := range Families {
+		for _, p := range []string{"collector_sign_in", "collector_users", "collector_sso_", "collector_audit_", "collector_access_scope_"} {
+			if !strings.HasPrefix(f.Name, p) {
+				continue
+			}
+			n++
+			for _, l := range f.Labels {
+				if !fixed[l] {
+					t.Errorf("%s has the label %s", f.Name, l)
+				}
+			}
+		}
+	}
+	if n != 8 {
+		t.Errorf("%d metrics, want 8", n)
+	}
+}
+
+// Requirements: 002/FR-022, 003/FR-024, 004/FR-031, 005/FR-031, 006/FR-040, 007/FR-010, 008/FR-028
 func TestFamiliesMatchContract(t *testing.T) {
 	if len(Families) != len(contractNames) {
 		t.Fatalf("%d families, contract lists %d", len(Families), len(contractNames))

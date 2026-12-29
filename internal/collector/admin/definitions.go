@@ -58,7 +58,7 @@ func Effective(set *definitions.Set) (out []EffectiveRule) {
 		if scope != nil {
 			in = *scope
 		}
-		r, s := &definitions.Rules[i], set.Rule(i, in.Node, in.Trunk, "")
+		r, s := &definitions.Rules[i], set.Rule(i, definitions.Of{Tenant: in.Tenant, Node: in.Node, Trunk: in.Trunk})
 		x := EffectiveRule{
 			Rule: r.ID, Scope: scope, Enabled: EffectiveValue{s.Enabled, s.EnabledOrigin},
 			Severity: EffectiveValue{s.Severity.Value.String(), s.Severity.Origin}, Parameters: map[string]EffectiveValue{},

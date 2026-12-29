@@ -224,7 +224,7 @@ func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(c
 		return nil, err
 	}
 	if n := env.Profile.Rates.Trunks; n > 0 {
-		if err := defineTrunks(stateDir, n); err != nil {
+		if err := defineTrunks(stateDir, n, env.Profile.Rates.Tenants); err != nil {
 			return nil, err
 		}
 	}
@@ -269,8 +269,9 @@ func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(c
 	return c, nil
 }
 
-// defineTrunks writes the trunks of the called side, before the start.
-func defineTrunks(dir string, n int) error {
+// defineTrunks writes the trunks of the called side and their tenants, before
+// the start.
+func defineTrunks(dir string, n, tenants int) error {
 	files, err := state.Open(dir)
 	if err != nil {
 		return err
@@ -278,6 +279,9 @@ func defineTrunks(dir string, n int) error {
 	s := definitions.Open(files, clock.Real())
 	d := s.Current().Document().Clone()
 	d.Trunks = benchTrunks(n)
+	if tenants > 0 {
+		d.Tenants = benchTenants(d.Trunks, tenants)
+	}
 	_, err = s.Change(d.Version, "bench", d, func(_, _ *definitions.Document) error { return nil })
 	return err
 }
@@ -865,8 +869,8 @@ func sustain(ctx context.Context, env *SystemEnv, clients followers) ([]Measurem
 	}
 	fmt.Fprintf(os.Stderr, "bench: collector-sustain: %v window, at least %.0f active calls, %.0f items, CPU %.0f %% of one core, peak memory %d MiB, %d live events (p50 %.0f, p95 %.0f, p99 %.0f ms, %d lost by the subscriber), %d sessions for %d agents%s\n",
 		window, lowest, m.sum("collector_ingest_items_total"), cpu, peak>>20, lr.Events, lr.P50, lr.P95, lr.P99, lr.Gaps, sessions.Load(), benchAgents, lr.Clock)
-	fmt.Fprintf(os.Stderr, "bench: collector-sustain: %d trunks, %.1f %% of the calls with media in one direction; evaluating the calls in progress took %.2f %% of one core, %.0f findings stored, series at most %.1f MiB, %.0f streams without one\n",
-		r.Trunks, 100*r.OneWay, share, m.sum("collector_findings_total"), series/(1<<20), m.sum("collector_series_refused_total"))
+	fmt.Fprintf(os.Stderr, "bench: collector-sustain: %d trunks of %d tenants, %.1f %% of the calls with media in one direction; evaluating the calls in progress took %.2f %% of one core, %.0f findings stored, series at most %.1f MiB, %.0f streams without one\n",
+		r.Trunks, r.Tenants, 100*r.OneWay, share, m.sum("collector_findings_total"), series/(1<<20), m.sum("collector_series_refused_total"))
 	links := map[string]float64{}
 	for _, method := range []string{"header", "media_fingerprint"} {
 		links[method] = m.sum("collector_links_total", `method="`+method+`"`)
@@ -901,8 +905,8 @@ func sustain(ctx context.Context, env *SystemEnv, clients followers) ([]Measurem
 		{BudgetID: "analysis.live_share", Values: []float64{share}},
 	}
 	if db != nil {
-		fmt.Fprintf(os.Stderr, "bench: storage: write queue at most %.2f %% full, %.2f MB/s written, %.0f calls stored of %.0f bytes on average before indexes, %d calls in the day before the run\n",
-			fullest, rate/1e6, m.sum("collector_storage_rows_total", `type="call"`), m.sum("collector_storage_bytes_per_call"), preloaded)
+		fmt.Fprintf(os.Stderr, "bench: storage: write queue at most %.2f %% full, %.2f MB/s written, %.0f calls stored of %.0f bytes on average before indexes, %d calls in the day before the run; %.0f rows of counts and %.0f of statistics per minute\n",
+			fullest, rate/1e6, m.sum("collector_storage_rows_total", `type="call"`), m.sum("collector_storage_bytes_per_call"), preloaded, m.sum("collector_storage_rows_total", `type="minute"`), m.sum("collector_storage_rows_total", `type="quality_minute"`))
 		out = append(out, Measurement{BudgetID: "storage.queue_fill", Values: []float64{fullest}}, Measurement{BudgetID: "storage.write_rate", Values: []float64{rate}})
 	}
 	return out, nil

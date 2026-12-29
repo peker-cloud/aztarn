@@ -9,7 +9,7 @@ Rows for the page table of [005](../../005-web-ui/contracts/pages.md). None is o
 | `GET /concurrency` | `calls.view` | no | – | Maximum with its time, and mean, with the week before: of all the calls, by trunk or by node (`by`), or of one `trunk` or `node`. Reached from the quality views |
 | `GET /findings` | `calls.view` | no | `search` | List: `q`, range, `state`, `rule`, `severity`. In the navigation (`g f`) |
 | `POST /calls/{uuid}/acknowledge` | `findings.acknowledge` | no | `finding.acknowledge`, `finding.undo` | `rule`, `note`, `state` |
-| `GET /calls/{uuid}/analysis` | `calls.view` | no | – | `profile`: re-evaluation beside what was stored |
+| `GET /calls/{uuid}/analysis` | `calls.view` | no | `call.open`, once an hour (008) | `profile`: re-evaluation beside what was stored |
 | `GET /trunks` | `calls.view` | no | – | Trunks with present calls and last hour; with `settings.manage`, also candidates and changes |
 | `GET /trunks/edit`, `POST /trunks` | `settings.manage` | yes | audit | One trunk, with its numbers. "Preview" before "Save". Deleting a trunk deletes its overrides and thresholds, which needs `rules.manage` too |
 | `POST /trunks/preview` | `settings.manage` | yes | `search` | The form again, with what it would do. Nothing is saved. The record is written when it shows numbers |

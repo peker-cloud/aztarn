@@ -95,7 +95,7 @@ func (r *Reader) searchOp() string {
 
 // selectFound has what a job needs to know of a call: reading all of a row
 // takes longer than reading its detail.
-const selectFound = "SELECT call_uuid, start_at, nodes FROM call"
+const selectFound = "SELECT call_uuid, start_at, nodes, trunk, trunk_out, tenant, tenant_out FROM call"
 
 // selected are the columns of a search.
 func (r *Reader) selected() string {
@@ -110,7 +110,7 @@ func scanFound(row scanner, day storage.Date) (*storage.CallRow, error) {
 	var id []byte
 	var start int64
 	var nodes string
-	if err := row.Scan(&id, &start, &nodes); err != nil {
+	if err := row.Scan(&id, &start, &nodes, &r.Trunk, &r.TrunkOut, &r.Tenant, &r.TenantOut); err != nil {
 		return nil, err
 	}
 	copy(r.UUID[:], id)
@@ -128,7 +128,7 @@ func searchStatement(ctx context.Context, db *sql.DB, selected string, q *storag
 		args = append(args, micros(q.Before.Start), q.Before.UUID[:])
 		cond += " AND (start_at, call_uuid) < (?4, ?5)"
 	}
-	lead, err := chooseLead(ctx, db, sqlgen.Leads(q.Query))
+	lead, err := chooseLead(ctx, db, append(sqlgen.Leads(q.Query), sqlgen.ScopeLeads(q.Scope)...))
 	if err != nil {
 		return "", nil, err
 	}

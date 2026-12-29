@@ -2,7 +2,7 @@
 title: Nodos y enrolamiento
 section: 7
 status: complete
-source_sha256: 0ff2bf832b1171f0e585ec9159aa6db8a137a5f38e490621885deda88566860c
+source_sha256: 7b882af74076160a3d7b60bcadbf529200155f1595075fd86b39d1f0eddf50b3
 ---
 
 # Nodos y enrolamiento
@@ -11,9 +11,9 @@ Un nodo es un agente o una fuente HEP que envía datos al colector. La pantalla 
 
 ## Quién puede hacerlo
 
-| Acción | Permiso del token |
+| Acción | Permiso |
 |---|---|
-| Ver los nodos | `calls.view`. Con un token limitado a nodos, solo esos |
+| Ver los nodos | `calls.view`. Con un [límite](tenants.md#qué-hace-un-límite) por nodos, solo esos |
 | Agregar un agente, preparar una fuente HEP, revocar | `nodes.manage`, sin límite a nodos |
 | Ver el estado del sistema y sus avisos | `settings.manage`, sin límite a nodos |
 

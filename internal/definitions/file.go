@@ -123,6 +123,7 @@ func (s *Store) Change(version int64, by string, next *Document, record func(bef
 	cur, now := s.Current(), s.clk.Now().UTC()
 	next = next.Clone()
 	next.Correlation.keepPrevious(&cur.doc.Correlation, version, now)
+	next.keepSince(cur.doc, now)
 	if len(Changed(cur.doc, next)) == 0 {
 		return cur, nil
 	}

@@ -4,6 +4,8 @@
 package collector
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -21,13 +23,25 @@ import (
 
 func init() {
 	cli.CollectorAdmin = func(ctx context.Context, socket string, req cli.AdminRequest) ([]byte, error) {
-		return admin.Query(ctx, socket, admin.Request{
-			Cmd: req.Cmd, Node: req.Node, TTL: req.TTL, Address: req.Address,
-			ID: req.ID, Name: req.Name, Permissions: req.Permissions, Nodes: req.Nodes, All: req.All,
-			Version: req.Version, Document: req.Document, Effective: req.Effective,
-		})
+		r, err := adminRequest(&req)
+		if err != nil {
+			return nil, err
+		}
+		return admin.Query(ctx, socket, r)
 	}
 	cli.CollectorPrint = printReply
+}
+
+// adminRequest is the request of a command as the socket takes it. Both are
+// the same JSON, so no field of a new command can be left out.
+func adminRequest(req *cli.AdminRequest) (out admin.Request, err error) {
+	b, err := json.Marshal(req)
+	if err != nil {
+		return out, err
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	return out, d.Decode(&out)
 }
 
 // view is the catalog prefix of the human views.
@@ -84,6 +98,26 @@ func printReply(env *cli.Env, cmd string, reply []byte) int {
 		var r admin.APITokenPermissionsReply
 		if err = json.Unmarshal(reply, &r); err == nil {
 			out = RenderAPITokenPermissions(env.Loc, &r)
+		}
+	case admin.CmdAPITokenOwner:
+		var r admin.APITokenOwnerReply
+		if err = json.Unmarshal(reply, &r); err == nil {
+			out = RenderAPITokenOwner(env.Loc, &r)
+		}
+	case admin.CmdUserList:
+		var r admin.UsersReply
+		if err = json.Unmarshal(reply, &r); err == nil {
+			out = RenderUsers(env.Loc, &r)
+		}
+	case admin.CmdUserCreateAdmin, admin.CmdUserRecover, admin.CmdUserUnlock, admin.CmdUserDisable, admin.CmdUserEnable:
+		var r admin.UserReply
+		if err = json.Unmarshal(reply, &r); err == nil {
+			out = RenderUser(env.Loc, cmd, &r)
+		}
+	case admin.CmdSignInTokens:
+		var r admin.SignInTokensReply
+		if err = json.Unmarshal(reply, &r); err == nil {
+			out = RenderSignInTokens(env.Loc, &r)
 		}
 	default:
 		out = string(reply) + "\n"
@@ -237,12 +271,34 @@ func RenderAgents(loc i18n.Localizer, a *admin.AgentsReply) string {
 	return b.String()
 }
 
-// apiTokenNodes are the nodes of an API token, or that it has every one.
-func apiTokenNodes(loc i18n.Localizer, t *admin.APIToken) string {
-	if len(t.Nodes) == 0 {
-		return loc.T(view + "api_token.every_node")
+// apiTokenLimits are the limits of an API token, or that it has none.
+func apiTokenLimits(loc i18n.Localizer, t *admin.APIToken) string {
+	var out []string
+	for _, x := range []struct {
+		kind  string
+		names []string
+	}{{"tenant", t.Tenants}, {"trunk", t.Trunks}, {"node", t.Nodes}} {
+		for _, n := range x.names {
+			out = append(out, x.kind+":"+n)
+		}
 	}
-	return strings.Join(t.Nodes, ", ")
+	if len(out) == 0 {
+		return loc.T(view + "api_token.no_limit")
+	}
+	return strings.Join(out, ", ")
+}
+
+func apiTokenOwner(loc i18n.Localizer, t *admin.APIToken) string {
+	if t.Owner == nil {
+		return loc.T(view + "api_token.no_owner")
+	}
+	return cmp.Or(t.Owner.Name, t.Owner.ID)
+}
+
+// RenderAPITokenOwner says to whom a token belongs now.
+func RenderAPITokenOwner(loc i18n.Localizer, r *admin.APITokenOwnerReply) string {
+	return loc.T(view+"api_token.owned", r.ID, r.Name, apiTokenOwner(loc, &r.APIToken)) + "\n" +
+		loc.T(view+"api_token.owned.ended", r.Ended[access.EndedStreams], r.Ended[access.EndedDeepSearches]) + "\n"
 }
 
 func apiTokenPermissions(t *admin.APIToken) string {
@@ -258,7 +314,8 @@ func writeAPIToken(b *strings.Builder, loc i18n.Localizer, text string, t *admin
 	b.WriteString("\n\n  " + text + "\n\n")
 	b.WriteString(loc.T(view+"api_token.id", t.ID) + "\n")
 	b.WriteString(loc.T(view+"api_token.permissions", apiTokenPermissions(t)) + "\n")
-	b.WriteString(loc.T(view+"api_token.nodes", apiTokenNodes(loc, t)) + "\n")
+	b.WriteString(loc.T(view+"api_token.limits", apiTokenLimits(loc, t)) + "\n")
+	b.WriteString(loc.T(view+"api_token.owner", apiTokenOwner(loc, t)) + "\n")
 	b.WriteString(loc.T(view+"api_token.expires", stamp(t.ExpiresAt)) + "\n")
 }
 
@@ -312,9 +369,12 @@ func RenderAPITokens(loc i18n.Localizer, a *admin.APITokensReply) string {
 		if t.LastUsedAt != nil {
 			used = stamp(*t.LastUsedAt)
 		}
-		b.WriteString(loc.T(view+"api_tokens.row", t.ID, t.Name, loc.T(view+"api_tokens.state."+string(t.State)), apiTokenPermissions(&t), apiTokenNodes(loc, &t), stamp(t.CreatedAt), used, stamp(t.ExpiresAt)))
+		b.WriteString(loc.T(view+"api_tokens.row", t.ID, t.Name, apiTokenOwner(loc, &t), loc.T(view+"api_tokens.state."+string(t.State)), apiTokenPermissions(&t), apiTokenLimits(loc, &t), stamp(t.CreatedAt), used, stamp(t.ExpiresAt)))
 		if t.ExpiresSoon {
 			b.WriteString("  " + loc.T(view+"api_tokens.soon"))
+		}
+		if t.Stopped != "" {
+			b.WriteString("  " + loc.T(view+"api_tokens.stopped", loc.T("token.stopped."+t.Stopped)))
 		}
 		b.WriteByte('\n')
 	}

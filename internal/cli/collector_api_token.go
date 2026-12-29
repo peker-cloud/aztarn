@@ -23,6 +23,8 @@ func runCollectorAPIToken(ctx context.Context, env *Env, args []string) int {
 			return runCollectorAPITokenRenew(ctx, env, args[1:])
 		case "set-permissions":
 			return runCollectorAPITokenPermissions(ctx, env, args[1:])
+		case "set-owner":
+			return runCollectorAPITokenOwner(ctx, env, args[1:])
 		}
 	}
 	fmt.Fprintln(env.Stderr, env.Loc.T("cli.collector.api_token.usage"))
@@ -37,6 +39,9 @@ func runCollectorAPITokenCreate(ctx context.Context, env *Env, args []string) in
 	}
 	fs.StringVar(&req.Name, "name", "", env.Loc.T("cli.collector.api_token.flag.name"))
 	fs.Func("permission", env.Loc.T("cli.collector.api_token.flag.permission"), list(&req.Permissions))
+	fs.StringVar(&req.Owner, "owner", "", env.Loc.T("cli.collector.api_token.flag.owner"))
+	fs.Func("tenant", env.Loc.T("cli.collector.api_token.flag.tenant"), list(&req.Tenants))
+	fs.Func("trunk", env.Loc.T("cli.collector.api_token.flag.trunk"), list(&req.Trunks))
 	fs.Func("node", env.Loc.T("cli.collector.api_token.flag.node"), list(&req.Nodes))
 	fs.StringVar(&req.TTL, "ttl", "", env.Loc.T("cli.collector.api_token.flag.ttl"))
 	asJSON := fs.Bool("json", false, env.Loc.T("cli.collector.flag.json"))
@@ -106,6 +111,24 @@ func runCollectorAPITokenPermissions(ctx context.Context, env *Env, args []strin
 		return code
 	}
 	return show(env, req.Cmd, reply, *asJSON)
+}
+
+func runCollectorAPITokenOwner(ctx context.Context, env *Env, args []string) int {
+	fs, socket := socketFlag(env, "collector api-token set-owner", "cli.collector.api_token.usage")
+	asJSON := fs.Bool("json", false, env.Loc.T("cli.collector.flag.json"))
+	pos, code, ok := ParseArgs(env, fs, args)
+	if !ok {
+		return code
+	}
+	if len(pos) != 2 || pos[1] == "" {
+		fmt.Fprintln(env.Stderr, env.Loc.T("cli.collector.api_token.usage"))
+		return ExitUsage
+	}
+	reply, code := admin(ctx, env, *socket, AdminRequest{Cmd: "api_token_set_owner", ID: pos[0], Owner: pos[1]})
+	if code != ExitOK {
+		return code
+	}
+	return show(env, "api_token_set_owner", reply, *asJSON)
 }
 
 func runCollectorAPITokenRevoke(ctx context.Context, env *Env, args []string) int {

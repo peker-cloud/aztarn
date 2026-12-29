@@ -26,6 +26,8 @@ The live index row and `LiveCall` of the API get `rtp_from_caller` and `rtp_from
 
 `GET /live/events` sends `beat` as well, but only to a request with a session, in place of the comment line every 15 s that a token gets: a script in a page does not see comments. The page of a call in progress uses it.
 
+> **Added by 008**: `incomplete` in the counts and `twice` in the strip, with their sentences under the numbers; the strip is by node or by trunk, the one that the limits of the person allow.
+
 > **Added by 007**: `legs` in each row, with a mark that opens the whole call ([contract](../../007-leg-correlation/contracts/pages.md)).
 
 > **Added by 006**: `trunk_in`, `trunk_out` and `provisional` in each row, values and strip by trunk, and the filters `finding:` and `trunk:` ([contract](../../006-quality-analytics/contracts/pages.md#what-each-screen-says)).

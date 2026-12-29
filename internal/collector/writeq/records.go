@@ -10,6 +10,8 @@ import (
 	"net/netip"
 	"strings"
 	"time"
+
+	"github.com/peker-cloud/aztarn/internal/access"
 )
 
 // Record is one unit handed to storage: *CallRecord, *LateAddition,
@@ -116,6 +118,12 @@ type CallRecord struct {
 	Findings        []Finding `json:"findings"`
 	AnalysisRef     *string   `json:"analysis_ref"`
 
+	// Tenant is that of the incoming trunk, or else of the outgoing one, or
+	// else of the node that observed the call first; TenantOut is that of the
+	// outgoing trunk when it is another one (008 R-08).
+	Tenant    *string `json:"tenant"`
+	TenantOut *string `json:"tenant_out"`
+
 	// Summary fields of spec 003 R-12.
 	AnswerAt     *time.Time      `json:"answer_at"`
 	SetupMS      *int64          `json:"setup_ms"`
@@ -152,7 +160,7 @@ func (r *CallRecord) Size() int {
 	for _, s := range [...]*string{
 		r.Caller, r.Callee, r.FromURI, r.ToURI, r.ReleaseReason,
 		r.CallerDigits, r.CalleeDigits, r.CallerRev, r.CalleeRev,
-		r.Trunk, r.TrunkOut, r.CountNode, r.Destination,
+		r.Trunk, r.TrunkOut, r.CountNode, r.Destination, r.Tenant, r.TenantOut,
 	} {
 		if s != nil {
 			n += len(*s)
@@ -169,6 +177,17 @@ func (r *CallRecord) Size() int {
 	return n
 }
 func (*CallRecord) isRecord() {}
+
+// Places are where the call was, for the limits of who asks.
+func (r *CallRecord) Places() access.Places {
+	text := func(s *string) string {
+		if s == nil {
+			return ""
+		}
+		return *s
+	}
+	return access.Places{Tenants: [2]string{text(r.Tenant), text(r.TenantOut)}, Trunks: [2]string{text(r.Trunk), text(r.TrunkOut)}, Nodes: r.Nodes}
+}
 
 // LateAddition holds observations that arrived for a stored call within
 // the late window (R-14); it never rewrites the call.
@@ -200,6 +219,10 @@ type AggregateRow struct {
 	Name       string    `json:"name"`
 	Count      uint64    `json:"count"`
 	Correction bool      `json:"correction"`
+	// Tenants and Trunks are those of the calls that it counts, ordered; none
+	// for traffic outside calls.
+	Tenants []string `json:"tenants,omitempty"`
+	Trunks  []string `json:"trunks,omitempty"`
 }
 
 // AggregateRows is one flush of per-minute aggregates.
@@ -230,6 +253,9 @@ const (
 // QualityKey is one combination that statistics are kept for.
 type QualityKey struct {
 	Scope, Node, Trunk, Destination string
+	// Tenant is empty in the rows that count the calls of everybody. In the
+	// others the scope is total, node, trunk or destination.
+	Tenant string
 }
 
 // QualityRow is one row of the statistics of calls (006 data-model.md

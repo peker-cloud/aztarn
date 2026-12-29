@@ -50,7 +50,7 @@ The messages of one leg are in the order in which things happened: an answer nev
 
 ## What you may see
 
-A token can be limited to some nodes. Then the legs that only other nodes saw are a number, "2 more legs, on nodes that you cannot see", without anything else about them.
+A person or a token can be limited to some tenants, trunks or nodes. Then the legs outside those limits are a number, "2 more legs, outside what you can see", without anything else about them.
 
 ## See also
 

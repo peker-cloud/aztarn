@@ -206,7 +206,7 @@ func (x *Suppression) validate(set *Set) error {
 		add("rule", i18n.Key("definitions.error.rule"))
 	}
 	switch {
-	case x.Scope.Node != "" && x.Scope.Trunk != "":
+	case x.Scope.Node != "" && x.Scope.Trunk != "", x.Scope.Tenant != "":
 		add("scope", i18n.Key("definitions.error.scope"))
 	case !printable(x.Scope.Node, maxNode):
 		add("node", i18n.Key("definitions.error.text"), maxNode)

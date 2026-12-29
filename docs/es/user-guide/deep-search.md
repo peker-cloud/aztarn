@@ -2,7 +2,7 @@
 title: Búsqueda profunda
 section: 6
 status: complete
-source_sha256: 081d25c25f1439e8313105df84a194a42e06e0f400684929efa2407a9d4aa80d
+source_sha256: e964bdea8f426ac04be61c1b04783ae000fdc6c1683abc1b6b8c78a706be0d32
 ---
 
 # Búsqueda profunda
@@ -13,7 +13,7 @@ Una [búsqueda](search.md) mira el resumen de cada llamada: números, direccione
 
 ## Antes de empezar
 
-El token necesita el permiso `deep_search`, que incluye ver el SIP crudo:
+Usted necesita el permiso `deep_search`, que incluye ver el SIP crudo. Lo tiene el rol Operador, y puede tenerlo un token:
 
 ```bash
 sudo aztarn collector api-token create --name deep --permission calls.view --permission calls.view_raw --permission deep_search
@@ -93,7 +93,7 @@ Va de la llamada más nueva a la más antigua. `complete_from` dice desde cuánd
 | `finished` | Miró todo el rango |
 | `stopped` | Llegó a un límite, que `reason` nombra. Sus coincidencias son válidas; de `complete_from` hacia atrás no se miró nada |
 | `failed` | No se pudo leer el almacenamiento (`storage`) o no se pudieron escribir las coincidencias (`disk`) |
-| `cancelled` | Por una solicitud, o porque su token terminó |
+| `cancelled` | Por una solicitud, o porque su token o su cuenta terminó |
 | `interrupted` | El colector se detuvo. Una búsqueda profunda no vuelve a empezar por sí misma |
 
 `skipped` cuenta las llamadas dentro de las que no se pudo mirar, y por qué: su detalle venció antes que la llamada (`detail_expired`), superaba el límite de tamaño (`detail_too_large`), no se puede leer (`detail_unreadable`) o se eliminó mientras tanto (`day_dropped`). Que no haya coincidencias en ellas no significa que el texto no estuviera.
@@ -118,7 +118,7 @@ api http://127.0.0.1:9063/api/v1/deep-searches/JOB_ID/matches
 
 Hay una coincidencia por cada mensaje, con el texto que la rodea. Abra la llamada con su `call_uuid`; `seq` es el número del mensaje ahí. Mientras la búsqueda profunda trabaja, `next` siempre está presente: pregunte de nuevo con él como `cursor` para obtener lo que se encontró desde entonces.
 
-Cada lectura aplica los permisos que el token tiene en ese momento. Las coincidencias se borran 24 horas después del final (`expires_at`) y no forman parte de los respaldos.
+Cada lectura aplica los permisos que usted tiene en ese momento. Las coincidencias se borran 24 horas después del final (`expires_at`) y no forman parte de los respaldos.
 
 ## Cancelar una
 
@@ -126,13 +126,13 @@ Cada lectura aplica los permisos que el token tiene en ese momento. Las coincide
 api -X POST http://127.0.0.1:9063/api/v1/deep-searches/JOB_ID/cancel
 ```
 
-Termina en el momento y conserva las coincidencias que tiene. Un token ve y cancela sus propias búsquedas profundas. Si además tiene `settings.manage`, y no está limitado a nodos, ve y cancela las de todos.
+Termina en el momento y conserva las coincidencias que tiene. Cada uno ve y cancela sus propias búsquedas profundas. Con `settings.manage` además, y sin límites, las de todos.
 
 ## Hacerla más corta
 
 - Agregue condiciones a `query` y elija un rango más corto.
 - Busque un texto de tres letras o más. Sin él, la respuesta dice `slow: true`: hay que decodificar y leer entero cada mensaje. También pasa con una expresión como `\d+`, que no tiene texto fijo.
-- Trabaja una por token a la vez, y dos en total. Las demás esperan.
+- Trabaja una por persona o token a la vez, y dos en total. Las demás esperan.
 
 ## Los límites y su costo
 

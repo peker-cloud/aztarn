@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ import (
 )
 
 func column(r *writeq.QualityRow, name string) string {
-	return map[string]string{"scope": r.Scope, "node_id": r.Node, "trunk": r.Trunk, "destination": r.Destination}[name]
+	return map[string]string{"scope": r.Scope, "node_id": r.Node, "trunk": r.Trunk, "destination": r.Destination, "tenant": r.Tenant}[name]
 }
 
 // qualityRows: what is written is read, by scope, name and node, once however
@@ -40,6 +41,12 @@ func qualityRows(t *testing.T, s *suite) {
 		{Scope: writeq.ScopeNodeTrunk, Node: "edge-b", Trunk: "c"},
 		{Scope: writeq.ScopeDestination, Destination: "mobile"},
 		{Scope: writeq.ScopeNodeDestination, Node: "edge-a", Destination: "none"},
+		{Scope: writeq.ScopeTotal, Tenant: "customer-a"},
+		{Scope: writeq.ScopeTotal, Tenant: "customer b's \"x\""},
+		{Scope: writeq.ScopeNode, Node: "edge-a", Tenant: "customer-a"},
+		{Scope: writeq.ScopeTrunk, Trunk: "a", Tenant: "customer-a"},
+		{Scope: writeq.ScopeTrunk, Trunk: "c", Tenant: "customer b's \"x\""},
+		{Scope: writeq.ScopeDestination, Destination: "mobile", Tenant: "customer-a"},
 	} {
 		for j, quarter := range []bool{false, true} {
 			for n := range 2 {
@@ -65,12 +72,28 @@ func qualityRows(t *testing.T, s *suite) {
 	everything := access.Everything()
 	limited, err := access.Nodes("edge-a")
 	s.ok(err)
+	customer, err := access.Limit([]string{"customer-a"}, []string{"c"}, nil)
+	s.ok(err)
+	both := customer.And(limited)
+	a, of := []string{"customer-a"}, func(q *storage.QualityRange) storage.QualityName {
+		switch {
+		case q.ByTenant:
+			return storage.NameTenant
+		case strings.Contains(q.Scope, writeq.ScopeTrunk):
+			return storage.NameTrunk
+		case strings.Contains(q.Scope, writeq.ScopeDestination):
+			return storage.NameDestination
+		}
+		return storage.NameNode
+	}
 	for name, q := range map[string]storage.QualityRange{
 		"all": {}, "quarters": {Quarters: true}, "one day": {To: day2.Time()}, "one minute": {From: at, To: at.Add(time.Minute)}, "the end is not in it": {To: at},
 		"total": {Scope: writeq.ScopeTotal}, "trunks": {Scope: writeq.ScopeTrunk}, "two trunks": {Scope: writeq.ScopeTrunk, Trunks: []string{"a", "B's \"b\", %", "x"}},
 		"trunk of a node": {Scope: writeq.ScopeNodeTrunk, Nodes: []string{"edge-b"}}, "destination": {Scope: writeq.ScopeDestination, Destinations: []string{"mobile"}},
-		"limited": {Scope: writeq.ScopeNode, Access: limited}, "limited, another node": {Scope: writeq.ScopeNode, Access: limited, Nodes: []string{"edge-b"}},
-		"limited, destinations": {Scope: writeq.ScopeNodeDestination, Access: limited, Quarters: true},
+		"limited": {Scope: writeq.ScopeNode, Access: limited, Nodes: []string{"edge-a"}}, "limited, destinations": {Scope: writeq.ScopeNodeDestination, Access: limited, Nodes: []string{"edge-a"}, Quarters: true},
+		"a tenant": {Scope: writeq.ScopeTotal, Tenants: a}, "all tenants": {Scope: writeq.ScopeTotal, ByTenant: true}, "trunks of all tenants": {Scope: writeq.ScopeTrunk, ByTenant: true, Trunks: []string{"c", "a"}},
+		"limited to a tenant": {Scope: writeq.ScopeTotal, Tenants: a, Access: customer, Quarters: true}, "a node of a tenant": {Scope: writeq.ScopeNode, Tenants: a, Nodes: []string{"edge-a"}, Access: both},
+		"limited to a trunk": {Scope: writeq.ScopeTrunk, Trunks: []string{"c"}, Access: customer}, "destinations of a tenant": {Scope: writeq.ScopeDestination, Tenants: a, Access: customer},
 	} {
 		if q.From.IsZero() {
 			q.From = day1.Time()
@@ -86,32 +109,31 @@ func qualityRows(t *testing.T, s *suite) {
 		for _, x := range rows {
 			any := func(l []string, v string) bool { return len(l) == 0 || slices.Contains(l, v) }
 			if x.Quarter != q.Quarters || x.At.Before(q.From) || !x.At.Before(q.To) || q.Scope != "" && x.Scope != q.Scope ||
-				!any(q.Nodes, x.Node) || !any(q.Trunks, x.Trunk) || !any(q.Destinations, x.Destination) || !q.Access.All() && !q.Access.AllowsNode(x.Node) {
+				!any(q.Nodes, x.Node) || !any(q.Trunks, x.Trunk) || !any(q.Destinations, x.Destination) ||
+				!any(q.Tenants, x.Tenant) || q.Scope != "" && len(q.Tenants) == 0 && (x.Tenant != "") != q.ByTenant {
 				continue
 			}
-			x.ID = writeq.UUID{} // is not read
 			want = append(want, x)
-			names = append(names, column(&x, q.Column()))
+			names = append(names, column(&x, string(of(&q))))
 		}
 		slices.SortFunc(want, compareQuality)
 		got := read(q)
-		for i := range got {
-			got[i].ID = writeq.UUID{}
-		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: %d rows, want %d\n%v\n%v", name, len(got), len(want), got, want)
 		}
-		if q.Column() == "" {
-			continue
-		}
 		slices.Sort(names)
-		if found, err := s.Reader.QualityNames(t.Context(), q); err != nil || !slices.Equal(found, slices.Compact(names)) {
+		if found, err := s.Reader.QualityNames(t.Context(), q, of(&q)); err != nil || !slices.Equal(found, slices.Compact(names)) {
 			t.Errorf("%s: names %q, want %q: %v", name, found, slices.Compact(names), err)
 		}
 	}
 	for name, q := range map[string]storage.QualityRange{
 		"limited to a node, the total": {From: at, To: at.Add(1), Scope: writeq.ScopeTotal, Access: limited}, "limited to a node, all": {From: at, To: at.Add(1), Access: limited},
 		"limited to a node, trunks": {From: at, To: at.Add(1), Scope: writeq.ScopeTrunk, Access: limited}, "empty": {From: at, To: at, Access: everything},
+		"limited to a node, without it": {From: at, To: at.Add(1), Scope: writeq.ScopeNode, Access: limited}, "limited, another node": {From: at, To: at.Add(1), Scope: writeq.ScopeNode, Access: limited, Nodes: []string{"edge-a", "edge-b"}},
+		"limited to a tenant, the total": {From: at, To: at.Add(1), Scope: writeq.ScopeTotal, Access: customer}, "another tenant": {From: at, To: at.Add(1), Scope: writeq.ScopeTotal, Access: customer, Tenants: []string{"customer-b"}},
+		"any tenant": {From: at, To: at.Add(1), Scope: writeq.ScopeTotal, Access: customer, ByTenant: true}, "no tenant": {From: at, To: at.Add(1), Scope: writeq.ScopeTotal, Access: customer, Tenants: []string{""}},
+		"a trunk that the rows do not have": {From: at, To: at.Add(1), Scope: writeq.ScopeNode, Access: customer, Trunks: []string{"c"}}, "only one of two limits": {From: at, To: at.Add(1), Scope: writeq.ScopeTotal, Access: both, Tenants: a},
+		"nothing": {From: at, To: at.Add(1), Scope: writeq.ScopeTotal, Tenants: a}, "all of a tenant": {From: at, To: at.Add(1), Access: everything, Tenants: a},
 	} {
 		if err := s.Reader.ReadQuality(t.Context(), q, func(*writeq.QualityRow) error { return nil }); !errors.Is(err, storage.ErrInvalid) {
 			t.Errorf("%s: %v", name, err)
@@ -127,7 +149,7 @@ func compareQuality(a, b writeq.QualityRow) int {
 	if c := a.At.Compare(b.At); c != 0 {
 		return c
 	}
-	for _, name := range []string{"scope", "node_id", "trunk", "destination"} {
+	for _, name := range []string{"scope", "node_id", "trunk", "destination", "tenant"} {
 		if c := bytes.Compare([]byte(column(&a, name)), []byte(column(&b, name))); c != 0 {
 			return c
 		}

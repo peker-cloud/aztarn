@@ -84,26 +84,26 @@ Every error code, generated from the error registry. Logs and API responses show
 | `AZ-1303` | the query is over a limit: … | A query has a maximum length, depth and number of conditions. | Split it into several searches. |
 | `AZ-1304` | the time range is not valid: … | The start, the end, the duration or the time zone cannot be used. | Use times such as 2026-12-23T15:30:00Z, or a duration such as 24h. |
 | `AZ-1305` | the time range is longer than the maximum of … | Searches over call rows have a maximum range. Only an exact number or Call-ID can be searched over every stored day. | Use a shorter range, or the counts per minute for longer ones. |
-| `AZ-1306` | the cursor does not belong to this request | A cursor is valid only for the query, range and token that produced it, and only if this collector issued it. | Start the search again without a cursor. |
-| `AZ-1307` | too many searches at the same time | The number of simultaneous searches is limited, in total and per token. | Try again after the stated time. |
+| `AZ-1306` | the cursor does not belong to this request | A cursor is valid only for the query, range and account or token that produced it, and only if this collector issued it. | Start the search again without a cursor. |
+| `AZ-1307` | too many searches at the same time | The number of simultaneous searches is limited, in total and for each account or token. | Try again after the stated time. |
 | `AZ-1308` | the request is not valid: … | A parameter or the body of the request cannot be used. | Compare the request with the API reference. |
 | `AZ-1309` | the search could not cover even one minute within its time | The conditions are slow and the database is busy. | Add a condition on a number, address, code or Call-ID, or raise search.timeout. |
 | `AZ-1310` | the API is not opened to the network without an encrypted connection | Answers hold captured calls, so another address than the local host needs encryption. | Set api.tls.cert_file and api.tls.key_file, or declare the reverse proxy in api.trusted_proxies. |
 | `AZ-1311` | the certificate of the API cannot be used: … | The new files do not load. The previous certificate stays in use. | Check that the certificate and the key belong together and can be read. |
 | `AZ-1312` | the certificate of the API is valid until … | It expires within 14 days, or has expired. | Renew it. The new files are used within a minute, without a restart. |
 | `AZ-1320` | not authenticated | The request has no token, or one that is not valid, has expired or was revoked. | Send a valid token in the Authorization header. aztarn collector api-token list shows their state. |
-| `AZ-1321` | the permission … is missing | The token does not have the permission that this request needs. | Create a token with that permission. |
-| `AZ-1322` | not available to a token limited to nodes | The request is about the whole installation. | Use a token without a limit to nodes. |
-| `AZ-1323` | not found | It does not exist, or it is outside what the token may see. The answer is the same for both. | Check the address and the nodes of the token. |
-| `AZ-1324` | too many requests | The token or the client address is over its request rate. | Try again after the stated time. |
+| `AZ-1321` | the permission … is missing | The account or token does not have the permission that this request needs. | Ask an administrator for a role with that permission, or create a token that has it. |
+| `AZ-1322` | not available with limits | The request is about the whole installation. | Use an account or token without limits. |
+| `AZ-1323` | not found | It does not exist, or it is outside what you may see. The answer is the same for both. | Check the address, and the limits of the account or token. |
+| `AZ-1324` | too many requests | The account, the token or the client address is over its request rate. | Try again after the stated time. |
 | `AZ-1325` | the storage is temporarily not available | The database does not answer. Live calls keep working. | Try again; see aztarn collector status. |
 | `AZ-1326` | internal error | The request could not be completed. The cause is only in the log. | Look for the request ID in the log of the collector. |
-| `AZ-1327` | too many live streams | The number of live streams is limited, in total and per token. | Close a stream, or raise api.max_streams. |
+| `AZ-1327` | too many live streams | The number of live streams is limited, in total and for each account or token. | Close a stream, or raise api.max_streams. |
 | `AZ-1330` | the queue of deep searches is full | Deep searches wait for their turn, up to a maximum. | Wait until one ends, or cancel one. |
 | `AZ-1331` | deep search is turned off | deep_search.enabled is false. | Ask who administers the collector. |
 | `AZ-1332` | the expression is not valid: … | The regular expression does not compile. | Correct the expression. Its syntax is that of Go, without backreferences. |
 | `AZ-1333` | the saved search was changed meanwhile | Somebody changed it after it was read. | Read it again and repeat the change. |
-| `AZ-1334` | too many saved searches | The number of saved searches per token is limited, and so is their total (2,000). | Delete one, or raise saved_searches.max_per_owner. |
+| `AZ-1334` | too many saved searches | The number of saved searches of each account or token is limited, and so is their total (2,000). | Delete one, or raise saved_searches.max_per_owner. |
 | `AZ-1340` | access records from … to … were deleted before their retention | The access record reached access_log.max_bytes. | Raise access_log.max_bytes, or copy the files elsewhere more often. |
 | `AZ-1341` | the access record cannot be written | A search or a reading of a call is refused when it cannot be recorded. | Check the free space and the permissions of the state directory. |
 | `AZ-1350` | unknown API token … | No API token has this ID. | See the IDs with aztarn collector api-token list --all. |
@@ -136,6 +136,29 @@ Every error code, generated from the error registry. Logs and API responses show
 | `AZ-1612` | the platform … sends channels without their Call-ID | Without the Call-ID, its channels cannot be matched with calls. | Add channelvars = CHANNEL(pjsip,call-id) to the general section of manager.conf, and reload the platform. |
 | `AZ-1613` | a constant value of the header … was set aside (trunk: …) | The same value came in calls that are not related, so it links nothing and its links were withdrawn. | Look at the correlation settings, which show the value, and correct the equipment that sends it if you want to use that header. |
 | `AZ-1614` | correlation reached its limit of memory | The oldest calls are compared no more. Calls are received and stored as always. | Raise correlation.max_bytes if the server has memory left. |
+| `AZ-1701` | the sign-in was not accepted | The answer is the same for every reason: a wrong password or code, an account that does not exist, is disabled, or has to wait after repeated attempts. | Check the name and the password. After repeated attempts, wait up to 15 minutes or ask an administrator. |
+| `AZ-1702` | too many sign-ins at the same time | Checking passwords takes resources, so only a few are checked at once. | Try again in a few seconds. |
+| `AZ-1703` | the password is not accepted: … | A password has at least 12 characters and is not among the common ones. There is no other rule. | Choose another one. Several words that are not related work well. |
+| `AZ-1704` | the code is not the current one | While a second factor is added, the code of the application proves that it was added there. | Write the code that the application shows now, and check that the clock of the phone is right. |
+| `AZ-1705` | somebody changed it meanwhile | The change was based on a version that is not the current one, so it would undo what somebody else did. | Open it again and repeat the change. |
+| `AZ-1706` | it would leave no administrator | There is always one active local administrator without limits whose setup is complete. | Prepare another administrator first. On the server, aztarn collector user recover works also for the last one. |
+| `AZ-1707` | … acts on the whole installation and cannot have a limit | Users, nodes, settings, rules and the audit are of the whole installation, so they do not go together with a limit to tenants, trunks or nodes. | Remove the limit, or choose a role without that permission. |
+| `AZ-1708` | it comes from the groups of the provider | The roles and limits of an account of a provider are those of the mapping of its groups. | Change the mapping, or the groups of the person at the provider. |
+| `AZ-1709` | disable the account first | Only a disabled account can be deleted. Disabling keeps everything and can be undone. | Disable it, and delete it only if nothing of it is needed. |
+| `AZ-1710` | it is more than you have: … | Nobody gives a permission or a limit wider than their own. | Choose among what you have, or ask an administrator. |
+| `AZ-1711` | no more can be created: the limit is … | The number of users, roles, mappings and tokens is limited, so that signing in always takes a known time. | Delete those that are not used. |
+| `AZ-1712` | API tokens only open the monitoring screen | People sign in with their own account since the first administrator exists. The API works with tokens as before. | Sign in with your account, or choose the monitoring screen. An administrator can allow it again. |
+| `AZ-1713` | none of your groups gives access | The provider confirmed who you are, but no group of yours has a role in Aztarn. | Ask an administrator, who sees in the audit which groups arrived. |
+| `AZ-1714` | the provider … did not answer as expected | The provider did not answer in time, or its answer is not valid. | Try again, or sign in with a local account. The page of SSO shows the state of each provider. |
+| `AZ-1715` | the name is not valid or is in use | A name has 1 to 64 letters, digits, dots, hyphens, underscores or @, and is not repeated. | Choose another name. |
+| `AZ-1716` | this needs the session of a person, not a token | A token cannot obtain another token for its owner nor change their account. | Sign in to the web interface with your account. |
+| `AZ-1717` | unknown account … | No account has this name, or several of different providers have it. | See the names with aztarn collector user list. |
+| `AZ-1718` | the sign-in at the provider is over | It took more than 10 minutes, was used already, or began in another browser or with another address of Aztarn. | Begin again from the sign-in page, with the address of sso.public_url. |
+| `AZ-1720` | provider …: … | A provider of accounts stopped answering, or answers again. | Local accounts work meanwhile. Check the address, the certificate and the network of the provider. |
+| `AZ-1721` | a record was altered or removed from outside: … | Each record has the hash of the previous one, and one of them does not match. | Compare the file with the last backup, and find out who has access to the directory. |
+| `AZ-1722` | records were deleted by …: … | The administrative record keeps a time and a size, and the first record after deleting says which period is gone. | To keep them for longer, raise storage.retention.audit or audit.max_bytes, or forward the records. |
+| `AZ-1723` | … records were not sent to syslog | The syslog server did not take them in time. The files of the collector have them all. | Check the address of audit.syslog and the server. |
+| `AZ-1724` | the accounts cannot be read: … | The file accounts.json is damaged or of a newer version. It is left as it is, accounts cannot sign in, and API tokens go on working. | Restore the file from a backup of the state directory and start the collector again. |
 | `AZ-2100` | invalid arguments for … | A flag or argument is missing or malformed. Run the command with -h to see its flags. | Run the command with -h and compare the flags and arguments you passed. |
 | `AZ-2101` | unknown command … | The first argument must be a command name. Run 'aztarn --help' for the list of commands. | Run 'aztarn --help' and check the spelling of the command. |
 | `AZ-2110` | cannot parse the capture … | The input is not a valid pcap or pcapng file, or it uses a link type that is not supported (Ethernet, 802.1Q, Linux SLL and SLL2, raw IPv4 and IPv6). | Open the file in a capture viewer to confirm it is pcap or pcapng, and check its link type. |

@@ -35,7 +35,7 @@ import (
 // and the product read. Searches with an index give the budgets; the broad
 // ones, which match nothing, show the steps and must end in their time.
 func init() {
-	RegisterSystem(SystemBench{Name: "search", Named: true, Budgets: []string{"search.1d_p95", "search.wildcard_p95", "search.overrun"}, Run: runSearch})
+	RegisterSystem(SystemBench{Name: "search", Named: true, Budgets: []string{"search.1d_p95", "search.wildcard_p95", "search.overrun", "access.search_p95"}, Run: runSearch})
 }
 
 const (
@@ -54,6 +54,7 @@ type searchKind struct {
 	wildcard bool
 	broad    bool
 	node     string // the reader may only see calls of this node
+	tenant   string // or of this tenant
 	days     int    // range before the day, without calls
 	text     func(calls int) string
 }
@@ -76,6 +77,15 @@ func searchKinds() []searchKind {
 		{name: "most calls, one node", node: "edge-b", text: func(int) string { return "code:200" }},
 		{name: "codec, most calls", text: func(int) string { return "codec:pcma" }},
 		{name: "not a frequent code", text: func(int) string { return "-code:200" }},
+		{name: "every call of a tenant with 30 %", tenant: "most", text: func(int) string { return "" }},
+		{name: "answered calls of that tenant", tenant: "most", text: func(int) string { return "code:200" }},
+		{name: "exact number, that tenant", tenant: "most", text: func(n int) string { return "number:" + digits(n) }},
+		{name: "number ending in 4 digits, that tenant", tenant: "most", text: func(n int) string { return "from:*" + digits(n)[8:] }},
+		{name: "every call of a tenant with 0.1 %", tenant: "few", text: func(int) string { return "" }},
+		{name: "answered calls of that tenant", tenant: "few", text: func(int) string { return "code:200" }},
+		{name: "exact number, that tenant", tenant: "few", text: func(n int) string { return "number:" + digits(n) }},
+		{name: "every call of a tenant without any", tenant: "none", text: func(int) string { return "" }},
+		{name: "answered calls of that tenant", tenant: "none", text: func(int) string { return "code:200" }},
 		{name: "node outside the scope", node: "edge-z", broad: true, text: func(int) string { return "" }},
 		{name: "codec that never matches", broad: true, text: func(int) string { return "codec:opus" }},
 		{name: "port that never matches", broad: true, text: func(int) string { return "port:>6000" }},
@@ -107,14 +117,14 @@ func runSearch(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 		return nil, err
 	}
 	fmt.Fprintln(os.Stderr, "bench: search: PostgreSQL")
-	indexed, wildcard, over, err := measureSearch(ctx, pg, day, calls)
+	indexed, wildcard, limited, over, err := measureSearch(ctx, pg, day, calls)
 	if err != nil {
 		return nil, err
 	}
 	stopPG()
 	stopPG = func() {}
 	fmt.Fprintln(os.Stderr, "bench: search: SQLite")
-	i, w, o, err := measureSearch(ctx, lite, day, min(calls, searchSQLiteCalls))
+	i, w, l, o, err := measureSearch(ctx, lite, day, min(calls, searchSQLiteCalls))
 	if err != nil {
 		return nil, err
 	}
@@ -122,6 +132,7 @@ func runSearch(ctx context.Context, env *SystemEnv) ([]Measurement, error) {
 		{BudgetID: "search.1d_p95", Values: []float64{indexed, i}},
 		{BudgetID: "search.wildcard_p95", Values: []float64{wildcard, w}},
 		{BudgetID: "search.overrun", Values: []float64{over, o}},
+		{BudgetID: "access.search_p95", Values: []float64{limited, l}},
 	}, nil
 }
 
@@ -177,11 +188,12 @@ func fillSearchPostgres(ctx context.Context, day storage.Date, calls int) (st se
 
 // searchRows writes the calls $3 to $4 of a day of $2.
 const searchRows = `INSERT INTO calls.call (day, call_uuid, start_at, end_at, answer_at, setup_ms, duration_ms, final_status, released_by, partial, close_reason,
-	hops, retransmissions, flows, call_id, caller, caller_digits, caller_rev, callee, callee_digits, callee_rev, from_uri, to_uri, src_ip, src_port, dst_ip, dst_port, nodes, user_agents, codecs, corrections)
+	hops, retransmissions, flows, call_id, caller, caller_digits, caller_rev, callee, callee_digits, callee_rev, from_uri, to_uri, src_ip, src_port, dst_ip, dst_port, nodes, user_agents, codecs, corrections, tenant, tenant_out)
 SELECT $1::text::date, gen_random_uuid(), at, at + interval '90 seconds', CASE WHEN n % 5 < 3 THEN at + interval '2 seconds' END, 500 + n % 3000, CASE WHEN n % 5 < 3 THEN 1000 * (n % 600) END,
 	CASE WHEN n % 5 < 3 THEN 200 WHEN n % 200 = 4 THEN 503 WHEN n % 5 = 3 THEN 486 ELSE 487 END, 'caller', false, 'bye',
 	14, 0, 4, 'c' || n || '@example.com', a, a, reverse(a), b, b, reverse(b), 'sip:' || a || '@example.com', 'sip:' || b || '@example.org',
-	'198.18.0.0'::inet + (n % 5) * 256 + (n / 5) % 250, 5060, '203.0.113.0'::inet + n % 250, 5060, ARRAY['edge-' || chr(97 + n % 3)], ARRAY['Phone ' || n % 40 || '/2.1', 'Example PBX 4.2'], ARRAY['PCMA'], '[]'
+	'198.18.0.0'::inet + (n % 5) * 256 + (n / 5) % 250, 5060, '203.0.113.0'::inet + n % 250, 5060, ARRAY['edge-' || chr(97 + n % 3)], ARRAY['Phone ' || n % 40 || '/2.1', 'Example PBX 4.2'], ARRAY['PCMA'], '[]',
+	CASE WHEN n % 2000 = 7 THEN 'few' WHEN n % 4 = 0 THEN 'most' ELSE 'rest' END, CASE WHEN n % 2000 = 11 THEN 'few' WHEN n % 20 = 1 THEN 'most' END
 FROM (SELECT n, $1::text::date::timestamp AT TIME ZONE 'UTC' + (n - 1) * (interval '1 day' / $2::int) AS at,
 	'5550' || lpad((n::bigint * 73939133 % 100000000)::text, 8, '0') AS a, '5550' || lpad(((n + 1)::bigint * 73939133 % 100000000)::text, 8, '0') AS b
 	FROM generate_series($3::int, $4::int) n) x`
@@ -211,6 +223,19 @@ func searchRecord(day storage.Date, n, calls int) *writeq.CallRecord {
 	r.Callee, r.CalleeRev = number(n + 1)
 	r.CallerDigits, r.CalleeDigits = r.Caller, r.Callee
 	r.FromURI, r.ToURI = new("sip:"+*r.Caller+"@example.com"), new("sip:"+*r.Callee+"@example.org")
+	r.Tenant = new("rest")
+	switch {
+	case n%2000 == 7:
+		r.Tenant = new("few")
+	case n%4 == 0:
+		r.Tenant = new("most")
+	}
+	switch {
+	case n%2000 == 11:
+		r.TenantOut = new("few")
+	case n%20 == 1:
+		r.TenantOut = new("most")
+	}
 	switch {
 	case n%5 < 3:
 		r.FinalStatus, r.AnswerAt, r.DurationMS = new(200), new(at.Add(2*time.Second)), new(int64(1000*(n%600)))
@@ -254,20 +279,24 @@ func fillSearchSQLite(ctx context.Context, day storage.Date, calls int) (st sear
 	return s, stop, nil
 }
 
-// measureSearch returns the p95 of the first page over the indexed searches
-// and over those with a wildcard, taking the slowest kind, and by how much
+// measureSearch returns the p95 of the first page over the indexed searches,
+// over those with a wildcard and over those of a tenant, taking the slowest kind, and by how much
 // a search went over its time at most. Values are in milliseconds.
-func measureSearch(ctx context.Context, s search.Storage, day storage.Date, calls int) (indexed, wildcard, over float64, err error) {
+func measureSearch(ctx context.Context, s search.Storage, day storage.Date, calls int) (indexed, wildcard, limited, over float64, err error) {
 	cfg := config.Defaults().Search
 	reg := metrics.New()
 	sr := search.New(search.Options{Storage: s, Config: func() config.Search { return cfg }, Clock: clock.Real(), Metrics: reg})
 	run := func(who, text string, k searchKind) (*search.Page, float64, error) {
 		scope := access.Everything()
-		if k.node != "" {
-			var err error
-			if scope, err = access.Nodes(k.node); err != nil {
-				return nil, 0, err
-			}
+		var err error
+		switch {
+		case k.node != "":
+			scope, err = access.Nodes(k.node)
+		case k.tenant != "":
+			scope, err = access.Limit([]string{k.tenant}, nil, nil)
+		}
+		if err != nil {
+			return nil, 0, err
 		}
 		start := time.Now()
 		p, err := sr.Calls(ctx, search.Request{
@@ -286,7 +315,7 @@ func measureSearch(ctx context.Context, s search.Storage, day storage.Date, call
 		for range n + 1 {
 			p, ms, err := run("1", k.text(calls), k)
 			if err != nil {
-				return 0, 0, 0, fmt.Errorf("%s: %w", k.name, err)
+				return 0, 0, 0, 0, fmt.Errorf("%s: %w", k.name, err)
 			}
 			took, last = append(took, ms), p
 		}
@@ -300,6 +329,8 @@ func measureSearch(ctx context.Context, s search.Storage, day storage.Date, call
 		fmt.Fprintf(os.Stderr, "bench: search:   %-44s p50 %8.1f ms  p95 %8.1f ms, %d calls%s\n", k.name, p50, p95, len(last.Calls), covered)
 		switch {
 		case k.broad:
+		case k.tenant != "":
+			limited = max(limited, p95)
 		case k.wildcard:
 			wildcard = max(wildcard, p95)
 		default:
@@ -329,5 +360,5 @@ func measureSearch(ctx context.Context, s search.Storage, day storage.Date, call
 	}
 	wg.Wait()
 	fmt.Fprintf(os.Stderr, "bench: search:   30 broad searches of 1 s, 3 at a time: at most %.0f ms over it, %d refused, %d steps cut\n", over, refused, reg.Counter("collector_search_steps_cut_total").Value())
-	return indexed, wildcard, over, errors.Join(errs...)
+	return indexed, wildcard, limited, over, errors.Join(errs...)
 }

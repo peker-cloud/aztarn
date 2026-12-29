@@ -135,10 +135,10 @@ func (c *Caller) Findings(r FindingsRequest) (*Findings, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := Findings{Calls: make([]CallFindings, len(p.Calls)), PageInfo: pageInfo(p)}
+	out := Findings{Calls: make([]CallFindings, len(p.Calls)), PageInfo: c.pageInfo(p)}
 	for i := range p.Calls {
 		row := &p.Calls[i]
-		x := CallFindings{FoundCall: foundCall(p, i), Findings: make([]ListedFinding, len(row.Findings))}
+		x := CallFindings{FoundCall: foundCall(p, i, &c.scope), Findings: make([]ListedFinding, len(row.Findings))}
 		acks := byRule(p.Acknowledged[row.UUID])
 		for j := range row.Findings {
 			x.Findings[j] = listedFinding(&row.Findings[j])
@@ -208,7 +208,7 @@ func (c *Caller) review(action accesslog.Action, uuid, rule, note string) (*Ackn
 	if c.s.o.Acknowledged == nil {
 		return nil, errcode.New(errcode.APIStorageNotAvailable)
 	}
-	o, err := c.OpenCall(uuid, false)
+	o, err := c.look(uuid)
 	if err != nil {
 		return nil, err
 	}

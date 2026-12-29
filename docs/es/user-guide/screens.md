@@ -2,38 +2,38 @@
 title: Pantallas
 section: 6
 status: complete
-source_sha256: 7fc9dc682a10afccdac3a4a96c55a2b7b2dbf87895f2d68d8ac896feeba89716
+source_sha256: 2767b0d42ea8d94104b2cb588f932b4c7a84c796c04351c6b433d96f776c18f1
 ---
 
 # Pantallas
 
-La interfaz web muestra lo que el recolector sabe, a quien tenga un token. Esta página explica el marco que comparten todas las pantallas, sus preferencias, el panel en vivo y la búsqueda. La [búsqueda profunda](deep-search.md#con-la-pantalla) y las [búsquedas guardadas](search.md#guardar-una-búsqueda) están en sus propias guías. Una pantalla aparece solo cuando existe en su versión y su token puede abrirla.
+La interfaz web muestra lo que el colector sabe, a quien tenga una cuenta. Esta página explica el marco que comparten todas las pantallas, sus preferencias, el panel en vivo y la búsqueda. La [búsqueda profunda](deep-search.md#con-la-pantalla) y las [búsquedas guardadas](search.md#guardar-una-búsqueda) están en sus propias guías. Una pantalla aparece solo cuando existe en su versión y usted puede abrirla.
 
 ## Iniciar sesión
 
-Abra la dirección del recolector, por ejemplo `https://aztarn.example.com`, y escriba un token de la API. El administrador [lo crea](../administration/sso-and-tokens.md). El navegador no guarda el token: recibe una sesión con los permisos, los nodos y el vencimiento del token.
+Abra la dirección del colector, por ejemplo `https://aztarn.example.com`, e inicie sesión con el nombre y la contraseña que le dio el administrador. La primera vez elige su propia contraseña y, si su rol lo exige, un segundo factor. Donde la organización tiene [sus propias cuentas](../administration/sso-and-tokens.md#inicio-de-sesión-único), hay un botón para ellas, o un campo para elegir de quién es la cuenta.
 
-![La página de inicio de sesión con el campo del token](../images/sign-in.png)
+![La página de inicio de sesión con nombre y contraseña](../images/sign-in.png)
 
-- Una sesión termina cuando la cierra, cuando nadie la usa durante 12 horas, después de 7 días, o cuando el token vence o se revoca. El administrador puede cambiar ambos tiempos.
-- Después de que termina, la página siguiente pide el token y luego lo lleva a donde estaba.
-- Cuando su token vence en 14 días o menos, todas las pantallas lo dicen, con el ID que el administrador necesita para renovarlo.
-- **Pantalla de monitoreo** es para una pantalla en la pared. Su sesión abre solo el panel en vivo, sin importar lo que permita el token.
+- Una sesión termina cuando la cierra, cuando nadie la usa durante 12 horas, o después de 7 días. El administrador puede cambiar ambos tiempos. También termina cuando se deshabilita su cuenta, y en sus otros navegadores cuando cambia su contraseña.
+- Después de que termina, la página siguiente le pide iniciar sesión y luego lo lleva a donde estaba.
+- **Mi cuenta** tiene su contraseña, su segundo factor, sus sesiones abiertas y sus [tokens](../administration/sso-and-tokens.md) para scripts.
+- **Usar un token** es para una pantalla en la pared. Su sesión abre solo el panel en vivo, sin importar lo que permita el token. Cuando el token vence en 14 días o menos, la pantalla lo dice, con el ID que el administrador necesita para renovarlo.
 
 La interfaz sigue el idioma, la zona horaria y el tema claro u oscuro de su navegador. El idioma es inglés o español; un navegador en cualquier otro idioma recibe inglés. Debajo del formulario puede elegir otro idioma u otro tema para este navegador. Después de iniciar la sesión, valen primero sus [preferencias](#preferencias).
 
 ## El marco
 
-- A la izquierda están las pantallas que puede abrir, el nombre de su token y cómo cerrar la sesión. En una ventana angosta están arriba.
-- **Preferencias** y **Atajos de teclado** están debajo del nombre de su token.
+- A la izquierda están las pantallas que puede abrir, su nombre y cómo cerrar la sesión. En una ventana angosta están arriba.
+- **Preferencias** y **Atajos de teclado** están debajo de su nombre.
 - **Acerca de** muestra la versión, el commit con el que se compiló y la fecha de su código, la licencia y dónde está el código fuente. `aztarn version` muestra lo mismo en el servidor.
 - **Código fuente** lleva al código fuente de la versión en ejecución.
-- Un error tiene un código como `AZ-1305`, qué significa y qué revisar. El número de la solicitud lo encuentra en el registro del recolector.
+- Un error tiene un código como `AZ-1305`, qué significa y qué revisar. El número de la solicitud lo encuentra en el registro del colector.
 - Un guion (–) es un valor que no se observó o no se midió. Nunca es un cero.
 
 ### Atajos de teclado
 
-Presione `?`, o seleccione **Atajos de teclado**, para ver las teclas que su token puede usar. Todo lo que hace una tecla tiene también un botón o un enlace.
+Presione `?`, o seleccione **Atajos de teclado**, para ver las teclas que usted puede usar. Todo lo que hace una tecla tiene también un botón o un enlace.
 
 | Tecla | Qué hace |
 |---|---|
@@ -58,7 +58,7 @@ Ninguna tecla hace esto mientras escribe en un campo.
 
 ## Preferencias
 
-Lo que elige se guarda con su token: es igual en cualquier navegador y en todas sus pantallas, y se conserva después de renovar el token. Cuando se revoca el token, se borra. Nadie más ve un cambio.
+Lo que elige se guarda con su cuenta: es igual en cualquier navegador. Cuando se elimina la cuenta, se borra. Nadie más ve un cambio.
 
 ![Las preferencias de una persona](../images/preferences.png)
 
@@ -86,7 +86,7 @@ La primera pantalla: lo que pasa ahora. Cambia sola, sin volver a cargar la pág
 - **La lista** tiene las llamadas en curso más nuevas, 50 si sus preferencias no indican otro número. Las barras son los paquetes RTP de cada lado, dibujados contra el mayor de la llamada: una barra casi vacía junto a una llena es audio en una sola dirección. Un guion significa que no se observó audio de ese lado.
 - **Hallazgos hasta ahora**, en la lista, es el hallazgo de mayor severidad de una llamada que no terminó: media unidireccional o sin media, unos diez segundos después de que comienza. Si los medios volvieron, dice cuándo terminó. Las demás reglas se evalúan cuando termina la llamada.
 - **3 legs** junto a una llamada es la marca de una [llamada completa](correlation.md): aparece por sí sola cuando los legs se vinculan, y lleva a todos ellos. En la búsqueda las llamadas también tienen la marca.
-- **Nodos**, en la barra lateral, tienen su conexión, sus llamadas en curso y cuánto se aparta su reloj del reloj del recolector.
+- **Nodos**, en la barra lateral, tienen su conexión, sus llamadas en curso y cuánto se aparta su reloj del reloj del colector.
 
 El filtro es solo para la lista. Acepta el [lenguaje de búsqueda](search.md) con los campos que tiene una llamada en curso, por ejemplo `state:confirmed`, `node:edge-1` o `finding:media.one-way`. La dirección de la página tiene el filtro, así que puede guardarla como marcador.
 
@@ -94,11 +94,11 @@ El filtro es solo para la lista. Acepta el [lenguaje de búsqueda](search.md) co
 
 **Cuando los valores no son actuales** la página dice desde cuándo, y se vuelve a conectar sola. Eso ocurre después de 5 segundos sin conexión. Una persona puede tener abiertas cuatro transmisiones en vivo a la vez, y un panel es una: otra pestaña muestra el estado de cuando se cargó, con el código del motivo. Una pestaña que nadie ve se detiene después de 10 segundos, y continúa cuando vuelve a ella.
 
-Cuando el recolector necesita su tiempo para recibir y guardar llamadas, el panel cambia cada 5 segundos y lo dice.
+Cuando el colector necesita su tiempo para recibir y guardar llamadas, el panel cambia cada 5 segundos y lo dice.
 
 ### Una pantalla en la pared
 
-Inicie sesión con **Pantalla de monitoreo** marcada, mejor con un token propio que solo tenga el permiso de ver llamadas. El panel queda entonces abierto aunque nadie lo use, hasta que el token vence o se revoca. Todo lo demás pide iniciar sesión. Agregue un filtro a la dirección para mostrar un solo nodo, o limite el token a él.
+Elija **Usar un token** y **Pantalla de monitoreo**, con un token propio que solo tenga el permiso de ver llamadas. El panel queda entonces abierto aunque nadie lo use, hasta que el token vence o se revoca. Todo lo demás pide iniciar sesión. Agregue un filtro a la dirección para mostrar un solo nodo, o limite el token a él.
 
 ## Búsqueda
 
@@ -128,13 +128,13 @@ Las llamadas más nuevas van primero, 50 por página si sus preferencias no indi
 - **Resultado** es *Atendida* o el código final. Los códigos de error de SIP, de 400 a 699, están en rojo.
 - **Notas** marca las llamadas cuyo inicio no se observó, aquellas de las que solo se conserva el resumen y las traídas del archivo.
 
-Cuando sale de la lista y vuelve, el período, las condiciones y la fila están como los dejó. La lista se lee de nuevo, lo que deja otro registro de acceso.
+Cuando sale de la lista y vuelve, el período, las condiciones y la fila están como los dejó. La lista se lee de nuevo, lo que deja otro registro de accesos.
 
 Para poner dos llamadas de la lista lado a lado, marque sus casillas y seleccione **Comparar**: vea [Comparar dos llamadas](call-detail.md#comparar-dos-llamadas).
 
 ### Compartir una búsqueda
 
-La dirección de una página con resultados siempre tiene su período como dos momentos fijos, también cuando eligió la última hora. Quien la abre ve el mismo período, con las llamadas que su propio token puede ver.
+La dirección de una página con resultados siempre tiene su período como dos momentos fijos, también cuando eligió la última hora. Quien la abre ve el mismo período, con las llamadas que puede ver.
 
 - **Copiar enlace** copia esa dirección.
 - **Copiar enlace hasta ahora** copia una que cuenta hacia atrás desde el momento en que alguien la abre.
@@ -142,7 +142,7 @@ La dirección de una página con resultados siempre tiene su período como dos m
 
 ### Qué contiene una dirección
 
-Las condiciones están en la dirección: eso es lo que hace que un enlace funcione. Por eso **una dirección puede contener números de teléfono**. Queda en el historial del navegador, y un proxy inverso delante del recolector la escribe en su registro. El recolector no escribe direcciones en su registro; su [registro de acceso](../security/audit-log.md) tiene cada búsqueda, con quién la hizo.
+Las condiciones están en la dirección: eso es lo que hace que un enlace funcione. Por eso **una dirección puede contener números de teléfono**. Queda en el historial del navegador, y un proxy inverso delante del colector la escribe en su registro. El colector no escribe direcciones en su registro; su [registro de accesos](../security/audit-log.md) tiene cada búsqueda, con quién la hizo.
 
 Para que los números no queden en el registro del proxy, desactive ese registro para Aztarn. En nginx:
 

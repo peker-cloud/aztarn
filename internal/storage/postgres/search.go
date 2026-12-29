@@ -72,7 +72,7 @@ func (r *Reader) searchOp() string {
 }
 
 // selectFound has what a job needs to know of a call.
-const selectFound = "SELECT day, call_uuid, start_at, nodes FROM calls.call"
+const selectFound = "SELECT day, call_uuid, start_at, nodes, trunk, trunk_out, tenant, tenant_out FROM calls.call"
 
 // selected are the columns of a search.
 func (r *Reader) selected() string {
@@ -86,7 +86,7 @@ func scanFound(row pgx.CollectableRow) (*storage.CallRow, error) {
 	r := &storage.CallRow{}
 	var day time.Time
 	var id pgtype.UUID
-	err := row.Scan(&day, &id, &r.FirstAt, &r.Nodes)
+	err := row.Scan(&day, &id, &r.FirstAt, &r.Nodes, &r.Trunk, &r.TrunkOut, &r.Tenant, &r.TenantOut)
 	r.Day, r.UUID = storage.DateOf(day), id.Bytes
 	return r, err
 }

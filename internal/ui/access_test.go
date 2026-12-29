@@ -14,7 +14,9 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
+	"github.com/peker-cloud/aztarn/internal/session"
 	"github.com/peker-cloud/aztarn/internal/ui"
 )
 
@@ -46,6 +48,8 @@ func TestAccessMatrix(t *testing.T) {
 	s.with(more...)
 	_, all := s.Token("all", nil)
 	_, limited := s.Token("limited", nil, "edge-a")
+	account := s.Person("account", accounts.Limits{}, accounts.RoleViewer)
+	open := s.enter(account)
 	person, screen, node := s.signIn(all, false), s.signIn(all, true), s.signIn(limited, false)
 	// Somebody with every permission except one, and what those that need it
 	// have to have too.
@@ -80,8 +84,10 @@ func TestAccessMatrix(t *testing.T) {
 			a.header = map[string]string{"Sec-Fetch-Site": site}
 		}
 		resp := s.do(a)
-		return resp, s.actions(n)
+		// That of the person whose password has to change ends by itself.
+		return resp, slices.DeleteFunc(s.actions(n), func(x string) bool { return x == "session.end setup max" })
 	}
+	once, since := s.setup("one-time"), s.Clock.Now() // whose password has to change
 	rows := s.ui.Rows()
 	if len(rows) < len(more)+6 {
 		t.Fatalf("%d rows", len(rows))
@@ -103,7 +109,7 @@ func TestAccessMatrix(t *testing.T) {
 			t.Helper()
 			resp, records := ask(r, cookie, "")
 			if resp.StatusCode == http.StatusForbidden || slices.ContainsFunc(records, func(x string) bool {
-				return strings.HasPrefix(x, string(accesslog.AccessDenied)) && r.Path != "/sign-in"
+				return strings.HasPrefix(x, string(accesslog.AccessDenied)) && r.Path != "/sign-in" && !strings.HasSuffix(x, "AZ-1701") // which asks for the password
 			}) {
 				t.Errorf("%s, %s: %d, records %q", name, who, resp.StatusCode, records)
 			}
@@ -135,12 +141,37 @@ func TestAccessMatrix(t *testing.T) {
 				t.Errorf("%s, %s: %d to %q, records %q", name, who, resp.StatusCode, resp.Header.Get("Location"), records)
 			}
 		}
+		if s.Clock.Now().Sub(since) > session.SetupFor/2 {
+			once, since = s.setup("one-time"), s.Clock.Now()
+		}
+		// A step of a sign-in is for who is signing in, who can open nothing
+		// else.
+		if resp, records := ask(r, once, ""); r.File {
+			if resp.StatusCode != http.StatusUnauthorized {
+				t.Errorf("%s, signing in: %d", name, resp.StatusCode)
+			}
+		} else if to := resp.Header.Get("Location"); !r.Setup && (resp.StatusCode != http.StatusSeeOther || !strings.HasPrefix(to, "/sign-in/password") || len(records) != 0) || r.Setup && resp.StatusCode == http.StatusForbidden {
+			t.Errorf("%s, signing in: %d to %q, records %q", name, resp.StatusCode, to, records)
+		}
+		if r.Path == "/sign-in/cancel" {
+			once = s.setup("one-time")
+		}
+		if r.Rule.Person {
+			refused("a token", person, "", http.StatusForbidden, "AZ-1716")
+			answers("somebody with an account", open)
+			if r.Setup {
+				if resp, _ := ask(r, open, ""); resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/" {
+					t.Errorf("%s, signed in: %d to %q", name, resp.StatusCode, resp.Header.Get("Location"))
+				}
+			}
+			continue
+		}
 		if r.Monitoring {
 			answers("a monitoring screen", screen)
 		} else {
 			refused("a monitoring screen", screen, "", http.StatusForbidden, "AZ-1402")
 		}
-		if r.Anyone {
+		if r.Rule.Anyone {
 			answers("limited to a node", node)
 			if r.Path == "/sign-out" { // it ended them
 				screen, node = s.signIn(all, true), s.signIn(limited, false)

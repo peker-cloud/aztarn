@@ -31,6 +31,7 @@ type Described struct {
 	Vars, Params      []DescribedParam // of the path and of the query
 	Body              reflect.Type     // nil without one
 	Answer            reflect.Type     // json.RawMessage for any object; nil for a stream
+	Text              string           // media type of the answer besides JSON
 	Events            []DescribedEvent // of a stream
 	Status            int
 	Records           []accesslog.Action
@@ -54,6 +55,7 @@ var pathDocs = map[string]string{
 	"rule":  "ID of a rule.",
 	"uuid":  "UUID, as a search returns it.",
 	"id":    "ID, as a list returns it.",
+	"name":  "Name of a provider in the configuration.",
 }
 
 // Describe returns every endpoint, in the order of the table.
@@ -62,7 +64,7 @@ func Describe() []Described {
 	for _, e := range table(&Options{}) {
 		d := Described{
 			Method: e.method, Path: e.path, Doc: e.doc, Rule: e.rule, Records: e.records,
-			Answer: reflect.TypeOf(e.answer), Status: e.success(),
+			Answer: reflect.TypeOf(e.answer), Text: e.text, Status: e.success(),
 		}
 		for _, x := range e.events {
 			d.Events = append(d.Events, DescribedEvent{x.name, x.doc, reflect.TypeOf(x.data)})

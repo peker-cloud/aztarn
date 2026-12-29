@@ -81,7 +81,7 @@ func TestLinkOnlyWithinScope(t *testing.T) {
 	one, _ := h.Subscribe(nil, only(t, "node-a"))
 	other, _ := h.Subscribe(parse(t, "node:node-b"), access.Everything())
 	r := row("c1", "node-a")
-	h.Publish(&Event{Type: CallLinked, CallUUID: "c1", Row: r, Prev: r, Linked: &Linked{Other: "c2", Method: "header", State: "automatic", Nodes: []string{"node-b"}}})
+	h.Publish(&Event{Type: CallLinked, CallUUID: "c1", Row: r, Prev: r, Linked: &Linked{Other: "c2", Method: "header", State: "automatic", Places: access.Places{Nodes: []string{"node-b"}}}})
 	if got := drain(both); len(got) != 1 || got[0].Linked.Other != "c2" || got[0].Left {
 		t.Errorf("both nodes: %v", ids(got))
 	}

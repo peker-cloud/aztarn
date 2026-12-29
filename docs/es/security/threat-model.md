@@ -2,12 +2,12 @@
 title: Modelo de amenazas
 section: 9
 status: complete
-source_sha256: 9498089bbc5249294eebfb1868934437da3d1998bd606a33c624e2550b874caf
+source_sha256: 11753ed4ac6f2a8ec885bddd408ee21bc87d11759822a85be6ac691723e86863
 ---
 
 # Modelo de amenazas
 
-Esta página dice qué protege Aztarn, de quién y con qué medios. Cubre el agente, el colector, el almacenamiento, la API y la interfaz web. Los usuarios y los roles se agregan con la especificación 008; hasta entonces, quien tiene un token es una persona o un programa.
+Esta página dice qué protege Aztarn, de quién y con qué medios. Cubre el agente, el colector, el almacenamiento, la API y la interfaz web. Las personas tienen cuentas con roles y límites, y los programas tienen tokens.
 
 ## Qué se protege
 
@@ -18,7 +18,8 @@ Esta página dice qué protege Aztarn, de quién y con qué medios. Cubre el age
 | Credenciales: base de datos, archivo, claves HEP | Archivos con modo 0600 o variables de entorno |
 | El propio historial | La base de datos: no debe desaparecer porque un componente fue tomado |
 | Los archivos de auditoría | `state.dir`; vea [Registro de auditoría](audit-log.md) |
-| Quién buscó qué | El registro de acceso en `state.dir`, las búsquedas guardadas y las coincidencias de las búsquedas profundas. Contienen números y, en las coincidencias, partes de SIP |
+| Quién buscó qué | El registro de accesos en `state.dir`, las búsquedas guardadas y las coincidencias de las búsquedas profundas. Contienen números y, en las coincidencias, partes de SIP |
+| Contraseñas, segundos factores y códigos de recuperación de las cuentas locales | En `state.dir`. Las contraseñas y los códigos de recuperación, solo como hashes. El secreto de un segundo factor tiene que poder leerlo el colector, que verifica los códigos |
 | Tokens de la API | Solo sus hashes, en `state.dir`. El token se muestra una vez |
 | Sesiones de la interfaz web | En la memoria del colector, y solo sus hashes. El navegador tiene la sesión en una cookie |
 
@@ -28,7 +29,10 @@ Esta página dice qué protege Aztarn, de quién y con qué medios. Cubre el age
 |---|---|
 | Alguien en el camino de red | TLS 1.3 con autenticación mutua entre agente y colector; `sslmode=verify-full` para una base remota; HTTPS para el archivo |
 | Alguien que llega a los puertos del colector | Los agentes necesitan un certificado de la autoridad interna. HEP necesita una dirección conocida y, si se configuró, una clave. Ningún puerto HEP se abre por sí solo |
-| Alguien que llega a la API | Por defecto escucha solo en el equipo, y se niega a iniciar en otra dirección sin cifrado. Todo menos la versión y el documento de la API necesita un token. Los intentos fallidos se limitan a 10 por minuto y dirección, y se registran |
+| Alguien que llega a la API | Por defecto escucha solo en el equipo, y se niega a iniciar en otra dirección sin cifrado. Todo menos la versión y el documento de la API necesita un token o una sesión. Los intentos fallidos se limitan a 10 por minuto y dirección, y se registran |
+| Alguien que prueba contraseñas | Una incorrecta tarda lo mismo que una correcta, y la respuesta nunca dice si el nombre existe. Después de 5 la cuenta espera, cada vez más, y hay como máximo 10 intentos por minuto desde una dirección. No se aceptan contraseñas comunes |
+| Alguien que tiene la contraseña de una persona | El segundo factor, donde el rol lo exige. Un código se acepta una vez |
+| Un cliente con una cuenta propia | [Límites](../administration/tenants.md) por tenant o troncal: una llamada de otro cliente se responde como si no existiera, también en totales, sugerencias y transmisiones en vivo. Las pruebas piden a cada página y a cada endpoint las llamadas de otro cliente |
 | Alguien que tiene un token | Sus permisos, sus nodos y su vencimiento. Una llamada que no puede ver responde como una que no existe. Las solicitudes, transmisiones y búsquedas se limitan por token, cada búsqueda tiene un límite de tiempo, y todo lo que busca o lee se registra |
 | Alguien que envía una consulta manipulada | El analizador se prueba con fuzzing y tiene cotas, y el texto de una consulta llega a la base solo como parámetro, nunca como SQL. Las expresiones se ejecutan en tiempo lineal |
 | Alguien que envía SIP, RTP o HEP manipulado | Cada analizador se prueba con fuzzing y tiene cotas; las tablas y colas tienen límites y cuentan lo que rechazan |
@@ -58,19 +62,22 @@ Con SQLite no hay roles: quien controla el usuario del servicio controla los dat
 
 - **Un token robado funciona hasta que se revoca o vence.** La base de datos no lo limita: el colector lee con `aztarn_reader`, y decide qué ve cada token. Después de una revocación la próxima solicitud se rechaza, y las transmisiones en vivo terminan en 5 segundos como máximo.
 - **Un token limitado a nodos** ve cada llamada que observó uno de sus nodos, completa, incluido lo que observaron otros nodos. No separa clientes entre sí.
-- **Leer queda registrado** en el [registro de acceso](audit-log.md#registro-de-acceso), y nada se lee sin su registro.
+- **Leer queda registrado** en el [registro de accesos](audit-log.md#registro-de-accesos), y nada se lee sin su registro.
 - **Las búsquedas y las búsquedas profundas** tienen sus propios límites de procesador, conexiones y tiempo, para que nadie pueda detener con ellas la captura de llamadas.
+- **Un token de una persona** nunca hace más que la persona, y nada mientras la cuenta está deshabilitada.
+- **Nadie da más de lo que tiene**: solo con `users.manage` nadie se convierte en administrador (AZ-1710).
 - **Un token con `nodes.manage`** puede enrolar y revocar agentes. Créelo solo para un programa que lo haga.
-- **Un proxy inverso** ve todo en claro. Quien controla una dirección de `api.trusted_proxies` puede escribir cualquier dirección de cliente en el registro de acceso.
+- **Un proxy inverso** ve todo en claro. Quien controla una dirección de `api.trusted_proxies` puede escribir cualquier dirección de cliente en el registro de accesos.
 
 [Endurecimiento](hardening.md#la-api) dice qué hacer con cada punto.
 
 ## La interfaz web
 
-- **No tiene un camino que evite la API.** Cada página usa el mismo control de permisos y nodos, los mismos límites y el mismo registro de acceso que la API.
-- **Una sesión robada** funciona como el token que la abrió, hasta que la persona cierra la sesión, vence, o se revoca el token. No sirve para averiguar el token. Los scripts no pueden leer la cookie, y con HTTPS nunca se envía sin cifrar.
+- **No tiene un camino que evite la API.** Cada página usa el mismo control de permisos y nodos, los mismos límites y el mismo registro de accesos que la API.
+- **Una sesión robada** funciona como la persona que la abrió, hasta que cierra la sesión, vence, o la cuenta o el token dejan de funcionar. Una persona ve sus sesiones abiertas y puede terminarlas. No sirve para averiguar una contraseña ni un token, y cambiar la contraseña pide la actual. Los scripts no pueden leer la cookie, y con HTTPS nunca se envía sin cifrar.
 - **Una pantalla de monitoreo** abre el panel en vivo y nada más, pero quien está delante lee lo que muestra.
 - **Las direcciones contienen lo que se buscó**, así que quedan números en el historial del navegador y en el registro de un proxy. Vea [Qué contiene una dirección](../user-guide/screens.md#qué-contiene-una-dirección).
+- **El inicio de sesión único** confía en el proveedor: quien lo controla, o puede agregar personas a un grupo con una asignación, ingresa con lo que da la asignación. Aztarn verifica la firma, el emisor y el destinatario de lo que dice el proveedor, y un ingreso termina solo en el navegador que lo empezó.
 - **Nada se carga de otros servidores**: ni fuentes, ni scripts, ni imágenes. Nadie de afuera se entera de que alguien la usa.
 
 [Endurecimiento](hardening.md#la-interfaz-web) tiene los ajustes.
@@ -81,12 +88,12 @@ Las credenciales que suben datos solo pueden escribir. No pueden listar, leer ni
 
 ## Respaldos
 
-Un respaldo siempre contiene la clave privada de la autoridad interna, y también los hashes de los tokens de la API, el registro de acceso y las búsquedas guardadas. Quien lo lee puede crear certificados que los agentes y el colector aceptan. Cífrelo con `--recipient`, para que ni el equipo que lo hace pueda leerlo. Vea [Respaldo y restauración](../operations/backup-and-restore.md#cifrado).
+Un respaldo siempre contiene la clave privada de la autoridad interna, y también los hashes de las contraseñas y de los tokens de la API, los secretos de los segundos factores, el registro de accesos y las búsquedas guardadas. Quien lo lee puede crear certificados que los agentes y el colector aceptan. Cífrelo con `--recipient`, para que ni el equipo que lo hace pueda leerlo. Vea [Respaldo y restauración](../operations/backup-and-restore.md#cifrado).
 
 ## Lo que no se cubre
 
 - Root en el equipo del colector o de la base de datos: root puede leer memoria, archivos y credenciales.
 - El cifrado de los archivos de la base de datos: use un volumen cifrado.
-- Lo que hace con las respuestas una persona con un token válido.
-- Prueba contra alguien que controla el usuario del servicio: puede volver a escribir las cadenas de los archivos de auditoría y del registro de acceso.
+- Lo que hace con las respuestas una persona con acceso.
+- Prueba contra alguien que controla el usuario del servicio: puede volver a escribir las cadenas de los archivos de auditoría y del registro de accesos.
 - El contenido de las llamadas en la red: Aztarn no cambia cómo se transportan su SIP y su RTP.

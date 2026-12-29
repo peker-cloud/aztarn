@@ -66,6 +66,7 @@ func callPage(q *request) error {
 			html.Header(
 				html.H2(html.Class("parties"), or(c.Call.Caller), html.Data(" → "), or(c.Call.Callee)),
 				html.A(html.Class("button"), html.ID("back"), html.Href(q.to("/search")), html.DataAttr("key", "Escape"), html.Icon("left"), html.T("ui.detail.back")),
+				q.openedBy(uuid, c.Call.FirstAt),
 				html.Button(html.Type("button"), html.Hidden, html.ID("copy-link"), html.Icon("link"), html.T("ui.detail.copy_link")),
 				html.Button(html.Type("button"), html.DataAttr("copy", "call-id"), html.Icon("copy"), html.T("ui.detail.copy_call_id")),
 			),
@@ -215,8 +216,11 @@ func (q *request) summary(o *api.Opened) []fact {
 		{"messages", html.T("ui.detail.messages"), say(sent)},
 		{"call_id", html.T("ui.detail.call_id"), &c.CallID},
 	}
-	if way := q.trunksOf(deref(c.TrunkIn), deref(c.TrunkOut)); way != "" || q.hasTrunks() {
+	if way := q.trunksOf(&c.Whose); way != "" || q.hasTrunks() {
 		facts = append(facts, fact{"trunks", html.T("ui.call.trunks"), &way})
+	}
+	if q.hasTenants() && q.SeesAllNames() {
+		facts = append(facts, fact{"tenants", html.T("ui.tenants.title"), new(q.tenantsOf(&c.Whose))})
 	}
 	return facts
 }

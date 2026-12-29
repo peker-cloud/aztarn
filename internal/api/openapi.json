@@ -222,7 +222,8 @@
         "x-aztarn-permission": "calls.view",
         "x-aztarn-node-tokens": true,
         "x-aztarn-access-record": [
-          "call.read_raw"
+          "call.read_raw",
+          "call.open"
         ],
         "parameters": [
           {
@@ -237,7 +238,7 @@
           {
             "name": "raw",
             "in": "query",
-            "description": "false leaves the captured text out, and with it the access record. true by default.",
+            "description": "false leaves the captured text out. true by default.",
             "schema": {
               "type": "boolean"
             }
@@ -284,6 +285,9 @@
         "summary": "The measurements of a call and what the rules gave when it closed. With a profile, what they give now; nothing is stored.",
         "x-aztarn-permission": "calls.view",
         "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "call.open"
+        ],
         "parameters": [
           {
             "name": "uuid",
@@ -344,6 +348,9 @@
         "summary": "The legs of the whole call that a call belongs to, their links and what each method did.",
         "x-aztarn-permission": "calls.view",
         "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "call.open"
+        ],
         "parameters": [
           {
             "name": "uuid",
@@ -404,6 +411,9 @@
         "summary": "The messages of several legs of a whole call in one order.",
         "x-aztarn-permission": "calls.view",
         "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "call.open"
+        ],
         "parameters": [
           {
             "name": "uuid",
@@ -1530,7 +1540,7 @@
           {
             "name": "by",
             "in": "query",
-            "description": "trunk, node or destination. Everything together by default.",
+            "description": "trunk, node, destination or tenant. Everything together by default.",
             "schema": {
               "type": "string"
             }
@@ -1569,6 +1579,17 @@
             "name": "destination",
             "in": "query",
             "description": "Only these destinations; none for the calls without one.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "tenant",
+            "in": "query",
+            "description": "Only the calls of these tenants. Not with a node together with a trunk or a destination.",
             "schema": {
               "type": "array",
               "items": {
@@ -1687,6 +1708,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "tenant",
+            "in": "query",
+            "description": "Only the calls of this tenant. Not with a node together with a trunk or a destination.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1763,7 +1792,7 @@
           {
             "name": "by",
             "in": "query",
-            "description": "trunk or node. Everything together by default.",
+            "description": "trunk, node or tenant. Everything together by default.",
             "schema": {
               "type": "string"
             }
@@ -1788,6 +1817,14 @@
             "name": "node",
             "in": "query",
             "description": "Only the calls that this node observed first.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenant",
+            "in": "query",
+            "description": "Only the calls of this tenant. Not with a node and a trunk.",
             "schema": {
               "type": "string"
             }
@@ -1962,7 +1999,7 @@
           {
             "name": "raw",
             "in": "query",
-            "description": "false leaves the captured text out, and with it the access record. true by default.",
+            "description": "false leaves the captured text out. true by default.",
             "schema": {
               "type": "boolean"
             }
@@ -2415,7 +2452,7 @@
     "/saved-searches": {
       "get": {
         "operationId": "getSavedSearches",
-        "summary": "The saved searches of the token, and those that others share.",
+        "summary": "The saved searches of the caller, and those that others share with them.",
         "x-aztarn-permission": "calls.view",
         "x-aztarn-node-tokens": true,
         "responses": {
@@ -2819,11 +2856,12 @@
     "/definitions": {
       "get": {
         "operationId": "getDefinitions",
-        "summary": "What an administrator defined: trunks, numbers, rules, thresholds and the correlation of legs. The ETag of the answer is its version.",
+        "summary": "What an administrator defined: trunks, numbers, rules, thresholds, the correlation of legs and tenants. The ETag of the answer is its version.",
         "x-aztarn-permission": "rules.manage",
         "x-aztarn-permission-or": [
           "settings.manage",
-          "correlation.manage"
+          "correlation.manage",
+          "users.manage"
         ],
         "x-aztarn-node-tokens": false,
         "parameters": [
@@ -2869,11 +2907,12 @@
       },
       "put": {
         "operationId": "putDefinitions",
-        "summary": "Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, and the rest rules.manage. It leaves an audit record with the values before and after.",
+        "summary": "Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, tenants users.manage, and the rest rules.manage. It leaves an audit record with the values before and after.",
         "x-aztarn-permission": "rules.manage",
         "x-aztarn-permission-or": [
           "settings.manage",
-          "correlation.manage"
+          "correlation.manage",
+          "users.manage"
         ],
         "x-aztarn-node-tokens": false,
         "parameters": [
@@ -3049,8 +3088,11 @@
     "/definitions/preview": {
       "post": {
         "operationId": "postDefinitionsPreview",
-        "summary": "What trunks and rules for numbers would do with recent calls, without changing anything. The samples of numbers need calls.view too, and leave an access record.",
+        "summary": "What trunks, rules for numbers and tenants would do with recent calls, without changing anything. The samples of numbers need calls.view too, and leave an access record.",
         "x-aztarn-permission": "settings.manage",
+        "x-aztarn-permission-or": [
+          "users.manage"
+        ],
         "x-aztarn-node-tokens": false,
         "x-aztarn-access-record": [
           "search"
@@ -3078,6 +3120,41 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/tenants": {
+      "get": {
+        "operationId": "getTenants",
+        "summary": "The tenants with their trunks, nodes and calls in progress. They are changed with the definitions.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenants"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -3214,6 +3291,1856 @@
           }
         }
       }
+    },
+    "/me": {
+      "get": {
+        "operationId": "getMe",
+        "summary": "Who the request is of, with their permissions and limits.",
+        "x-aztarn-permission": "",
+        "x-aztarn-node-tokens": true,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/me/sessions": {
+      "get": {
+        "operationId": "getMeSessions",
+        "summary": "The open sessions of the person who asks. A token with an owner can read them too.",
+        "x-aztarn-permission": "",
+        "x-aztarn-node-tokens": true,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sessions"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/me/sessions/{id}": {
+      "delete": {
+        "operationId": "deleteMeSessionsById",
+        "summary": "Ends one of the own sessions.",
+        "x-aztarn-permission": "",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "session.end"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sessions"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "operationId": "getUsers",
+        "summary": "The accounts.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Users"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postUsers",
+        "summary": "Creates a local account with a one-time password. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/users/{id}": {
+      "get": {
+        "operationId": "getUsersById",
+        "summary": "One account.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putUsersById",
+        "summary": "Changes, disables or enables an account. Of one of a provider only the state and the display name change: the rest comes from its groups. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteUsersById",
+        "summary": "Deletes a disabled account with its password, second factor, preferences and private searches, and revokes its tokens. Its records stay, with its name; its shared searches pass to who deletes it. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/users/{id}/reset-password": {
+      "post": {
+        "operationId": "postUsersByIdResetPassword",
+        "summary": "Gives a local account a new one-time password, and ends its sessions. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/users/{id}/remove-second-factor": {
+      "post": {
+        "operationId": "postUsersByIdRemoveSecondFactor",
+        "summary": "Removes the second factor of somebody who lost it, and ends their sessions. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/users/{id}/unlock": {
+      "post": {
+        "operationId": "postUsersByIdUnlock",
+        "summary": "Ends the wait after wrong attempts to sign in. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/users/{id}/end-sessions": {
+      "post": {
+        "operationId": "postUsersByIdEndSessions",
+        "summary": "Ends the sessions of an account. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/sign-in/tokens": {
+      "get": {
+        "operationId": "getSignInTokens",
+        "summary": "What an API token opens in the web interface.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInTokens"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putSignInTokens",
+        "summary": "Changes what an API token opens in the web interface: `until_first_admin`, `monitoring` or `always`. The use of tokens in the API does not change. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInTokens"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInTokens"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/me/tokens": {
+      "get": {
+        "operationId": "getMeTokens",
+        "summary": "The tokens of the person who asks. A token with an owner can read them too.",
+        "x-aztarn-permission": "",
+        "x-aztarn-node-tokens": true,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APITokens"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postMeTokens",
+        "summary": "Creates a token of the person who asks, with permissions that they have. It never does more than they can at that moment. It leaves an audit record.",
+        "x-aztarn-permission": "",
+        "x-aztarn-node-tokens": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnTokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/me/tokens/{id}/renew": {
+      "post": {
+        "operationId": "postMeTokensByIdRenew",
+        "summary": "Gives an own token another secret and expiry. The previous secret ends at once. It leaves an audit record.",
+        "x-aztarn-permission": "",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/me/tokens/{id}": {
+      "delete": {
+        "operationId": "deleteMeTokensById",
+        "summary": "Revokes an own token, which cannot be undone. It leaves an audit record.",
+        "x-aztarn-permission": "",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedToken"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/tokens": {
+      "get": {
+        "operationId": "getTokens",
+        "summary": "The tokens of everybody, and those of programs, without an owner.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APITokens"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postTokens",
+        "summary": "Creates a token for a program or for a person, with permissions that who asks has. A token cannot create one for its own owner. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/tokens/{id}/owner": {
+      "put": {
+        "operationId": "putTokensByIdOwner",
+        "summary": "Gives a token to a person, or to nobody. It can do what both can, from the next request on; its saved searches and preferences pass to the person. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/tokens/{id}/renew": {
+      "post": {
+        "operationId": "postTokensByIdRenew",
+        "summary": "Gives a token another secret and expiry. The previous secret ends at once. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/tokens/{id}": {
+      "delete": {
+        "operationId": "deleteTokensById",
+        "summary": "Revokes a token, which cannot be undone. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedToken"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/roles": {
+      "get": {
+        "operationId": "getRoles",
+        "summary": "The roles, with how many people have each one.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Roles"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postRoles",
+        "summary": "Creates a role. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Role"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/roles/{id}": {
+      "put": {
+        "operationId": "putRolesById",
+        "summary": "Changes a role. Whoever has it has the new permissions with their next request. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedRole"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteRolesById",
+        "summary": "Deletes a role that nobody has. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Role"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/sso/providers": {
+      "get": {
+        "operationId": "getSsoProviders",
+        "summary": "The providers of accounts of the configuration, and whether they answer.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Providers"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/sso/providers/{name}/test": {
+      "post": {
+        "operationId": "postSsoProvidersByNameTest",
+        "summary": "Asks a provider now and, with a directory, says what a person would get. It creates nothing. With a name it leaves an access record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "x-aztarn-access-record": [
+          "sso.test"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "Name of a provider in the configuration.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderTestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderTest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/sso/mappings": {
+      "get": {
+        "operationId": "getSsoMappings",
+        "summary": "What each group of a provider gives.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mappings"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postSsoMappings",
+        "summary": "Gives roles and limits to a group of a provider. People have it from their next sign-in or check. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MappingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mapping"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/sso/mappings/{id}": {
+      "put": {
+        "operationId": "putSsoMappingsById",
+        "summary": "Changes the roles and limits of a mapping, at once for whoever has it. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MappingChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedMapping"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSsoMappingsById",
+        "summary": "Deletes a mapping. Whoever has no other one loses the access at once. It leaves an audit record.",
+        "x-aztarn-permission": "users.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedMapping"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "operationId": "getAudit",
+        "summary": "What everybody did: the administrative record and the access record in one list, the newest first. It needs a range.",
+        "x-aztarn-permission": "audit.view",
+        "x-aztarn-node-tokens": false,
+        "x-aztarn-access-record": [
+          "audit.search"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start of the range: a time with its offset, or a local time with tz.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End of the range, which is not included. Now by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "description": "A duration before now, such as 15m, 24h or 7d, instead of from and to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA name of the time zone of times without an offset. UTC by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "description": "ID or name of a person, or the name of who ran a command on the server.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "description": "ID or name of a token, also of the one that a person used.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "description": "Such as call.read_raw or user.change, whole, or a family of them such as call.*.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "object",
+            "in": "query",
+            "description": "Exact text inside of what it was about: a call, a number, a name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "address",
+            "in": "query",
+            "description": "Address that it came from.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "description": "ok, partial, refused or error.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record",
+            "in": "query",
+            "description": "administrative or access. Both by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Records per page, 1 to 1,000. 100 by default.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The value of next of the page before, with the same range and filters.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditRecords"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/audit/export": {
+      "get": {
+        "operationId": "getAuditExport",
+        "summary": "The records of a range and filters, 100,000 at most, as a table or in JSON. It leaves an audit record.",
+        "x-aztarn-permission": "audit.view",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start of the range: a time with its offset, or a local time with tz.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End of the range, which is not included. Now by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "description": "A duration before now, such as 15m, 24h or 7d, instead of from and to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA name of the time zone of times without an offset. UTC by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "description": "ID or name of a person, or the name of who ran a command on the server.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "description": "ID or name of a token, also of the one that a person used.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "description": "Such as call.read_raw or user.change, whole, or a family of them such as call.*.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "object",
+            "in": "query",
+            "description": "Exact text inside of what it was about: a call, a number, a name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "address",
+            "in": "query",
+            "description": "Address that it came from.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "description": "ok, partial, refused or error.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record",
+            "in": "query",
+            "description": "administrative or access. Both by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "csv or json. csv by default. In a table, a text that a spreadsheet would run as a formula has an apostrophe before it, and a last row with the result incomplete says from when it has everything.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditExport"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3252,7 +5179,7 @@
         }
       },
       "Forbidden": {
-        "description": "The token lacks the permission, or is limited to nodes.",
+        "description": "Whoever asks lacks the permission, or has limits and this is of the whole installation.",
         "content": {
           "application/json": {
             "schema": {
@@ -3354,6 +5281,120 @@
               "format": "int64"
             },
             "description": "Counts them by state; a state without any is absent."
+          }
+        }
+      },
+      "APIToken": {
+        "type": "object",
+        "description": "A token of the API, without its secret.",
+        "required": [
+          "id",
+          "name",
+          "owner",
+          "state",
+          "permissions",
+          "limits",
+          "effective",
+          "stopped",
+          "stops_at",
+          "created_at",
+          "created_by",
+          "expires_at",
+          "renewed_at",
+          "revoked_at",
+          "last_used_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TokenOwner"
+              }
+            ],
+            "nullable": true,
+            "description": "Null for one of a program."
+          },
+          "state": {
+            "type": "string",
+            "description": "`valid`, `expired` or `revoked`."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`."
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "effective": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Effective"
+              }
+            ],
+            "nullable": true,
+            "description": "What it can do now; null when nothing."
+          },
+          "stopped": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why it is valid and does nothing for now: `owner_disabled`, `owner_setup_pending`, `owner_unconfirmed`, `owner_deleted` or `accounts_unreadable`."
+          },
+          "stops_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the provider has to have confirmed the groups of its owner again."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "renewed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revoked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "APITokens": {
+        "type": "object",
+        "description": "The answer of GET /tokens and GET /me/tokens.",
+        "required": [
+          "tokens"
+        ],
+        "properties": {
+          "tokens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/APIToken"
+            },
+            "description": "The oldest first, those that ended in the last 90 days among them."
           }
         }
       },
@@ -3464,6 +5505,7 @@
           "groups",
           "other",
           "counted_by",
+          "incomplete",
           "partial",
           "reason",
           "complete_from",
@@ -3503,6 +5545,10 @@
           "counted_by": {
             "type": "string",
             "description": "`first_node` counts a call once, under the node that observed it first; `every_node` counts a message under each node that did."
+          },
+          "incomplete": {
+            "type": "boolean",
+            "description": "The caller is limited, and there were so many different sources, trunks or tenants that some calls were counted without them. They are not in these counts."
           },
           "partial": {
             "type": "boolean"
@@ -3716,6 +5762,71 @@
           }
         }
       },
+      "AuditExport": {
+        "type": "object",
+        "description": "The answer of GET /audit/export in JSON.",
+        "required": [
+          "records",
+          "complete",
+          "complete_from"
+        ],
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JSONEntry"
+            },
+            "description": "The newest first."
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False when it has the most that an export can, or took too long."
+          },
+          "complete_from": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Time from which it has everything; null when it is complete."
+          }
+        }
+      },
+      "AuditRecords": {
+        "type": "object",
+        "description": "The answer of GET /audit.",
+        "required": [
+          "records",
+          "next",
+          "partial",
+          "chain"
+        ],
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JSONEntry"
+            },
+            "description": "The newest first."
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next page; null at the end."
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "The time of a search ended: next goes on."
+          },
+          "chain": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Chain"
+              }
+            ],
+            "nullable": true,
+            "description": "The last verification, which is done at start and once a day; null before the first one."
+          }
+        }
+      },
       "Call": {
         "type": "object",
         "description": "The row of a call. What is not known is null.",
@@ -3752,6 +5863,10 @@
           "overflow",
           "trunk_in",
           "trunk_out",
+          "trunk_hidden",
+          "tenant",
+          "tenant_out",
+          "tenant_hidden",
           "mos",
           "mos_estimated",
           "media_class",
@@ -3933,11 +6048,31 @@
           },
           "trunk_in": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Where the call comes from; null without a trunk."
           },
           "trunk_out": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Where it goes."
+          },
+          "trunk_hidden": {
+            "type": "boolean",
+            "description": "It has a trunk that is not one of yours, whose name is not given."
+          },
+          "tenant": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the incoming trunk, or else of the outgoing one, or else of the node that observed it first."
+          },
+          "tenant_out": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the outgoing trunk, when it is another one."
+          },
+          "tenant_hidden": {
+            "type": "boolean",
+            "description": "It also belongs to a tenant that is not yours, whose name is not given."
           },
           "mos": {
             "type": "number",
@@ -4131,6 +6266,10 @@
           "overflow",
           "trunk_in",
           "trunk_out",
+          "trunk_hidden",
+          "tenant",
+          "tenant_out",
+          "tenant_hidden",
           "mos",
           "mos_estimated",
           "media_class",
@@ -4314,11 +6453,31 @@
           },
           "trunk_in": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Where the call comes from; null without a trunk."
           },
           "trunk_out": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Where it goes."
+          },
+          "trunk_hidden": {
+            "type": "boolean",
+            "description": "It has a trunk that is not one of yours, whose name is not given."
+          },
+          "tenant": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the incoming trunk, or else of the outgoing one, or else of the node that observed it first."
+          },
+          "tenant_out": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the outgoing trunk, when it is another one."
+          },
+          "tenant_hidden": {
+            "type": "boolean",
+            "description": "It also belongs to a tenant that is not yours, whose name is not given."
           },
           "mos": {
             "type": "number",
@@ -4418,6 +6577,7 @@
           "reason",
           "complete_from",
           "oldest_stored",
+          "data_since",
           "not_measured",
           "next",
           "took_ms"
@@ -4452,6 +6612,12 @@
             "nullable": true,
             "description": "Start of the oldest stored day, when the range starts before it."
           },
+          "data_since": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the first of your tenants got its first trunk or node, when the range starts before it; there are no calls of before."
+          },
           "not_measured": {
             "type": "array",
             "items": {
@@ -4470,6 +6636,110 @@
           }
         }
       },
+      "Chain": {
+        "type": "object",
+        "description": "What the last verification found.",
+        "required": [
+          "administrative",
+          "access",
+          "where",
+          "checked_at"
+        ],
+        "properties": {
+          "administrative": {
+            "type": "string",
+            "description": "`ok` or `altered`."
+          },
+          "access": {
+            "type": "string"
+          },
+          "where": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "File and line of what was altered."
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ChangedMapping": {
+        "type": "object",
+        "description": "The answer to a change of a mapping.",
+        "required": [
+          "mapping",
+          "ended"
+        ],
+        "properties": {
+          "mapping": {
+            "$ref": "#/components/schemas/Mapping"
+          },
+          "ended": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Ended"
+              }
+            ],
+            "description": "Of whom had it."
+          }
+        }
+      },
+      "ChangedRole": {
+        "type": "object",
+        "description": "The answer to a change of a role.",
+        "required": [
+          "role",
+          "ended"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "ended": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Ended"
+              }
+            ],
+            "description": "Of whom had it."
+          }
+        }
+      },
+      "ChangedToken": {
+        "type": "object",
+        "description": "The answer to a change of a token.",
+        "required": [
+          "api_token",
+          "ended"
+        ],
+        "properties": {
+          "api_token": {
+            "$ref": "#/components/schemas/APIToken"
+          },
+          "ended": {
+            "$ref": "#/components/schemas/Ended"
+          }
+        }
+      },
+      "ChangedUser": {
+        "type": "object",
+        "description": "The answer to a change of an account.",
+        "required": [
+          "user",
+          "ended"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "ended": {
+            "$ref": "#/components/schemas/Ended"
+          }
+        }
+      },
       "Concurrency": {
         "type": "object",
         "description": "The answer of GET /concurrency.",
@@ -4479,6 +6749,7 @@
           "by",
           "counted_by",
           "sum_exceeds_total",
+          "counted_twice",
           "groups",
           "weeks",
           "partial",
@@ -4505,11 +6776,15 @@
           },
           "counted_by": {
             "type": "string",
-            "description": "`first_node` counts a call once, under the node that observed it first; `every_trunk` counts it under the trunk that it came from and the one that it went to."
+            "description": "`first_node` counts a call once, under the node that observed it first; `every_trunk` counts it under the trunk that it came from and the one that it went to; `every_tenant` under each tenant that it is of."
           },
           "sum_exceeds_total": {
             "type": "boolean",
             "description": "A call can count in more than one group."
+          },
+          "counted_twice": {
+            "type": "boolean",
+            "description": "A call can count more than once in a value, because the caller is limited by, or asked for, several trunks or tenants."
           },
           "groups": {
             "type": "array",
@@ -4573,7 +6848,7 @@
           },
           "max_at_most": {
             "type": "boolean",
-            "description": "The maxima of several nodes were added, so there could have been fewer calls at once."
+            "description": "The maxima of several nodes, trunks or tenants were added, so there could have been fewer calls at once."
           },
           "mean": {
             "type": "number",
@@ -4624,7 +6899,7 @@
           },
           "max_at_most": {
             "type": "boolean",
-            "description": "The maxima of several nodes were added, so there could have been fewer calls at once."
+            "description": "The maxima of several nodes, trunks or tenants were added, so there could have been fewer calls at once."
           },
           "mean": {
             "type": "number",
@@ -4861,6 +7136,57 @@
           }
         }
       },
+      "CreatedToken": {
+        "type": "object",
+        "description": "The answer to a new token or secret. The token is shown this once.",
+        "required": [
+          "token",
+          "api_token",
+          "ended"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "api_token": {
+            "$ref": "#/components/schemas/APIToken"
+          },
+          "ended": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Ended"
+              }
+            ],
+            "description": "By the previous secret."
+          }
+        }
+      },
+      "CreatedUser": {
+        "type": "object",
+        "description": "The answer to a new account or password. The password is shown this once.",
+        "required": [
+          "user",
+          "one_time_password",
+          "password_until",
+          "ended"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "one_time_password": {
+            "type": "string",
+            "description": "It has to be changed at the first sign-in."
+          },
+          "password_until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ended": {
+            "$ref": "#/components/schemas/Ended"
+          }
+        }
+      },
       "DeepSearch": {
         "type": "object",
         "description": "A deep search and how far it is.",
@@ -4876,6 +7202,7 @@
           "method",
           "code",
           "node_ids",
+          "limits",
           "slow",
           "not_measured",
           "state",
@@ -4933,6 +7260,13 @@
             },
             "description": "The limit of its owner: only calls that one of these nodes observed; empty without a limit."
           },
+          "limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Limits"
+            },
+            "description": "Those of its owner, when they are not only nodes: each one has to allow the call."
+          },
           "slow": {
             "type": "boolean",
             "description": "The text has no part that can be tested quickly: every message is read whole."
@@ -4951,7 +7285,7 @@
           "reason": {
             "type": "string",
             "nullable": true,
-            "description": "Of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, `token_revoked`, `token_expired` or `token_permissions_changed`."
+            "description": "Of `paused`: `write_queue` or `drops`; of `stopped`: `max_duration`, `max_results`, `max_pause`, `max_space` or `disabled`; of `failed`: `storage` or `disk`; of `cancelled`: `request`, or `token_` and what happened to who started it: `revoked`, `expired`, `permissions_changed`, `limits_changed`, `disabled`, `deleted`, `withdrawn` or `owner_stopped`."
           },
           "position": {
             "type": "integer",
@@ -5017,7 +7351,8 @@
           "captured_at",
           "offset",
           "context",
-          "context_encoding"
+          "context_encoding",
+          "keys_hidden"
         ],
         "properties": {
           "call_uuid": {
@@ -5062,6 +7397,10 @@
           "context_encoding": {
             "type": "string",
             "description": "`utf8` or `base64`."
+          },
+          "keys_hidden": {
+            "type": "boolean",
+            "description": "The message has media keys: they are not searched, and are `[hidden]` in the context."
           }
         }
       },
@@ -5300,6 +7639,12 @@
           "correlation": {
             "$ref": "#/components/schemas/Correlation"
           },
+          "tenants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tenant"
+            }
+          },
           "effective": {
             "type": "array",
             "items": {
@@ -5394,6 +7739,36 @@
           },
           "correlation": {
             "$ref": "#/components/schemas/Correlation"
+          },
+          "tenants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tenant"
+            }
+          }
+        }
+      },
+      "Effective": {
+        "type": "object",
+        "description": "What a token and its owner can do both.",
+        "required": [
+          "permissions",
+          "limits"
+        ],
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`."
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Limits"
+            },
+            "description": "Each one has to allow what is seen; empty for everything."
           }
         }
       },
@@ -5525,6 +7900,53 @@
             ],
             "nullable": true,
             "description": "Of RTCP-XR."
+          }
+        }
+      },
+      "Ended": {
+        "type": "object",
+        "description": "What a change ended or deleted.",
+        "required": [
+          "sessions",
+          "streams",
+          "deep_searches",
+          "saved_searches",
+          "preferences",
+          "passed_on",
+          "tokens"
+        ],
+        "properties": {
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "streams": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deep_searches": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "saved_searches": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Private ones, deleted."
+          },
+          "preferences": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Deleted."
+          },
+          "passed_on": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Shared searches that have a new owner: who deleted the account."
+          },
+          "tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "API tokens of the account that was deleted, revoked."
           }
         }
       },
@@ -5706,7 +8128,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`, `header_value_set_aside`, `correlation_memory`, `platform_refused`, `platform_silent`, `platform_no_call_id`."
+            "description": "Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`, `header_value_set_aside`, `correlation_memory`, `platform_refused`, `platform_silent`, `platform_no_call_id`, `provider_state`, `record_altered`, `records_expired`, `records_not_forwarded`, `accounts_unreadable`."
           },
           "subject": {
             "type": "string",
@@ -5945,6 +8367,7 @@
           "reason",
           "complete_from",
           "oldest_stored",
+          "data_since",
           "not_measured",
           "next",
           "took_ms"
@@ -5978,6 +8401,12 @@
             "format": "date-time",
             "nullable": true,
             "description": "Start of the oldest stored day, when the range starts before it."
+          },
+          "data_since": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the first of your tenants got its first trunk or node, when the range starts before it; there are no calls of before."
           },
           "not_measured": {
             "type": "array",
@@ -6173,6 +8602,7 @@
           "cseq_method",
           "retransmission",
           "late",
+          "keys_hidden",
           "observations"
         ],
         "properties": {
@@ -6218,6 +8648,10 @@
             "type": "boolean",
             "description": "It arrived after the call was stored."
           },
+          "keys_hidden": {
+            "type": "boolean",
+            "description": "Its text has media keys, shown as `[hidden]`: seeing them needs `audio.listen`."
+          },
           "observations": {
             "type": "array",
             "items": {
@@ -6262,6 +8696,10 @@
           "overflow",
           "trunk_in",
           "trunk_out",
+          "trunk_hidden",
+          "tenant",
+          "tenant_out",
+          "tenant_hidden",
           "mos",
           "mos_estimated",
           "media_class",
@@ -6445,11 +8883,31 @@
           },
           "trunk_in": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Where the call comes from; null without a trunk."
           },
           "trunk_out": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Where it goes."
+          },
+          "trunk_hidden": {
+            "type": "boolean",
+            "description": "It has a trunk that is not one of yours, whose name is not given."
+          },
+          "tenant": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the incoming trunk, or else of the outgoing one, or else of the node that observed it first."
+          },
+          "tenant_out": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the outgoing trunk, when it is another one."
+          },
+          "tenant_hidden": {
+            "type": "boolean",
+            "description": "It also belongs to a tenant that is not yours, whose name is not given."
           },
           "mos": {
             "type": "number",
@@ -6703,6 +9161,121 @@
           }
         }
       },
+      "JSONEntry": {
+        "type": "object",
+        "description": "An Entry as the API and the export write it.",
+        "required": [
+          "at",
+          "record",
+          "who",
+          "from",
+          "client",
+          "action",
+          "object",
+          "changes",
+          "result",
+          "code",
+          "calls",
+          "count",
+          "until"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "record": {
+            "type": "string",
+            "description": "`administrative` or `access`."
+          },
+          "who": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JSONWho"
+              }
+            ],
+            "nullable": true,
+            "description": "Null when nobody was known."
+          },
+          "from": {
+            "type": "string",
+            "nullable": true,
+            "description": "Address of the client."
+          },
+          "client": {
+            "type": "string",
+            "nullable": true
+          },
+          "action": {
+            "type": "string"
+          },
+          "object": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "What it was about; only what applies."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`name: before -\u003e after`."
+          },
+          "result": {
+            "type": "string",
+            "description": "`ok`, `partial`, `refused` or `error`."
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "That it returned."
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "More than 1 when a record summarizes refused requests of a minute."
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The last of them."
+          }
+        }
+      },
+      "JSONWho": {
+        "type": "object",
+        "description": "Who did something.",
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "token"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`user`, `token` or `process`."
+          },
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string",
+            "nullable": true,
+            "description": "ID of the token through which a person acted."
+          }
+        }
+      },
       "Leg": {
         "type": "object",
         "description": "A call of a group. What is not known is null.",
@@ -6837,6 +9410,35 @@
             "type": "string",
             "nullable": true,
             "description": "Node with which it was estimated."
+          }
+        }
+      },
+      "Limits": {
+        "type": "object",
+        "description": "The tenants, trunks and nodes that somebody is limited to. Without any, everything is visible.",
+        "required": [
+          "tenants",
+          "trunks",
+          "nodes"
+        ],
+        "properties": {
+          "tenants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "trunks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -7257,6 +9859,10 @@
           "rtp_from_callee",
           "trunk_in",
           "trunk_out",
+          "trunk_hidden",
+          "tenant",
+          "tenant_out",
+          "tenant_hidden",
           "provisional",
           "legs",
           "legs_more"
@@ -7355,6 +9961,24 @@
             "type": "string",
             "nullable": true,
             "description": "Where it goes."
+          },
+          "trunk_hidden": {
+            "type": "boolean",
+            "description": "It has a trunk that is not one of yours, whose name is not given."
+          },
+          "tenant": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the incoming trunk, or else of the outgoing one, or else of the node that observed it first."
+          },
+          "tenant_out": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the outgoing trunk, when it is another one."
+          },
+          "tenant_hidden": {
+            "type": "boolean",
+            "description": "It also belongs to a tenant that is not yours, whose name is not given."
           },
           "provisional": {
             "type": "array",
@@ -7478,7 +10102,7 @@
         "properties": {
           "reason": {
             "type": "string",
-            "description": "`expired`, `revoked`, `renewed` or `permissions_changed` (the token), `sign_out`, `idle`, `max` or `limit` (the session), `max_duration` or `shutdown`."
+            "description": "`expired`, `revoked`, `renewed` or `permissions_changed` (the token), `disabled`, `deleted`, `withdrawn` (by its provider), `limits_changed` or `owner_stopped` (the person, or the owner of the token), `sign_out`, `idle`, `max` or `limit` (the session), `tenants_changed` (connect again), `max_duration` or `shutdown`."
           }
         }
       },
@@ -7712,6 +10336,106 @@
           }
         }
       },
+      "Mapping": {
+        "type": "object",
+        "description": "Gives roles and limits to the people of a group of a provider.",
+        "required": [
+          "id",
+          "provider",
+          "group",
+          "roles",
+          "limits",
+          "users",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs."
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64",
+            "description": "That have it since the last check of their groups."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MappingChange": {
+        "type": "object",
+        "description": "The body of PUT /sso/mappings/{id}.",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The one that was read."
+          }
+        }
+      },
+      "MappingRequest": {
+        "type": "object",
+        "description": "The body of POST /sso/mappings.",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string",
+            "description": "As the provider writes it."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          }
+        }
+      },
+      "Mappings": {
+        "type": "object",
+        "description": "The answer of GET /sso/mappings.",
+        "required": [
+          "mappings"
+        ],
+        "properties": {
+          "mappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mapping"
+            }
+          }
+        }
+      },
       "Match": {
         "type": "object",
         "description": "One way to know a trunk; every part that is present must agree.",
@@ -7736,6 +10460,93 @@
           },
           "header": {
             "$ref": "#/components/schemas/HeaderMatch"
+          }
+        }
+      },
+      "Me": {
+        "type": "object",
+        "description": "The answer of GET /me: who asks.",
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "display_name",
+          "provider",
+          "roles",
+          "permissions",
+          "limits",
+          "second_factor",
+          "expires_at",
+          "owner",
+          "effective"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`user` or `token`."
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "description": "That confirms who the person is; null for a local account and a token."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs; empty for a token."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "That who asks has now. Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`."
+          },
+          "limits": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              }
+            ],
+            "description": "Of its own."
+          },
+          "second_factor": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Of a token."
+          },
+          "owner": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TokenOwner"
+              }
+            ],
+            "nullable": true,
+            "description": "Of a token; null for one of a program."
+          },
+          "effective": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Effective"
+              }
+            ],
+            "description": "What this request can do: of a token with an owner, what both can."
           }
         }
       },
@@ -7864,6 +10675,7 @@
           "cseq_method",
           "retransmission",
           "late",
+          "keys_hidden",
           "observations"
         ],
         "properties": {
@@ -7899,6 +10711,10 @@
           "late": {
             "type": "boolean",
             "description": "It arrived after the call was stored."
+          },
+          "keys_hidden": {
+            "type": "boolean",
+            "description": "Its text has media keys, shown as `[hidden]`: seeing them needs `audio.listen`."
           },
           "observations": {
             "type": "array",
@@ -8200,11 +11016,11 @@
         "properties": {
           "kind": {
             "type": "string",
-            "description": "`default`, `profile` (one that was cloned), `installation`, `node` or `trunk`; a value of `default` was not set or confirmed."
+            "description": "`default`, `profile` (one that was cloned), `installation`, `tenant`, `node` or `trunk`; a value of `default` was not set or confirmed."
           },
           "name": {
             "type": "string",
-            "description": "Of the profile, node or trunk."
+            "description": "Of the profile, tenant, node or trunk."
           }
         }
       },
@@ -8224,6 +11040,45 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/RuleChange"
             }
+          }
+        }
+      },
+      "OwnTokenRequest": {
+        "type": "object",
+        "description": "The body of POST /me/tokens.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`calls.view` when empty."
+          },
+          "limits": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              }
+            ],
+            "description": "Besides those of its owner."
+          },
+          "ttl": {
+            "type": "string",
+            "description": "Such as 30d, from 1h to 365d; 90d when empty."
+          }
+        }
+      },
+      "OwnerRequest": {
+        "type": "object",
+        "description": "The body of PUT /tokens/{id}/owner.",
+        "properties": {
+          "user": {
+            "type": "string",
+            "nullable": true,
+            "description": "ID of an account; null for a program."
           }
         }
       },
@@ -8464,7 +11319,10 @@
           "trunks",
           "without",
           "overlaps",
-          "destinations"
+          "destinations",
+          "tenants",
+          "without_tenant",
+          "shared"
         ],
         "properties": {
           "range": {
@@ -8531,6 +11389,26 @@
               "$ref": "#/components/schemas/PreviewDestination"
             },
             "description": "Every group."
+          },
+          "tenants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewTenant"
+            },
+            "description": "Every one, in the order of the definitions; a call of two counts in both."
+          },
+          "without_tenant": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PreviewTenant"
+              }
+            ],
+            "description": "Calls of no tenant."
+          },
+          "shared": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Calls of two tenants, which the people of both see."
           }
         }
       },
@@ -8618,6 +11496,35 @@
           "last": {
             "type": "string",
             "description": "Length of the range that ends now, at most 24h, which is the default."
+          }
+        }
+      },
+      "PreviewTenant": {
+        "type": "object",
+        "description": "What a tenant would have.",
+        "required": [
+          "name",
+          "calls",
+          "share",
+          "before"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Empty for the calls without a tenant."
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "share": {
+            "type": "number",
+            "description": "Percentage of the calls."
+          },
+          "before": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many of the calls have it now."
           }
         }
       },
@@ -8723,6 +11630,111 @@
           }
         }
       },
+      "Provider": {
+        "type": "object",
+        "description": "A provider of accounts of the configuration.",
+        "required": [
+          "name",
+          "label",
+          "kind",
+          "state",
+          "since",
+          "checked_at",
+          "error"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "For people."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`oidc` or `ldap`."
+          },
+          "state": {
+            "type": "string",
+            "description": "`answers`, `silent`, or `unknown` until something was asked."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Of the state."
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The last request to it."
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "What happened, when it is silent."
+          }
+        }
+      },
+      "ProviderTest": {
+        "type": "object",
+        "description": "Says whether a provider answers, and what a person would get.",
+        "required": [
+          "answers",
+          "error",
+          "found",
+          "person"
+        ],
+        "properties": {
+          "answers": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "found": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Null when nobody was looked for; false also for a disabled account."
+          },
+          "person": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WouldBeGiven"
+              }
+            ],
+            "nullable": true,
+            "description": "When it was found."
+          }
+        }
+      },
+      "ProviderTestRequest": {
+        "type": "object",
+        "description": "The body of POST /sso/providers/{name}/test.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Of a person, for a directory; can be left out."
+          }
+        }
+      },
+      "Providers": {
+        "type": "object",
+        "description": "The answer of GET /sso/providers.",
+        "required": [
+          "providers"
+        ],
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            }
+          }
+        }
+      },
       "Quality": {
         "type": "object",
         "description": "The answer of GET /quality.",
@@ -8732,6 +11744,7 @@
           "by",
           "counted_by",
           "sum_exceeds_total",
+          "counted_twice",
           "groups",
           "weeks",
           "partial",
@@ -8758,11 +11771,15 @@
           },
           "counted_by": {
             "type": "string",
-            "description": "`first_node` counts a call once, under the node that observed it first; `every_trunk` counts it under the trunk that it came from and the one that it went to."
+            "description": "`first_node` counts a call once, under the node that observed it first; `every_trunk` counts it under the trunk that it came from and the one that it went to; `every_tenant` under each tenant that it is of."
           },
           "sum_exceeds_total": {
             "type": "boolean",
             "description": "A call can count in more than one group."
+          },
+          "counted_twice": {
+            "type": "boolean",
+            "description": "A call can count more than once in a value, because the caller is limited by, or asked for, several trunks or tenants."
           },
           "groups": {
             "type": "array",
@@ -8823,6 +11840,7 @@
         "required": [
           "range",
           "calls",
+          "counted_twice",
           "codes",
           "findings",
           "setup_time"
@@ -8839,6 +11857,10 @@
           "calls": {
             "type": "integer",
             "format": "int64"
+          },
+          "counted_twice": {
+            "type": "boolean",
+            "description": "As in GET /quality."
           },
           "codes": {
             "type": "array",
@@ -8949,11 +11971,12 @@
       },
       "QualityGroup": {
         "type": "object",
-        "description": "A trunk, a node or a destination: the one in by. Without by there is one group without any.",
+        "description": "A trunk, node, destination or tenant: the one in by. Without by there is one group without any.",
         "required": [
           "trunk",
           "node",
           "destination",
+          "tenant",
           "label"
         ],
         "properties": {
@@ -8970,10 +11993,14 @@
             "type": "string",
             "nullable": true
           },
+          "tenant": {
+            "type": "string",
+            "nullable": true
+          },
           "label": {
             "type": "string",
             "nullable": true,
-            "description": "Of a trunk that has one."
+            "description": "Of a trunk or tenant that has one."
           }
         }
       },
@@ -9465,6 +12492,16 @@
           }
         }
       },
+      "RenewRequest": {
+        "type": "object",
+        "description": "The body of the renewal of a token.",
+        "properties": {
+          "ttl": {
+            "type": "string",
+            "description": "From now, such as 30d; 90d when empty."
+          }
+        }
+      },
       "ReviewRequest": {
         "type": "object",
         "description": "The body of PUT /calls/{uuid}/links/{other}/review.",
@@ -9511,6 +12548,97 @@
           "revoked_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "Role": {
+        "type": "object",
+        "description": "A set of permissions.",
+        "required": [
+          "id",
+          "name",
+          "permissions",
+          "second_factor",
+          "built_in",
+          "users",
+          "mappings",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`."
+          },
+          "second_factor": {
+            "type": "boolean",
+            "description": "Whether it requires one."
+          },
+          "built_in": {
+            "type": "boolean",
+            "description": "It cannot be changed; another one can be made like it."
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64",
+            "description": "That have it."
+          },
+          "mappings": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of groups that give it."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RoleRequest": {
+        "type": "object",
+        "description": "The body of POST /roles and PUT /roles/{id}.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "With those that each one needs. Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`."
+          },
+          "second_factor": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The one that was read; not for a new role."
+          }
+        }
+      },
+      "Roles": {
+        "type": "object",
+        "description": "The answer of GET /roles.",
+        "required": [
+          "roles"
+        ],
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            },
+            "description": "Those of Aztarn first, then by name."
           }
         }
       },
@@ -9629,6 +12757,7 @@
         "type": "object",
         "description": "What a rule has of its own for a node or a trunk.",
         "required": [
+          "tenant",
           "node",
           "trunk",
           "enabled",
@@ -9636,6 +12765,10 @@
           "parameters"
         ],
         "properties": {
+          "tenant": {
+            "type": "string",
+            "nullable": true
+          },
           "node": {
             "type": "string",
             "nullable": true
@@ -9778,6 +12911,7 @@
           "range",
           "owner",
           "shared",
+          "roles",
           "created_at",
           "updated_at",
           "version",
@@ -9802,7 +12936,14 @@
           },
           "shared": {
             "type": "boolean",
-            "description": "With every token that can view calls."
+            "description": "With everybody that can view calls."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "With the people of these roles; whoever is not the owner only reads those that they could share with."
           },
           "created_at": {
             "type": "string",
@@ -9858,7 +12999,14 @@
           },
           "shared": {
             "type": "boolean",
-            "description": "Every token that can view calls sees it and can run it; false by default."
+            "description": "Everybody that can view calls sees it and can run it; false by default."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of up to 16 roles whose people see it and can run it: one's own, or any with `users.manage`."
           },
           "version": {
             "type": "integer",
@@ -9972,7 +13120,14 @@
           },
           "shared": {
             "type": "boolean",
-            "description": "Every token that can view calls sees it and can run it; false by default."
+            "description": "Everybody that can view calls sees it and can run it; false by default."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of up to 16 roles whose people see it and can run it: one's own, or any with `users.manage`."
           }
         }
       },
@@ -9994,8 +13149,12 @@
       },
       "Scope": {
         "type": "object",
-        "description": "A node or a trunk.",
+        "description": "A tenant, a node or a trunk.",
         "properties": {
+          "tenant": {
+            "type": "string",
+            "description": "Only of an Override."
+          },
           "node": {
             "type": "string"
           },
@@ -10207,6 +13366,43 @@
           }
         }
       },
+      "Session": {
+        "type": "object",
+        "description": "An open session of the web interface.",
+        "required": [
+          "id",
+          "kind",
+          "began_at",
+          "last_used_at",
+          "from",
+          "current"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`normal` or `monitoring`."
+          },
+          "began_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "type": "string",
+            "description": "Address."
+          },
+          "current": {
+            "type": "boolean",
+            "description": "The one of this request."
+          }
+        }
+      },
       "SessionTimes": {
         "type": "object",
         "description": "The times of the signaling. Those that need a message that nobody captured are null.",
@@ -10252,6 +13448,32 @@
             "format": "int64",
             "nullable": true,
             "description": "From the answer to the end."
+          }
+        }
+      },
+      "Sessions": {
+        "type": "object",
+        "description": "The answer of GET /me/sessions.",
+        "required": [
+          "sessions"
+        ],
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            },
+            "description": "The last one that was used first."
+          }
+        }
+      },
+      "SignInTokens": {
+        "type": "object",
+        "description": "Who may sign in to the web interface with an API token.",
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "`until_first_admin`, `monitoring` or `always`."
           }
         }
       },
@@ -10595,6 +13817,114 @@
           }
         }
       },
+      "Tenant": {
+        "type": "object",
+        "description": "A customer whose calls are kept apart from those of the others. Its name does not change, because it is stored with calls.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "trunks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each one in one tenant at most."
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "For the calls without a trunk of any tenant."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it got its first trunk or node; the collector writes it."
+          }
+        }
+      },
+      "TenantInUse": {
+        "type": "object",
+        "description": "A customer whose calls are kept apart from those of the others.",
+        "required": [
+          "name",
+          "label",
+          "trunks",
+          "nodes",
+          "since",
+          "calls"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "The name when it has none."
+          },
+          "trunks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Whose calls it has."
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "That give it the calls without a trunk of any tenant, when they observed them first."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it got its first trunk or node; null while it has none. Calls that were stored before have no tenant."
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In progress; a call of two tenants counts in both."
+          }
+        }
+      },
+      "Tenants": {
+        "type": "object",
+        "description": "The answer of GET /tenants.",
+        "required": [
+          "version",
+          "tenants",
+          "without"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of the definitions."
+          },
+          "tenants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantInUse"
+            },
+            "description": "Those that you can see, in the order of the definitions."
+          },
+          "without": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Calls in progress that you can see and that are of no tenant."
+          }
+        }
+      },
       "Threshold": {
         "type": "object",
         "description": "The one in use for a measurement of a stream.",
@@ -10633,6 +13963,52 @@
           "severity": {
             "type": "string",
             "description": "Of the findings of the rule."
+          }
+        }
+      },
+      "TokenOwner": {
+        "type": "object",
+        "description": "The person to whom a token belongs.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null when the account does not exist any more."
+          }
+        }
+      },
+      "TokenRequest": {
+        "type": "object",
+        "description": "The body of POST /tokens.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`calls.view` when empty."
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "ttl": {
+            "type": "string",
+            "description": "Such as 30d, from 1h to 365d; 90d when empty."
+          },
+          "owner": {
+            "type": "string",
+            "nullable": true,
+            "description": "ID of an account; null for a program."
           }
         }
       },
@@ -10752,6 +14128,7 @@
           "reason",
           "complete_from",
           "oldest_stored",
+          "data_since",
           "not_measured",
           "next",
           "took_ms"
@@ -10785,6 +14162,12 @@
             "format": "date-time",
             "nullable": true,
             "description": "Start of the oldest stored day, when the range starts before it."
+          },
+          "data_since": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the first of your tenants got its first trunk or node, when the range starts before it; there are no calls of before."
           },
           "not_measured": {
             "type": "array",
@@ -10976,6 +14359,155 @@
           }
         }
       },
+      "User": {
+        "type": "object",
+        "description": "An account.",
+        "required": [
+          "id",
+          "name",
+          "display_name",
+          "kind",
+          "provider",
+          "state",
+          "roles",
+          "limits",
+          "second_factor",
+          "setup_pending",
+          "locked_until",
+          "last_sign_in_at",
+          "created_at",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "description": "`local` or `provider`."
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its name in the configuration."
+          },
+          "state": {
+            "type": "string",
+            "description": "`active` or `disabled`."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs."
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "second_factor": {
+            "type": "boolean"
+          },
+          "setup_pending": {
+            "type": "boolean",
+            "description": "The password or the second factor is still to be chosen."
+          },
+          "locked_until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "No sign-in before, after wrong attempts."
+          },
+          "last_sign_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "UserChange": {
+        "type": "object",
+        "description": "The body of PUT /users/{id}. What is left out becomes empty.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "state": {
+            "type": "string",
+            "description": "`active` or `disabled`; disabling keeps everything and can be undone."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The one that was read."
+          }
+        }
+      },
+      "UserRequest": {
+        "type": "object",
+        "description": "The body of POST /users.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs."
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          }
+        }
+      },
+      "Users": {
+        "type": "object",
+        "description": "The answer of GET /users.",
+        "required": [
+          "users"
+        ],
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            },
+            "description": "By name."
+          }
+        }
+      },
       "ValueError": {
         "type": "object",
         "description": "A value that is not accepted.",
@@ -11096,6 +14628,52 @@
           "mos_cq": {
             "type": "number",
             "nullable": true
+          }
+        }
+      },
+      "WouldBeGiven": {
+        "type": "object",
+        "description": "What a person of a provider would get with a sign-in.",
+        "required": [
+          "name",
+          "groups",
+          "mappings",
+          "roles",
+          "limits",
+          "permissions"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mappings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs; none: they cannot enter."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`."
           }
         }
       },

@@ -12,7 +12,7 @@ Use it when no field of the search language has what you need. When one does, a 
 
 ## Before you begin
 
-The token needs the permission `deep_search`, which includes seeing raw SIP:
+You need the permission `deep_search`, which includes seeing raw SIP. The role Operator has it, and a token can have it:
 
 ```bash
 sudo aztarn collector api-token create --name deep --permission calls.view --permission calls.view_raw --permission deep_search
@@ -92,7 +92,7 @@ It goes from the newest call to the oldest. `complete_from` says from when on ev
 | `finished` | It looked at the whole range |
 | `stopped` | It reached a limit, which `reason` names. Its matches are valid; from `complete_from` back, nothing was looked at |
 | `failed` | The storage could not be read (`storage`) or the matches could not be written (`disk`) |
-| `cancelled` | By a request, or because its token ended |
+| `cancelled` | By a request, or because its token or account ended |
 | `interrupted` | The collector stopped. A deep search does not start again by itself |
 
 `skipped` counts the calls that could not be looked into, and why: their detail expired before the call did (`detail_expired`), was over the size limit (`detail_too_large`), cannot be read (`detail_unreadable`), or was dropped in the meantime (`day_dropped`). No match in them does not mean that the text was not there.
@@ -117,7 +117,7 @@ api http://127.0.0.1:9063/api/v1/deep-searches/JOB_ID/matches
 
 There is one match for each message, with the text around it. Open the call with its `call_uuid`; `seq` is the number of the message there. While the deep search works, `next` is always present: ask again with it as `cursor` for what was found since then.
 
-Each reading applies the permissions that the token has at that moment. Matches are deleted 24 hours after the end (`expires_at`), and are not part of backups.
+Each reading applies the permissions that you have at that moment. Matches are deleted 24 hours after the end (`expires_at`), and are not part of backups.
 
 ## Cancel one
 
@@ -125,13 +125,13 @@ Each reading applies the permissions that the token has at that moment. Matches 
 api -X POST http://127.0.0.1:9063/api/v1/deep-searches/JOB_ID/cancel
 ```
 
-It ends at once and keeps the matches that it has. A token sees and cancels its own deep searches. With `settings.manage` as well, and without a limit to nodes, it sees and cancels those of everybody.
+It ends at once and keeps the matches that it has. Each one sees and cancels their own deep searches. With `settings.manage` as well, and without limits, those of everybody.
 
 ## Make it shorter
 
 - Add conditions to `query`, and choose a shorter range.
 - Look for a text of three letters or more. Without one the answer says `slow: true`: every message has to be decoded and read whole. That also happens with an expression such as `\d+`, which has no fixed text.
-- One works for each token at a time, and two in total. The others wait.
+- One works for each person or token at a time, and two in total. The others wait.
 
 ## Limits and their cost
 

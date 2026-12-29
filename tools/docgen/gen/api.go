@@ -425,7 +425,7 @@ var refusals = []struct {
 }{
 	{"400", "BadRequest", "The request, query, range or cursor is not valid.", func(d *api.Described) bool { return len(d.Params) > 0 || d.Body != nil }},
 	{"401", "Unauthorized", "There is no token, or it is not valid.", func(d *api.Described) bool { return !d.Rule.Public }},
-	{"403", "Forbidden", "The token lacks the permission, or is limited to nodes.", func(d *api.Described) bool { return !d.Rule.Public }},
+	{"403", "Forbidden", "Whoever asks lacks the permission, or has limits and this is of the whole installation.", func(d *api.Described) bool { return !d.Rule.Public }},
 	{"404", "NotFound", "It is unknown, or outside what the token may see.", func(d *api.Described) bool { return len(d.Vars) > 0 }},
 	{"429", "TooManyRequests", "Too many requests; Retry-After says when to try again.", func(*api.Described) bool { return true }},
 	{"503", "Unavailable", "The storage or a record is not available, or there are too many searches; Retry-After says when to try again.", func(d *api.Described) bool { return !d.Rule.Public }},
@@ -448,6 +448,9 @@ func apiDocument(a *apiTypes, list []api.Described) ([]byte, error) {
 				return nil, err
 			}
 			content = jsonContent(answer.schema())
+			if d.Text != "" {
+				content.value = append(content.value.(object), member{d.Text, object{{"schema", object{{"type", "string"}}}}})
+			}
 		} else {
 			content = member{"content", object{{"text/event-stream", object{{"schema", object{{"type", "string"}}}}}}}
 			for _, e := range d.Events {
@@ -590,9 +593,16 @@ func apiBody(src Sources, a *apiTypes, lang string) (string, error) {
 	for i := range src.API {
 		d := &src.API[i]
 		fmt.Fprintf(&b, "\n### %s %s\n\n%s", d.Method, strings.NewReplacer("{", "", "}", "").Replace(d.Path), d.Doc)
-		if d.Rule.Public {
+		switch {
+		case d.Rule.Public:
 			b.WriteString(" " + t["api.public"])
-		} else {
+		case d.Rule.Anyone:
+			b.WriteString(" " + t["api.anyone"])
+		case d.Rule.Reads:
+			b.WriteString(" " + t["api.person_reads"])
+		case d.Rule.Person:
+			b.WriteString(" " + t["api.person"])
+		default:
 			fmt.Fprintf(&b, " "+t["api.permission"], d.Rule.Permission)
 			for _, p := range d.Rule.Or {
 				fmt.Fprintf(&b, " "+t["api.or"], p)

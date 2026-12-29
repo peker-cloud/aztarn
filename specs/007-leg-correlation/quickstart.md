@@ -21,7 +21,7 @@ Start a standalone collector without definitions, open the live panel, and repla
 | Open one, then "Whole call" | One flow with the leg of each message; the order between legs is explained; media of both |
 | Read the link | "Deterministic, header X-CID" in the first; "Probable" with confidence and payloads in the second |
 | Search `group:` with the identifier of any leg | The same legs |
-| Use a token limited to a node that saw one leg | "1 more leg, on nodes that you cannot see", and nothing else about it |
+| Use a token limited to a node that saw one leg | "1 more leg, outside what you can see", and nothing else about it |
 
 ## 3. A constant header
 

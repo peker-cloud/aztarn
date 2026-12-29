@@ -6,25 +6,25 @@ status: complete
 
 # Screens
 
-The web interface shows what the collector knows, to whoever has a token. This page explains the frame that every screen shares, your preferences, the live panel and the search. The [deep search](deep-search.md#with-the-screen) and [saved searches](search.md#save-a-search) are in their own guides. A screen is only listed when it exists in your version and your token may open it.
+The web interface shows what the collector knows, to whoever has an account. This page explains the frame that every screen shares, your preferences, the live panel and the search. The [deep search](deep-search.md#with-the-screen) and [saved searches](search.md#save-a-search) are in their own guides. A screen is only listed when it exists in your version and you may open it.
 
 ## Sign in
 
-Open the address of the collector, for example `https://aztarn.example.com`, and type an API token. The administrator [creates it](../administration/sso-and-tokens.md). The browser does not keep the token: it gets a session with the permissions, the nodes and the expiry of the token.
+Open the address of the collector, for example `https://aztarn.example.com`, and sign in with the name and password that the administrator gave you. The first time you choose your own password and, if your role requires it, a second factor. Where the organization has [its own accounts](../administration/sso-and-tokens.md#single-sign-on), there is a button for them, or a field to choose whose account it is.
 
-![The sign-in page with the field for the token](../images/sign-in.png)
+![The sign-in page with name and password](../images/sign-in.png)
 
-- A session ends when you sign out, when nobody uses it for 12 hours, after 7 days, or when the token expires or is revoked. The administrator can change both times.
-- After it ends, the next page asks for the token and then takes you where you were.
-- When your token expires in 14 days or less, every screen says so, with the ID that the administrator needs to renew it.
-- **Monitoring screen** is for a screen on a wall. Its session opens the live panel only, whatever the token may do.
+- A session ends when you sign out, when nobody uses it for 12 hours, or after 7 days. The administrator can change both times. It also ends when your account is disabled, and in your other browsers when you change your password.
+- After it ends, the next page asks you to sign in and then takes you where you were.
+- **My account** has your password, your second factor, your open sessions and your [tokens](../administration/sso-and-tokens.md) for scripts.
+- **Use a token** is for a screen on a wall. Its session opens the live panel only, whatever the token may do. When the token expires in 14 days or less, the screen says so, with the ID that the administrator needs to renew it.
 
 The interface follows the language, the time zone and the light or dark theme of your browser. The language is English or Spanish; a browser in any other language gets English. Below the form you can choose another language or theme for this browser. After you sign in, your [preferences](#preferences) come first.
 
 ## The frame
 
-- On the left are the screens that you may open, the name of your token, and how to sign out. On a narrow window they are at the top.
-- **Preferences** and **Keyboard shortcuts** are below the name of your token.
+- On the left are the screens that you may open, your name, and how to sign out. On a narrow window they are at the top.
+- **Preferences** and **Keyboard shortcuts** are below your name.
 - **About** shows the version, the commit it was built from and the date of its source, the license, and where the source code is. `aztarn version` prints the same on the server.
 - **Source code** leads to the source code of the version that is running.
 - An error has a code such as `AZ-1305`, what it means and what to check. The number of the request finds it in the log of the collector.
@@ -32,7 +32,7 @@ The interface follows the language, the time zone and the light or dark theme of
 
 ### Keyboard shortcuts
 
-Press `?`, or select **Keyboard shortcuts**, to see the keys that your token can use. Everything that a key does has a button or a link as well.
+Press `?`, or select **Keyboard shortcuts**, to see the keys that you can use. Everything that a key does has a button or a link as well.
 
 | Key | What it does |
 |---|---|
@@ -57,7 +57,7 @@ No key does this while you write in a field.
 
 ## Preferences
 
-What you choose is kept with your token: it is the same in every browser and on every screen of yours, and stays after the token is renewed. When the token is revoked, it is deleted. Nobody else sees a change.
+What you choose is kept with your account: it is the same in every browser. When the account is deleted, it is deleted too. Nobody else sees a change.
 
 ![The preferences of a person](../images/preferences.png)
 
@@ -97,7 +97,7 @@ When the collector needs its time to receive and store calls, the panel changes 
 
 ### A screen on a wall
 
-Sign in with **Monitoring screen** marked, best with a token of its own that only has the permission to view calls. The panel then stays open although nobody uses it, until the token expires or is revoked. Everything else asks to sign in. Add a filter to the address to show one node only, or limit the token to it.
+Choose **Use a token** and **Monitoring screen**, with a token of its own that only has the permission to view calls. The panel then stays open although nobody uses it, until the token expires or is revoked. Everything else asks to sign in. Add a filter to the address to show one node only, or limit the token to it.
 
 ## Search
 
@@ -133,7 +133,7 @@ To put two calls of the list side by side, mark their boxes and select **Compare
 
 ### Share a search
 
-The address of a page with results always has its period as two fixed times, also when you chose the last hour. Whoever opens it sees the same period, with the calls that their own token may see.
+The address of a page with results always has its period as two fixed times, also when you chose the last hour. Whoever opens it sees the same period, with the calls that they may see.
 
 - **Copy link** copies that address.
 - **Copy link until now** copies one that counts back from the moment when somebody opens it.

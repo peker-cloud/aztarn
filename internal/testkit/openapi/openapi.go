@@ -313,6 +313,14 @@ func (d *Document) Breaks(earlier *Document) []string {
 				}
 				return
 			}
+			if strings.HasSuffix(at, "/x-aztarn-access-record") {
+				for _, x := range was {
+					if !slices.Contains(now, x) {
+						add(at, fmt.Sprintf("%v is gone", x))
+					}
+				}
+				return
+			}
 			if strings.HasSuffix(at, "/required") { // of an object
 				for _, x := range was {
 					if !slices.Contains(now, x) {

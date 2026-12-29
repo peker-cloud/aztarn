@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/calldetail"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -223,7 +224,7 @@ func TestGroupFlow(t *testing.T) {
 		r.failed(r.do(asked{path: r.at(1, "/flow"+query), token: "all"}), 400, errcode.SearchCursorInvalid)
 	}
 	r.failed(r.do(asked{path: r.at(1, "/flow?limit=201"), token: "all"}), 400, errcode.APIRequestInvalid)
-	if rec := r.recorded(); len(rec) != 0 {
+	if rec := r.recorded(); len(rec) != 4 || slices.ContainsFunc(rec, func(x accesslog.Record) bool { return x.Action != accesslog.CallOpen }) {
 		t.Errorf("records without captured text: %+v", rec)
 	}
 }

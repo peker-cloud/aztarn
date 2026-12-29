@@ -64,7 +64,7 @@ func (o *Opener) Open(ctx context.Context, id writeq.UUID, s access.Scope) (*Ope
 // OpenOn is Open for a call whose storage day is known.
 func (o *Opener) OpenOn(ctx context.Context, ref storage.CallRef, s access.Scope) (*OpenedCall, error) {
 	id := ref.UUID
-	if row, shard, ok := o.Index.Find(id.String()); ok && s.Allows(row.NodeIDs) {
+	if row, shard, ok := o.Index.Find(id.String()); ok && s.Allows(row.Places()) {
 		c, err := o.Shards[shard].CopyCall(ctx, row.CallID, assembly.UUID(id))
 		if err != nil {
 			return nil, err
@@ -74,7 +74,7 @@ func (o *Opener) OpenOn(ctx context.Context, ref storage.CallRef, s access.Scope
 		}
 	}
 	rec, late := o.Queue.Find(id)
-	if rec != nil && s.Allows(rec.Nodes) {
+	if rec != nil && s.Allows(rec.Places()) {
 		return waiting(rec, late), nil
 	}
 	out := &OpenedCall{StoredCall: storage.StoredCall{State: storage.StateNotFound}}

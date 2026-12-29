@@ -4,6 +4,8 @@
 package ui
 
 import (
+	"cmp"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,7 +26,7 @@ import (
 const savedInSidebar = 20
 
 // savedFields are those of the form of a saved search.
-var savedFields = []string{"name", "q", "last", "from", "to", "shared", "version"}
+var savedFields = []string{"name", "q", "last", "from", "to", "shared", "role", "version"}
 
 // openSaved leads to the results of a saved search. A query that this
 // version does not accept leads to its explanation.
@@ -94,7 +96,10 @@ func (q *request) savedList() html.Part {
 	)
 }
 
-func (q *request) owns(kind, id string) bool { return kind == string(q.Who.Kind) && id == q.Who.ID }
+func (q *request) owns(kind, id string) bool {
+	who, _ := q.Who.Holder()
+	return who == access.Ref{Kind: access.Kind(kind), ID: id}
+}
 
 // savedTable has every saved search, for who opens the search without
 // anything to search.
@@ -119,7 +124,7 @@ func (q *request) savedTable() html.Node {
 				return html.Tr(
 					html.DataAttr("row", x.ID),
 					html.Td(html.A(html.Href(q.to("/search").With("saved", x.ID)), html.Data(x.Name)), cannot),
-					html.Td(queryText(x.Query)), html.Td(q.savedRange(&x)), html.Td(html.Data(x.Owner.Name)), html.Td(seenBy(x.Shared)),
+					html.Td(queryText(x.Query)), html.Td(q.savedRange(&x)), html.Td(html.Data(x.Owner.Name)), html.Td(q.seenBy(&x)),
 					html.Td(html.Class("time"), html.Data(q.format.Time(x.UpdatedAt))),
 				)
 			})),
@@ -142,9 +147,22 @@ func (q *request) savedRange(x *api.SavedSearch) html.Text {
 	return html.T("ui.saved.fixed", q.format.Time(*x.Range.From), q.format.Time(*x.Range.To))
 }
 
-func seenBy(shared bool) html.Text {
-	if shared {
+func (q *request) seenBy(x *api.SavedSearch) html.Text {
+	if x.Shared {
 		return html.T("ui.saved.seen_by.all")
+	}
+	names := q.SharedWith()
+	var with []string
+	for _, id := range x.Roles {
+		if name := names[id]; name != "" {
+			with = append(with, name)
+		}
+	}
+	switch {
+	case len(with) > 0:
+		return html.T("ui.saved.seen_by.roles", strings.Join(with, ", "))
+	case len(x.Roles) > 0: // their owner no longer has them
+		return html.T("ui.saved.seen_by.other_roles")
 	}
 	return html.T("ui.saved.seen_by.owner")
 }
@@ -157,6 +175,7 @@ type savedForm struct {
 	last           string // the relative range that it offers; empty without one
 	from, to       string // the fixed one, in UTC
 	fixed, shared  bool
+	roles          []string // IDs
 }
 
 // onScreen are the values of the search that the page shows. It is relative
@@ -182,7 +201,7 @@ func (q *request) savedCard(text string, rng query.RangeText) html.Node {
 	}
 	change, remove := q.MaySavedSearch(id)
 	v := q.onScreen(text, rng)
-	v.id, v.name, v.shared, v.version = x.ID, x.Name, x.Shared, x.Version
+	v.id, v.name, v.shared, v.roles, v.version = x.ID, x.Name, x.Shared, x.Roles, x.Version
 	same := text == x.Query
 	if x.Range.Last != nil {
 		v.fixed = false
@@ -199,9 +218,16 @@ func (q *request) savedCard(text string, rng query.RangeText) html.Node {
 		}
 		same = same && v.from == r.From && v.to == r.To
 	}
+	deleted := html.T("ui.saved.delete.private")
+	switch {
+	case x.Shared:
+		deleted = html.T("ui.saved.delete.shared")
+	case len(x.Roles) > 0:
+		deleted = html.T("ui.saved.delete.roles")
+	}
 	return html.Div(html.Class("card"), html.ID("saved-search"), html.Header(
 		html.H2(html.Data(x.Name)),
-		html.Span(html.Class("caption"), html.T("ui.saved.about", q.savedRange(x), x.Owner.Name, seenBy(x.Shared))),
+		html.Span(html.Class("caption"), html.T("ui.saved.about", q.savedRange(x), x.Owner.Name, q.seenBy(x))),
 		html.If(!same, html.Span(html.ID("not-saved"), html.Class("badge"), html.T("ui.saved.not_same"))),
 		html.If(!same, html.A(html.Class("button"), html.Href(q.to("/search").With("saved", x.ID)), html.T("ui.saved.as_saved"))),
 		html.If(change, html.Details(html.ID("change-saved"), html.Summary(html.Class("button"), html.Icon("save"), html.T("ui.saved.change")), q.savedFields(&v, "change"))),
@@ -209,7 +235,7 @@ func (q *request) savedCard(text string, rng query.RangeText) html.Node {
 			html.ID("delete-saved"), html.Summary(html.Class("button"), html.Icon("trash"), html.T("ui.saved.delete")),
 			html.Form(
 				html.Class("line"), html.Method("post"), html.Action(q.to("/saved-searches/{id}/delete", x.ID)),
-				html.P(html.If(x.Shared, html.T("ui.saved.delete.shared")), html.If(!x.Shared, html.T("ui.saved.delete.private"))),
+				html.P(deleted),
 				html.Button(html.Type("submit"), html.Class("danger"), html.T("ui.saved.delete.yes")),
 			),
 		)),
@@ -252,18 +278,38 @@ func (q *request) savedFields(v *savedForm, prefix string) html.Node {
 			html.Div(html.Class("field"), html.Label(html.For(prefix+"-last"), html.T("ui.search.range")),
 				html.Select(append([]html.Part{html.ID(prefix + "-last"), html.Name("last")}, periods...)...)),
 			html.Label(html.Class("check"), html.Input(html.Type("checkbox"), html.Name("shared"), html.Value("1"), html.If(v.shared, html.Checked)), html.T("ui.saved.shared")),
+			q.sharedRoles(v.roles),
+			html.If(!q.SeesEverything(), html.P(html.Class("caption"), html.T("ui.saved.reach"))),
 			html.Button(html.Type("submit"), html.Class("primary"), html.T("ui.saved.submit")),
 		),
 	)
+}
+
+// sharedRoles are the check boxes of the roles with which a search can be
+// shared. One that it already has stays when its owner no longer has it.
+func (q *request) sharedRoles(chosen []string) html.Node {
+	names := q.SharedWith()
+	for _, id := range chosen {
+		if names[id] == "" {
+			names[id] = id
+		}
+	}
+	if len(names) == 0 {
+		return html.Group()
+	}
+	ids := slices.SortedFunc(maps.Keys(names), func(a, b string) int { return cmp.Or(strings.Compare(names[a], names[b]), strings.Compare(a, b)) })
+	return html.FieldSet(html.Legend(html.T("ui.saved.roles")), html.Ul(html.Class("checks"), html.Each(ids, func(id string) html.Node {
+		return html.Li(html.Label(html.Class("check"), html.Input(html.Type("checkbox"), html.Name("role"), html.Value(id), html.If(slices.Contains(chosen, id), html.Checked)), html.Data(names[id])))
+	})))
 }
 
 // sentSaved reads the form.
 func (q *request) sentSaved() (v savedForm, in api.SavedSearchRequest) {
 	f := q.form
 	v = savedForm{
-		id: q.vars["id"], name: strings.TrimSpace(f.Get("name")), text: f.Get("q"), last: f.Get("last"), from: f.Get("from"), to: f.Get("to"), fixed: f.Get("last") == "", shared: f.Get("shared") != "",
+		id: q.vars["id"], name: strings.TrimSpace(f.Get("name")), text: f.Get("q"), last: f.Get("last"), from: f.Get("from"), to: f.Get("to"), fixed: f.Get("last") == "", shared: f.Get("shared") != "", roles: f["role"],
 	}
-	in = api.SavedSearchRequest{Name: v.name, Query: v.text, Last: v.last, Shared: v.shared}
+	in = api.SavedSearchRequest{Name: v.name, Query: v.text, Last: v.last, Shared: v.shared, Roles: v.roles}
 	if v.fixed {
 		in.From, in.To = v.from, v.to
 	}
@@ -329,7 +375,7 @@ func (q *request) notSaved(v *savedForm, err error) error {
 		v.version = now.Version
 		parts = append(parts, html.Div(
 			html.ID("now"), html.H2(html.T("ui.saved.now")),
-			html.P(html.Data(now.Name+": "), queryText(now.Query)), html.P(html.Class("caption"), html.T("ui.saved.about", q.savedRange(now), now.Owner.Name, seenBy(now.Shared))),
+			html.P(html.Data(now.Name+": "), queryText(now.Query)), html.P(html.Class("caption"), html.T("ui.saved.about", q.savedRange(now), now.Owner.Name, q.seenBy(now))),
 		), html.H2(html.T("ui.saved.replace")))
 	}
 	return q.show(x.Status, view{title: html.T("ui.saved.title"), body: []html.Part{

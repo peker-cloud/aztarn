@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/peker-cloud/aztarn/internal/access/places"
 )
 
 // Requirements: 007/FR-025, 007/FR-027
@@ -29,9 +31,9 @@ func TestSizesInMemory(t *testing.T) {
 	if r.Version() == was {
 		t.Error("the version is the same")
 	}
-	all := func([]string) bool { return true }
-	some := func(n []string) bool { return slices.Contains(n, "node-a") }
-	size := func(n int, allow func([]string) bool) Size { return r.Sizes([]ID{leg(n)}, allow)[leg(n)] }
+	all := func(places.Places) bool { return true }
+	some := func(p places.Places) bool { return slices.Contains(p.Nodes, "node-a") }
+	size := func(n int, allow func(places.Places) bool) Size { return r.Sizes([]ID{leg(n)}, allow)[leg(n)] }
 	if s := size(1, all); s != (Size{3, false}) {
 		t.Errorf("all: %+v", s)
 	}

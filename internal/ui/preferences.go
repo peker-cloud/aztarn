@@ -195,7 +195,7 @@ func (q *request) preferencesView(status int, v url.Values, said html.Part) erro
 	now := q.s.o.Clock.Now()
 	form := html.Form(
 		html.Class("card body form"), html.ID("preferences"), html.Method("post"), html.Action(q.to("/preferences")),
-		html.P(html.Class("secondary"), html.T("ui.preferences.about", q.Who.Name)),
+		html.P(html.Class("secondary"), html.T(map[bool]string{true: i18n.Key("ui.preferences.about.person"), false: i18n.Key("ui.preferences.about")}[q.person()], q.Who.Name)),
 		html.Div(
 			html.Class("line top"),
 			html.Div(html.Class("field about"), html.Label(html.For("language"), html.T("ui.preferences.language")), selectLanguage(v.Get("language"), html.T("ui.preferences.of_browser"))),

@@ -59,7 +59,7 @@ func livePage(q *request) error {
 			html.ID("live"), html.DataAttr("panel", list.String()), html.DataAttr("zone", cmp.Or(q.zone(), "UTC")), html.DataAttr("version", assets.Hash()),
 			html.DataAttr("trend", q.to("/quality/trend").String()), html.DataAttr("call", q.to("/calls/{uuid}", "-").String()), html.DataAttr("search", q.to("/search").String()),
 			html.If(q.shows(definitions.LevelFindings), html.DataAttr("findings", "yes")),
-			html.If(q.hasTrunks(), html.DataAttr("trunks", q.trunkNames())),
+			html.If(q.showsTrunks(), html.DataAttr("trunks", q.trunkNames())),
 			html.Class("form"),
 			html.Div(html.ID("current"), html.Hidden, html.Class("notice"), html.Icon("clock"), html.P()),
 			html.Div(html.ID("slow"), html.If(!shot.Slow, html.Hidden), html.Class("notice"), html.Icon("clock"), html.P(html.T("ui.live.slow"))),
@@ -159,6 +159,7 @@ func (q *request) liveNumbers(s *panel.Shot) html.Node {
 			html.Class("card body"), html.P(html.Class("secondary"), html.T("ui.live.today")),
 			html.P(html.Class("kpi"), html.ID("today"), today),
 			html.P(html.Class("caption"), from),
+			html.P(html.ID("incomplete"), html.Class("caption"), html.If(s.Counts == nil || !s.Counts.Incomplete, html.Hidden), html.T("ui.live.incomplete")),
 		),
 		q.liveFigures(s.Strip),
 	)
@@ -206,10 +207,7 @@ func (q *request) figureOf(x *panel.Figure) html.Node {
 func (q *request) liveQuality(shot *panel.Shot) html.Node {
 	s := shot.Strip
 	if s == nil {
-		s = &panel.Strip{By: quality.ByNode}
-		if q.hasTrunks() {
-			s.By = quality.ByTrunk
-		}
+		s = &panel.Strip{By: q.usualGroups()}
 	}
 	title, first := html.T("ui.live.quality.trunks"), html.T("ui.trunks.trunk")
 	if s.By == quality.ByNode {
@@ -247,6 +245,7 @@ func (q *request) liveQuality(shot *panel.Shot) html.Node {
 		html.Class("card"), html.ID("quality"), html.DataAttr("by", s.By),
 		html.Header(html.H2(html.ID("quality-title"), title), html.A(html.Class("button"), html.Href(q.to("/quality").With("by", s.By).With("last", "12h")), html.T("ui.quality.map"))),
 		html.P(html.Class("body secondary"), html.T("ui.live.quality.about")),
+		html.P(html.ID("twice"), html.Class("body secondary"), html.If(!s.Twice, html.Hidden), html.T("ui.quality.twice")),
 		html.Div(html.ID("no-quality"), html.Class("body"), html.If(s.Reason == nil, html.Hidden), html.P(html.Class("secondary"), html.T("ui.live.quality.reason"), html.Data(" "), html.Code(html.ID("quality-reason"), html.Data(deref(s.Reason))))),
 		html.P(html.ID("no-strip"), html.Class("body"), html.If(len(s.Rows) > 0 || s.Reason != nil, html.Hidden), html.T("ui.live.quality.none")),
 		html.Div(html.Class("scroll map strip"), html.If(len(s.Rows) == 0, html.Hidden), html.Role("region"), html.Reached(), html.Aria("labelledby", "quality-title"), html.Table(
@@ -448,7 +447,7 @@ func (q *request) liveCalls(s *panel.Shot) html.Node {
 			html.THead(html.Tr(
 				html.Th(html.Scope("col"), html.ID("start"), html.T("ui.call.start", column.Heading())), heading(html.T("ui.call.caller"), ""), heading(html.T("ui.call.callee"), ""),
 				heading(html.T("ui.detail.state"), ""), heading(html.T("ui.live.elapsed"), "number"), heading(html.T("ui.live.media.caller"), ""), heading(html.T("ui.live.media.callee"), ""),
-				heading(html.T("ui.live.messages"), "number"), heading(html.T("ui.call.nodes"), ""), html.If(q.hasTrunks(), heading(html.T("ui.call.trunks"), "")),
+				heading(html.T("ui.live.messages"), "number"), heading(html.T("ui.call.nodes"), ""), html.If(q.showsTrunks(), heading(html.T("ui.call.trunks"), "")),
 				html.If(q.shows(definitions.LevelFindings), heading(html.T("ui.live.findings"), "")),
 			)),
 			html.TBody(html.ID("rows"), html.Each(s.Rows, func(r *live.IndexRow) html.Node {
@@ -468,7 +467,7 @@ func (q *request) liveCalls(s *panel.Shot) html.Node {
 					),
 					html.Td(html.Class("number"), html.Data(f.Duration(now.Sub(r.FirstAt)))),
 					html.Td(q.packets(r.Media.FromCaller, most)), html.Td(q.packets(r.Media.FromCallee, most)),
-					html.Td(html.Class("number"), html.Data(f.Number(int64(r.Hops)))), html.Td(html.Data(strings.Join(r.NodeIDs, ", "))), html.If(q.hasTrunks(), html.Td(or(new(q.trunksOf(r.TrunkIn, r.TrunkOut))))),
+					html.Td(html.Class("number"), html.Data(f.Number(int64(r.Hops)))), html.Td(html.Data(strings.Join(r.NodeIDs, ", "))), html.If(q.showsTrunks(), html.Td(or(new(q.trunksOf(new(q.Whose(r.Places()))))))),
 					html.If(q.shows(definitions.LevelFindings), q.liveFinding(r, now)),
 				)
 			})),

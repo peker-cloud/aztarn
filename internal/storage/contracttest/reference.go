@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/peker-cloud/aztarn/internal/access"
+
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/storage"
@@ -31,7 +33,7 @@ func Expected(recs []*writeq.CallRecord, q storage.SearchStep) (out []*writeq.Ca
 		if q.Before != nil && !older(start, r.UUID, q.Before.Start.UnixMicro(), q.Before.UUID) {
 			continue
 		}
-		if q.Query.Root == nil || holds(q.Query.Root, r) == yes {
+		if q.Query.Root == nil || holds(q.Query.Root, known(r, q.Scope), !q.Scope.SeesAllNames()) == yes {
 			out = append(out, r)
 		}
 	}
@@ -51,12 +53,35 @@ func visible(r *writeq.CallRecord, q storage.SearchStep) bool {
 	if q.Scope.All() {
 		return true
 	}
-	for _, allowed := range q.Scope.List() {
-		if slices.Contains(r.Nodes, allowed) {
-			return true
+	in := func(list []string, names ...*string) bool {
+		return slices.ContainsFunc(names, func(n *string) bool { return n != nil && slices.Contains(list, *n) })
+	}
+	for _, l := range q.Scope.Limits() {
+		byNode := slices.ContainsFunc(l.Nodes, func(n string) bool { return slices.Contains(r.Nodes, n) })
+		if !byNode && !in(l.Tenants, r.Tenant, r.TenantOut) && !in(l.Trunks, r.Trunk, r.TrunkOut) {
+			return false
 		}
 	}
-	return false
+	return len(q.Scope.Limits()) > 0
+}
+
+// known writes something that no query can say in place of the names that a
+// scope does not see.
+func known(r *writeq.CallRecord, s access.Scope) *writeq.CallRecord {
+	if s.SeesAllNames() {
+		return r
+	}
+	tenants, trunks := s.Names()
+	out := *r
+	for _, x := range []struct {
+		name **string
+		own  []string
+	}{{&out.Trunk, trunks}, {&out.TrunkOut, trunks}, {&out.Tenant, tenants}, {&out.TenantOut, tenants}} {
+		if *x.name != nil && !slices.Contains(x.own, **x.name) {
+			*x.name = ptr("\x00")
+		}
+	}
+	return &out
 }
 
 func older(start int64, id writeq.UUID, than int64, thanID writeq.UUID) bool {
@@ -71,10 +96,10 @@ const (
 	absent answer = "absent"
 )
 
-func holds(n *query.Node, r *writeq.CallRecord) answer {
+func holds(n *query.Node, r *writeq.CallRecord, limited bool) answer {
 	count := map[answer]int{}
 	for _, k := range n.Nodes {
-		count[holds(k, r)]++
+		count[holds(k, r, limited)]++
 	}
 	switch n.Kind {
 	case query.And:
@@ -109,6 +134,8 @@ func holds(n *query.Node, r *writeq.CallRecord) answer {
 			return no
 		case r.AnalysisRef == nil && strings.Contains(" finding severity ", " "+n.Cond.Field.Name+" "):
 			return absent // nobody looked for findings
+		case limited && n.Cond.Field.Name == "tenant":
+			return absent // that it has none is not for who is limited
 		}
 		return yes
 	}
@@ -153,13 +180,25 @@ func field(c *query.Condition, r *writeq.CallRecord) (values []string, test func
 		}
 		return ptr(int64(*n))
 	}
+	// A number is compared by the digits that were stored, which are those of
+	// after the rules of an administrator (006).
+	party := func(user, digits *string) *string {
+		if c.Digits && digits != nil {
+			return digits
+		}
+		return user
+	}
 	switch c.Field.Name {
-	case "from", "from.raw":
+	case "from":
+		text(party(r.Caller, r.CallerDigits))
+	case "from.raw":
 		text(r.Caller)
-	case "to", "to.raw":
+	case "to":
+		text(party(r.Callee, r.CalleeDigits))
+	case "to.raw":
 		text(r.Callee)
 	case "number":
-		text(r.Caller, r.Callee)
+		text(party(r.Caller, r.CallerDigits), party(r.Callee, r.CalleeDigits))
 	case "callid":
 		text(&r.CallID)
 	case "src":
@@ -186,6 +225,8 @@ func field(c *query.Condition, r *writeq.CallRecord) (values []string, test func
 		text(r.CountNode)
 	case "trunk":
 		text(r.Trunk, r.TrunkOut)
+	case "tenant":
+		text(r.Tenant, r.TenantOut)
 	case "trunk.in":
 		text(r.Trunk)
 	case "trunk.out":

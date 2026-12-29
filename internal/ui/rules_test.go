@@ -156,7 +156,7 @@ func TestConfirmAndProfiles(t *testing.T) {
 	s := withCalls(t)
 	_, secret := s.Token("rules", []access.Permission{access.ViewCalls, access.ManageRules})
 	cookie := s.signIn(secret, false)
-	before := s.Definitions.Current().Rule(definitions.RuleIndex("media.loss"), "", "", "")
+	before := s.Definitions.Current().Rule(definitions.RuleIndex("media.loss"), definitions.Of{})
 
 	x := s.save("/rules/confirm", cookie, url.Values{"version": {s.version()}, "rule": {"media.loss"}})
 	if got := x.ruleRow("rule", "media.loss", ""); !strings.Contains(got, "Loss over: 3% the whole installation") {
@@ -166,7 +166,7 @@ func TestConfirmAndProfiles(t *testing.T) {
 		t.Errorf("not confirmed: %q", got)
 	}
 	s.save("/rules/confirm", cookie, url.Values{"version": {s.version()}, "all": {"1"}})
-	after := s.Definitions.Current().Rule(definitions.RuleIndex("media.loss"), "", "", "")
+	after := s.Definitions.Current().Rule(definitions.RuleIndex("media.loss"), definitions.Of{})
 	if before.Params[0].Value != after.Params[0].Value || before.Severity.Value != after.Severity.Value {
 		t.Errorf("confirming changed the values: %+v %+v", before, after)
 	}

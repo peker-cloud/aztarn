@@ -172,6 +172,17 @@ var Families = []Family{
 	{Name: "collector_platform_last_event_seconds", Kind: KindGauge, Labels: []string{"platform"}},
 	{Name: "collector_platform_errors_total", Kind: KindCounter, Labels: []string{"platform", "reason"}},
 	{Name: "collector_pairs_total", Kind: KindCounter, Labels: []string{"result"}},
+
+	// Users, access and audit (spec 008 contracts/configuration.md). No label
+	// is the name of a person, group or tenant.
+	{Name: "collector_sign_ins_total", Kind: KindCounter, Labels: []string{"method", "result"}},
+	{Name: "collector_sign_in_seconds", Kind: KindHistogram, Labels: []string{"method"}, Buckets: secondsBuckets},
+	{Name: "collector_users", Kind: KindGauge, Labels: []string{"state"}},
+	{Name: "collector_sso_up", Kind: KindGauge, Labels: []string{"provider"}},
+	{Name: "collector_sso_requests_total", Kind: KindCounter, Labels: []string{"provider", "result"}},
+	{Name: "collector_audit_bytes", Kind: KindGauge, Labels: []string{"record"}},
+	{Name: "collector_audit_forward_dropped_total", Kind: KindCounter},
+	{Name: "collector_access_scope_total", Kind: KindCounter, Labels: []string{"limit"}},
 }
 
 // milliseconds names the counters that hold milliseconds and are written in

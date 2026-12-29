@@ -57,7 +57,7 @@ func TestLegsOfACall(t *testing.T) {
 		}
 		// Of what is on other nodes there is a number.
 		x = s.see("/calls/"+ids[2], part)
-		if rows := x.table("legs-title"); len(rows) != 1 || !strings.Contains(x.body, "2 more legs, on nodes that you cannot see") || strings.Contains(x.body, ids[0]) || strings.Contains(x.body, "5550161") {
+		if rows := x.table("legs-title"); len(rows) != 1 || !strings.Contains(x.body, "2 more legs, outside what you can see") || strings.Contains(x.body, ids[0]) || strings.Contains(x.body, "5550161") {
 			t.Errorf("%s: limited: %q", state, rows)
 		}
 		if state == "in progress" {

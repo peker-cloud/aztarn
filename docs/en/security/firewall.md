@@ -15,6 +15,16 @@ The agent opens no port. The collector opens these, and the rest of this page is
 | TCP 9063 | Programs that use the API, from the same host by default | A token, and encryption outside the host |
 | HEP, closed by default | The declared sources | Their address and, if configured, a key |
 
+The collector opens connections only to what you configure. Where the firewall also limits what goes out, allow these:
+
+| To | Port | When |
+|---|---|---|
+| The database | TCP 5432 | With PostgreSQL |
+| The OIDC provider | TCP 443 | With [single sign-on](../administration/sso-and-tokens.md#single-sign-on); the browsers of people need to reach it too |
+| The directory | TCP 636, or 389 with `starttls` | With a directory; only the collector |
+| The syslog server of the audit log | The one of `audit.syslog.address` | With [forwarding](audit-log.md) |
+| Your PBX | The one of its source, 5038 for Asterisk | With a [source that says which legs are of a call](../administration/correlation-settings.md) |
+
 More examples, with iptables and for containers, arrive with specification 011.
 
 ## The API

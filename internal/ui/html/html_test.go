@@ -139,7 +139,7 @@ func TestNoWayAround(t *testing.T) {
 	texts := map[string]bool{ // functions that take a text, looked at one by one
 		"T": true, "Data": true, "Class": true, "ID": true, "For": true, "Name": true, "Value": true, "Type": true, "DataAttr": true, "Aria": true, "Role": true,
 		"Icon": true, "NewPaths": true, "To": true, "With": true, "At": true, "Parse": true, "Match": true, "External": true, "Method": true, "AutoComplete": true,
-		"Lang": true, "Scope": true, "InputMode": true, "DateTime": true, "And": true, "Step": true, "List": true, "Of": true,
+		"Lang": true, "Scope": true, "InputMode": true, "DateTime": true, "And": true, "Step": true, "List": true, "Of": true, "Shape": true,
 	}
 	n := 0
 	for _, f := range files {
