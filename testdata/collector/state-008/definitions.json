@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "version": 1,
+  "changed_at": "2026-12-20T09:00:00Z",
+  "changed_by": "root",
+  "trunks": [
+    {
+      "name": "carrier-a",
+      "matches": [
+        {
+          "network": "198.51.100.0/24"
+        }
+      ]
+    },
+    {
+      "name": "customer-b",
+      "matches": [
+        {
+          "network": "203.0.113.0/24"
+        }
+      ]
+    }
+  ],
+  "destinations": [
+    {
+      "name": "mobile",
+      "prefixes": [
+        "549"
+      ]
+    }
+  ],
+  "tenants": [
+    {
+      "name": "customer-b",
+      "label": "Customer B",
+      "trunks": [
+        "customer-b"
+      ],
+      "since": "2026-12-20T09:00:00Z"
+    }
+  ]
+}

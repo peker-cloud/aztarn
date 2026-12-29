@@ -2,7 +2,7 @@
 title: Respaldo y restauración
 section: 8
 status: complete
-source_sha256: 19bec5a796355dc29b4c6fdcd34daaaa4afc2e5b4508c9225222aff980d00213
+source_sha256: a49a014aef229ebb39923a6812c5a7f8c1298a51194227b08f779fa66991b16f
 ---
 
 # Respaldo y restauración
@@ -14,7 +14,7 @@ source_sha256: 19bec5a796355dc29b4c6fdcd34daaaa4afc2e5b4508c9225222aff980d00213
 | Contenido | Incluido |
 |---|---|
 | El archivo de configuración | Siempre |
-| El directorio de estado: autoridad interna, nodos enrolados, cuentas con sus roles, tokens, archivos de auditoría, registro de accesos, búsquedas guardadas, preferencias, y las troncales, números, reglas y supresiones | Siempre. Sin él, todos los agentes tienen que enrolarse de nuevo |
+| El directorio de estado: autoridad interna, nodos enrolados, cuentas con sus roles, tokens, archivos de auditoría, registro de accesos, búsquedas guardadas, preferencias, y las troncales, números, reglas y supresiones; también las reglas de alerta, los silencios, las alertas activas y su historial | Siempre. Sin él, todos los agentes tienen que enrolarse de nuevo |
 | Datos operativos de la base | Siempre |
 | Llamadas guardadas con sus hallazgos, reconocimientos y vínculos entre legs, y las estadísticas de calidad y de llamadas simultáneas | Con `--with-calls` |
 | Archivos de credenciales que nombra la configuración | Con `--with-secrets`; sin esa opción, el comando los lista |
@@ -99,6 +99,12 @@ Lee el archivo completo, compara cada parte con el manifiesto y no cambia nada. 
    ```bash
    sudo aztarn collector api-token list --all
    ```
+
+### Las alertas después de restaurar
+
+Las alertas que estaban activas en el respaldo terminan con el motivo "Se restauró una copia de seguridad", y no se notifica a nadie: son de otro momento. Las reglas comienzan entonces como después de cualquier inicio: las que son sobre llamadas, después de una ventana completa. Los silencios siguen vigentes hasta su fin.
+
+Los destinos necesitan sus secretos, que son archivos fuera del directorio de estado: están entre los que nombra el paso 4. Para probar una restauración en un equipo de reserva sin enviar nada, quite `alerts.destinations` de su configuración.
 
 ## Restaurar sobre datos existentes
 

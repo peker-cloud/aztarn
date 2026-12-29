@@ -80,6 +80,10 @@ func TestParse(t *testing.T) {
 		{"duration:250ms duration:5m duration:1h duration:7", "duration:250ms duration:300s duration:3600s duration:7s"},
 		{"duration:1.5s duration:0.5ms jitter:<=2000.001ms", "duration:1500ms duration:0.5ms jitter:<=2000.001ms"},
 		{"duration:1s..1.5s", "duration:1s..1500ms"},
+		{"ended:>=2026-01-05T10:00:00Z", "ended:>=2026-01-05T10:00:00Z"},
+		{`ended:>"2026-01-05 10:00" ended:<=2026-01-05`, "ended:>2026-01-05T10:00:00Z ended:<=2026-01-05T00:00:00Z"},
+		{`ended:2026-01-05T10:00:00.1234567-03:00.."2026-01-05T15:00:00+01:00"`, "ended:2026-01-05T13:00:00.123456Z..2026-01-05T14:00:00Z"},
+		{"ended:none", "ended:none"},
 		{"loss:>1.50 mos:3..3.5", "loss:>1.5 mos:3..3.5"},
 
 		// Addresses.
@@ -278,7 +282,7 @@ func TestExactAndIndexed(t *testing.T) {
 //
 // Requirements: 004/FR-001, 004/FR-016
 func TestCatalog(t *testing.T) {
-	want := strings.Fields("from to number from.raw to.raw callid src dst ip port node node.first code method ua codec duration srd release loss jitter partial state trunk trunk.in trunk.out destination media mos finding severity group tenant header")
+	want := strings.Fields("from to number from.raw to.raw callid src dst ip port node node.first code method ua codec duration ended srd release loss jitter partial state trunk trunk.in trunk.out destination media mos finding severity group tenant header")
 	var got []string
 	for i := range Fields() {
 		f := &Fields()[i]

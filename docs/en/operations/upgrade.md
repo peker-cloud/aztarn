@@ -86,6 +86,17 @@ The administrative and the access record from before go on, and appear in **Audi
 
 An older binary does not know the accounts: people sign in with tokens there again, and a token with an owner works with all its own permissions, also when that person is disabled. Before going back, revoke the tokens that should not work.
 
+## After the upgrade that adds alerts
+
+Nothing is sent and no rule is enabled. There is no migration.
+
+- **The administrator role** can manage alert rules, and the roles operator and listener can silence alerts. Roles of your own and tokens get neither: add `alerts.silence` or `alerts.manage` to those that need it.
+- **`/metrics` has more series**: those of calls by trunk, node and tenant, and those that the agents report. See [How many series](../integrations/prometheus-grafana.md#how-many-series). No metric of before changed its name.
+- **A Prometheus on another host** goes on as before. To get the values by trunk and tenant, give it [the token](../integrations/prometheus-grafana.md#prometheus-on-another-host).
+- To begin, open **Alerts** and [choose the rules about Aztarn](../administration/alerts.md#begin-with-the-alerts-about-aztarn).
+
+**Going back** to an older binary, once somebody has enabled a rule or given a role one of the new permissions, needs the [backup](backup-and-restore.md) from before the upgrade. The older binary cannot read definitions that have alert rules, nor accounts with a permission that it does not know. With the definitions, it leaves the file as it is, but works with the defaults: without your trunks, tenants and rules, until the newer binary is back.
+
 ## Go back to the previous version
 
 Migrations only go forward. An older binary does not start on a newer schema (AZ-1202), and changes nothing:

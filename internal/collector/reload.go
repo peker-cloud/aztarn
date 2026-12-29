@@ -63,8 +63,13 @@ func (rt *Runtime) Reload() (*config.Config, error) {
 	rt.Queue.SetLimits(int64(next.WriteQ.MaxBytes), next.WriteQ.Batch)
 	rt.Aggregates.SetKeyCap(next.Limits.AggregateKeys)
 	rt.Quality.SetLimit(next.Limits.QualityKeys)
+	rt.page.Calls.SetLimit(next.Observe.MaxSeries)
+	if rt.Observe != nil {
+		rt.setNames(next)
+	}
 	rt.cfg.Store(next)
 	rt.correlator.set()
+	rt.alerting.set()
 	if rt.maintenance != nil {
 		rt.maintenance.Kick()
 	}

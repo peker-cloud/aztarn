@@ -42,6 +42,8 @@ Programs use `GET /api/v1/audit` and `GET /api/v1/audit/export`; see the [API](.
 | `api_token.create`, `api_token.renew`, `api_token.revoke` | An API token was created, renewed or revoked. `api_token` has its name, permissions, nodes and expiry | The token ID, never its secret |
 | `api_token.permissions` | The permissions of an API token were changed. `api_token` has them before and after | The token ID |
 | `definitions.change`, `definitions.confirm`, `definitions.reset` | Trunks, numbers, rules or thresholds were changed, confirmed or returned to the defaults. `changes` lists each value before and after | The new version |
+| `alert_silence.create`, `alert_silence.end` | Alerts were silenced, or somebody ended that before. `changes` has what the silence covers, the times and the reason | The silence ID |
+| `alert_destination.test` | A test was sent to a destination of alerts | The destination |
 | `suppression.create`, `suppression.end` | A rule was suppressed for a time, or somebody ended that before. `changes` has the rule, the scope, the times and the reason | The suppression ID |
 | `link.review` | Somebody confirmed or rejected a link between two legs, or undid it. `changes` has the state before and after | Both calls, by their internal ID |
 | `statistics.recompute` | The statistics of a day were counted again | The day |
@@ -139,6 +141,7 @@ sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @t
 | `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches` | Deep searches |
 | `correlation.pairs` | A program sent pairs of Call-IDs. Of the pairs there is only how many |
 | `finding.acknowledge`, `finding.undo` | Somebody [acknowledged](../user-guide/findings.md) the findings of a rule in a call, or set them as pending again |
+| `alert.view` | Somebody opened an alert or its history |
 | `session.begin`, `session.end` | Somebody signed in to the web interface, and the session ended. `object` has how they signed in, the kind of session and the reason of the end |
 | `audit.search` | Somebody read the audit, with the filters |
 | `sso.test` | Somebody looked at what a person of a provider would get |

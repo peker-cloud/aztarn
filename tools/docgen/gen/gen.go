@@ -12,6 +12,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/i18n"
+	"github.com/peker-cloud/aztarn/internal/integrations"
 	"github.com/peker-cloud/aztarn/tools/docslib"
 )
 
@@ -47,6 +49,7 @@ type Sources struct {
 	Root        string // of the repository, for the comments of the types of the API
 	Terminology string // path of docs/speckit/terminology.md
 	Lookup      func(lang, key string) (string, bool)
+	Others      func() (map[string][]byte, error) // files that are not of a page; nil: none
 }
 
 // configRoots and metrics are filled by features through Register*.
@@ -66,7 +69,7 @@ func Default(root string) Sources {
 	return Sources{
 		Config: configRoots, Metrics: metrics, Errors: errcode.All(), API: api.Describe(), Root: root,
 		Terminology: filepath.Join(root, "docs", "speckit", "terminology.md"),
-		Lookup:      i18n.Lookup,
+		Lookup:      i18n.Lookup, Others: integrationFiles,
 	}
 }
 
@@ -84,6 +87,21 @@ type Page struct {
 // Implemented lists the generators.
 var Implemented = []string{"docgen:config", "docgen:metrics", "docgen:errors", "docgen:glossary", "docgen:api"}
 
+// integrationFiles are the dashboards and the template (009 R-14).
+func integrationFiles() (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for _, f := range integrations.Files() {
+		for _, lang := range docslib.Languages {
+			b, err := f.Render(i18n.For(lang), "")
+			if err != nil {
+				return nil, err
+			}
+			out["internal/integrations/files/"+lang+"/"+f.Name] = b
+		}
+	}
+	return out, nil
+}
+
 // Generate builds every page.
 func Generate(src Sources) ([]Page, error) {
 	var pages []Page
@@ -93,6 +111,17 @@ func Generate(src Sources) ([]Page, error) {
 			return nil, err
 		}
 		pages = append(pages, p)
+	}
+	if src.Others != nil {
+		files, err := src.Others()
+		if err != nil {
+			return nil, err
+		}
+		last := &pages[len(pages)-1]
+		if last.Files == nil {
+			last.Files = map[string][]byte{}
+		}
+		maps.Copy(last.Files, files)
 	}
 	return pages, nil
 }

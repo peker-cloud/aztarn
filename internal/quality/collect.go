@@ -178,6 +178,45 @@ type Collector struct {
 	pushed  []*writeq.QualityRows
 	waiting map[writeq.UUID]struct{} // its rows
 	readers int
+
+	present   map[Presence]int // the calls in progress, for who subscribes later
+	observers []Observer
+}
+
+// Observer is told of the calls as they are counted. Its methods return at
+// once and call nothing of the Collector.
+type Observer interface {
+	// Ended has a call that ended, and what it adds.
+	Ended(r *writeq.CallRecord, v *Values)
+	// Moved is Collector.Moved.
+	Moved(before, after *Presence)
+}
+
+// Subscribe adds an observer. Before it is told of anything, begin gets the
+// calls in progress: how many are in each place. The function that it returns
+// ends it.
+func (c *Collector) Subscribe(o Observer, begin func(calls map[Presence]int)) (cancel func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if begin != nil {
+		begin(c.present)
+	}
+	c.observers = append(slices.Clone(c.observers), o)
+	return func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if i := slices.Index(c.observers, o); i >= 0 {
+			c.observers = slices.Delete(slices.Clone(c.observers), i, i+1)
+		}
+	}
+}
+
+// Present calls fn with the calls in progress, while nobody is told of a
+// change.
+func (c *Collector) Present(fn func(calls map[Presence]int)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	fn(c.present)
 }
 
 // NewCollector returns a collector that begins to observe now.
@@ -191,7 +230,7 @@ func NewCollector(o Options) *Collector {
 		keys: o.Metrics.Gauge("collector_quality_keys"), folded: o.Metrics.Counter("collector_quality_folded_total"),
 		// Identifiers have it: a collector that starts again within a minute
 		// does not repeat those of its last run.
-		seq: uint64(now.UnixNano()),
+		seq: uint64(now.UnixNano()), present: map[Presence]int{},
 	}
 }
 
@@ -217,6 +256,9 @@ func (c *Collector) Call(r *writeq.CallRecord) {
 	v, keys := Of(r), Keys(r)
 	c.mu.Lock()
 	over := c.add(r.FirstAt.Unix(), keys, v)
+	for _, o := range c.observers {
+		o.Ended(r, v)
+	}
 	c.mu.Unlock()
 	c.tell(over)
 }

@@ -43,6 +43,7 @@ search:
   max_range: 14d
 observe:
   listen: 127.0.0.1:9062
+  max_series: 10000
 log:
   level: info
 ui:
@@ -60,6 +61,20 @@ correlation:
   # file, so it is not in this example, which validates anywhere.
 sign_in:
   lock_max: 10m
+alerts:
+  interval: 30s
+  language: es
+  destinations:
+    # A webhook takes its secret from a variable or a file, so it is not in
+    # this example.
+    - name: noc
+      kind: alertmanager
+      urls: ["https://alerts-1.example.com:9093", "https://alerts-2.example.com:9093"]
+      labels: {team: voice}
+    - name: monitoring
+      kind: zabbix
+      address: 192.0.2.10:10051
+      host: Aztarn
 audit:
   max_bytes: 512MiB
   syslog:

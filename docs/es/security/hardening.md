@@ -2,7 +2,7 @@
 title: Guía de endurecimiento
 section: 9
 status: stub
-source_sha256: 01f330d6cd86b4deb9f400777aeb9e9549a310964f00c00bec1911a5f2e22846
+source_sha256: 315441e1baece8e17c7a611739648012ee6772e7514a954ad1af2f005b3c96d0
 ---
 
 # Guía de endurecimiento
@@ -29,6 +29,14 @@ sudo aztarn collector api-token list
 El primero muestra la dirección, si el colector cifra, hasta cuándo vale el certificado y cuántos tokens son válidos.
 
 Los límites de solicitudes, conexiones, transmisiones y búsquedas de `api` y `search` acotan lo que un token puede tomar del servidor. Súbalos solo para un programa que lo necesite.
+
+## Métricas y alertas
+
+- **Deje `observe.listen` en el equipo** si Prometheus funciona allí. Si no, use una dirección interna, un `token_file` y una regla de firewall solo para Prometheus.
+- **`observe.names: token`** cuando un proxy funciona en el mismo equipo, y `off` si nadie necesita los valores por troncal.
+- **HTTPS para los webhooks y Alertmanager, certificados para Zabbix.** `allow_unencrypted` es para un programa en el mismo equipo.
+- **Un secreto para cada webhook**, que verifica su receptor. [Verificar la firma](../integrations/alerting.md#verificar-la-firma) tiene el código, y cómo cambiar el secreto sin perder alertas.
+- **Ningún secreto en la nota de una regla**: va con cada alerta.
 
 ## La interfaz web
 

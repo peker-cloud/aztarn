@@ -2,7 +2,7 @@
 title: Benchmarks y hardware de referencia
 section: 11
 status: complete
-source_sha256: 71df559d0f020fe8058ab78070b19f20224c83327e756a265ff548012c01e274
+source_sha256: d2e33d7432bc54ceaa421106638d89c08081fe5d4f4c17931f18a97a58a5c7f0
 ---
 
 # Benchmarks y hardware de referencia
@@ -64,6 +64,10 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `access.audit_search` | el mayor registro de accesos de los valores predeterminados se recorre en menos de 10.000 ms |
 | `access.sign_in_drops` | no se descarta nada mientras 50 personas inician sesión a la vez con la carga sostenida |
 | `access.sign_in_live` | mientras tanto, latencia en vivo menor de 2000 ms en el p99 |
+| `alerts.evaluation_p95` | una evaluación de 100 reglas sobre 200 troncales tarda menos de 50 ms en el p95 |
+| `alerts.cpu` | esas reglas agregan menos del 2 % de un núcleo con 50 llamadas por segundo |
+| `alerts.idle_cpu` | sin reglas, las alertas no agregan nada más allá del error de la medición (0,1 %) |
+| `alerts.metrics_cpu`, `alerts.metrics_memory` | las métricas de 200 troncales y 50 nodos ocupan menos del 0,5 % de un núcleo y 16 MiB |
 
 Los resultados de las últimas mediciones, con el tamaño de sus datos, están en [Planificación de capacidad](../operations/capacity.md). La búsqueda sobre 30 días de 2,4 millones de llamadas, y las búsquedas profundas junto a 5.000 llamadas simultáneas, esperan al hardware de referencia.
 
@@ -161,6 +165,14 @@ unshare -rn make bench-system BENCH_PROFILE=access
 ```
 
 `access` hace que 50 personas inicien sesión a la vez, tres veces, durante dos minutos de la carga de `collector-sustain`. Después crea 2.000 cuentas y consulta a un colector con los tokens de 200 de ellas, y llena un registro de accesos de 256 MiB para recorrerlo entero. No necesita un servidor de base de datos. Las búsquedas de alguien limitado a un tenant están en `search`.
+
+Uno mide las alertas y las métricas de las llamadas:
+
+```bash
+unshare -rn make bench-system BENCH_PROFILE=alerts
+```
+
+`alerts` cuenta la misma media hora de llamadas, en tiempo simulado, de cuatro maneras: solo las estadísticas, con las alertas y ninguna regla, con 100 reglas sobre 200 troncales, y con las métricas leídas cada 15 segundos. Lo hace tres veces y compara su tiempo de procesador y su memoria. Después ejecuta la carga de `collector-sustain` con esas reglas, para saber qué se descarta. La primera parte funciona en todas las plataformas.
 
 Sin un gestor de usuario de systemd, el colector se fija a 2 CPU y su pico de memoria se compara con el límite.
 

@@ -168,10 +168,10 @@ func TestTableIsTheContract(t *testing.T) {
 			declared[m[1]] = row{strings.Trim(cells[1], "`"), cells[2], cells[3], cells[4], strings.Join(records, " ")}
 		}
 	}
-	// Those of 006, 007 and 008 have no column for the monitoring screens: none is
+	// Those of 006 to 009 have no column for the monitoring screens: none is
 	// for them.
 	var later []byte
-	for _, name := range []string{"006-quality-analytics", "007-leg-correlation", "008-users-access-audit"} {
+	for _, name := range []string{"006-quality-analytics", "007-leg-correlation", "008-users-access-audit", "009-alerts-integrations"} {
 		b, err := os.ReadFile("../../specs/" + name + "/contracts/pages.md")
 		if err != nil {
 			t.Fatal(err)
@@ -187,10 +187,13 @@ func TestTableIsTheContract(t *testing.T) {
 		for _, m := range code.FindAllStringSubmatch(cells[3], -1) {
 			records = append(records, m[1])
 		}
+		slices.Sort(records)
 		for _, m := range code.FindAllStringSubmatch(cells[0], -1) {
 			passive := "no"
 			if cells[1] == "public" {
 				passive = "–"
+			} else if strings.Contains(cells[4], "Passive:") {
+				passive = "yes"
 			}
 			declared[m[1]] = row{strings.Trim(cells[1], "`"), cells[2], "no", passive, strings.Join(records, " ")}
 		}

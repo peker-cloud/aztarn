@@ -137,6 +137,8 @@ As the search and the detail of calls. A row has `transaction_uuid`, `method`, `
 
 At most one `call` event per call and second. A comment line every 15 s keeps the connection open. Events have an `id`; a client that connects again names the last one in `Last-Event-ID`, as browsers do, and gets a `gap` first.
 
+> **Added by 009**: alerts, their rules, silences, history and destinations, and the files for other tools ([contract](../../009-alerts-integrations/contracts/rest-api.md)).
+
 > **Added by 007**: legs, whole call, review, pairs and state of the sources ([contract](../../007-leg-correlation/contracts/rest-api.md)).
 
 > **Added by 006**: quality, concurrency, findings, rules, trunks and definitions, and new fields of a call ([contract](../../006-quality-analytics/contracts/rest-api.md)).

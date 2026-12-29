@@ -1,6 +1,6 @@
 # Contract: Agent Self Metrics
 
-Sent every 60 s in `Batch.metrics` (FR-029). The collector exposes them per node in its Prometheus output (009), prefixed `aztarn_agent_`. Labels are low-cardinality: no Call-IDs, addresses or numbers.
+Sent every 60 s in `Batch.metrics` (FR-029). The collector exposes them per node in its Prometheus output (009), prefixed `aztarn_agent_` and with the label `node`; see [009](../../009-alerts-integrations/contracts/metrics.md#agents). Labels are low-cardinality: no Call-IDs, addresses or numbers.
 
 | Name | Type | Labels | Meaning |
 |---|---|---|---|

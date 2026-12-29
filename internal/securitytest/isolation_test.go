@@ -98,10 +98,15 @@ func (v *visitor) ask(method, path, kind, body string) (int, string) {
 // request is an identifier of one, which can have anything.
 var request = regexp.MustCompile(`\b[0-9a-hjkmnp-tv-z]{26}\b`)
 
+// cursors are encrypted, and can have anything too.
+var cursors = regexp.MustCompile(`cursor(":"|=)[0-9a-z_%-]+`)
+
 // leak returns the text around the first mark.
 func leak(text string) string {
 	low := strings.ToLower(text)
-	low = request.ReplaceAllStringFunc(low, func(s string) string { return strings.Repeat("#", len(s)) })
+	for _, x := range []*regexp.Regexp{request, cursors} {
+		low = x.ReplaceAllStringFunc(low, func(s string) string { return strings.Repeat("#", len(s)) })
+	}
 	for _, m := range []string{tenants.Mark, tenants.MarkAddress} {
 		if i := strings.Index(low, m); i >= 0 {
 			return text[max(0, i-80):min(len(text), i+80)]
@@ -145,6 +150,9 @@ func (v *visitor) own(row, method, path, kind, body string) string {
 	if x := leak(text); x != "" {
 		v.t.Errorf("%s %s: %d has what is of B: %q", method, path, status, x)
 	}
+	if strings.Contains(text, "Content-Type: text/html") && strings.Contains(text, asHTML) {
+		v.t.Errorf("%s %s has a name as HTML", method, path)
+	}
 	return text
 }
 
@@ -160,12 +168,16 @@ func (v *visitor) covered(rows []string) {
 	}
 }
 
-func start(t *testing.T) (*webrig.Rig, *tenants.Data) {
+func start(t *testing.T, more ...func(*config.Config)) (*webrig.Rig, *tenants.Data) {
+	t.Helper()
 	r := webrig.Start(t, "", func(c *config.Config) {
 		c.Timeouts.CloseGrace = config.Duration(time.Second)
 		c.Timeouts.NoMedia, c.Timeouts.Unanswered = config.Duration(5*time.Hour), config.Duration(5*time.Hour)
 		c.API.Rate.PerIdentity, c.API.Rate.PerAddress = 5000, 5000
 		c.NonInvite.StoreFull = true
+		for _, change := range more {
+			change(c)
+		}
 	})
 	return r, tenants.Fill(t, r)
 }
@@ -206,6 +218,12 @@ func values(name string) (ours, theirs []string) {
 		return []string{"0123456789abcdef0123456789abcdef"}, nil
 	case "raw", "rejected", "all":
 		return []string{"true", "1"}, nil
+	case "rule":
+		return []string{clocksOfA, "In progress"}, []string{clocksOfB}
+	case "severity":
+		return []string{"warning", "critical"}, nil
+	case "reason", "end_reason":
+		return []string{"recovered"}, nil
 	case "state":
 		return []string{"pending", "acknowledged", "confirmed"}, nil
 	case "method":
@@ -222,7 +240,7 @@ func values(name string) (ours, theirs []string) {
 
 // addresses of a row: with the parts of A or of both, and with those of B
 // beside others that do not exist.
-func addresses(path string, d *tenants.Data) (ours []string, theirs [][2]string) {
+func addresses(path string, d *tenants.Data, x alerts) (ours []string, theirs [][2]string) {
 	if !strings.Contains(path, "{") {
 		return []string{path}, nil
 	}
@@ -251,6 +269,10 @@ func addresses(path string, d *tenants.Data) (ours []string, theirs [][2]string)
 		return []string{fill("", d.A.Saved)}, [][2]string{{fill("", d.B.Saved), fill("", noCall)}}
 	case strings.Contains(path, "suppressions"):
 		return nil, [][2]string{{fill("", d.SuppressionB), fill("", no)}}
+	case strings.HasSuffix(path, "/alerts/{id}"):
+		return []string{fill("", x.firingA), fill("", x.endedA)}, [][2]string{{fill("", x.firingB), fill("", noCall)}, {fill("", x.endedB), fill("", noCall)}}
+	case strings.Contains(path, "/silences/"):
+		return []string{fill("", x.silenceA)}, [][2]string{{fill("", x.silenceB), fill("", noCall)}}
 	case strings.Contains(path, "/nodes/"):
 		return nil, [][2]string{{fill("", tenants.NodeB), fill("", "node-"+noSuch)}}
 	}
@@ -265,8 +287,8 @@ func with(path string, q url.Values) string {
 }
 
 // get asks a row with each value of each parameter.
-func (v *visitor) get(row, prefix, path string, params []string, d *tenants.Data) {
-	ours, theirs := addresses(path, d)
+func (v *visitor) get(row, prefix, path string, params []string, d *tenants.Data, x alerts) {
+	ours, theirs := addresses(path, d, x)
 	base := url.Values{}
 	if slices.Contains(params, "last") {
 		base.Set("last", "1h")
@@ -310,8 +332,8 @@ func (v *visitor) get(row, prefix, path string, params []string, d *tenants.Data
 }
 
 // send changes something of A, and of B.
-func (v *visitor) send(row, method, prefix, path, kind, body string, d *tenants.Data) {
-	ours, theirs := addresses(path, d)
+func (v *visitor) send(row, method, prefix, path, kind, body string, d *tenants.Data, a alerts) {
+	ours, theirs := addresses(path, d, a)
 	for _, x := range theirs {
 		v.theirs(row, method, prefix+x[0], prefix+x[1], kind, body, body)
 	}
@@ -323,7 +345,7 @@ func (v *visitor) send(row, method, prefix, path, kind, body string, d *tenants.
 // Who is limited to one customer asks every row of the API for what is of the
 // other one: every value of it has a mark, and no answer has the mark.
 //
-// Requirements: 008/FR-009, 008/FR-020, 008/FR-023
+// Requirements: 008/FR-009, 008/FR-020, 008/FR-023, 009/FR-023
 func TestIsolationOfTheAPI(t *testing.T) {
 	r, d := start(t)
 	v := newVisitor(t, r)
@@ -336,6 +358,7 @@ func TestIsolationOfTheAPI(t *testing.T) {
 		}
 		return x.ID
 	}
+	x := alert(t, r, d)
 	d.A.Saved = created("saved-searches", `{"name": "mine", "query": "code:200", "last": "1h", "shared": true}`)
 	// The messages of every call have this text.
 	d.A.Job = created("deep-searches", `{"text": "x-everybody", "last": "1h"}`)
@@ -403,12 +426,17 @@ func TestIsolationOfTheAPI(t *testing.T) {
 		"/saved-searches": `{"name": "here", "query": "from:here", "last": "1h"}`, "/deep-searches": `{"text": "here", "last": "1h"}`,
 		"/correlation/pairs": `{"pairs": [{"a": "here", "b": "a-1@example.com"}]}`, "/calls/{uuid}/links/{other}/review": `{"state": "confirmed", "note": "here"}`,
 		"/calls/{uuid}/findings/{rule}/acknowledgement": `{"note": "here"}`,
+		"/alerts/silences": `{"trunks": ["` + tenants.TrunkA + `"], "reason": "here", "ends_at": "` + r.Clock.Now().Add(time.Hour).Format(time.RFC3339) + `"}`,
+	}
+	for _, s := range []string{`"trunks": ["` + tenants.TrunkB + `"]`, `"nodes": ["` + tenants.NodeB + `"]`, `"tenants": ["` + tenants.TenantB + `"]`, `"trunks": ["` + tenants.TrunkA + `", "` + tenants.TrunkB + `"]`} {
+		body := `{` + s + `, "reason": "here", "ends_at": "` + r.Clock.Now().Add(time.Hour).Format(time.RFC3339) + `"}`
+		v.theirs("POST /alerts/silences", http.MethodPost, "/api/v1/alerts/silences", "/api/v1/alerts/silences", "application/json", body, strings.ReplaceAll(body, tenants.Mark, noSuch))
 	}
 	var rows []string
 	for _, path := range slices.Sorted(maps.Keys(doc.Paths)) {
 		// What PUT makes, DELETE takes away.
 		for _, method := range slices.Backward(slices.Sorted(maps.Keys(doc.Paths[path]))) {
-			x := doc.Paths[path][method]
+			op := doc.Paths[path][method]
 			method = strings.ToUpper(method)
 			row := method + " " + path
 			if rows = append(rows, row); path == "/live/events" {
@@ -416,22 +444,22 @@ func TestIsolationOfTheAPI(t *testing.T) {
 				continue
 			}
 			var params []string
-			for _, p := range x.Parameters {
+			for _, p := range op.Parameters {
 				if !strings.Contains(path, "{"+p.Name+"}") {
 					params = append(params, p.Name)
 				}
 			}
 			if method == http.MethodGet {
-				v.get(row, "/api/v1", path, params, d)
+				v.get(row, "/api/v1", path, params, d, x)
 			} else {
 				body, kind := bodies[path], "application/json"
 				switch {
-				case method == http.MethodDelete:
+				case method == http.MethodDelete || path == "/alerts/silences/{id}/end":
 					body, kind = "", ""
 				case body == "":
 					body = "{}"
 				}
-				v.send(row, method, "/api/v1", path, kind, body, d)
+				v.send(row, method, "/api/v1", path, kind, body, d, x)
 			}
 		}
 	}
@@ -460,12 +488,13 @@ func (v *visitor) signIn(name string) {
 
 // The same with every page, as a person.
 //
-// Requirements: 008/FR-009, 008/FR-020, 008/FR-023
+// Requirements: 008/FR-009, 008/FR-020, 008/FR-023, 009/FR-023
 func TestIsolationOfThePages(t *testing.T) {
 	r, d := start(t)
 	ann := r.Person("ann", accounts.Limits(tenants.Limits), "operator", "listener")
 	v := newVisitor(t, r)
 	v.signIn("ann")
+	of := alert(t, r, d)
 	page := func(path string) string { return v.own("", http.MethodGet, path, "", "") }
 	if text := page("/search?last=1h"); !strings.Contains(text, d.A.Stored) || !strings.Contains(text, d.Shared.Stored) || !strings.Contains(text, "Other trunk") {
 		t.Errorf("the own calls are not listed: %s", text)
@@ -491,12 +520,12 @@ func TestIsolationOfThePages(t *testing.T) {
 	var rows []string
 	for _, x := range ui.List() {
 		row := x.Method + " " + x.Path
-		if rows = append(rows, row); strings.HasPrefix(x.Path, "/assets/") || x.Path == "/live/panel" || strings.HasPrefix(x.Path, "/sign-") || strings.HasPrefix(x.Path, "/sso/") || x.Path == "/account/password" {
-			v.answered[row] = []int{http.StatusOK} // files, sessions, and TestIsolationOfStreams
+		if rows = append(rows, row); strings.HasPrefix(x.Path, "/assets/") || x.Path == "/live/panel" || x.Path == "/alerts/live" || strings.HasPrefix(x.Path, "/sign-") || strings.HasPrefix(x.Path, "/sso/") || x.Path == "/account/password" {
+			v.answered[row] = []int{http.StatusOK} // files, sessions, TestIsolationOfStreams and TestIsolationOfAlerts
 			continue
 		}
 		if x.Method == http.MethodGet {
-			v.get(row, "", x.Path, x.Params, d)
+			v.get(row, "", x.Path, x.Params, d, of)
 			continue
 		}
 		body := url.Values{}
@@ -509,12 +538,20 @@ func TestIsolationOfThePages(t *testing.T) {
 			case "q":
 				body.Set(name, "code:200")
 			case "rule":
-				body.Set(name, tenants.Rule)
-			case "name", "text", "note":
+				if x.Path != "/alerts/silences" { // where it is one of the alerts
+					body.Set(name, tenants.Rule)
+				}
+			case "trunk":
+				if x.Path == "/alerts/silences" {
+					body.Set(name, tenants.TrunkA)
+				}
+			case "for":
+				body.Set(name, "1h")
+			case "name", "text", "note", "reason":
 				body.Set(name, "here")
 			}
 		}
-		v.send(row, x.Method, "", x.Path, "application/x-www-form-urlencoded", body.Encode(), d)
+		v.send(row, x.Method, "", x.Path, "application/x-www-form-urlencoded", body.Encode(), d, of)
 	}
 	for _, row := range []string{
 		"POST /preferences", "POST /account/second-factor", "POST /account/second-factor/remove", "POST /account/recovery-codes", "POST /account/sessions/end",

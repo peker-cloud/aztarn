@@ -55,7 +55,7 @@ var pathDocs = map[string]string{
 	"rule":  "ID of a rule.",
 	"uuid":  "UUID, as a search returns it.",
 	"id":    "ID, as a list returns it.",
-	"name":  "Name of a provider in the configuration.",
+	"name":  "Name in the configuration, or of a file.",
 }
 
 // Describe returns every endpoint, in the order of the table.

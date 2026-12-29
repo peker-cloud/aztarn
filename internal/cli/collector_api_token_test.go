@@ -18,6 +18,7 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accounts"
+	"github.com/peker-cloud/aztarn/internal/alerts/notify"
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
@@ -47,6 +48,8 @@ func (a *auditSink) Write(r admin.Record) error {
 }
 
 type tokenEnv struct {
+	alerts admin.AlertsReply
+	test   func(string, func() error) (notify.Tested, error)
 	t      *testing.T
 	dir    string
 	peer   admin.Peer
@@ -103,6 +106,8 @@ func newTokenEnv(t *testing.T) *tokenEnv {
 		}
 		srv := admin.New(admin.Deps{APITokens: e.tokens, Accounts: e.users, Definitions: e.defs, Recompute: func(ctx context.Context, day storage.Date, part int, dry bool) (quality.Recomputed, error) {
 			return e.recompute(ctx, day, part, dry)
+		}, Alerts: func() admin.AlertsReply { return e.alerts }, TestDestination: func(_ context.Context, name string, record func() error) (notify.Tested, error) {
+			return e.test(name, record)
 		}, Nodes: reg, Audit: e.audit, Clock: clk, Log: slog.New(slog.NewTextHandler(&e.log, nil))})
 		reply, err := json.Marshal(srv.Handle(e.peer, line))
 		if err != nil {

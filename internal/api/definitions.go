@@ -22,6 +22,9 @@ import (
 type Definitions struct {
 	definitions.Document
 	Effective []admin.EffectiveRule `json:"effective,omitempty"` // with `effective=true`: the values in use of every rule, and of those that a node or trunk changes, with their origin
+	// AlertRulesLosing are the names of the alert rules that are limited to
+	// something that this change deletes.
+	AlertRulesLosing []string `json:"alert_rules_losing,omitempty"` // of PUT, also with `dry_run`: the alert rules limited to a trunk, tenant or destination group that this change deletes
 }
 
 // ConfirmRequest is the body of POST /definitions/confirm. It has a rule, a
@@ -100,7 +103,7 @@ type MetricRule struct {
 }
 
 func definitionEndpoints() []endpoint {
-	either := access.Rule{Permission: access.ManageRules, Or: []access.Permission{access.ManageSettings, access.ManageCorrelation, access.ManageUsers}, Whole: true}
+	either := access.Rule{Permission: access.ManageRules, Or: []access.Permission{access.ManageSettings, access.ManageCorrelation, access.ManageUsers, access.ManageAlerts}, Whole: true}
 	return []endpoint{
 		{
 			method: http.MethodGet, path: "/rules", doc: "The analysis rules and the thresholds of the quality views, with the values in use and their origin.",
@@ -108,7 +111,7 @@ func definitionEndpoints() []endpoint {
 			serve: func(c *call) error { return c.answer(http.StatusOK, c.Rules()) },
 		},
 		{
-			method: http.MethodGet, path: "/definitions", doc: "What an administrator defined: trunks, numbers, rules, thresholds, the correlation of legs and tenants. The ETag of the answer is its version.",
+			method: http.MethodGet, path: "/definitions", doc: "What an administrator defined: trunks, numbers, rules, thresholds, the correlation of legs, tenants and alert rules. The ETag of the answer is its version.",
 			rule: either, answer: Definitions{},
 			params: []param{{name: "effective", doc: "true to add the values in use with their origin.", kind: "boolean"}},
 			serve: func(c *call) error {
@@ -127,7 +130,7 @@ func definitionEndpoints() []endpoint {
 			},
 		},
 		{
-			method: http.MethodPut, path: "/definitions", doc: "Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, tenants users.manage, and the rest rules.manage. It leaves an audit record with the values before and after.",
+			method: http.MethodPut, path: "/definitions", doc: "Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, tenants users.manage, alert rules alerts.manage, and the rest rules.manage. It leaves an audit record with the values before and after.",
 			rule: either, body: definitions.Document{}, most: 2 * definitions.MaxBytes, answer: Definitions{},
 			params: []param{{name: "dry_run", doc: "true to look whether they are valid and change nothing.", kind: "boolean"}},
 			serve: func(c *call) error {
@@ -204,6 +207,7 @@ func (c *Caller) changeDefinitions(version int64, next *definitions.Document, dr
 	if err := store.Check(version, next); err != nil {
 		return nil, err
 	}
+	losing := store.Current().Document().RulesLosing(next)
 	// If they change after this, Change refuses the version.
 	for _, s := range definitions.Changed(store.Current().Document(), next) {
 		need := access.ManageRules
@@ -214,6 +218,8 @@ func (c *Caller) changeDefinitions(version int64, next *definitions.Document, dr
 			need = access.ManageCorrelation
 		case slices.Contains(definitions.TenantSections, s):
 			need = access.ManageUsers
+		case slices.Contains(definitions.AlertSections, s):
+			need = access.ManageAlerts
 		}
 		if m := access.Missing(c.who.Permissions, need); len(m) > 0 {
 			return nil, errcode.New(errcode.APIPermissionMissing, string(m[0]))
@@ -222,7 +228,7 @@ func (c *Caller) changeDefinitions(version int64, next *definitions.Document, dr
 	if dry {
 		out := next.Clone()
 		out.Format, out.Version = definitions.Format, version
-		return &Definitions{Document: *out}, nil
+		return &Definitions{Document: *out, AlertRulesLosing: losing}, nil
 	}
 	set, err := store.Change(version, c.who.Name, next, func(before, after *definitions.Document) error {
 		return c.s.o.Admin.RecordDefinitions(c.actor(), action, before, after)
@@ -230,7 +236,7 @@ func (c *Caller) changeDefinitions(version int64, next *definitions.Document, dr
 	if err != nil {
 		return nil, err
 	}
-	return &Definitions{Document: *set.Document()}, nil
+	return &Definitions{Document: *set.Document(), AlertRulesLosing: losing}, nil
 }
 
 // ConfirmDefinitions writes the values in use as set by an administrator.

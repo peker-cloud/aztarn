@@ -86,6 +86,13 @@ var systemEvents = map[string]string{
 	string(observe.EventRecordsNotForwarded):  i18n.Key("ui.system.event.records_not_forwarded"),
 	string(observe.EventAccountsUnreadable):   i18n.Key("ui.system.event.accounts_unreadable"),
 	string(observe.EventRulesSkipped):         i18n.Key("ui.system.event.rules_skipped"),
+	string(observe.EventAlertDestination):     i18n.Key("ui.system.event.alert_destination"),
+	string(observe.EventAlertsDropped):        i18n.Key("ui.system.event.alerts_dropped"),
+	string(observe.EventAlertRuleMemory):      i18n.Key("ui.system.event.alert_rule_memory"),
+	string(observe.EventAlertsLimit):          i18n.Key("ui.system.event.alerts_limit"),
+	string(observe.EventAlertHistoryDeleted):  i18n.Key("ui.system.event.alert_history_deleted"),
+	string(observe.EventAlertStateUnreadable): i18n.Key("ui.system.event.alert_state_unreadable"),
+	string(observe.EventMetricsFolded):        i18n.Key("ui.system.event.metrics_folded"),
 }
 
 func systemPage(q *request) error {
@@ -104,6 +111,9 @@ func (q *request) factCard(id string, title html.Text, more html.Part, facts []f
 		})),
 	)
 }
+
+// namesInMetrics say who sees the names of trunks and tenants in the metrics.
+var namesInMetrics = map[string]string{"local": i18n.Key("ui.system.metrics.local"), "token": i18n.Key("ui.system.metrics.token"), "off": i18n.Key("ui.system.metrics.off")}
 
 func (q *request) say(t html.Text) *string { return new(t.In(q.loc)) }
 
@@ -135,6 +145,11 @@ func (q *request) collectorFacts(s *statusview.Status) []fact {
 		analysis = html.T("ui.system.analysis.unreadable", s.Analysis.Unreadable)
 	}
 	out = append(out, fact{"analysis", html.T("ui.system.analysis"), q.say(analysis)})
+	names := q.say(named(namesInMetrics, s.Metrics.Names))
+	if s.Metrics.PlainToken {
+		names = new(*names + " " + html.T("ui.system.metrics.plain").In(q.loc))
+	}
+	out = append(out, fact{"metrics", html.T("ui.system.metrics"), names})
 	if a := s.API; a != nil {
 		how := html.T("ui.system.api.plain", a.Listen)
 		if a.Encrypted {

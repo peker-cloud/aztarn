@@ -71,6 +71,7 @@ type Storage struct {
 		NonInviteTx         Duration `yaml:"non_invite_tx" default:"3d" reload:"sighup" doc:"cfg.collector.storage.retention.non_invite_tx"`
 		Audit               Duration `yaml:"audit" default:"365d" reload:"sighup" doc:"cfg.collector.storage.retention.audit"`
 		Rehydrated          Duration `yaml:"rehydrated" default:"7d" reload:"sighup" doc:"cfg.collector.storage.retention.rehydrated"`
+		Alerts              Duration `yaml:"alerts" default:"90d" reload:"sighup" doc:"cfg.collector.storage.retention.alerts"`
 	} `yaml:"retention"`
 	NonInviteTx struct {
 		MaxPerDay int `yaml:"max_per_day" default:"1000000" reload:"sighup" doc:"cfg.collector.storage.non_invite_tx.max_per_day"`
@@ -428,6 +429,7 @@ func RetentionChanges(old, next *Config) []string {
 		{"non_invite_tx", a.NonInviteTx, b.NonInviteTx},
 		{"audit", a.Audit, b.Audit},
 		{"rehydrated", a.Rehydrated, b.Rehydrated},
+		{"alerts", a.Alerts, b.Alerts},
 	} {
 		if r.a != r.b {
 			out = append(out, fmt.Sprintf("storage.retention.%s: %dd -> %dd", r.key, r.a.D()/day, r.b.D()/day))

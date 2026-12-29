@@ -46,5 +46,10 @@ sso:
       bind_dn: cn=reader,dc=example,dc=com
       bind_password_file: /etc/aztarn/ldap
       user_base: ou=people,dc=example,dc=com
+alerts:
+  destinations:
+    - name: chat                    # AZ-1140 ×2: not encrypted, and no secret
+      kind: webhook
+      url: http://hooks.example.com/aztarn
 log:
   level: verbose                    # AZ-1140: unknown level

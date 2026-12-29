@@ -2,7 +2,7 @@
 title: Planificación de capacidad y dimensionamiento
 section: 8
 status: complete
-source_sha256: 58092d6483c323e3e7fec5d6b851de8f3df4feffdf5aa064616f8fd65939f9cc
+source_sha256: e184ea61ca03732ff913da7f147b0b89ff964ef02ffae9e5510b81febddbb12a
 ---
 
 # Planificación de capacidad y dimensionamiento
@@ -118,6 +118,20 @@ La similitud compara cada leg con los que empezaron o terminaron cerca de él en
 
 - **Memoria**: cada contraseña que se comprueba ocupa 19 MiB durante menos de una décima de segundo, de a dos por vez. Lo que deja se devuelve un rato después, así que el máximo que usó una ronda de 50 es mayor.
 - **Tenants**: sin ninguno, no se agrega nada. Con ellos, cada llamada cuenta también en las estadísticas de su tenant. Los recuentos por minuto tienen una fila por cada combinación de tenants y troncales: 400 filas pasaron a ser 1.088 para 3.000 llamadas cuyos orígenes llegan a tres troncales salientes, y nunca hay más de una fila por llamada.
+
+## Alertas y métricas
+
+| Operación | Datos | Medido |
+|---|---|---|
+| Evaluar todas las reglas, cada 15 segundos | 100 reglas por cada una de 200 troncales: 20.000 valores, 223 alertas activas; 50 llamadas por segundo | p50 14 ms, p95 19 ms, incluida la escritura del estado |
+| Lo que agregan esas reglas | Los mismos | 0,15 % de un núcleo y 23 MiB |
+| El motor sin reglas | | Nada que se pueda medir |
+| Las métricas por troncal, nodo y tenant, leídas cada 15 segundos | 200 troncales, 50 nodos y 20 tenants | 0,1 % de un núcleo y 0,2 MiB |
+| El colector con las 100 reglas | Más de 5.000 llamadas simultáneas, 50 nuevas por segundo, 4 minutos | 27 % de un núcleo en total, nada descartado |
+
+La memoria de una regla crece con el número de sus troncales, nodos o tenants, y no con las llamadas. Los percentiles son los que más ocupan. `alerts.max_bytes` es 64 MiB; una regla que no cabe se muestra como sin evaluar, y las demás siguen. La vista previa de una regla lee las estadísticas como una página de [Calidad](../user-guide/quality.md), de a una por persona.
+
+En el disco de `state.dir`, el historial de alertas ocupa hasta 256 MiB. Una alerta ocupa entre 1 y 2 KB.
 
 ## Búsquedas y la API
 

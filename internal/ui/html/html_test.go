@@ -125,14 +125,14 @@ func TestAddresses(t *testing.T) {
 // Requirements: 005/FR-004
 func TestNoWayAround(t *testing.T) {
 	var files []*ast.File
-	for _, name := range []string{"html.go", "address.go", "icon.go", "plot.go", "doc.go"} {
+	for _, name := range []string{"html.go", "address.go", "icon.go", "plot.go", "tree.go", "doc.go"} {
 		f, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
 		files = append(files, f)
 	}
-	if all, err := filepath.Glob("*.go"); err != nil || len(all) != len(files)+1 {
+	if all, err := filepath.Glob("*.go"); err != nil || len(all) != len(files)+2 { // and the tests
 		t.Errorf("a file of the package is not looked at: %v %v", all, err)
 	}
 	refused := regexp.MustCompile(`(?i)raw|markup|unsafe|script$|^script|style$|^style$|^on[a-z]|srcdoc|^html$|^svg$`)

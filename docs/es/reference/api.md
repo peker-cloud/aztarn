@@ -4,7 +4,7 @@ title: Referencia de la API
 section: 5
 status: complete
 generated: docgen:api
-source_sha256: d9f262f7f7d343781df43842ad8e5bd621a145f75e9d65ab3f75a4f662ef16d5
+source_sha256: a50a300f0c1abb9562b69e898133d6fa8f63deee09cd1c8decec77200188178c
 ---
 
 # Referencia de la API
@@ -674,7 +674,7 @@ Respuesta 200: [Rules](#rules).
 
 ### GET /definitions
 
-What an administrator defined: trunks, numbers, rules, thresholds, the correlation of legs and tenants. The ETag of the answer is its version. Permiso: `rules.manage`. También alcanza `settings.manage`, para su propia parte. También alcanza `correlation.manage`, para su propia parte. También alcanza `users.manage`, para su propia parte. No está disponible para quien tiene límites.
+What an administrator defined: trunks, numbers, rules, thresholds, the correlation of legs, tenants and alert rules. The ETag of the answer is its version. Permiso: `rules.manage`. También alcanza `settings.manage`, para su propia parte. También alcanza `correlation.manage`, para su propia parte. También alcanza `users.manage`, para su propia parte. También alcanza `alerts.manage`, para su propia parte. No está disponible para quien tiene límites.
 
 ```text
 GET /api/v1/definitions
@@ -688,7 +688,7 @@ Respuesta 200: [Definitions](#definitions).
 
 ### PUT /definitions
 
-Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, tenants users.manage, and the rest rules.manage. It leaves an audit record with the values before and after. Permiso: `rules.manage`. También alcanza `settings.manage`, para su propia parte. También alcanza `correlation.manage`, para su propia parte. También alcanza `users.manage`, para su propia parte. No está disponible para quien tiene límites.
+Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, tenants users.manage, alert rules alerts.manage, and the rest rules.manage. It leaves an audit record with the values before and after. Permiso: `rules.manage`. También alcanza `settings.manage`, para su propia parte. También alcanza `correlation.manage`, para su propia parte. También alcanza `users.manage`, para su propia parte. También alcanza `alerts.manage`, para su propia parte. No está disponible para quien tiene límites.
 
 ```text
 PUT /api/v1/definitions
@@ -1160,7 +1160,7 @@ POST /api/v1/sso/providers/{name}/test
 
 | Parámetro | Tipo | Descripción |
 |---|---|---|
-| `name` | string | Name of a provider in the configuration. |
+| `name` | string | Name in the configuration, or of a file. |
 
 Cuerpo: [ProviderTestRequest](#providertestrequest).
 
@@ -1269,6 +1269,239 @@ GET /api/v1/audit/export
 
 Respuesta 200: [AuditExport](#auditexport).
 
+### GET /alerts/active
+
+The alerts that fire now, also the silenced ones. Whoever has limits sees those about their tenants, trunks and nodes. Permiso: `calls.view`.
+
+```text
+GET /api/v1/alerts/active
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `severity` | string | `info`, `notice`, `warning` or `critical`. Se puede repetir. |
+| `rule` | string | ID or name of a rule. Se puede repetir. |
+| `trunk` | string | Name of a trunk. Se puede repetir. |
+| `node` | string | Name of a node. Se puede repetir. |
+| `tenant` | string | Name of a tenant. Se puede repetir. |
+
+Respuesta 200: [ActiveAlerts](#activealerts).
+
+### GET /alerts/id
+
+An alert that fires or that ended, with its values, silences and deliveries. Permiso: `calls.view`. Deja un registro de acceso: `alert.view`.
+
+```text
+GET /api/v1/alerts/{id}
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Respuesta 200: [AlertDetail](#alertdetail).
+
+### GET /alerts/rules
+
+The alert rules, with how each one is now. Permiso: `calls.view`. No está disponible para quien tiene límites.
+
+```text
+GET /api/v1/alerts/rules
+```
+
+Respuesta 200: [AlertRules](#alertrules).
+
+### POST /alerts/rules
+
+Adds an alert rule. The collector writes its ID. It leaves an audit record. Permiso: `alerts.manage`. No está disponible para quien tiene límites.
+
+```text
+POST /api/v1/alerts/rules
+```
+
+Cuerpo: [AlertRuleRequest](#alertrulerequest).
+
+Respuesta 201: [AlertRuleChanged](#alertrulechanged).
+
+### GET /alerts/rules/id
+
+An alert rule with the present value of each object. Permiso: `calls.view`. No está disponible para quien tiene límites.
+
+```text
+GET /api/v1/alerts/rules/{id}
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Respuesta 200: [EvaluatedAlertRule](#evaluatedalertrule).
+
+### PUT /alerts/rules/id
+
+Replaces an alert rule. Its alerts go on when nothing that it measures changes. It leaves an audit record. Permiso: `alerts.manage`. No está disponible para quien tiene límites.
+
+```text
+PUT /api/v1/alerts/rules/{id}
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Cuerpo: [AlertRuleRequest](#alertrulerequest).
+
+Respuesta 200: [AlertRuleChanged](#alertrulechanged).
+
+### DELETE /alerts/rules/id
+
+Deletes an alert rule and ends its alerts. It leaves an audit record. Permiso: `alerts.manage`. No está disponible para quien tiene límites.
+
+```text
+DELETE /api/v1/alerts/rules/{id}
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+| `definitions_version` | integer | Version of the definitions that was read. |
+
+Respuesta 200: [AlertRuleChanged](#alertrulechanged).
+
+### POST /alerts/rules/preview
+
+The alerts that a rule would have had, from the stored statistics. Nothing is saved or sent. Permiso: `alerts.manage`. No está disponible para quien tiene límites. Deja un registro de acceso: `search`.
+
+```text
+POST /api/v1/alerts/rules/preview
+```
+
+Cuerpo: [AlertPreviewRequest](#alertpreviewrequest).
+
+Respuesta 200: [AlertPreview](#alertpreview).
+
+### GET /alerts/templates
+
+The rules that come with the product, to begin with. None does anything until it is saved as a rule. Permiso: `alerts.manage`. No está disponible para quien tiene límites.
+
+```text
+GET /api/v1/alerts/templates
+```
+
+Respuesta 200: [AlertTemplates](#alerttemplates).
+
+### GET /alerts/destinations
+
+Where alerts can be sent, and how each destination is. The configuration has them. Permiso: `alerts.manage`. No está disponible para quien tiene límites.
+
+```text
+GET /api/v1/alerts/destinations
+```
+
+Respuesta 200: [AlertDestinations](#alertdestinations).
+
+### POST /alerts/destinations/name/test
+
+Sends a test to a destination and waits for its result, 10 seconds at most. It leaves an audit record. Permiso: `alerts.manage`. No está disponible para quien tiene límites.
+
+```text
+POST /api/v1/alerts/destinations/{name}/test
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `name` | string | Name in the configuration, or of a file. |
+
+Respuesta 200: [AlertTest](#alerttest).
+
+### GET /alerts/history
+
+The alerts that ended in a time, the last 7 days by default. Whoever has limits sees those about their tenants, trunks and nodes. Permiso: `calls.view`. Deja un registro de acceso: `alert.view`.
+
+```text
+GET /api/v1/alerts/history
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `severity` | string | `info`, `notice`, `warning` or `critical`. Se puede repetir. |
+| `rule` | string | ID or name of a rule. Se puede repetir. |
+| `trunk` | string | Name of a trunk. Se puede repetir. |
+| `node` | string | Name of a node. Se puede repetir. |
+| `tenant` | string | Name of a tenant. Se puede repetir. |
+| `end_reason` | string | Why it ended: `recovered`, `without_data`, `outside_schedule`, `rule_changed`, `object_removed`, `expired`, `restored`. Se puede repetir. |
+| `from` | string | Begin of the range, by the end of the alerts. |
+| `to` | string | End of the range; now by default. |
+| `last` | string | A duration before now instead of from and to, such as 24h. |
+| `tz` | string | IANA time zone of from and to without an offset. |
+| `limit` | integer | Alerts of a page, up to 1000; 100 by default. |
+| `cursor` | string | The alerts after those of the page that gave it. The other parameters must be the same. |
+
+Respuesta 200: [AlertHistory](#alerthistory).
+
+### GET /alerts/silences
+
+The silences: now, planned, and those that ended in the last 90 days. Whoever has limits sees those that have to do with their tenants, trunks and nodes. Permiso: `calls.view`.
+
+```text
+GET /api/v1/alerts/silences
+```
+
+Respuesta 200: [AlertSilences](#alertsilences).
+
+### POST /alerts/silences
+
+Silences alerts for a time: they are evaluated and shown, and nobody is told of them. Whoever has limits names something of theirs. It leaves an audit record. Permiso: `alerts.silence`.
+
+```text
+POST /api/v1/alerts/silences
+```
+
+Cuerpo: [AlertSilenceRequest](#alertsilencerequest).
+
+Respuesta 201: [AlertSilence](#alertsilence).
+
+### POST /alerts/silences/id/end
+
+Ends a silence now, or takes back one that is planned. The alerts that still fire are notified. It leaves an audit record. Permiso: `alerts.silence`.
+
+```text
+POST /api/v1/alerts/silences/{id}/end
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Respuesta 200: [AlertSilence](#alertsilence).
+
+### POST /alerts/system-rules
+
+Enables rules about Aztarn itself together, all or none, with the values of their templates. One that exists already is enabled with its own values. It leaves one audit record. Permiso: `alerts.manage`. No está disponible para quien tiene límites.
+
+```text
+POST /api/v1/alerts/system-rules
+```
+
+Cuerpo: [SystemRulesRequest](#systemrulesrequest).
+
+Respuesta 200: [SystemRules](#systemrules).
+
+### GET /integration-files/name
+
+A Grafana dashboard or the Zabbix template, with the public address of Aztarn in its links: `grafana-traffic.json`, `grafana-quality.json`, `grafana-reception.json`, `grafana-nodes.json`, `zabbix-template.yaml`. Permiso: `alerts.manage`. No está disponible para quien tiene límites.
+
+```text
+GET /api/v1/integration-files/{name}
+```
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `name` | string | Name in the configuration, or of a file. |
+| `language` | string | Of its titles: `en`, which is the default, or `es`. |
+
+Respuesta 200: object.
+
 ## Objetos
 
 ### APIStatus
@@ -1296,7 +1529,7 @@ A token of the API, without its secret.
 | `name` | string |  |
 | `owner` | [TokenOwner](#tokenowner) o null | Null for one of a program. |
 | `state` | string | `valid`, `expired` or `revoked`. |
-| `permissions` | lista de string | Valores conocidos: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `permissions` | lista de string | Valores conocidos: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`. |
 | `limits` | [Limits](#limits) |  |
 | `effective` | [Effective](#effective) o null | What it can do now; null when nothing. |
 | `stopped` | string o null | Why it is valid and does nothing for now: `owner_disabled`, `owner_setup_pending`, `owner_unconfirmed`, `owner_deleted` or `accounts_unreadable`. |
@@ -1343,6 +1576,16 @@ Says who reviewed the findings of a rule in a call.
 | `at` | string (RFC 3339) |  |
 | `note` | string o null |  |
 
+### ActiveAlerts
+
+The answer of GET /alerts/active.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `evaluated_at` | string (RFC 3339) o null | Null before the first evaluation. |
+| `highest_severity` | string o null | Of those that are not silenced. |
+| `alerts` | lista de [Alert](#alert) | The latest first. |
+
 ### AddressMismatch
 
 An address that is not the one that the SDP announced.
@@ -1381,6 +1624,430 @@ The answer of GET /aggregates/….
 | `oldest_stored` | string (RFC 3339) o null | Start of the oldest stored day, when the range starts before it. |
 | `took_ms` | integer |  |
 | `points` | lista de [Point](#point) | By time and group; what has no count is absent. |
+
+### Alert
+
+A rule that fires about one object, or that did.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `id` | string |  |
+| `change` | integer |  |
+| `event` | string | Puede faltar. |
+| `severity` | string |  |
+| `rule` | [ItemRule](#itemrule) |  |
+| `object` | [ItemObject](#itemobject) |  |
+| `metric` | string o null |  |
+| `value` | number o null |  |
+| `unit` | string o null |  |
+| `threshold` | number o null |  |
+| `direction` | string o null |  |
+| `calls` | integer | Puede faltar. |
+| `matching` | integer | Puede faltar. |
+| `basis` | string |  |
+| `window_s` | integer o null |  |
+| `started_at` | string (RFC 3339) |  |
+| `ended_at` | string (RFC 3339) o null |  |
+| `end_reason` | string o null |  |
+| `summary` | string |  |
+| `url` | string o null |  |
+| `state` | string | `firing`, `silenced` or `ended`. |
+| `condition_since` | string (RFC 3339) | Before `started_at`, by the duration of the rule. |
+| `silence` | string o null | ID of the one that covers it. |
+| `first` | [AlertValue](#alertvalue) o null |  |
+| `highest` | [AlertValue](#alertvalue) o null | The furthest from the threshold. |
+| `last` | [AlertValue](#alertvalue) o null |  |
+| `link` | string o null | Page of the web interface with what is behind `last`. |
+| `highest_link` | string o null | And behind `highest`. |
+
+### AlertDelivery
+
+What a destination got of an alert, or did not.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `destination` | string |  |
+| `change` | integer |  |
+| `event` | string |  |
+| `at` | string (RFC 3339) |  |
+| `result` | string | `delivered`, `refused` or `failed`. |
+| `attempts` | integer |  |
+| `error` | string o null |  |
+
+### AlertDestination
+
+Where alerts are sent. The configuration has it.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `name` | string |  |
+| `kind` | string o null | `alertmanager`, `zabbix` or `webhook`; null when it is not in the configuration any more. |
+| `address` | string o null | Without what can be a secret. |
+| `unencrypted` | boolean | It crosses the network without encryption. |
+| `tenants` | lista de string | For which it is reserved; empty for all. |
+| `running_signal` | boolean |  |
+| `state` | string | `answers`, `silent`, `refuses`, `unknown` until something was sent, or `missing`. |
+| `since` | string (RFC 3339) o null |  |
+| `error` | string o null | The last one. |
+| `error_at` | string (RFC 3339) o null |  |
+| `queued` | integer |  |
+| `dropped` | integer |  |
+| `rules` | lista de string | Names of those that use it. |
+| `not_allowed` | lista de string | Of these, those that could send something beyond its tenants: it gets nothing of them. |
+
+### AlertDestinations
+
+The answer of GET /alerts/destinations.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `destinations` | lista de [AlertDestination](#alertdestination) |  |
+
+### AlertDetail
+
+The answer of GET /alerts/{id}.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `id` | string |  |
+| `change` | integer |  |
+| `event` | string | Puede faltar. |
+| `severity` | string |  |
+| `rule` | [ItemRule](#itemrule) |  |
+| `object` | [ItemObject](#itemobject) |  |
+| `metric` | string o null |  |
+| `value` | number o null |  |
+| `unit` | string o null |  |
+| `threshold` | number o null |  |
+| `direction` | string o null |  |
+| `calls` | integer | Puede faltar. |
+| `matching` | integer | Puede faltar. |
+| `basis` | string |  |
+| `window_s` | integer o null |  |
+| `started_at` | string (RFC 3339) |  |
+| `ended_at` | string (RFC 3339) o null |  |
+| `end_reason` | string o null |  |
+| `summary` | string |  |
+| `url` | string o null |  |
+| `state` | string | `firing`, `silenced` or `ended`. |
+| `condition_since` | string (RFC 3339) | Before `started_at`, by the duration of the rule. |
+| `silence` | string o null | ID of the one that covers it. |
+| `first` | [AlertValue](#alertvalue) o null |  |
+| `highest` | [AlertValue](#alertvalue) o null | The furthest from the threshold. |
+| `last` | [AlertValue](#alertvalue) o null |  |
+| `link` | string o null | Page of the web interface with what is behind `last`. |
+| `highest_link` | string o null | And behind `highest`. |
+| `highest_severity` | string |  |
+| `silences` | lista de string | IDs of those that covered it, up to 20. |
+| `deliveries` | lista de [AlertDelivery](#alertdelivery) | Empty without `alerts.manage`. |
+| `more_deliveries` | integer | That are not in the list. |
+
+### AlertEvaluation
+
+How a rule is now.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `state` | string | `within` only when the value is within the threshold. |
+| `reason` | string o null | Of `not_evaluated`: `memory`, `weeks`, `storage` or `missing_object`. |
+| `basis` | string | Which calls it counts: `ended`, `started` or `now`; `state` for that of Aztarn. |
+| `from` | string (RFC 3339) o null | When one that is collecting evaluates. |
+| `next` | string (RFC 3339) o null | When its schedule begins or ends. |
+| `missing` | lista de string | Names of its limits that do not exist. |
+| `weeks` | integer | With data, of those that it compares with. |
+| `active` | integer | Alerts. |
+| `over` | integer | Objects beyond the limit of alerts. |
+| `objects` | lista de [AlertObject](#alertobject) | Up to 1000, only in the answer about one rule. |
+
+### AlertHistory
+
+The answer of GET /alerts/history.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `from` | string (RFC 3339) |  |
+| `to` | string (RFC 3339) |  |
+| `alerts` | lista de [PastAlert](#pastalert) | The latest end first. |
+| `next` | string o null | Cursor of the next page. |
+
+### AlertLimits
+
+What a rule looks at: everything when empty. One name of each list that is present must agree.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `tenants` | lista de string | Puede faltar. |
+| `trunks` | lista de string | Puede faltar. |
+| `nodes` | lista de string | Puede faltar. |
+| `destinations` | lista de string | Groups of called numbers. Puede faltar. |
+| `query` | string | A search instead of names. Puede faltar. |
+
+### AlertObject
+
+How a rule is for one trunk, node, tenant or group.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `object` | [ItemObject](#itemobject) |  |
+| `state` | string |  |
+| `since` | string (RFC 3339) o null |  |
+| `value` | [AlertValue](#alertvalue) o null | Now; null when nothing was measured. |
+| `alert` | string o null | ID. |
+
+### AlertParameters
+
+Those of the types.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `metric` | string | Puede faltar. |
+| `percentile` | integer | Puede faltar. |
+| `direction` | string | `above` or `below`. Puede faltar. |
+| `codes` | lista de string | As 503 or 5xx. Puede faltar. |
+| `share` | boolean | Percent of the calls instead of their number. Puede faltar. |
+| `finding` | string | Rule of the analysis; any when absent. Puede faltar. |
+| `at_least` | string | Severity of a finding. Puede faltar. |
+| `weeks` | integer | Puede faltar. |
+| `minimum_weeks` | integer | Puede faltar. |
+| `usual` | integer | Attempts of previous weeks. Puede faltar. |
+| `attempts` | integer | At least, in the window. Puede faltar. |
+| `after` | number | Seconds. Puede faltar. |
+| `above` | number | Puede faltar. |
+| `below` | number | Puede faltar. |
+| `within` | number | Seconds. Puede faltar. |
+| `leave_out` | lista de string | Nodes. Puede faltar. |
+
+### AlertPreview
+
+Its answer: the alerts that the rule would have had. It is approximate, because the statistics are by when the calls started.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `from` | string (RFC 3339) |  |
+| `to` | string (RFC 3339) |  |
+| `step_s` | integer | Of the statistics. |
+| `basis` | string | `started`. |
+| `alerts` | lista de [AlertPreviewAlert](#alertpreviewalert) | From the oldest one. |
+| `more` | integer | Left out. |
+
+### AlertPreviewAlert
+
+An alert that there would have been.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `object` | [ItemObject](#itemobject) |  |
+| `severity` | string | The highest that it had. |
+| `started_at` | string (RFC 3339) |  |
+| `ended_at` | string (RFC 3339) o null | Null when it still fired at the end. |
+| `end_reason` | string o null |  |
+| `highest` | [AlertValue](#alertvalue) o null |  |
+
+### AlertPreviewRequest
+
+The body of POST /alerts/rules/preview.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `rule` | [AlertRule](#alertrule) | As it would be saved. Puede faltar. |
+| `from` | string | Puede faltar. |
+| `to` | string | Puede faltar. |
+| `last` | string | Instead of from and to; the last 7 days by default, at most 30. Puede faltar. |
+| `tz` | string | For times without an offset. Puede faltar. |
+
+### AlertRule
+
+Says when there is an alert. What is absent has its default, which the methods give.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `id` | string | Written by the collector. Puede faltar. |
+| `name` | string |  |
+| `template` | string | That it comes from. Puede faltar. |
+| `enabled` | boolean | Puede faltar. |
+| `type` | string |  |
+| `parameters` | [AlertParameters](#alertparameters) | Puede faltar. |
+| `limits` | [AlertLimits](#alertlimits) | Puede faltar. |
+| `by` | string | `all`, `trunk`, `node`, `tenant` or `destination`. Puede faltar. |
+| `window` | integer | Seconds. Puede faltar. |
+| `for` | integer | Seconds that the condition must hold. Puede faltar. |
+| `recover_after` | integer | Seconds on the other side of the threshold. Puede faltar. |
+| `warning` | number | Puede faltar. |
+| `critical` | number | Puede faltar. |
+| `severity` | string | Of a type without a value. Puede faltar. |
+| `minimum_calls` | integer | Puede faltar. |
+| `destinations` | lista de string | Names of the configuration. Puede faltar. |
+| `schedule` | lista de [AlertSchedule](#alertschedule) | Puede faltar. |
+| `reminder` | integer | Seconds. Puede faltar. |
+| `note` | string | Puede faltar. |
+
+### AlertRuleChanged
+
+The answer to a change of a rule.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `definitions_version` | integer | After the change. |
+| `rule` | [AlertRule](#alertrule) o null | Null when it was deleted. |
+| `ended` | lista de [EndedAlert](#endedalert) | Alerts that end because of the change. |
+
+### AlertRuleRequest
+
+The body of POST /alerts/rules and PUT /alerts/rules/{id}: a rule and the version of the definitions that was read.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `definitions_version` | integer | Puede faltar. |
+| `id` | string | Written by the collector. Puede faltar. |
+| `name` | string | Puede faltar. |
+| `template` | string | That it comes from. Puede faltar. |
+| `enabled` | boolean | Puede faltar. |
+| `type` | string | Puede faltar. |
+| `parameters` | [AlertParameters](#alertparameters) | Puede faltar. |
+| `limits` | [AlertLimits](#alertlimits) | Puede faltar. |
+| `by` | string | `all`, `trunk`, `node`, `tenant` or `destination`. Puede faltar. |
+| `window` | integer | Seconds. Puede faltar. |
+| `for` | integer | Seconds that the condition must hold. Puede faltar. |
+| `recover_after` | integer | Seconds on the other side of the threshold. Puede faltar. |
+| `warning` | number | Puede faltar. |
+| `critical` | number | Puede faltar. |
+| `severity` | string | Of a type without a value. Puede faltar. |
+| `minimum_calls` | integer | Puede faltar. |
+| `destinations` | lista de string | Names of the configuration. Puede faltar. |
+| `schedule` | lista de [AlertSchedule](#alertschedule) | Puede faltar. |
+| `reminder` | integer | Seconds. Puede faltar. |
+| `note` | string | Puede faltar. |
+
+### AlertRules
+
+The answer of GET /alerts/rules.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `definitions_version` | integer | For a change. |
+| `rules` | lista de [EvaluatedAlertRule](#evaluatedalertrule) |  |
+
+### AlertSchedule
+
+A part of the week, in the time of its zone. When To is not after From, it ends the next day.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `days` | lista de string | `mon` to `sun`. |
+| `from` | string | As 08:30. |
+| `to` | string |  |
+| `zone` | string |  |
+
+### AlertSilence
+
+Stops the notifications of some alerts for a time. Of the lists that have names, all must match.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `id` | string |  |
+| `state` | string | `planned`, `active` or `ended`. |
+| `rules` | lista de [SilenceRule](#silencerule) |  |
+| `trunks` | lista de string |  |
+| `nodes` | lista de string |  |
+| `tenants` | lista de string |  |
+| `everything` | boolean |  |
+| `minimum_severity` | string o null | Of the alerts that it covers; null for all. |
+| `starts_at` | string (RFC 3339) |  |
+| `ends_at` | string (RFC 3339) |  |
+| `reason` | string o null | Null when it is not complete. |
+| `created_by` | string o null | Name of the person or token. |
+| `ended_at` | string (RFC 3339) o null | When somebody ended it before. |
+| `ended_by` | string o null |  |
+| `complete` | boolean | False when it also has to do with others than those that you can see. |
+
+### AlertSilenceRequest
+
+The body of POST /alerts/silences. It needs a rule, trunk, node or tenant, or everything.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `rules` | lista de string | IDs. Puede faltar. |
+| `trunks` | lista de string | Puede faltar. |
+| `nodes` | lista de string | Puede faltar. |
+| `tenants` | lista de string | Puede faltar. |
+| `everything` | boolean | Puede faltar. |
+| `minimum_severity` | string | Puede faltar. |
+| `starts_at` | string (RFC 3339) o null | Now by default; at most 90 days ahead. Puede faltar. |
+| `ends_at` | string (RFC 3339) | At most 30 days after the start. Puede faltar. |
+| `reason` | string | Up to 500 characters. Puede faltar. |
+
+### AlertSilences
+
+The answer of GET /alerts/silences.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `silences` | lista de [AlertSilence](#alertsilence) | The latest start first; one leaves 90 days after its end. |
+
+### AlertTemplate
+
+A rule that comes with the product.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `name` | string |  |
+| `title` | string |  |
+| `text` | string |  |
+| `system` | boolean | About Aztarn itself: these can be enabled together. |
+| `rule` | [AlertRule](#alertrule) | Without a name. |
+
+### AlertTemplates
+
+The answer of GET /alerts/templates.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `templates` | lista de [AlertTemplate](#alerttemplate) |  |
+
+### AlertTest
+
+The answer of POST /alerts/destinations/{name}/test.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `delivered` | boolean |  |
+| `error` | string o null |  |
+| `took_ms` | integer |  |
+
+### AlertValue
+
+A value of an alert.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `value` | number |  |
+| `unit` | string o null |  |
+| `calls` | integer o null | In which it was measured; null for the state of Aztarn. |
+| `matching` | integer o null | Those that the link shows. |
+| `measured` | number o null | Of a comparison: the value itself. |
+| `usual` | number o null | And what it was compared with. |
+| `at` | string (RFC 3339) |  |
+
+### Alerts
+
+The section of the alert rules (spec 009).
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `rules` | lista de [AlertRule](#alertrule) | Puede faltar. |
+| `setup_dismissed` | boolean | Somebody closed the offer to enable the rules about Aztarn itself. Puede faltar. |
+
+### AlertsStatus
+
+The part of the alerts.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `evaluated_at` | string (RFC 3339) o null | Null before the first evaluation. |
+| `rules` | objeto con valores de tipo integer | By state; a state without any is absent. |
+| `active` | integer | That are not silenced. |
+| `silenced` | integer |  |
+| `destinations` | lista de [DestinationStatus](#destinationstatus) |  |
 
 ### Analysis
 
@@ -1938,7 +2605,9 @@ The answer of GET /definitions: what an administrator defined. A value that nobo
 | `assistance` | [Assistance](#assistance) | Puede faltar. |
 | `correlation` | [Correlation](#correlation) | Puede faltar. |
 | `tenants` | lista de [Tenant](#tenant) | Puede faltar. |
+| `alerts` | [Alerts](#alerts) | Puede faltar. |
 | `effective` | lista de [EffectiveRule](#effectiverule) | With `effective=true`: the values in use of every rule, and of those that a node or trunk changes, with their origin. Puede faltar. |
+| `alert_rules_losing` | lista de string | The names of the alert rules that are limited to something that this change deletes. Puede faltar. |
 
 ### Destination
 
@@ -1948,6 +2617,20 @@ Groups called numbers by how they begin.
 |---|---|---|
 | `name` | string |  |
 | `prefixes` | lista de string |  |
+
+### DestinationStatus
+
+Where alerts are sent.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `name` | string |  |
+| `kind` | string | `webhook`, `alertmanager` or `zabbix`. |
+| `state` | string | `answers`, `silent`, or `unknown` until it is tried. |
+| `since` | string (RFC 3339) | Of that state. Puede faltar. |
+| `error` | string | The last one. Puede faltar. |
+| `queued` | integer | That wait. |
+| `dropped` | integer | Since the start. |
 
 ### Document
 
@@ -1970,6 +2653,7 @@ What an administrator defined. A value that nobody set or confirmed is absent.
 | `assistance` | [Assistance](#assistance) | Puede faltar. |
 | `correlation` | [Correlation](#correlation) | Puede faltar. |
 | `tenants` | lista de [Tenant](#tenant) | Puede faltar. |
+| `alerts` | [Alerts](#alerts) | Puede faltar. |
 
 ### Effective
 
@@ -1977,7 +2661,7 @@ What a token and its owner can do both.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `permissions` | lista de string | Valores conocidos: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `permissions` | lista de string | Valores conocidos: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`. |
 | `limits` | lista de [Limits](#limits) | Each one has to allow what is seen; empty for everything. |
 
 ### EffectiveRule
@@ -2033,6 +2717,15 @@ What a change ended or deleted.
 | `preferences` | integer | Deleted. |
 | `passed_on` | integer | Shared searches that have a new owner: who deleted the account. |
 | `tokens` | integer | API tokens of the account that was deleted, revoked. |
+
+### EndedAlert
+
+Names an alert.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `id` | string |  |
+| `object` | [ItemObject](#itemobject) |  |
 
 ### EnrollmentRequest
 
@@ -2099,13 +2792,40 @@ A MOS from 1 to 5.
 | `delay` | string o null | Where it comes from: `measured`, `partial` (to one end only) or `assumed`. |
 | `reason` | string o null | Why there is no value. |
 
+### EvaluatedAlertRule
+
+An alert rule, as it is in the definitions, with how it is now. A value that nobody set is absent and has its default.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `id` | string | Written by the collector. Puede faltar. |
+| `name` | string |  |
+| `template` | string | That it comes from. Puede faltar. |
+| `enabled` | boolean | Puede faltar. |
+| `type` | string |  |
+| `parameters` | [AlertParameters](#alertparameters) | Puede faltar. |
+| `limits` | [AlertLimits](#alertlimits) | Puede faltar. |
+| `by` | string | `all`, `trunk`, `node`, `tenant` or `destination`. Puede faltar. |
+| `window` | integer | Seconds. Puede faltar. |
+| `for` | integer | Seconds that the condition must hold. Puede faltar. |
+| `recover_after` | integer | Seconds on the other side of the threshold. Puede faltar. |
+| `warning` | number | Puede faltar. |
+| `critical` | number | Puede faltar. |
+| `severity` | string | Of a type without a value. Puede faltar. |
+| `minimum_calls` | integer | Puede faltar. |
+| `destinations` | lista de string | Names of the configuration. Puede faltar. |
+| `schedule` | lista de [AlertSchedule](#alertschedule) | Puede faltar. |
+| `reminder` | integer | Seconds. Puede faltar. |
+| `note` | string | Puede faltar. |
+| `evaluation` | [AlertEvaluation](#alertevaluation) |  |
+
 ### Event
 
 Something that the collector measured: the value is shown next to its threshold.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `type` | string | Valores conocidos: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`, `header_value_set_aside`, `correlation_memory`, `platform_refused`, `platform_silent`, `platform_no_call_id`, `provider_state`, `record_altered`, `records_expired`, `records_not_forwarded`, `accounts_unreadable`. |
+| `type` | string | Valores conocidos: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`, `header_value_set_aside`, `correlation_memory`, `platform_refused`, `platform_silent`, `platform_no_call_id`, `provider_state`, `record_altered`, `records_expired`, `records_not_forwarded`, `accounts_unreadable`, `alert_destination`, `alerts_dropped`, `alert_rule_memory`, `alerts_limit`, `alert_history_deleted`, `alert_state_unreadable`, `metrics_folded`. |
 | `subject` | string | What it is about, such as a node or a day. |
 | `value` | number |  |
 | `threshold` | number |  |
@@ -2129,7 +2849,7 @@ An entry of the catalog of fields.
 |---|---|---|
 | `name` | string |  |
 | `aliases` | lista de string |  |
-| `type` | string | Valores conocidos: `number`, `text`, `address`, `integer`, `decimal`, `duration`, `enum`. |
+| `type` | string | Valores conocidos: `number`, `text`, `address`, `integer`, `decimal`, `duration`, `enum`, `time`. |
 | `operators` | lista de string | Valores conocidos: `none`, `exists`, `equal`, `prefix`, `suffix`, `contains`, `block`, `greater`, `greater_equal`, `less`, `less_equal`, `range`. |
 | `values` | lista de string | Of an enum; empty for the others. |
 | `where` | lista de string | The places in which it works. Valores conocidos: `calls`, `live`, `transactions`, `deep_search`. |
@@ -2356,6 +3076,27 @@ A header whose value names a call.
 | `name` | string |  |
 | `compare` | string | Text (the default) or session_id. Puede faltar. |
 | `ignore_trunks` | lista de string | Puede faltar. |
+
+### ItemObject
+
+What the alert is about.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `kind` | string |  |
+| `name` | string o null |  |
+| `tenant` | string o null |  |
+
+### ItemRule
+
+Names the rule.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `id` | string |  |
+| `name` | string |  |
+| `type` | string |  |
+| `note` | string o null |  |
 
 ### JSONEntry
 
@@ -2776,7 +3517,7 @@ The answer of GET /me: who asks.
 | `display_name` | string o null |  |
 | `provider` | string o null | That confirms who the person is; null for a local account and a token. |
 | `roles` | lista de string | IDs; empty for a token. |
-| `permissions` | lista de string | That who asks has now. Valores conocidos: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `permissions` | lista de string | That who asks has now. Valores conocidos: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`. |
 | `limits` | [Limits](#limits) | Of its own. |
 | `second_factor` | boolean |  |
 | `expires_at` | string (RFC 3339) o null | Of a token. |
@@ -2873,6 +3614,15 @@ The thresholds of the views, by metric.
 |---|---|---|
 | `all` | objeto con valores de tipo [MetricChange](#metricchange) | Puede faltar. |
 | `trunks` | objeto con valores de tipo objeto con valores de tipo [MetricChange](#metricchange) | Puede faltar. |
+
+### MetricsStatus
+
+About `/metrics`.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `names` | string | Who sees the names of trunks and tenants, besides those with the token: `local`, `token` for nobody else, or `off` for nobody. |
+| `plain_token` | boolean | It arrived from another host without encryption. Puede faltar. |
 
 ### Node
 
@@ -2990,6 +3740,42 @@ The body of POST /correlation/pairs.
 | Campo | Tipo | Descripción |
 |---|---|---|
 | `pairs` | lista de [Pair](#pair) | 1 to 500. Puede faltar. |
+
+### PastAlert
+
+An alert that ended.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `id` | string |  |
+| `change` | integer |  |
+| `event` | string | Puede faltar. |
+| `severity` | string |  |
+| `rule` | [ItemRule](#itemrule) |  |
+| `object` | [ItemObject](#itemobject) |  |
+| `metric` | string o null |  |
+| `value` | number o null |  |
+| `unit` | string o null |  |
+| `threshold` | number o null |  |
+| `direction` | string o null |  |
+| `calls` | integer | Puede faltar. |
+| `matching` | integer | Puede faltar. |
+| `basis` | string |  |
+| `window_s` | integer o null |  |
+| `started_at` | string (RFC 3339) |  |
+| `ended_at` | string (RFC 3339) o null |  |
+| `end_reason` | string o null |  |
+| `summary` | string |  |
+| `url` | string o null |  |
+| `state` | string | `firing`, `silenced` or `ended`. |
+| `condition_since` | string (RFC 3339) | Before `started_at`, by the duration of the rule. |
+| `silence` | string o null | ID of the one that covers it. |
+| `first` | [AlertValue](#alertvalue) o null |  |
+| `highest` | [AlertValue](#alertvalue) o null | The furthest from the threshold. |
+| `last` | [AlertValue](#alertvalue) o null |  |
+| `link` | string o null | Page of the web interface with what is behind `last`. |
+| `highest_link` | string o null | And behind `highest`. |
+| `highest_severity` | string |  |
 
 ### Phase
 
@@ -3467,6 +4253,7 @@ The answer of POST /nodes/{id}/revoke.
 |---|---|---|
 | `node` | string |  |
 | `revoked_at` | string (RFC 3339) |  |
+| `alert_rules` | lista de string | Names of the alert rules that are limited to it. |
 
 ### Role
 
@@ -3476,7 +4263,7 @@ A set of permissions.
 |---|---|---|
 | `id` | string |  |
 | `name` | string |  |
-| `permissions` | lista de string | Valores conocidos: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `permissions` | lista de string | Valores conocidos: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`. |
 | `second_factor` | boolean | Whether it requires one. |
 | `built_in` | boolean | It cannot be changed; another one can be made like it. |
 | `users` | integer | That have it. |
@@ -3490,7 +4277,7 @@ The body of POST /roles and PUT /roles/{id}.
 | Campo | Tipo | Descripción |
 |---|---|---|
 | `name` | string | Puede faltar. |
-| `permissions` | lista de string | With those that each one needs. Valores conocidos: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. Puede faltar. |
+| `permissions` | lista de string | With those that each one needs. Valores conocidos: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`. Puede faltar. |
 | `second_factor` | boolean | Puede faltar. |
 | `version` | integer | The one that was read; not for a new role. Puede faltar. |
 
@@ -3777,6 +4564,15 @@ Who may sign in to the web interface with an API token.
 |---|---|---|
 | `state` | string | `until_first_admin`, `monitoring` or `always`. Puede faltar. |
 
+### SilenceRule
+
+Names a rule of a silence.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `id` | string |  |
+| `name` | string o null | Null when it was deleted. |
+
 ### SimilarityLimits
 
 Of the comparison of behavior.
@@ -3819,6 +4615,8 @@ The status view of `aztarn collector status`. JSON field names are stable and ne
 | `ui` | [UIStatus](#uistatus) | Absent while the API is turned off. Puede faltar. |
 | `analysis` | [AnalysisStatus](#analysisstatus) | What calls are analyzed with. |
 | `correlation` | [CorrelationStatus](#correlationstatus) | How the legs of the same call are being joined. |
+| `alerts` | [AlertsStatus](#alertsstatus) | The rules, the active alerts and where they are sent. |
+| `metrics` | [MetricsStatus](#metricsstatus) | Who sees the names in them. |
 | `events` | lista de [Event](#event) | The latest ones. |
 
 ### StorageStatus
@@ -3877,6 +4675,25 @@ The answer of GET /suppressions.
 | Campo | Tipo | Descripción |
 |---|---|---|
 | `suppressions` | lista de [Suppression](#suppression) | The newest first; one leaves 30 days after its end. |
+
+### SystemRules
+
+Its answer.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `definitions_version` | integer | After the change. |
+| `rules` | lista de [AlertRule](#alertrule) | Those that were enabled. |
+
+### SystemRulesRequest
+
+The body of POST /alerts/system-rules.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `definitions_version` | integer | That was read. Puede faltar. |
+| `rules` | lista de string | Names of templates about Aztarn itself. Puede faltar. |
+| `destinations` | lista de string | Of all of them; can be empty. Puede faltar. |
 
 ### Tenant
 
@@ -4170,7 +4987,7 @@ What a person of a provider would get with a sign-in.
 | `mappings` | lista de string | IDs; none: they cannot enter. |
 | `roles` | lista de string |  |
 | `limits` | [Limits](#limits) |  |
-| `permissions` | lista de string | Valores conocidos: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `permissions` | lista de string | Valores conocidos: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`. |
 
 ### WriteQueue
 
@@ -4205,6 +5022,7 @@ Los campos del lenguaje de búsqueda, que `GET /fields` también lista. Los marc
 | `ua` | text | `contains`, `prefix`, `suffix`, `none` | `calls`, `deep_search` | - | Cualquier User-Agent de la llamada. Sin comodines, basta una parte. |
 | `codec` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `deep_search` | - | Cualquier códec negociado. |
 | `duration` | duration | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `deep_search` | s | Tiempo desde la respuesta hasta el final. |
+| `ended` | time | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `deep_search` | - | Cuándo se vio el último mensaje o paquete de la llamada, para llamadas que terminaron. Una hora sin desplazamiento está en UTC. |
 | `srd`, `pdd` | duration | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `deep_search` | s | Demora de establecimiento: desde el INVITE hasta 180, 183 o 200. |
 | `release` | enum | `equal`, `none` | `calls`, `deep_search` | - | Quién terminó la llamada (caller, callee, network), o su causa Q.850. Valores conocidos: `caller`, `callee`, `network`. |
 | `loss` | decimal | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `deep_search` | % | Paquetes RTP perdidos de los esperados, en porcentaje, en cualquier dirección. |

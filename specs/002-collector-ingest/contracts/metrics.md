@@ -1,6 +1,6 @@
 # Contract: Collector Metrics, Health and Readiness
 
-Served on `observe.listen` (default `127.0.0.1:9062`). Prometheus text format 0.0.4. Labels are low-cardinality: `reason`, `kind`, `proto`, `result` take fixed values listed here; `node` is limited to 1,000 values, the rest summed as `other`.
+Served on `observe.listen` (default `127.0.0.1:9062`). Prometheus text format 0.0.4. Labels are low-cardinality: `reason`, `kind`, `proto`, `result` take fixed values listed here; `node` is limited to 1,000 values, the rest summed as `other`. In the values of labels, `\`, `"` and line ends are escaped as the format says. The metrics of calls, agents and alerts are in [009](../../009-alerts-integrations/contracts/metrics.md).
 
 ## Endpoints
 

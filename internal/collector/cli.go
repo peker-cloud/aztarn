@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/alerts"
 	"github.com/peker-cloud/aztarn/internal/cli"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/i18n"
@@ -113,6 +114,18 @@ func printReply(env *cli.Env, cmd string, reply []byte) int {
 		var r admin.UserReply
 		if err = json.Unmarshal(reply, &r); err == nil {
 			out = RenderUser(env.Loc, cmd, &r)
+		}
+	case admin.CmdAlertList:
+		var r admin.AlertsReply
+		if err = json.Unmarshal(reply, &r); err == nil {
+			out = RenderAlerts(env.Loc, &r)
+		}
+	case admin.CmdAlertTest:
+		var r admin.AlertTestReply
+		if err = json.Unmarshal(reply, &r); err == nil && r.Delivered {
+			out = env.Loc.T(view+"alerts.delivered", r.Destination, r.Took) + "\n"
+		} else if err == nil {
+			out = env.Loc.T(view+"alerts.not_delivered", r.Destination, r.Took, r.Reason) + "\n"
 		}
 	case admin.CmdSignInTokens:
 		var r admin.SignInTokensReply
@@ -226,6 +239,28 @@ func RenderStatus(loc i18n.Localizer, s *Status) string {
 			if p.Error != "" {
 				line("status.correlation_source_error", p.Error)
 			}
+		}
+	}
+	if a := &s.Alerts; len(a.Rules) > 0 || len(a.Destinations) > 0 {
+		enabled := 0
+		for state, n := range a.Rules {
+			if state != alerts.StateDisabled {
+				enabled += n
+			}
+		}
+		line("status.alerts", a.Active, a.Silenced, enabled, a.Rules[alerts.StateNotEvaluated])
+		for i := range a.Destinations {
+			d := &a.Destinations[i]
+			line("status.alerts_destination", d.Name, d.Kind, loc.T(view+"destination."+d.State), maybe(d.Since), d.Queued, d.Dropped)
+			if d.Error != "" {
+				line("status.alerts_destination_error", d.Error)
+			}
+		}
+	}
+	if m := &s.Metrics; m.Names != "" {
+		line("status.metrics", loc.T(view+"names."+m.Names))
+		if m.PlainToken {
+			line("status.metrics_plain")
 		}
 	}
 	if len(s.HEP) > 0 {

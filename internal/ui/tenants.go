@@ -170,7 +170,7 @@ func (q *request) tenantView(status int, name string, sent *typed, p *api.Previe
 	default:
 		remove = html.Form(
 			html.Class("card body form"), html.ID("remove"), html.Method("post"), html.Action(q.to("/tenants")), hidden("version", strconv.FormatInt(d.Version, 10)), hidden("tenant", name), hidden("remove", "1"),
-			html.P(html.Class("secondary"), html.T("ui.tenants.remove.about")),
+			html.P(html.Class("secondary"), html.T("ui.tenants.remove.about")), q.usedByAlerts(definitions.ByTenant, name),
 			html.P(html.Button(html.Type("submit"), html.Icon("trash"), html.T("ui.tenants.remove"))),
 		)
 	}

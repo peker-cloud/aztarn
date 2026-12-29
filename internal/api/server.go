@@ -103,6 +103,10 @@ type Options struct {
 	Accounts     *accounts.Store
 	SSO          SSO   // nil without providers
 	Audit        Audit // both records
+	Alerts       *Alerting
+	// Collected serves /metrics, for tools that collect them with their
+	// token. exists is false without a token; nil is the same.
+	Collected func(w http.ResponseWriter, r *http.Request) (exists, ok bool)
 	// Current returns who an identity is now: false once it is not valid.
 	Current func(access.Ref) (*access.Identity, bool)
 }
@@ -113,8 +117,12 @@ type Server struct {
 	routes *routes
 	srv    *http.Server
 	ln     *listener
-	cert   *certificate // nil when the API does not encrypt by itself
-	pages  http.Handler // of every other path; nil without the web interface
+
+	stopped chan struct{} // closed by stop, when the last answer ended
+	stop    func()
+
+	cert  *certificate // nil when the API does not encrypt by itself
+	pages http.Handler // of every other path; nil without the web interface
 
 	perIdentity, perAddress, failures *rate
 	streams                           streams
@@ -123,6 +131,8 @@ type Server struct {
 	evaluating                        chan struct{}                        // one place for each call that is evaluated again
 
 	answerWithin, sendWithin time.Duration
+
+	previews previews
 
 	trials trials // sign-ins at a provider that let nobody in
 }
@@ -136,6 +146,8 @@ func newServer(o Options, table []endpoint) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{o: o, routes: r, answerWithin: 30 * time.Second, sendWithin: 2 * time.Minute, streams: streams{open: map[*liveStream]struct{}{}}, evaluating: make(chan struct{}, evaluations)}
+	s.stopped = make(chan struct{})
+	s.stop = sync.OnceFunc(func() { close(s.stopped) })
 	perSecond := func(value func(config.API) int) func() (float64, float64) {
 		return func() (float64, float64) {
 			n := float64(value(o.Config()))
@@ -219,11 +231,12 @@ func (s *Server) CertificateNotice() (notAfter *time.Time, unusable bool) {
 
 // Close closes the listener and every connection at once.
 func (s *Server) Close() {
+	defer s.stop()
 	_ = s.srv.Close()
 	_ = s.ln.Close()
 }
 
-// Serve answers until Shutdown.
+// Serve answers until Shutdown, and returns when the last answer ended.
 func (s *Server) Serve() error {
 	var err error
 	if s.cert != nil {
@@ -232,6 +245,7 @@ func (s *Server) Serve() error {
 		err = s.srv.Serve(s.ln)
 	}
 	if errors.Is(err, http.ErrServerClosed) {
+		<-s.stopped // at once it only does not accept others
 		return nil
 	}
 	return err
@@ -254,6 +268,7 @@ func (s *Server) Reload() {
 // Shutdown ends the live streams, waits for the requests in progress until ctx ends, and closes
 // the rest.
 func (s *Server) Shutdown(ctx context.Context) error {
+	defer s.stop()
 	s.stopStreams()
 	err := s.srv.Shutdown(ctx)
 	if err != nil {
@@ -280,6 +295,9 @@ type call struct {
 
 // ServeHTTP implements http.Handler.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/metrics" && r.Method == http.MethodGet && s.o.Collected != nil && s.collected(w, r) {
+		return
+	}
 	if s.pages != nil && !strings.HasPrefix(r.URL.Path, "/api/") {
 		s.pages.ServeHTTP(w, r)
 		return
@@ -318,6 +336,31 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if cut {
 		panic(http.ErrAbortHandler) // so that the client does not take it for a whole answer
 	}
+}
+
+// collected answers /metrics, and is false when it is not offered.
+func (s *Server) collected(w http.ResponseWriter, r *http.Request) bool {
+	from, plain := client(r, s.o.Config().TrustedProxies)
+	refuse := func(status int) bool {
+		http.Error(w, http.StatusText(status), status)
+		return true
+	}
+	if plain != nil {
+		return false // the page that follows says why
+	}
+	if s.perAddress.take(host(from)) > 0 {
+		return refuse(http.StatusTooManyRequests)
+	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(s.sendWithin))
+	exists, ok := s.o.Collected(w, r)
+	if exists && !ok {
+		if s.failures.take(host(from)) > 0 {
+			return refuse(http.StatusTooManyRequests)
+		}
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		return refuse(http.StatusUnauthorized)
+	}
+	return exists
 }
 
 // run answers a request, or returns why it was not.

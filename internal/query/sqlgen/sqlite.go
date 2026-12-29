@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/netip"
 	"strings"
+	"time"
 
 	"github.com/peker-cloud/aztarn/internal/query"
 )
@@ -27,8 +28,11 @@ const (
 type sqlite struct{ b *builder }
 
 func (d *sqlite) arg(v any) sql {
-	if a, ok := v.(netip.Addr); ok {
-		v = a.String()
+	switch x := v.(type) {
+	case netip.Addr:
+		v = x.String()
+	case time.Time:
+		v = x.UnixMicro()
 	}
 	return "?" + d.b.add(v)
 }

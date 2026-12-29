@@ -6,6 +6,7 @@ package sqlgen
 import (
 	"math"
 	"strconv"
+	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/query"
@@ -200,6 +201,7 @@ const (
 	inInteger
 	inMillis
 	inMicros
+	inTime
 	inReal
 	inList
 	inFlag
@@ -303,6 +305,8 @@ func (b *builder) compare(k kind, p place, c *query.Condition) sql {
 		return b.measure(p.value, c.Op, c.Int[0], c.Int[1])
 	case inMillis:
 		return b.millis(p.value, c)
+	case inTime:
+		return b.measure(p.value, c.Op, time.UnixMicro(c.Int[0]).UTC(), time.UnixMicro(c.Int[1]).UTC())
 	case inReal:
 		return b.measure(p.value, c.Op, c.Dec[0], c.Dec[1])
 	case inList:

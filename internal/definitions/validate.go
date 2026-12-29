@@ -23,7 +23,7 @@ import (
 
 // Limits (data-model.md Bounds).
 const (
-	MaxBytes        = 1 << 20
+	MaxBytes        = 3 << 19 // 1.5 MiB, of which the alert rules have MaxAlertBytes
 	MaxTrunks       = 500
 	MaxMatches      = 64
 	MaxPorts        = 16
@@ -138,10 +138,15 @@ func Validate(d *Document) error {
 	v.assistance(&d.Assistance)
 	v.correlation(&d.Correlation, trunk)
 	v.tenants(d.Tenants, trunk)
+	v.alerts(&d.Alerts)
 	return v.errs.Err()
 }
 
 type validator struct{ errs Errors }
+
+func tooLarge() Errors {
+	return Errors{{Key: i18n.Key("definitions.error.too_large"), Args: []any{number64(float64(MaxBytes) / (1 << 20))}, Limit: true}}
+}
 
 func (v *validator) add(path, key string, args ...any) {
 	v.errs = append(v.errs, Error{Path: path, Key: key, Args: args})

@@ -2,7 +2,7 @@
 title: Configuración del colector
 section: 4
 status: complete
-source_sha256: d1c5d8de3740b7280dd0aacdb108c68d223039cca68e397204c91faa774340ce
+source_sha256: b4b79f2b317af433011f4eb5506ff7907badc90147163f1212cc0d9c47e3ce7e
 ---
 
 # Configuración del colector
@@ -66,7 +66,7 @@ El comando termina con 0 cuando el archivo es válido y con 2 en caso contrario,
 | Puerto | Clave | Uso |
 |---|---|---|
 | TCP 9060 | `agents.listen` | Agentes y enrolamiento, TLS 1.3 |
-| 127.0.0.1:9062 | `observe.listen` | `/healthz`, `/readyz` y `/metrics`, sin autenticación: manténgalo en una dirección interna |
+| 127.0.0.1:9062 | `observe.listen` | `/healthz`, `/readyz` y `/metrics`, sin autenticación: manténgalo en una dirección interna. Desde otro equipo, los nombres de las troncales y los tenants necesitan el token de `observe.token_file` |
 | 127.0.0.1:9063 | `api.listen` | Interfaz web y API REST, con un token; `api.enabled: false` cierra las dos. Otra dirección necesita `api.tls` o `api.trusted_proxies` |
 | Ninguno | `hep.listen.udp`, `.tcp`, `.tls` | HEP, cerrado por defecto |
 | Socket Unix | `admin.socket` | `aztarn collector status`, `token` y `agent` |

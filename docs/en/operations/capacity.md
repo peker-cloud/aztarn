@@ -118,6 +118,20 @@ Similarity compares each leg with those that began or ended close to it in the s
 - **Memory**: each password that is checked takes 19 MiB for less than a tenth of a second, two at a time. What it leaves behind is given back a while later, so the most that a round of 50 used is more than that.
 - **Tenants**: without any, nothing is added. With them, each call also counts in the statistics of its tenant. The counts per minute have a row for each combination of tenants and trunks: 400 rows became 1,088 for 3,000 calls whose sources reach three outgoing trunks, and there is never more than one row for each call.
 
+## Alerts and metrics
+
+| Operation | Data set | Measured |
+|---|---|---|
+| Evaluate all the rules, every 15 seconds | 100 rules for each of 200 trunks: 20,000 values, 223 active alerts; 50 calls per second | p50 14 ms, p95 19 ms, the writing of the state included |
+| What these rules add | The same | 0.15 % of one core and 23 MiB |
+| An engine without rules | | Nothing that can be measured |
+| The metrics by trunk, node and tenant, collected every 15 seconds | 200 trunks, 50 nodes and 20 tenants | 0.1 % of one core and 0.2 MiB |
+| The collector with the 100 rules | More than 5,000 simultaneous calls, 50 new ones per second, 4 minutes | 27 % of one core in total, nothing dropped |
+
+The memory of a rule grows with the number of its trunks, nodes or tenants and not with the calls. Percentiles take the most. `alerts.max_bytes` is 64 MiB; a rule that does not fit is shown as not evaluated, and the others go on. The preview of a rule reads the statistics like a page of [Quality](../user-guide/quality.md), one at a time for each person.
+
+On the disk of `state.dir`, the history of alerts takes up to 256 MiB. An alert is about 1 to 2 KB.
+
 ## Searches and the API
 
 | First page, one day (p95) | PostgreSQL, 2.4 million calls | SQLite, 500,000 calls |

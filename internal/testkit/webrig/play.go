@@ -122,8 +122,10 @@ type Media struct {
 	For          time.Duration // one second when zero
 	SSRC         uint32
 	Packets      uint64
-	Back         bool   // from the callee
-	CNAME        string // with one, there is a report of its sender too
+	Lost         uint64  // of those that were expected
+	Jitter       float64 // milliseconds; 1.5 when zero
+	Back         bool    // from the callee
+	CNAME        string  // with one, there is a report of its sender too
 }
 
 // PlayMedia gives a stream to the collector as if an agent had measured it.
@@ -137,6 +139,9 @@ func (r *Rig) PlayMedia(m Media) {
 	if m.Back {
 		way = agentv1.Direction_DIRECTION_ANSWERER_TO_OFFERER
 	}
+	if m.Jitter != 0 {
+		jitter = m.Jitter
+	}
 	if m.For == 0 {
 		m.For = time.Second
 	}
@@ -144,7 +149,7 @@ func (r *Rig) PlayMedia(m Media) {
 	it, err := ingest.FromFlowSnapshot(m.Node, &agentv1.FlowSnapshot{
 		Key: key, CallId: []byte(m.CallID), Direction: way,
 		Stats: &agentv1.RtpStats{
-			Packets: m.Packets, Received: m.Packets, Expected: m.Packets, Ssrc: m.SSRC, FirstAtNs: m.At.UnixNano(), LastAtNs: m.At.Add(m.For).UnixNano(), ClockRate: 8000, JitterMs: &jitter,
+			Packets: m.Packets, Received: m.Packets, Expected: m.Packets + m.Lost, Lost: m.Lost, Ssrc: m.SSRC, FirstAtNs: m.At.UnixNano(), LastAtNs: m.At.Add(m.For).UnixNano(), ClockRate: 8000, JitterMs: &jitter,
 		},
 	})
 	if err != nil {

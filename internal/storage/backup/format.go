@@ -23,6 +23,7 @@ import (
 	"filippo.io/age"
 	"github.com/klauspost/compress/zstd"
 
+	"github.com/peker-cloud/aztarn/internal/alerts"
 	"github.com/peker-cloud/aztarn/internal/storage"
 )
 
@@ -244,6 +245,8 @@ func limitOf(name string) (int64, error) {
 	case rest == "":
 	case prefix+"/" == secretsPrefix && secretKey.MatchString(rest):
 		return maxSecret, nil
+	case prefix+"/" == statePrefix && alerts.IsHistory(rest):
+		return 0, nil // its limit is of the configuration, and a day can have most of it
 	case prefix+"/" == statePrefix:
 		return maxState, nil
 	case (prefix+"/" == opsPrefix || prefix+"/" == callsPrefix) && strings.HasSuffix(rest, ".db"):

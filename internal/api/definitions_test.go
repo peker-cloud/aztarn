@@ -12,6 +12,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 )
 
@@ -69,7 +70,7 @@ func TestDefinitions(t *testing.T) {
 		t.Errorf("every error: %+v", bad.Values)
 	}
 	r.failed(r.do(put("rules", `"0"`, `{"format":1,"more":1}`)), http.StatusBadRequest, errcode.DefinitionsInvalid)
-	r.failed(r.do(put("rules", `"0"`, strings.Repeat(" ", 3<<20))), http.StatusRequestEntityTooLarge, errcode.APIRequestInvalid)
+	r.failed(r.do(put("rules", `"0"`, strings.Repeat(" ", 2*definitions.MaxBytes+1))), http.StatusRequestEntityTooLarge, errcode.APIRequestInvalid)
 	r.failed(r.do(put("node", `"0"`, change)), http.StatusForbidden, errcode.APINotForNodeTokens)
 	r.failed(r.do(asked{path: "/definitions", token: "node"}), http.StatusForbidden, errcode.APINotForNodeTokens)
 	// Each permission changes its sections.

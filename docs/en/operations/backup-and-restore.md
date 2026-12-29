@@ -13,7 +13,7 @@ status: complete
 | Content | Included |
 |---|---|
 | The configuration file | Always |
-| The state directory: internal authority, enrolled nodes, accounts with their roles, tokens, audit files, access record, saved searches, preferences, and the trunks, numbers, rules and suppressions | Always. Without it every agent has to enroll again |
+| The state directory: internal authority, enrolled nodes, accounts with their roles, tokens, audit files, access record, saved searches, preferences, and the trunks, numbers, rules and suppressions; also the alert rules, silences, active alerts and their history | Always. Without it every agent has to enroll again |
 | Operational data in the database | Always |
 | Stored calls with their findings, acknowledgements and links between legs, and the statistics of quality and concurrent calls | With `--with-calls` |
 | Credential files that the configuration names | With `--with-secrets`; without it, the command lists them |
@@ -98,6 +98,12 @@ It reads the whole file, compares every part with the manifest and changes nothi
    ```bash
    sudo aztarn collector api-token list --all
    ```
+
+### Alerts after a restore
+
+The alerts that were active in the backup end with the reason "A backup was restored", and nobody is notified of them: they are about another moment. The rules then begin as after any start: those about calls after one whole window. Silences are still in force until their end.
+
+The destinations need their secrets, which are files outside the state directory: they are among the ones that step 4 names. To try a restore on a spare host without sending anything, take `alerts.destinations` out of its configuration.
 
 ## Restore over existing data
 

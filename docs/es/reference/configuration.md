@@ -4,7 +4,7 @@ title: Referencia de configuración
 section: 5
 status: complete
 generated: docgen:config
-source_sha256: 83d52bd92cabb2007a1d58c1f33145bc2bb32a128449f219c4ba2394eaeb31f9
+source_sha256: 97ac3ff957edf30a43a2f874685cd03b2ad687cc4222609c959716adfcfa0185
 ---
 
 # Referencia de configuración
@@ -138,6 +138,7 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `storage.retention.non_invite_tx` | `AZTARN_COLLECTOR_STORAGE_RETENTION_NON_INVITE_TX` | duration | `3d` | `SIGHUP` | Cuánto se conservan las transacciones fuera de llamadas guardadas completas. |
 | `storage.retention.audit` | `AZTARN_COLLECTOR_STORAGE_RETENTION_AUDIT` | duration | `365d` | `SIGHUP` | Cuánto se conserva el registro de auditoría; al menos 30 días. |
 | `storage.retention.rehydrated` | `AZTARN_COLLECTOR_STORAGE_RETENTION_REHYDRATED` | duration | `7d` | `SIGHUP` | Cuánto sigue legible un día recuperado del archivo, salvo que el comando indique otra cosa. |
+| `storage.retention.alerts` | `AZTARN_COLLECTOR_STORAGE_RETENTION_ALERTS` | duration | `90d` | `SIGHUP` | Cuánto se conserva el historial de alertas. |
 | `storage.non_invite_tx.max_per_day` | `AZTARN_COLLECTOR_STORAGE_NON_INVITE_TX_MAX_PER_DAY` | integer | `1000000` | `SIGHUP` | Transacciones fuera de llamadas guardadas completas por día; las demás solo se cuentan. |
 | `storage.maintenance.at` | `AZTARN_COLLECTOR_STORAGE_MAINTENANCE_AT` | string | `03:30` | `SIGHUP` | Hora local del mantenimiento y del archivado diarios. |
 | `storage.maintenance.prepare_days` | `AZTARN_COLLECTOR_STORAGE_MAINTENANCE_PREPARE_DAYS` | integer | `7` | `SIGHUP` | Días próximos que se preparan con anticipación. |
@@ -220,9 +221,20 @@ Todas las claves de configuración, generadas a partir de las estructuras de con
 | `audit.max_bytes` | `AZTARN_COLLECTOR_AUDIT_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Espacio en disco del registro administrativo. Los archivos más antiguos salen primero, y un registro dice qué período tenían. |
 | `audit.syslog.address` | `AZTARN_COLLECTOR_AUDIT_SYSLOG_ADDRESS` | string | - | `SIGHUP` | Servidor de syslog que recibe una copia de ambos registros: udp://, tcp:// o tls:// con host y puerto. Vacío: ninguno. |
 | `audit.syslog.ca_file` | `AZTARN_COLLECTOR_AUDIT_SYSLOG_CA_FILE` | string | - | `SIGHUP` | Autoridad del certificado del servidor de syslog. Vacío: las del sistema. |
+| `alerts.interval` | `AZTARN_COLLECTOR_ALERTS_INTERVAL` | duration | `15s` | `SIGHUP` | Cada cuánto se evalúan las reglas de alerta. |
+| `alerts.max_bytes` | `AZTARN_COLLECTOR_ALERTS_MAX_BYTES` | size | `64MiB` | `SIGHUP` | Memoria de las ventanas de las reglas de alerta. Una regla que no cabe se muestra como no evaluada. |
+| `alerts.max_per_rule` | `AZTARN_COLLECTOR_ALERTS_MAX_PER_RULE` | integer | `100` | `SIGHUP` | Alertas activas de una regla. Por encima, una alerta dice cuántas faltan. |
+| `alerts.history_max_bytes` | `AZTARN_COLLECTOR_ALERTS_HISTORY_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Espacio en disco del historial de alertas. Los días más antiguos salen primero. |
+| `alerts.language` | `AZTARN_COLLECTOR_ALERTS_LANGUAGE` | string | `en` | `SIGHUP` | Idioma de los textos de las notificaciones. |
+| `alerts.public_url` | `AZTARN_COLLECTOR_ALERTS_PUBLIC_URL` | string | - | `SIGHUP` | Dirección de esta instalación para los vínculos de las notificaciones; la de sso.public_url si está vacía. Sin ninguna, no llevan vínculo. |
+| `alerts.destinations` | `AZTARN_COLLECTOR_ALERTS_DESTINATIONS` | list of objects | - | `SIGHUP` | Adónde se envían las alertas: Alertmanager, Zabbix o webhooks. Las reglas eligen entre ellos. |
 | `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Dirección del código fuente de esta versión. El valor predeterminado lleva a la versión o al commit que se ejecuta. Quien sirve una versión modificada debe apuntarla al código modificado. |
 | `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Dirección de /healthz, /readyz y /metrics. |
 | `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Ocupación de la cola de escritura, en porcentaje, por encima de la cual /readyz informa que no está listo. |
+| `observe.names` | `AZTARN_COLLECTOR_OBSERVE_NAMES` | string | `local` | `SIGHUP` | Quién ve los nombres de troncales y tenants en /metrics: local (este servidor, o con el token), token u off. |
+| `observe.token_env` | `AZTARN_COLLECTOR_OBSERVE_TOKEN_ENV` | string | - | `SIGHUP` | Variable de entorno con el token de las métricas, de al menos 32 caracteres. |
+| `observe.token_file` | `AZTARN_COLLECTOR_OBSERVE_TOKEN_FILE` | string | - | `SIGHUP` | Archivo con el token de las métricas, de al menos 32 caracteres. |
+| `observe.max_series` | `AZTARN_COLLECTOR_OBSERVE_MAX_SERIES` | integer | `25000` | `SIGHUP` | Series de las métricas de llamadas por troncal, nodo y tenant. Por encima, las nuevas cuentan en "other". |
 | `admin.socket` | `AZTARN_COLLECTOR_ADMIN_SOCKET` | string | `/run/aztarn/collector.sock` | restart | Ruta del socket de administración local. |
 | `admin.group` | `AZTARN_COLLECTOR_ADMIN_GROUP` | string | `aztarn` | restart | Grupo autorizado a leer el estado a través del socket de administración. |
 | `shutdown.timeout` | `AZTARN_COLLECTOR_SHUTDOWN_TIMEOUT` | duration | `30s` | `SIGHUP` | Tiempo para cerrar llamadas y vaciar la cola de escritura al detenerse. |

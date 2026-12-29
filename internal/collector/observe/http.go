@@ -7,8 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/peker-cloud/aztarn/internal/collector/metrics"
@@ -64,7 +66,11 @@ func (r Readiness) Failing() []string {
 
 // Server serves /healthz, /readyz and /metrics (contracts/metrics.md).
 type Server struct {
-	reg   *metrics.Registry
+	Log *slog.Logger // can be nil
+
+	page  *metrics.Page
+	names atomic.Pointer[Names]
+	plain atomic.Bool
 	ready ReadyCheck
 	srv   *http.Server
 	ln    net.Listener
@@ -72,7 +78,8 @@ type Server struct {
 
 // NewServer returns a server for reg; ready may be nil (always ready).
 func NewServer(reg *metrics.Registry, ready ReadyCheck) *Server {
-	s := &Server{reg: reg, ready: ready}
+	s := &Server{page: &metrics.Page{Registry: reg}, ready: ready}
+	s.names.Store(&Names{Who: NamesOff})
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /readyz", s.readyz)
@@ -125,10 +132,4 @@ func (s *Server) readyz(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	_, _ = w.Write([]byte("{\"ready\":true}\n"))
-}
-
-func (s *Server) metrics(w http.ResponseWriter, _ *http.Request) {
-	s.reg.UpdateProcess()
-	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-	_ = s.reg.WriteText(w)
 }

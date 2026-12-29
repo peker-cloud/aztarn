@@ -2,7 +2,7 @@
 title: Actualización y vuelta atrás
 section: 8
 status: complete
-source_sha256: 93a4e097d4257150c47f26e9f5ae0579c86dead73326716659bccd7e0454c9ea
+source_sha256: fe7685c90dc5fe3c43eebd6cab486253056dcdfa72984380a2cfeba07ab71853
 ---
 
 # Actualización y vuelta atrás
@@ -86,6 +86,17 @@ sudo aztarn collector api-token set-permissions TOKEN_ID --permission calls.view
 El registro administrativo y el de accesos de antes continúan, y aparecen en **Auditoría**.
 
 Un binario más viejo no conoce las cuentas: allí las personas vuelven a iniciar sesión con tokens, y un token con titular funciona con todos sus propios permisos, también cuando esa persona está deshabilitada. Antes de volver, revoque los tokens que no deberían funcionar.
+
+## Después de la actualización que agrega las alertas
+
+No se envía nada y no hay ninguna regla habilitada. No hay migración.
+
+- **El rol administrador** puede administrar las reglas de alerta, y los roles operador y escucha pueden silenciar alertas. Los roles propios y los tokens no reciben ninguno de los dos permisos: agregue `alerts.silence` o `alerts.manage` a los que los necesiten.
+- **`/metrics` tiene más series**: las de llamadas por troncal, nodo y tenant, y las que informan los agentes. Consulte [Cuántas series](../integrations/prometheus-grafana.md#cuántas-series). Ninguna métrica de antes cambió de nombre.
+- **Un Prometheus en otro equipo** sigue como antes. Para obtener los valores por troncal y tenant, dele [el token](../integrations/prometheus-grafana.md#prometheus-en-otro-equipo).
+- Para comenzar, abra **Alertas** y [elija las reglas sobre Aztarn](../administration/alerts.md#comience-por-las-alertas-sobre-aztarn).
+
+**Volver** a un binario más viejo, una vez que alguien habilitó una regla o dio a un rol uno de los permisos nuevos, necesita el [respaldo](backup-and-restore.md) de antes de la actualización. El binario más viejo no puede leer definiciones que tienen reglas de alerta, ni cuentas con un permiso que no conoce. Con las definiciones, deja el archivo como está, pero trabaja con los valores predeterminados: sin sus troncales, tenants y reglas, hasta que vuelva el binario más nuevo.
 
 ## Volver a la versión anterior
 

@@ -4,7 +4,7 @@ title: Referencia de métricas
 section: 5
 status: complete
 generated: docgen:metrics
-source_sha256: 8003772d805823a1e769c5c36ec637ed3617b315d910c69ef5a63c4269502f23
+source_sha256: 9c2dad0bbce9dc578fc36c97c1c9ce8cf9b8685bbbb239f6613ca6f5ab843980
 ---
 
 # Referencia de métricas
@@ -46,6 +46,58 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `aztarn_agent_rtcp_parse_errors_total` | counter | `reason` | Paquetes RTCP que no se pudieron analizar, por motivo. |
 | `aztarn_agent_sip_parse_errors_total` | counter | `reason` | Mensajes SIP que no se pudieron analizar, por motivo; tls_record cuenta TLS en puertos SIP, que nunca se descifra. |
 | `aztarn_agent_tcp_resync_total` | counter | - | Flujos TCP resincronizados en una línea de inicio SIP después de un hueco. |
+| `aztarn_calls_attempts_total` | counter | - | Llamadas que empezaron, con su primer INVITE observado. |
+| `aztarn_calls_duration_seconds` | histogram | - | Duración de las llamadas atendidas. |
+| `aztarn_calls_effective_total` | counter | - | Intentos que llegaron a la persona llamada: el numerador del NER. |
+| `aztarn_calls_ended_total` | counter | `result` | Intentos que terminaron, por resultado: answered, la clase del código SIP, o none. |
+| `aztarn_calls_in_progress` | gauge | - | Llamadas en curso ahora. |
+| `aztarn_calls_jitter_seconds` | summary | - | Jitter de las llamadas que terminaron: la suma, y cuántas lo tenían. |
+| `aztarn_calls_media_known_total` | counter | - | Llamadas atendidas cuyos medios se pudieron observar en ambos sentidos. |
+| `aztarn_calls_mos` | summary | - | MOS estimado de las llamadas que terminaron: la suma, y cuántas lo tenían. |
+| `aztarn_calls_no_media_total` | counter | - | De las que tienen medios conocidos, llamadas sin medios. |
+| `aztarn_calls_one_way_total` | counter | - | De las que tienen medios conocidos, llamadas con medios en un solo sentido. |
+| `aztarn_calls_packets_expected_total` | counter | - | Paquetes RTP esperados en las llamadas que terminaron. |
+| `aztarn_calls_packets_lost_total` | counter | - | De los paquetes RTP esperados, los que no llegaron. |
+| `aztarn_calls_srd_seconds` | histogram | - | Demora de la solicitud de sesión (SRD) de las llamadas atendidas. |
+| `aztarn_node_attempts_total` | counter | `node` | Llamadas que empezaron, con su primer INVITE observado. |
+| `aztarn_node_duration_seconds` | histogram | `node` | Duración de las llamadas atendidas. |
+| `aztarn_node_effective_total` | counter | `node` | Intentos que llegaron a la persona llamada: el numerador del NER. |
+| `aztarn_node_ended_total` | counter | `node`, `result` | Intentos que terminaron, por resultado: answered, la clase del código SIP, o none. |
+| `aztarn_node_in_progress` | gauge | `node` | Llamadas en curso ahora. |
+| `aztarn_node_jitter_seconds` | summary | `node` | Jitter de las llamadas que terminaron: la suma, y cuántas lo tenían. |
+| `aztarn_node_media_known_total` | counter | `node` | Llamadas atendidas cuyos medios se pudieron observar en ambos sentidos. |
+| `aztarn_node_mos` | summary | `node` | MOS estimado de las llamadas que terminaron: la suma, y cuántas lo tenían. |
+| `aztarn_node_no_media_total` | counter | `node` | De las que tienen medios conocidos, llamadas sin medios. |
+| `aztarn_node_one_way_total` | counter | `node` | De las que tienen medios conocidos, llamadas con medios en un solo sentido. |
+| `aztarn_node_packets_expected_total` | counter | `node` | Paquetes RTP esperados en las llamadas que terminaron. |
+| `aztarn_node_packets_lost_total` | counter | `node` | De los paquetes RTP esperados, los que no llegaron. |
+| `aztarn_node_srd_seconds` | histogram | `node` | Demora de la solicitud de sesión (SRD) de las llamadas atendidas. |
+| `aztarn_tenant_attempts_total` | counter | `tenant` | Llamadas que empezaron, con su primer INVITE observado. |
+| `aztarn_tenant_duration_seconds` | histogram | `tenant` | Duración de las llamadas atendidas. |
+| `aztarn_tenant_effective_total` | counter | `tenant` | Intentos que llegaron a la persona llamada: el numerador del NER. |
+| `aztarn_tenant_ended_total` | counter | `tenant`, `result` | Intentos que terminaron, por resultado: answered, la clase del código SIP, o none. |
+| `aztarn_tenant_in_progress` | gauge | `tenant` | Llamadas en curso ahora. |
+| `aztarn_tenant_jitter_seconds` | summary | `tenant` | Jitter de las llamadas que terminaron: la suma, y cuántas lo tenían. |
+| `aztarn_tenant_media_known_total` | counter | `tenant` | Llamadas atendidas cuyos medios se pudieron observar en ambos sentidos. |
+| `aztarn_tenant_mos` | summary | `tenant` | MOS estimado de las llamadas que terminaron: la suma, y cuántas lo tenían. |
+| `aztarn_tenant_no_media_total` | counter | `tenant` | De las que tienen medios conocidos, llamadas sin medios. |
+| `aztarn_tenant_one_way_total` | counter | `tenant` | De las que tienen medios conocidos, llamadas con medios en un solo sentido. |
+| `aztarn_tenant_packets_expected_total` | counter | `tenant` | Paquetes RTP esperados en las llamadas que terminaron. |
+| `aztarn_tenant_packets_lost_total` | counter | `tenant` | De los paquetes RTP esperados, los que no llegaron. |
+| `aztarn_tenant_srd_seconds` | histogram | `tenant` | Demora de la solicitud de sesión (SRD) de las llamadas atendidas. |
+| `aztarn_trunk_attempts_total` | counter | `trunk`, `tenant`, `direction` | Llamadas que empezaron, con su primer INVITE observado. |
+| `aztarn_trunk_duration_seconds` | histogram | `trunk`, `tenant`, `direction` | Duración de las llamadas atendidas. |
+| `aztarn_trunk_effective_total` | counter | `trunk`, `tenant`, `direction` | Intentos que llegaron a la persona llamada: el numerador del NER. |
+| `aztarn_trunk_ended_total` | counter | `trunk`, `tenant`, `direction`, `result` | Intentos que terminaron, por resultado: answered, la clase del código SIP, o none. |
+| `aztarn_trunk_in_progress` | gauge | `trunk`, `tenant`, `direction` | Llamadas en curso ahora. |
+| `aztarn_trunk_jitter_seconds` | summary | `trunk`, `tenant`, `direction` | Jitter de las llamadas que terminaron: la suma, y cuántas lo tenían. |
+| `aztarn_trunk_media_known_total` | counter | `trunk`, `tenant`, `direction` | Llamadas atendidas cuyos medios se pudieron observar en ambos sentidos. |
+| `aztarn_trunk_mos` | summary | `trunk`, `tenant`, `direction` | MOS estimado de las llamadas que terminaron: la suma, y cuántas lo tenían. |
+| `aztarn_trunk_no_media_total` | counter | `trunk`, `tenant`, `direction` | De las que tienen medios conocidos, llamadas sin medios. |
+| `aztarn_trunk_one_way_total` | counter | `trunk`, `tenant`, `direction` | De las que tienen medios conocidos, llamadas con medios en un solo sentido. |
+| `aztarn_trunk_packets_expected_total` | counter | `trunk`, `tenant`, `direction` | Paquetes RTP esperados en las llamadas que terminaron. |
+| `aztarn_trunk_packets_lost_total` | counter | `trunk`, `tenant`, `direction` | De los paquetes RTP esperados, los que no llegaron. |
+| `aztarn_trunk_srd_seconds` | histogram | `trunk`, `tenant`, `direction` | Demora de la solicitud de sesión (SRD) de las llamadas atendidas. |
 | `collector_access_log_bytes` | gauge | - | Tamaño del registro de accesos. |
 | `collector_access_log_deleted_total` | counter | `reason` | Archivos del registro de accesos borrados, por razón. |
 | `collector_access_log_records_total` | counter | `result` | Registros de accesos escritos, fallidos o resumidos. |
@@ -55,6 +107,15 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_agent_handshake_refused_total` | counter | `reason` | Sesiones de agentes rechazadas en el inicio, por motivo. |
 | `collector_agent_ignored_frames_total` | counter | `kind` | Tramas de agentes contadas e ignoradas: tramas desconocidas, y resultados de instrucciones y fragmentos de medios mientras no existe un manejador de instrucciones, por tipo. |
 | `collector_agents_connected` | gauge | - | Agentes con una sesión abierta. |
+| `collector_alert_bytes` | gauge | - | Memoria de las ventanas de las reglas de alerta, limitada por alerts.max_bytes. |
+| `collector_alert_deliveries_total` | counter | `destination`, `result` | Intentos de entregar notificaciones por destino y resultado: delivered, failed o refused. |
+| `collector_alert_destination_up` | gauge | `destination` | 1 cuando el destino respondió la última vez, 0 cuando no. |
+| `collector_alert_dropped_total` | counter | `destination` | Notificaciones descartadas porque la cola de un destino estaba llena, o porque no respondía. |
+| `collector_alert_evaluation_seconds` | histogram | - | Tiempo que tarda una evaluación de todas las reglas. |
+| `collector_alert_evaluations_skipped_total` | counter | - | Evaluaciones que no se hicieron porque la anterior no había terminado. |
+| `collector_alert_queue` | gauge | `destination` | Notificaciones que esperan a un destino. |
+| `collector_alert_rules` | gauge | `state` | Reglas de alerta por estado: evaluated, waiting, not_evaluated o disabled. |
+| `collector_alerts_active` | gauge | `severity`, `silenced` | Alertas activas por severidad, y si están silenciadas. |
 | `collector_analysis_live_paused` | gauge | - | 1 mientras no se analizan las llamadas en curso porque el colector está bajo presión. |
 | `collector_analysis_not_evaluated_total` | counter | `reason` | Reglas que no se pudieron evaluar, por razón. |
 | `collector_analysis_outcomes_total` | counter | `rule`, `result` | Reglas evaluadas, por regla y resultado. |
@@ -99,6 +160,8 @@ Todas las métricas que exporta Aztarn, generadas a partir del registro de métr
 | `collector_links_withdrawn_total` | counter | `method` | Vínculos retirados porque el valor de su encabezado es constante, o porque lo que se observó después los hizo dudosos, por método. |
 | `collector_live_event_delay_seconds` | histogram | - | Tiempo desde la captura hasta la emisión del evento en vivo. |
 | `collector_live_subscribers` | gauge | - | Suscriptores de eventos en vivo. |
+| `collector_metrics_folded_total` | counter | - | Troncales, nodos y tenants cuyas métricas cuentan en "other". |
+| `collector_metrics_series` | gauge | - | Series de las métricas de llamadas, limitadas por observe.max_series. |
 | `collector_node_clock_confidence` | gauge | `node` | Confianza, de 0 a 1, de los desfases estimados de los nodos. |
 | `collector_node_clock_offset_seconds` | gauge | `node`, `source` | Desfase de reloj de cada nodo respecto del reloj del colector, por origen de la corrección. |
 | `collector_node_drop_intervals_joined_total` | counter | - | Períodos en que un nodo perdió datos y que se unieron con otros, porque la lista estaba llena. |

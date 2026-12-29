@@ -6,6 +6,7 @@ package sqlgen
 import (
 	"net/netip"
 	"slices"
+	"time"
 
 	"github.com/peker-cloud/aztarn/internal/query"
 )
@@ -23,6 +24,8 @@ func (d *postgres) arg(v any) sql {
 		cast = "::float8"
 	case netip.Addr:
 		cast = "::inet"
+	case time.Time:
+		cast = "::timestamptz"
 	}
 	return "$" + d.b.add(v) + cast
 }

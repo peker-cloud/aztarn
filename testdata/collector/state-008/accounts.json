@@ -1,0 +1,123 @@
+{
+ "format": 1,
+ "users": [
+  {
+   "id": "63187966cc72cf34",
+   "name": "first",
+   "kind": "local",
+   "state": "active",
+   "roles": [
+    "admin"
+   ],
+   "password": "$argon2id$v=19$m=19456,t=2,p=1$Mc0VjErqpTyPL7lt7C/iOw$InzPdLxofHQ++s92dVqr8mm+czyGvtFua60tjcc3Wkk",
+   "generation": 1,
+   "version": 2,
+   "created_at": "2026-12-20T09:00:00Z",
+   "created_by": {
+    "kind": "process",
+    "uid": 0,
+    "user": ""
+   },
+   "changed_at": "2026-12-20T09:01:00Z"
+  },
+  {
+   "id": "612eb490f2d97cfc",
+   "name": "on-duty",
+   "kind": "local",
+   "state": "active",
+   "roles": [
+    "operator"
+   ],
+   "password": "$argon2id$v=19$m=19456,t=2,p=1$HiLHyAhXzsq1ZFdQ5YDxNA$BetCzPzb9d712Lplq+uqkacze0/FypNs3Q/6crQC3pc",
+   "generation": 1,
+   "version": 2,
+   "created_at": "2026-12-20T09:01:00Z",
+   "created_by": {
+    "kind": "process",
+    "uid": 0,
+    "user": ""
+   },
+   "changed_at": "2026-12-20T09:02:00Z"
+  },
+  {
+   "id": "9bd5b2f737ce3856",
+   "name": "night",
+   "kind": "local",
+   "state": "active",
+   "roles": [
+    "1b52dab1143e4337"
+   ],
+   "password": "$argon2id$v=19$m=19456,t=2,p=1$8MqhDxu94ossSV+yD1KXsg$RqgjY9dwPADQZRSAYqSsQFTiuRPoK7Cw+nMTS3LBa20",
+   "generation": 1,
+   "version": 2,
+   "created_at": "2026-12-20T09:02:00Z",
+   "created_by": {
+    "kind": "process",
+    "uid": 0,
+    "user": ""
+   },
+   "changed_at": "2026-12-20T09:03:00Z"
+  },
+  {
+   "id": "65be49c3d1a99c9a",
+   "name": "customer",
+   "kind": "local",
+   "state": "active",
+   "roles": [
+    "viewer"
+   ],
+   "limits": {
+    "tenants": [
+     "customer-b"
+    ]
+   },
+   "password": "$argon2id$v=19$m=19456,t=2,p=1$sRHb8DocG7IzFSeNKJ0Mwg$0/q+/7UP+doht8Q2UtivC9kkbk9TA1shhqEYSuaEuRA",
+   "generation": 1,
+   "version": 2,
+   "created_at": "2026-12-20T09:03:00Z",
+   "created_by": {
+    "kind": "process",
+    "uid": 0,
+    "user": ""
+   },
+   "changed_at": "2026-12-20T09:04:00Z"
+  },
+  {
+   "id": "df3740fbe9ba0ebb",
+   "name": "of-one-node",
+   "kind": "local",
+   "state": "active",
+   "roles": [
+    "operator"
+   ],
+   "limits": {
+    "nodes": [
+     "edge-1"
+    ]
+   },
+   "password": "$argon2id$v=19$m=19456,t=2,p=1$0n6TLj+DopGRnxTl8EU8jQ$sYmx8AwXw3PidMVNyhhydsrIOgOao6JHTky1gTYoxdQ",
+   "generation": 1,
+   "version": 2,
+   "created_at": "2026-12-20T09:04:00Z",
+   "created_by": {
+    "kind": "process",
+    "uid": 0,
+    "user": ""
+   },
+   "changed_at": "2026-12-20T09:05:00Z"
+  }
+ ],
+ "roles": [
+  {
+   "id": "1b52dab1143e4337",
+   "name": "Night shift",
+   "permissions": [
+    "calls.view",
+    "calls.view_raw"
+   ],
+   "second_factor": false,
+   "version": 1
+  }
+ ],
+ "token_sign_in": "until_first_admin"
+}

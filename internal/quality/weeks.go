@@ -4,9 +4,12 @@
 package quality
 
 import (
+	"context"
 	"slices"
 	"time"
 
+	"github.com/peker-cloud/aztarn/internal/access"
+	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/query"
 )
 
@@ -58,4 +61,37 @@ func within(list []window, at time.Time, fn func(step int)) {
 	for i--; i >= 0 && list[i].to.After(at); i-- {
 		fn(list[i].step)
 	}
+}
+
+// PastRequest asks for stored quarters of an hour, or minutes.
+type PastRequest struct {
+	By                                   string // as in Request
+	Tenants, Trunks, Nodes, Destinations []string
+	From, To                             time.Time
+	Minutes                              bool
+}
+
+// Past reads the quarters, or minutes, of a time that was already written: each
+// gets the statistics of every one, and running those in which the collector was
+// running. It waits for its turn as a search.
+func (x *Views) Past(ctx context.Context, q PastRequest, each func(at time.Time, name string, v *Values), running func(at time.Time)) error {
+	r := &Request{
+		Identity: &access.Identity{Kind: "process", ID: "alerts", Scope: access.Everything()},
+		By:       q.By, Tenants: q.Tenants, Trunks: q.Trunks, Nodes: q.Nodes, Destinations: q.Destinations,
+	}
+	p := &plan{r: r, loc: time.UTC, now: x.o.Clock.Now(), quarters: !q.Minutes, set: x.o.Definitions()}
+	var err error
+	if p.parts, err = partsOf(r); err != nil {
+		return err
+	}
+	return x.o.Limited(ctx, r.Identity, func(ctx context.Context) (bool, error) {
+		if err := x.each(ctx, p, p.parts, q.From, q.To, func(at time.Time, k *Key, v *Values) { each(at, p.name(k), v) }); err != nil {
+			return false, err
+		}
+		return false, x.rows(ctx, p, p.running(q.From, q.To), func(r *writeq.QualityRow, v *Values) {
+			if v.Observed > 0 || v.Counts[Calls] > 0 {
+				running(r.At)
+			}
+		})
+	})
 }

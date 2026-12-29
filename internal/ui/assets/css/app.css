@@ -136,6 +136,7 @@ code, pre { font: 11.5px/1.55 var(--mono); }
 .key-text { overflow-wrap: anywhere; user-select: all; }
 .codes { columns: 2; font-size: 13px; }
 .narrow { max-width: 460px; }
+.sidebar nav .count { margin-left: auto; padding: 0 7px; border-radius: 9px; background: var(--fill-subtle); border: 1px solid var(--border); color: var(--text); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 8px 16px; margin-top: 6px; max-height: 320px; overflow-y: auto; }
 .checks label.check { align-items: flex-start; overflow-wrap: anywhere; }
 .checks input { flex: none; margin-top: 1px; }
@@ -343,6 +344,18 @@ th:last-child, td:last-child { padding-right: 16px; }
 .line > .check { min-height: 30px; }
 .line .field.grow { flex: 1 1 320px; }
 #all-saved td { min-width: 120px; }
+
+/* Alert rules. */
+#alert-rule fieldset, #schedule { padding-top: 14px; border-top: 1px solid var(--divider); }
+#alert-rule fieldset > legend { float: left; width: 100%; font-size: 15px; font-weight: 600; }
+#alert-rule fieldset .checks legend, #alert-rule fieldset fieldset > legend { float: none; font-size: inherit; }
+#alert-rule fieldset fieldset { padding-top: 0; border-top: 0; }
+dl.facts .caption.block { min-width: 0; }
+.templates { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px 24px; }
+.templates li { display: grid; gap: 4px; align-content: start; }
+.days { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.line.part { padding-bottom: 12px; border-bottom: 1px solid var(--divider); }
+.note { white-space: pre-line; overflow-wrap: anywhere; }
 
 /* Fields with what they are for. */
 .line.top { align-items: flex-start; }

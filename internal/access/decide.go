@@ -38,6 +38,8 @@ var needs = map[Permission][]Permission{
 
 	ManageCorrelation: {ViewCalls},
 	ListenAudio:       {ViewCalls, ViewRaw},
+	ManageAlerts:      {ViewCalls},
+	SilenceAlerts:     {ViewCalls},
 }
 
 // Says tells whether the rule says who may, in one way only. A row of a table

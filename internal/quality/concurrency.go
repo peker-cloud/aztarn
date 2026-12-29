@@ -14,7 +14,9 @@ type Presence struct {
 	Node              string // that observed it first
 	TrunkIn, TrunkOut string
 	Tenant, TenantOut string // the second one only when it is another one
-	Finding           bool   // it has a finding so far
+	Finding           bool   // it has a finding so far: media in one direction, or none
+	Destination       string // group of the called number; empty for none
+	Partial           bool   // its beginning was not observed, so it is no attempt
 }
 
 // notRunning is the longest time between two looks at the clock. The
@@ -137,6 +139,19 @@ func (c *Collector) Moved(before, after *Presence) {
 	}
 	move(before, -1)
 	move(after, 1)
+	if before != nil {
+		if n := c.present[*before]; n > 1 {
+			c.present[*before] = n - 1
+		} else {
+			delete(c.present, *before)
+		}
+	}
+	if after != nil {
+		c.present[*after]++
+	}
+	for _, o := range c.observers {
+		o.Moved(before, after)
+	}
 	c.mu.Unlock()
 	c.tell(over)
 }

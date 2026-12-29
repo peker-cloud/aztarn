@@ -4,11 +4,13 @@
 package collector
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -27,25 +29,7 @@ import (
 func TestStateOfTheVersionBefore(t *testing.T) {
 	cfg, path := testConfig(t, "")
 	from := filepath.Join("..", "..", "testdata", "collector", "state-007")
-	was := map[string][]byte{}
-	if err := filepath.WalkDir(from, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		name, _ := filepath.Rel(from, p)
-		to := filepath.Join(cfg.State.Dir, name)
-		if d.IsDir() {
-			return os.MkdirAll(to, 0o700)
-		}
-		b, err := os.ReadFile(p)
-		was[name] = b
-		if err == nil {
-			err = os.WriteFile(to, b, 0o600)
-		}
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
+	was := copyState(t, from, cfg.State.Dir)
 	rt, err := New(cfg, path, io.Discard, clock.NewFake(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)))
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +39,6 @@ func TestStateOfTheVersionBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-
 	var answers []struct {
 		Token, ID, Name, Cookie string
 		Valid                   bool
@@ -130,4 +113,92 @@ func TestStateOfTheVersionBefore(t *testing.T) {
 func sameNodes(s access.Scope, names []string) bool {
 	have, _ := s.OnlyNodes()
 	return slices.Equal(have, names)
+}
+
+// copyState puts a state directory of testdata in the one of a test, and
+// returns what each file had.
+func copyState(t *testing.T, from, dir string) map[string][]byte {
+	t.Helper()
+	was := map[string][]byte{}
+	if err := filepath.WalkDir(from, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		name, _ := filepath.Rel(from, p)
+		to := filepath.Join(dir, name)
+		if d.IsDir() {
+			return os.MkdirAll(to, 0o700)
+		}
+		b, err := os.ReadFile(p)
+		was[name] = b
+		if err == nil {
+			err = os.WriteFile(to, b, 0o600)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return was
+}
+
+// The state directory of the version before alerts opens as it is: no rule,
+// and nobody can do more than before but silence, in the roles of the
+// product.
+//
+// Requirements: 009/FR-001a, 009/FR-023, 009/FR-028
+func TestStateBeforeAlerts(t *testing.T) {
+	cfg, path := testConfig(t, "")
+	from := filepath.Join("..", "..", "testdata", "collector", "state-008")
+	was := copyState(t, from, cfg.State.Dir)
+	rt, err := New(cfg, path, io.Discard, clock.NewFake(time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, err := rt.openAPI(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	var answers []struct {
+		Token, ID, Name string
+		BuiltIn         bool `json:"built_in"`
+		Permissions     []access.Permission
+		Limits          []access.Limits
+	}
+	b, err := os.ReadFile(from + "-answers.json")
+	if err == nil {
+		err = json.Unmarshal(b, &answers)
+	}
+	if err != nil || len(answers) != 7 {
+		t.Fatal(len(answers), err)
+	}
+	for _, a := range answers {
+		who, ok := rt.APITokens.Authenticate(a.Token)
+		if a.Token == "" {
+			who, ok = rt.Accounts.Identity(a.ID)
+		}
+		if !ok {
+			t.Errorf("%s cannot enter", a.Name)
+			continue
+		}
+		want := a.Permissions
+		if a.BuiltIn && slices.Contains(want, access.Acknowledge) {
+			want = access.Ordered(append(slices.Clone(want), access.SilenceAlerts))
+		}
+		if !slices.Equal(who.Permissions, want) || !reflect.DeepEqual(who.Scope.Limits(), a.Limits) {
+			t.Errorf("%s: %+v", a.Name, who)
+		}
+	}
+	d := rt.Definitions.Current().Document()
+	if len(d.Trunks) != 2 || len(d.Tenants) != 1 || len(d.Alerts.Rules) != 0 || d.Version != 1 {
+		t.Errorf("definitions %+v", d)
+	}
+	if v := admin.VerifyAudit(cfg.State.Dir); !v.Verified || v.Records == 0 {
+		t.Errorf("administrative record: %+v", v)
+	}
+	for _, name := range []string{"definitions.json", "accounts.json"} {
+		if b, err := os.ReadFile(filepath.Join(cfg.State.Dir, name)); err != nil || !bytes.Equal(b, was[name]) {
+			t.Errorf("%s changed: %v", name, err)
+		}
+	}
 }

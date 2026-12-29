@@ -299,6 +299,15 @@ mos:<3 =
 mos:<=3 = d
 mos:4.05..4.1 = a
 mos:none = b c e f
+ended:>@dayT05:00:00Z = a b
+ended:>=@dayT05:00:00Z = a b c
+ended:<@dayT02:00:00Z = g
+ended:<=@dayT02:00:00Z = f g
+ended:@dayT07:00:00Z = a
+ended:@dayT06:00:00.000001Z =
+ended:@dayT02:00:00Z..@dayT04:00:00Z = d e f
+-ended:>@dayT05:00:00Z = c d e f g
+ended:none =
 -mos:>4 = d
 media:both = a d
 media:one_way = g
@@ -371,6 +380,7 @@ func searchExpected(t *testing.T, s *suite) {
 	for line := range strings.Lines(strings.TrimSpace(expectations)) {
 		i := strings.LastIndex(line, "=")
 		text, want := strings.TrimSpace(line[:i]), strings.TrimSpace(line[i+1:])
+		text = strings.ReplaceAll(text, "@day", day1.String())
 		for u, name := range names {
 			text = strings.ReplaceAll(text, "@"+name+" ", u.String()+" ")
 			if rest, ok := strings.CutSuffix(text, "@"+name); ok {

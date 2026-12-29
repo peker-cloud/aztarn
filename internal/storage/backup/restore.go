@@ -22,6 +22,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/accounts"
+	"github.com/peker-cloud/aztarn/internal/alerts"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -224,6 +225,8 @@ type Result struct {
 	// AccountsDisabled and AccountsDeleted are names of the backup that stay
 	// so, because they were disabled or deleted here since.
 	AccountsDisabled, AccountsDeleted []string
+	// AlertsEnded are how many alerts of the backup fired then.
+	AlertsEnded int
 }
 
 // ErrEngine tells that a backup is of another kind of storage.
@@ -341,6 +344,9 @@ func (t *Target) Restore(ctx context.Context) (res *Result, err error) {
 		return nil, err
 	}
 	if err := t.accounts(staging, start, res); err != nil {
+		return nil, err
+	}
+	if err := t.alerts(staging, start, res); err != nil {
 		return nil, err
 	}
 	if err := t.audit(staging, start); err != nil {
@@ -484,6 +490,22 @@ func (t *Target) accounts(staging string, at time.Time, res *Result) error {
 	}
 	res.AccountsDisabled, res.AccountsDeleted = m.Disabled, m.Deleted
 	return joined(staging, state.FileAccounts, m.File)
+}
+
+// alerts ends those of the backup: nobody hears of the past (009 FR-028).
+func (t *Target) alerts(staging string, at time.Time, res *Result) error {
+	name := filepath.Join(alerts.Directory, alerts.FileState)
+	b, err := os.ReadFile(filepath.Join(staging, name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if b, res.AlertsEnded, err = alerts.EndAll(b, at); err != nil {
+		return err
+	}
+	return joined(staging, name, b)
 }
 
 // both reads a file of the state as it is here and in the backup; nil is one

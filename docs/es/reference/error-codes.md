@@ -4,7 +4,7 @@ title: Códigos de error
 section: 5
 status: complete
 generated: docgen:errors
-source_sha256: c0ce87293d7be4c81e8c5189f92889cf5baf1aa21ed7283f252769b21a1103cf
+source_sha256: 5880d684b4c80cfee8b65b29c954011270c45c513ff8b171838a86371374e2fd
 ---
 
 # Códigos de error
@@ -160,6 +160,23 @@ Todos los códigos de error, generados a partir del registro de errores. Los reg
 | `AZ-1722` | se eliminaron registros por …: … | El registro administrativo conserva un tiempo y un tamaño, y el primer registro después de eliminar dice qué período ya no está. | Para conservarlos más tiempo, aumente storage.retention.audit o audit.max_bytes, o reenvíe los registros. |
 | `AZ-1723` | … registros no se enviaron a syslog | El servidor de syslog no los recibió a tiempo. Los archivos del colector los tienen todos. | Revise la dirección de audit.syslog y el servidor. |
 | `AZ-1724` | no se pueden leer las cuentas: … | El archivo accounts.json está dañado o es de una versión más nueva. Se deja como está, las cuentas no pueden iniciar sesión y los tokens de API siguen funcionando. | Restaure el archivo desde un respaldo del directorio de estado y vuelva a iniciar el colector. |
+| `AZ-1801` | la regla de alerta no es válida: … | No se acepta un valor de la regla. El mensaje dice cuál. | Corrija el valor. Los tipos de reglas y sus valores están en la documentación. |
+| `AZ-1802` | ya hay una regla de alerta con el nombre … | El nombre distingue las reglas en las alertas y las notificaciones. | Elija otro nombre, o cambie la regla que lo tiene. |
+| `AZ-1803` | no se admiten más reglas de alerta: el límite es … | La cantidad de reglas está limitada, y también la de las limitadas por una búsqueda, para que evaluarlas tarde siempre un tiempo conocido. | Elimine o desactive las reglas que no se usan, o divida una regla por troncal en lugar de tener una para cada troncal. |
+| `AZ-1804` | el destino … está reservado para algunos tenants, y esta regla podría enviarle algo sobre otros | Un destino con tenants en la configuración solo recibe lo que es de ellos. Una regla limitada por una búsqueda no puede usarlo, porque nada muestra de antemano de quién serán las llamadas que encuentre. | Limite la regla a esos tenants, o a sus troncales o nodos, o elija otro destino. |
+| `AZ-1805` | no existe esa alerta, regla, silencio, destino o archivo | Ya no existe, o no está entre los que usted puede ver. | Vuelva a mirar la lista. |
+| `AZ-1806` | el silencio no es válido: … | Un silencio necesita un motivo, un fin como máximo 30 días después de su inicio, y qué abarca. | Corrija el valor que nombra el mensaje. |
+| `AZ-1807` | el silencio ya terminó | Pasó su tiempo, o alguien lo terminó. | Cree otro si todavía hace falta. |
+| `AZ-1808` | esta regla no tiene vista previa: … | La vista previa usa las estadísticas guardadas, y estas no tienen lo que mira esta regla. | Guarde la regla sin destinos, y mire sus alertas durante algunos días. |
+| `AZ-1809` | hay otra prueba o vista previa en curso, o hubo demasiadas | Se ejecutan de a una, para que nunca demoren las llamadas que llegan. | Espere un momento y vuelva a intentarlo. |
+| `AZ-1810` | con estos tenants, la regla … enviaría algo que no es de los tenants de su destino … | El destino está reservado para algunos tenants, y una troncal o un nodo de la regla dejaría de ser de ellos. | Cambie primero los destinos o los límites de la regla. |
+| `AZ-1820` | destino de alertas …: … | Un destino de alertas dejó de responder, o volvió a responder. | Los demás destinos siguen. Revise su dirección, certificado y red. Cuando responda recibirá el estado actual. |
+| `AZ-1821` | destino de alertas …: se descartaron notificaciones | Su cola estaba llena. | Recibirá el estado actual cuando responda. Mire por qué está lento. |
+| `AZ-1822` | la regla de alerta … no se evalúa: no cabe en alerts.max_bytes | La memoria de las alertas está limitada. | Aumente alerts.max_bytes, o limite las reglas a menos troncales o a una ventana más corta. |
+| `AZ-1823` | más alertas que el límite: … | La cantidad de alertas simultáneas está limitada por regla y en total. Una alerta dice cuántas faltan. | Una regla con tantas alertas suele necesitar otra división u otro umbral. |
+| `AZ-1824` | historial de alertas eliminado antes de tiempo: … | Alcanzó alerts.history_max_bytes. | Aumente ese límite para conservar el historial más tiempo. |
+| `AZ-1825` | no se pudo leer el estado de las alertas | Las alertas activas y los silencios empezaron vacíos. El archivo se conserva al lado, con otro nombre. | Vuelva a crear los silencios que hagan falta. Las alertas empiezan de nuevo cuando se cumple su condición. |
+| `AZ-1826` | se unieron métricas de troncales, nodos o tenants en "other": el límite es de … series | La cantidad de series está limitada, para que recolectarlas siga siendo rápido. | Aumente observe.max_series si su herramienta de monitoreo puede guardarlas. |
 | `AZ-2100` | argumentos no válidos para … | Falta una opción o un argumento, o tiene un formato incorrecto. Ejecute el comando con -h para ver sus opciones. | Ejecute el comando con -h y compare las opciones y argumentos que pasó. |
 | `AZ-2101` | comando desconocido … | El primer argumento debe ser el nombre de un comando. Ejecute 'aztarn --help' para ver la lista de comandos. | Ejecute 'aztarn --help' y revise cómo escribió el comando. |
 | `AZ-2110` | no se puede interpretar la captura … | La entrada no es un archivo pcap o pcapng válido, o usa un tipo de enlace no admitido (Ethernet, 802.1Q, Linux SLL y SLL2, IPv4 e IPv6 sin encapsulado). | Abra el archivo en un visor de capturas para confirmar que es pcap o pcapng, y revise su tipo de enlace. |

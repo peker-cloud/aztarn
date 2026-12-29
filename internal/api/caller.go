@@ -26,6 +26,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/conf"
 	"github.com/peker-cloud/aztarn/internal/correlation"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/ladder"
 	callv1 "github.com/peker-cloud/aztarn/internal/proto/call/v1"
@@ -531,7 +532,7 @@ func (c *Caller) RevokeNode(id string) (*RevokedNode, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &RevokedNode{r.Node, r.RevokedAt.UTC()}, nil
+	return &RevokedNode{r.Node, r.RevokedAt.UTC(), append([]string{}, c.InUse().Document().RulesUsing(definitions.ByNode, id)...)}, nil
 }
 
 func (c *Caller) savedSearch(x saved.Search, err error) (*SavedSearch, error) {

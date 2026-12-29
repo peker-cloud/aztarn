@@ -63,6 +63,10 @@ make bench-micro BENCH_REGRESSION=5 BENCH_BASELINE=bench/reports/v0.3.0.json
 | `access.audit_search` | the largest access record of the defaults is looked through in less than 10,000 ms |
 | `access.sign_in_drops` | nothing is dropped while 50 people sign in at once at the sustained load |
 | `access.sign_in_live` | live latency below 2000 ms at p99 meanwhile |
+| `alerts.evaluation_p95` | an evaluation of 100 rules over 200 trunks takes less than 50 ms at p95 |
+| `alerts.cpu` | those rules add less than 2 % of one core at 50 calls per second |
+| `alerts.idle_cpu` | without rules, alerting adds nothing beyond the error of the measurement (0.1 %) |
+| `alerts.metrics_cpu`, `alerts.metrics_memory` | the metrics of 200 trunks and 50 nodes take less than 0.5 % of one core and 16 MiB |
 
 The results of the last runs, with the size of their data, are in [Capacity planning](../operations/capacity.md). Search over 30 days of 2.4 million calls, and deep searches beside 5,000 simultaneous calls, wait for the reference hardware.
 
@@ -160,6 +164,14 @@ unshare -rn make bench-system BENCH_PROFILE=access
 ```
 
 `access` signs in 50 people at once, three times, during two minutes of the load of `collector-sustain`. Then it makes 2,000 accounts and asks a collector with the tokens of 200 of them, and fills an access record of 256 MiB to look through all of it. It needs no database server. The searches of somebody limited to a tenant are in `search`.
+
+One measures alerts and the metrics of calls:
+
+```bash
+unshare -rn make bench-system BENCH_PROFILE=alerts
+```
+
+`alerts` counts the same half hour of calls, in simulated time, four ways: the statistics alone, with alerting and no rules, with 100 rules over 200 trunks, and with the metrics read every 15 seconds. It does so three times and compares their processor time and memory. Then it runs the load of `collector-sustain` with those rules, for what is dropped. The first part runs on every platform.
 
 Without a systemd user manager, the collector is pinned to 2 CPUs and its peak memory is checked against the limit.
 

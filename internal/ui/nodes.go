@@ -22,6 +22,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
+	"github.com/peker-cloud/aztarn/internal/definitions"
 	"github.com/peker-cloud/aztarn/internal/errcode"
 	"github.com/peker-cloud/aztarn/internal/query"
 	"github.com/peker-cloud/aztarn/internal/ui/html"
@@ -271,7 +272,7 @@ func revokePage(q *request) error {
 	if n.RevokedAt != nil {
 		about = append(about, html.P(html.T("ui.nodes.revoked.already", q.format.Time(*n.RevokedAt))), html.P(back))
 	} else {
-		about = append(about, html.P(html.T("ui.nodes.revoke.what")), html.Form(
+		about = append(about, html.P(html.T("ui.nodes.revoke.what")), q.usedByAlerts(definitions.ByNode, n.ID), html.Form(
 			html.Class("actions"), html.ID("revoke"), html.Method("post"), html.Action(q.to("/nodes/{id}/revoke", n.ID)),
 			html.Button(html.Type("submit"), html.Class("danger"), html.T("ui.nodes.revoke.yes", n.ID)), back,
 		))

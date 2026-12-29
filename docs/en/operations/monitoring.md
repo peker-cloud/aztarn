@@ -1,12 +1,54 @@
 ---
 title: Monitoring Aztarn itself
 section: 8
-status: stub
+status: complete
 ---
 
 # Monitoring Aztarn itself
 
-The collector serves its own measurements on `observe.listen`, by default `127.0.0.1:9062`, without authentication: `/healthz`, `/readyz` and `/metrics`. [Collector troubleshooting](collector-troubleshooting.md#not-ready) explains each condition of `/readyz`, and the [metrics reference](../reference/metrics.md) lists every metric. Dashboards and alert rules are written with specification 009.
+The collector serves its own measurements on `observe.listen`, by default `127.0.0.1:9062`, without authentication: `/healthz`, `/readyz` and `/metrics`. From another host, the names of trunks and tenants need a [token](../integrations/prometheus-grafana.md#prometheus-on-another-host). [Collector troubleshooting](collector-troubleshooting.md#not-ready) explains each condition of `/readyz`, and the [metrics reference](../reference/metrics.md) lists every metric. The [dashboards for Grafana](dashboards.md) draw them, and the [alerts about Aztarn](../administration/alerts.md#begin-with-the-alerts-about-aztarn) watch the most important ones without another tool.
+
+## Know that it runs
+
+The collector cannot tell that it stopped, so another tool has to notice it. One of these is enough:
+
+- **Prometheus**: a rule on `up{job="aztarn"} == 0`. The [page of Prometheus](../integrations/prometheus-grafana.md#alert-rules-of-prometheus) has it whole.
+- **Zabbix**: enable the trigger of the template that says that no value arrived for 5 minutes. See [Zabbix](../integrations/alerting.md#zabbix).
+- **Alertmanager or a webhook**: with `running_signal: true` in the destination, it gets a signal each minute. In Alertmanager it is the alert `AztarnRunning` with `severity="none"`. Send it to a service that tells you when a signal stops arriving, and not to people:
+
+  ```yaml
+  alerts:
+    destinations:
+      - name: watchdog
+        kind: webhook
+        url: https://watchdog.example.com/aztarn
+        secret_file: /etc/aztarn/watchdog.secret
+        running_signal: true
+  ```
+
+- **A check of the host**: `curl -fsS http://127.0.0.1:9062/healthz` ends with an error when the collector does not answer.
+
+These say that the process runs. Whether calls arrive is another question: the alert **Node without data** answers it.
+
+## The alerts
+
+```bash
+curl -s http://127.0.0.1:9062/metrics | grep collector_alert
+```
+
+| Metric | What it tells |
+|---|---|
+| `collector_alert_rules` | Rules by state. `not_evaluated` ones have their reason in **Alert rules** |
+| `collector_alerts_active` | Active alerts, by severity and whether a silence covers them |
+| `collector_alert_evaluation_seconds` | Time of an evaluation of all the rules |
+| `collector_alert_evaluations_skipped_total` | Evaluations that did not run because the one before had not ended |
+| `collector_alert_bytes` | Memory of the rules, up to `alerts.max_bytes` |
+| `collector_alert_destination_up` | 0 while a destination does not answer |
+| `collector_alert_deliveries_total` | Attempts by destination and result: `delivered`, `failed` or `refused` |
+| `collector_alert_queue`, `collector_alert_dropped_total` | What waits for each destination, and what was dropped |
+| `collector_metrics_series`, `collector_metrics_folded_total` | Series served now, and new names that were counted under `other` because of `observe.max_series` |
+
+The ones with the name of a destination are shown only to whoever may see the names.
 
 ## The API and searches
 
@@ -64,7 +106,7 @@ curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(analysis|findings|se
 | `collector_quality_keys`, `collector_quality_folded_total` | Combinations of node, trunk and destination in the current minute, and how many were joined under `other` because of `limits.quality_keys` |
 | `collector_definitions_version` | Version of the trunks and rules in use. 0 are the defaults |
 
-No metric has a number, a name or a Call-ID. Trunks are not labels either; their values are in [Quality](../user-guide/quality.md) and in the [API](../integrations/api-guide.md#quality-and-findings).
+No metric has a number, the name of a person or a Call-ID. The calls of each trunk, node and tenant are in the metrics that begin with `aztarn_`: see [Prometheus and Grafana](../integrations/prometheus-grafana.md).
 
 ## The legs of calls
 

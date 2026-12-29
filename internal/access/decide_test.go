@@ -13,7 +13,7 @@ import (
 // Every permission with every set of permissions, with and without a limit
 // to nodes.
 //
-// Requirements: 004/FR-026, 004/FR-035
+// Requirements: 004/FR-026, 004/FR-035, 009/FR-023
 func TestDecide(t *testing.T) {
 	limited, err := Nodes("edge-a")
 	if err != nil {
@@ -23,6 +23,7 @@ func TestDecide(t *testing.T) {
 		ViewCalls: {ViewCalls}, ViewRaw: {ViewCalls, ViewRaw}, DeepSearch: {ViewCalls, ViewRaw, DeepSearch}, ManageNodes: {ManageNodes}, ManageSettings: {ManageSettings},
 		ManageRules: {ViewCalls, ManageRules}, Acknowledge: {ViewCalls, Acknowledge}, ManageCorrelation: {ViewCalls, ManageCorrelation}, SendPairs: {SendPairs},
 		ListenAudio: {ViewCalls, ViewRaw, ListenAudio}, ManageUsers: {ManageUsers}, ViewAudit: {ViewAudit},
+		ManageAlerts: {ViewCalls, ManageAlerts}, SilenceAlerts: {ViewCalls, SilenceAlerts},
 	}
 	for set := range 1 << len(Permissions) {
 		var have []Permission

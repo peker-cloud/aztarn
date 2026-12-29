@@ -224,7 +224,7 @@ func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(c
 		return nil, err
 	}
 	if n := env.Profile.Rates.Trunks; n > 0 {
-		if err := defineTrunks(stateDir, n, env.Profile.Rates.Tenants); err != nil {
+		if err := defineTrunks(stateDir, n, env.Profile.Rates.Tenants, env.Profile.Rates.AlertRules); err != nil {
 			return nil, err
 		}
 	}
@@ -269,9 +269,9 @@ func startCollector(ctx context.Context, env *SystemEnv, dir string, argv func(c
 	return c, nil
 }
 
-// defineTrunks writes the trunks of the called side and their tenants, before
-// the start.
-func defineTrunks(dir string, n, tenants int) error {
+// defineTrunks writes the trunks of the called side, their tenants and the alert
+// rules, before the start.
+func defineTrunks(dir string, n, tenants, rules int) error {
 	files, err := state.Open(dir)
 	if err != nil {
 		return err
@@ -282,6 +282,7 @@ func defineTrunks(dir string, n, tenants int) error {
 	if tenants > 0 {
 		d.Tenants = benchTenants(d.Trunks, tenants)
 	}
+	d.Alerts.Rules = benchRules(rules)
 	_, err = s.Change(d.Version, "bench", d, func(_, _ *definitions.Document) error { return nil })
 	return err
 }

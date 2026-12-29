@@ -1,13 +1,55 @@
 ---
 title: Monitoreo del propio Aztarn
 section: 8
-status: stub
-source_sha256: 4048289653234f16f5e47a3e1418d94af33c798eceaf9462490a10248fec63cd
+status: complete
+source_sha256: 5c94ed48ff99a5ac934edaf87c933ffa9a6788b4d50783bdd32cb66760ac9572
 ---
 
 # Monitoreo del propio Aztarn
 
-El colector publica sus propias mediciones en `observe.listen`, por defecto `127.0.0.1:9062`, sin autenticación: `/healthz`, `/readyz` y `/metrics`. [Diagnóstico del colector](collector-troubleshooting.md#no-está-listo) explica cada condición de `/readyz`, y la [referencia de métricas](../reference/metrics.md) lista todas las métricas. Los tableros y las reglas de alerta se escriben con la especificación 009.
+El colector publica sus propias mediciones en `observe.listen`, por defecto `127.0.0.1:9062`, sin autenticación: `/healthz`, `/readyz` y `/metrics`. Desde otro equipo, los nombres de las troncales y los tenants necesitan un [token](../integrations/prometheus-grafana.md#prometheus-en-otro-equipo). [Diagnóstico del colector](collector-troubleshooting.md#no-está-listo) explica cada condición de `/readyz`, y la [referencia de métricas](../reference/metrics.md) lista todas las métricas. Los [tableros para Grafana](dashboards.md) las dibujan, y las [alertas sobre Aztarn](../administration/alerts.md#comience-por-las-alertas-sobre-aztarn) vigilan las más importantes sin otra herramienta.
+
+## Saber que funciona
+
+El colector no puede informar que se detuvo, así que otra herramienta tiene que notarlo. Basta con una de estas:
+
+- **Prometheus**: una regla sobre `up{job="aztarn"} == 0`. La [página de Prometheus](../integrations/prometheus-grafana.md#reglas-de-alerta-de-prometheus) la tiene completa.
+- **Zabbix**: habilite el disparador de la plantilla que indica que no llegó ningún valor durante 5 minutos. Consulte [Zabbix](../integrations/alerting.md#zabbix).
+- **Alertmanager o un webhook**: con `running_signal: true` en el destino, recibe una señal cada minuto. En Alertmanager es la alerta `AztarnRunning` con `severity="none"`. Envíela a un servicio que le avise cuando una señal deja de llegar, y no a personas:
+
+  ```yaml
+  alerts:
+    destinations:
+      - name: watchdog
+        kind: webhook
+        url: https://watchdog.example.com/aztarn
+        secret_file: /etc/aztarn/watchdog.secret
+        running_signal: true
+  ```
+
+- **Un control del equipo**: `curl -fsS http://127.0.0.1:9062/healthz` termina con un error cuando el colector no responde.
+
+Esto indica que el proceso funciona. Si llegan llamadas es otra pregunta: la responde la alerta **Nodo sin datos**.
+
+## Las alertas
+
+```bash
+curl -s http://127.0.0.1:9062/metrics | grep collector_alert
+```
+
+| Métrica | Qué indica |
+|---|---|
+| `collector_alert_rules` | Reglas por estado. Las `not_evaluated` tienen su motivo en **Reglas de alerta** |
+| `collector_alerts_active` | Alertas activas, por severidad y si las cubre un silencio |
+| `collector_alert_evaluation_seconds` | Tiempo de una evaluación de todas las reglas |
+| `collector_alert_evaluations_skipped_total` | Evaluaciones que no se hicieron porque la anterior no había terminado |
+| `collector_alert_bytes` | Memoria de las reglas, hasta `alerts.max_bytes` |
+| `collector_alert_destination_up` | 0 mientras un destino no responde |
+| `collector_alert_deliveries_total` | Intentos por destino y resultado: `delivered`, `failed` o `refused` |
+| `collector_alert_queue`, `collector_alert_dropped_total` | Lo que espera por cada destino, y lo que se descartó |
+| `collector_metrics_series`, `collector_metrics_folded_total` | Series que se publican ahora, y nombres nuevos que se contaron en `other` por `observe.max_series` |
+
+Las que tienen el nombre de un destino se muestran solo a quien puede ver los nombres.
 
 ## La API y las búsquedas
 
@@ -65,7 +107,7 @@ curl -s http://127.0.0.1:9062/metrics | grep -E 'collector_(analysis|findings|se
 | `collector_quality_keys`, `collector_quality_folded_total` | Combinaciones de nodo, troncal y destino en el minuto actual, y cuántas se juntaron en `other` por `limits.quality_keys` |
 | `collector_definitions_version` | Versión de las troncales y reglas en uso. 0 son los valores por defecto |
 
-Ninguna métrica tiene un número, un nombre ni un Call-ID. Las troncales tampoco son etiquetas; sus valores están en [Calidad](../user-guide/quality.md) y en la [API](../integrations/api-guide.md#calidad-y-hallazgos).
+Ninguna métrica tiene un número, el nombre de una persona ni un Call-ID. Las llamadas de cada troncal, nodo y tenant están en las métricas que comienzan con `aztarn_`: consulte [Prometheus y Grafana](../integrations/prometheus-grafana.md).
 
 ## Los legs de las llamadas
 

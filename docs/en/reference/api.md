@@ -673,7 +673,7 @@ Answer 200: [Rules](#rules).
 
 ### GET /definitions
 
-What an administrator defined: trunks, numbers, rules, thresholds, the correlation of legs and tenants. The ETag of the answer is its version. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. `correlation.manage` is enough too, for its own part. `users.manage` is enough too, for its own part. Not for who has limits.
+What an administrator defined: trunks, numbers, rules, thresholds, the correlation of legs, tenants and alert rules. The ETag of the answer is its version. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. `correlation.manage` is enough too, for its own part. `users.manage` is enough too, for its own part. `alerts.manage` is enough too, for its own part. Not for who has limits.
 
 ```text
 GET /api/v1/definitions
@@ -687,7 +687,7 @@ Answer 200: [Definitions](#definitions).
 
 ### PUT /definitions
 
-Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, tenants users.manage, and the rest rules.manage. It leaves an audit record with the values before and after. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. `correlation.manage` is enough too, for its own part. `users.manage` is enough too, for its own part. Not for who has limits.
+Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, tenants users.manage, alert rules alerts.manage, and the rest rules.manage. It leaves an audit record with the values before and after. Permission: `rules.manage`. `settings.manage` is enough too, for its own part. `correlation.manage` is enough too, for its own part. `users.manage` is enough too, for its own part. `alerts.manage` is enough too, for its own part. Not for who has limits.
 
 ```text
 PUT /api/v1/definitions
@@ -1159,7 +1159,7 @@ POST /api/v1/sso/providers/{name}/test
 
 | Parameter | Type | Description |
 |---|---|---|
-| `name` | string | Name of a provider in the configuration. |
+| `name` | string | Name in the configuration, or of a file. |
 
 Body: [ProviderTestRequest](#providertestrequest).
 
@@ -1268,6 +1268,239 @@ GET /api/v1/audit/export
 
 Answer 200: [AuditExport](#auditexport).
 
+### GET /alerts/active
+
+The alerts that fire now, also the silenced ones. Whoever has limits sees those about their tenants, trunks and nodes. Permission: `calls.view`.
+
+```text
+GET /api/v1/alerts/active
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `severity` | string | `info`, `notice`, `warning` or `critical`. Can be repeated. |
+| `rule` | string | ID or name of a rule. Can be repeated. |
+| `trunk` | string | Name of a trunk. Can be repeated. |
+| `node` | string | Name of a node. Can be repeated. |
+| `tenant` | string | Name of a tenant. Can be repeated. |
+
+Answer 200: [ActiveAlerts](#activealerts).
+
+### GET /alerts/id
+
+An alert that fires or that ended, with its values, silences and deliveries. Permission: `calls.view`. It leaves an access record: `alert.view`.
+
+```text
+GET /api/v1/alerts/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [AlertDetail](#alertdetail).
+
+### GET /alerts/rules
+
+The alert rules, with how each one is now. Permission: `calls.view`. Not for who has limits.
+
+```text
+GET /api/v1/alerts/rules
+```
+
+Answer 200: [AlertRules](#alertrules).
+
+### POST /alerts/rules
+
+Adds an alert rule. The collector writes its ID. It leaves an audit record. Permission: `alerts.manage`. Not for who has limits.
+
+```text
+POST /api/v1/alerts/rules
+```
+
+Body: [AlertRuleRequest](#alertrulerequest).
+
+Answer 201: [AlertRuleChanged](#alertrulechanged).
+
+### GET /alerts/rules/id
+
+An alert rule with the present value of each object. Permission: `calls.view`. Not for who has limits.
+
+```text
+GET /api/v1/alerts/rules/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [EvaluatedAlertRule](#evaluatedalertrule).
+
+### PUT /alerts/rules/id
+
+Replaces an alert rule. Its alerts go on when nothing that it measures changes. It leaves an audit record. Permission: `alerts.manage`. Not for who has limits.
+
+```text
+PUT /api/v1/alerts/rules/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Body: [AlertRuleRequest](#alertrulerequest).
+
+Answer 200: [AlertRuleChanged](#alertrulechanged).
+
+### DELETE /alerts/rules/id
+
+Deletes an alert rule and ends its alerts. It leaves an audit record. Permission: `alerts.manage`. Not for who has limits.
+
+```text
+DELETE /api/v1/alerts/rules/{id}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+| `definitions_version` | integer | Version of the definitions that was read. |
+
+Answer 200: [AlertRuleChanged](#alertrulechanged).
+
+### POST /alerts/rules/preview
+
+The alerts that a rule would have had, from the stored statistics. Nothing is saved or sent. Permission: `alerts.manage`. Not for who has limits. It leaves an access record: `search`.
+
+```text
+POST /api/v1/alerts/rules/preview
+```
+
+Body: [AlertPreviewRequest](#alertpreviewrequest).
+
+Answer 200: [AlertPreview](#alertpreview).
+
+### GET /alerts/templates
+
+The rules that come with the product, to begin with. None does anything until it is saved as a rule. Permission: `alerts.manage`. Not for who has limits.
+
+```text
+GET /api/v1/alerts/templates
+```
+
+Answer 200: [AlertTemplates](#alerttemplates).
+
+### GET /alerts/destinations
+
+Where alerts can be sent, and how each destination is. The configuration has them. Permission: `alerts.manage`. Not for who has limits.
+
+```text
+GET /api/v1/alerts/destinations
+```
+
+Answer 200: [AlertDestinations](#alertdestinations).
+
+### POST /alerts/destinations/name/test
+
+Sends a test to a destination and waits for its result, 10 seconds at most. It leaves an audit record. Permission: `alerts.manage`. Not for who has limits.
+
+```text
+POST /api/v1/alerts/destinations/{name}/test
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `name` | string | Name in the configuration, or of a file. |
+
+Answer 200: [AlertTest](#alerttest).
+
+### GET /alerts/history
+
+The alerts that ended in a time, the last 7 days by default. Whoever has limits sees those about their tenants, trunks and nodes. Permission: `calls.view`. It leaves an access record: `alert.view`.
+
+```text
+GET /api/v1/alerts/history
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `severity` | string | `info`, `notice`, `warning` or `critical`. Can be repeated. |
+| `rule` | string | ID or name of a rule. Can be repeated. |
+| `trunk` | string | Name of a trunk. Can be repeated. |
+| `node` | string | Name of a node. Can be repeated. |
+| `tenant` | string | Name of a tenant. Can be repeated. |
+| `end_reason` | string | Why it ended: `recovered`, `without_data`, `outside_schedule`, `rule_changed`, `object_removed`, `expired`, `restored`. Can be repeated. |
+| `from` | string | Begin of the range, by the end of the alerts. |
+| `to` | string | End of the range; now by default. |
+| `last` | string | A duration before now instead of from and to, such as 24h. |
+| `tz` | string | IANA time zone of from and to without an offset. |
+| `limit` | integer | Alerts of a page, up to 1000; 100 by default. |
+| `cursor` | string | The alerts after those of the page that gave it. The other parameters must be the same. |
+
+Answer 200: [AlertHistory](#alerthistory).
+
+### GET /alerts/silences
+
+The silences: now, planned, and those that ended in the last 90 days. Whoever has limits sees those that have to do with their tenants, trunks and nodes. Permission: `calls.view`.
+
+```text
+GET /api/v1/alerts/silences
+```
+
+Answer 200: [AlertSilences](#alertsilences).
+
+### POST /alerts/silences
+
+Silences alerts for a time: they are evaluated and shown, and nobody is told of them. Whoever has limits names something of theirs. It leaves an audit record. Permission: `alerts.silence`.
+
+```text
+POST /api/v1/alerts/silences
+```
+
+Body: [AlertSilenceRequest](#alertsilencerequest).
+
+Answer 201: [AlertSilence](#alertsilence).
+
+### POST /alerts/silences/id/end
+
+Ends a silence now, or takes back one that is planned. The alerts that still fire are notified. It leaves an audit record. Permission: `alerts.silence`.
+
+```text
+POST /api/v1/alerts/silences/{id}/end
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID, as a list returns it. |
+
+Answer 200: [AlertSilence](#alertsilence).
+
+### POST /alerts/system-rules
+
+Enables rules about Aztarn itself together, all or none, with the values of their templates. One that exists already is enabled with its own values. It leaves one audit record. Permission: `alerts.manage`. Not for who has limits.
+
+```text
+POST /api/v1/alerts/system-rules
+```
+
+Body: [SystemRulesRequest](#systemrulesrequest).
+
+Answer 200: [SystemRules](#systemrules).
+
+### GET /integration-files/name
+
+A Grafana dashboard or the Zabbix template, with the public address of Aztarn in its links: `grafana-traffic.json`, `grafana-quality.json`, `grafana-reception.json`, `grafana-nodes.json`, `zabbix-template.yaml`. Permission: `alerts.manage`. Not for who has limits.
+
+```text
+GET /api/v1/integration-files/{name}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `name` | string | Name in the configuration, or of a file. |
+| `language` | string | Of its titles: `en`, which is the default, or `es`. |
+
+Answer 200: object.
+
 ## Objects
 
 ### APIStatus
@@ -1295,7 +1528,7 @@ A token of the API, without its secret.
 | `name` | string |  |
 | `owner` | [TokenOwner](#tokenowner) or null | Null for one of a program. |
 | `state` | string | `valid`, `expired` or `revoked`. |
-| `permissions` | list of string | Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `permissions` | list of string | Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`. |
 | `limits` | [Limits](#limits) |  |
 | `effective` | [Effective](#effective) or null | What it can do now; null when nothing. |
 | `stopped` | string or null | Why it is valid and does nothing for now: `owner_disabled`, `owner_setup_pending`, `owner_unconfirmed`, `owner_deleted` or `accounts_unreadable`. |
@@ -1342,6 +1575,16 @@ Says who reviewed the findings of a rule in a call.
 | `at` | string (RFC 3339) |  |
 | `note` | string or null |  |
 
+### ActiveAlerts
+
+The answer of GET /alerts/active.
+
+| Field | Type | Description |
+|---|---|---|
+| `evaluated_at` | string (RFC 3339) or null | Null before the first evaluation. |
+| `highest_severity` | string or null | Of those that are not silenced. |
+| `alerts` | list of [Alert](#alert) | The latest first. |
+
 ### AddressMismatch
 
 An address that is not the one that the SDP announced.
@@ -1380,6 +1623,430 @@ The answer of GET /aggregates/….
 | `oldest_stored` | string (RFC 3339) or null | Start of the oldest stored day, when the range starts before it. |
 | `took_ms` | integer |  |
 | `points` | list of [Point](#point) | By time and group; what has no count is absent. |
+
+### Alert
+
+A rule that fires about one object, or that did.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `change` | integer |  |
+| `event` | string | Can be absent. |
+| `severity` | string |  |
+| `rule` | [ItemRule](#itemrule) |  |
+| `object` | [ItemObject](#itemobject) |  |
+| `metric` | string or null |  |
+| `value` | number or null |  |
+| `unit` | string or null |  |
+| `threshold` | number or null |  |
+| `direction` | string or null |  |
+| `calls` | integer | Can be absent. |
+| `matching` | integer | Can be absent. |
+| `basis` | string |  |
+| `window_s` | integer or null |  |
+| `started_at` | string (RFC 3339) |  |
+| `ended_at` | string (RFC 3339) or null |  |
+| `end_reason` | string or null |  |
+| `summary` | string |  |
+| `url` | string or null |  |
+| `state` | string | `firing`, `silenced` or `ended`. |
+| `condition_since` | string (RFC 3339) | Before `started_at`, by the duration of the rule. |
+| `silence` | string or null | ID of the one that covers it. |
+| `first` | [AlertValue](#alertvalue) or null |  |
+| `highest` | [AlertValue](#alertvalue) or null | The furthest from the threshold. |
+| `last` | [AlertValue](#alertvalue) or null |  |
+| `link` | string or null | Page of the web interface with what is behind `last`. |
+| `highest_link` | string or null | And behind `highest`. |
+
+### AlertDelivery
+
+What a destination got of an alert, or did not.
+
+| Field | Type | Description |
+|---|---|---|
+| `destination` | string |  |
+| `change` | integer |  |
+| `event` | string |  |
+| `at` | string (RFC 3339) |  |
+| `result` | string | `delivered`, `refused` or `failed`. |
+| `attempts` | integer |  |
+| `error` | string or null |  |
+
+### AlertDestination
+
+Where alerts are sent. The configuration has it.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `kind` | string or null | `alertmanager`, `zabbix` or `webhook`; null when it is not in the configuration any more. |
+| `address` | string or null | Without what can be a secret. |
+| `unencrypted` | boolean | It crosses the network without encryption. |
+| `tenants` | list of string | For which it is reserved; empty for all. |
+| `running_signal` | boolean |  |
+| `state` | string | `answers`, `silent`, `refuses`, `unknown` until something was sent, or `missing`. |
+| `since` | string (RFC 3339) or null |  |
+| `error` | string or null | The last one. |
+| `error_at` | string (RFC 3339) or null |  |
+| `queued` | integer |  |
+| `dropped` | integer |  |
+| `rules` | list of string | Names of those that use it. |
+| `not_allowed` | list of string | Of these, those that could send something beyond its tenants: it gets nothing of them. |
+
+### AlertDestinations
+
+The answer of GET /alerts/destinations.
+
+| Field | Type | Description |
+|---|---|---|
+| `destinations` | list of [AlertDestination](#alertdestination) |  |
+
+### AlertDetail
+
+The answer of GET /alerts/{id}.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `change` | integer |  |
+| `event` | string | Can be absent. |
+| `severity` | string |  |
+| `rule` | [ItemRule](#itemrule) |  |
+| `object` | [ItemObject](#itemobject) |  |
+| `metric` | string or null |  |
+| `value` | number or null |  |
+| `unit` | string or null |  |
+| `threshold` | number or null |  |
+| `direction` | string or null |  |
+| `calls` | integer | Can be absent. |
+| `matching` | integer | Can be absent. |
+| `basis` | string |  |
+| `window_s` | integer or null |  |
+| `started_at` | string (RFC 3339) |  |
+| `ended_at` | string (RFC 3339) or null |  |
+| `end_reason` | string or null |  |
+| `summary` | string |  |
+| `url` | string or null |  |
+| `state` | string | `firing`, `silenced` or `ended`. |
+| `condition_since` | string (RFC 3339) | Before `started_at`, by the duration of the rule. |
+| `silence` | string or null | ID of the one that covers it. |
+| `first` | [AlertValue](#alertvalue) or null |  |
+| `highest` | [AlertValue](#alertvalue) or null | The furthest from the threshold. |
+| `last` | [AlertValue](#alertvalue) or null |  |
+| `link` | string or null | Page of the web interface with what is behind `last`. |
+| `highest_link` | string or null | And behind `highest`. |
+| `highest_severity` | string |  |
+| `silences` | list of string | IDs of those that covered it, up to 20. |
+| `deliveries` | list of [AlertDelivery](#alertdelivery) | Empty without `alerts.manage`. |
+| `more_deliveries` | integer | That are not in the list. |
+
+### AlertEvaluation
+
+How a rule is now.
+
+| Field | Type | Description |
+|---|---|---|
+| `state` | string | `within` only when the value is within the threshold. |
+| `reason` | string or null | Of `not_evaluated`: `memory`, `weeks`, `storage` or `missing_object`. |
+| `basis` | string | Which calls it counts: `ended`, `started` or `now`; `state` for that of Aztarn. |
+| `from` | string (RFC 3339) or null | When one that is collecting evaluates. |
+| `next` | string (RFC 3339) or null | When its schedule begins or ends. |
+| `missing` | list of string | Names of its limits that do not exist. |
+| `weeks` | integer | With data, of those that it compares with. |
+| `active` | integer | Alerts. |
+| `over` | integer | Objects beyond the limit of alerts. |
+| `objects` | list of [AlertObject](#alertobject) | Up to 1000, only in the answer about one rule. |
+
+### AlertHistory
+
+The answer of GET /alerts/history.
+
+| Field | Type | Description |
+|---|---|---|
+| `from` | string (RFC 3339) |  |
+| `to` | string (RFC 3339) |  |
+| `alerts` | list of [PastAlert](#pastalert) | The latest end first. |
+| `next` | string or null | Cursor of the next page. |
+
+### AlertLimits
+
+What a rule looks at: everything when empty. One name of each list that is present must agree.
+
+| Field | Type | Description |
+|---|---|---|
+| `tenants` | list of string | Can be absent. |
+| `trunks` | list of string | Can be absent. |
+| `nodes` | list of string | Can be absent. |
+| `destinations` | list of string | Groups of called numbers. Can be absent. |
+| `query` | string | A search instead of names. Can be absent. |
+
+### AlertObject
+
+How a rule is for one trunk, node, tenant or group.
+
+| Field | Type | Description |
+|---|---|---|
+| `object` | [ItemObject](#itemobject) |  |
+| `state` | string |  |
+| `since` | string (RFC 3339) or null |  |
+| `value` | [AlertValue](#alertvalue) or null | Now; null when nothing was measured. |
+| `alert` | string or null | ID. |
+
+### AlertParameters
+
+Those of the types.
+
+| Field | Type | Description |
+|---|---|---|
+| `metric` | string | Can be absent. |
+| `percentile` | integer | Can be absent. |
+| `direction` | string | `above` or `below`. Can be absent. |
+| `codes` | list of string | As 503 or 5xx. Can be absent. |
+| `share` | boolean | Percent of the calls instead of their number. Can be absent. |
+| `finding` | string | Rule of the analysis; any when absent. Can be absent. |
+| `at_least` | string | Severity of a finding. Can be absent. |
+| `weeks` | integer | Can be absent. |
+| `minimum_weeks` | integer | Can be absent. |
+| `usual` | integer | Attempts of previous weeks. Can be absent. |
+| `attempts` | integer | At least, in the window. Can be absent. |
+| `after` | number | Seconds. Can be absent. |
+| `above` | number | Can be absent. |
+| `below` | number | Can be absent. |
+| `within` | number | Seconds. Can be absent. |
+| `leave_out` | list of string | Nodes. Can be absent. |
+
+### AlertPreview
+
+Its answer: the alerts that the rule would have had. It is approximate, because the statistics are by when the calls started.
+
+| Field | Type | Description |
+|---|---|---|
+| `from` | string (RFC 3339) |  |
+| `to` | string (RFC 3339) |  |
+| `step_s` | integer | Of the statistics. |
+| `basis` | string | `started`. |
+| `alerts` | list of [AlertPreviewAlert](#alertpreviewalert) | From the oldest one. |
+| `more` | integer | Left out. |
+
+### AlertPreviewAlert
+
+An alert that there would have been.
+
+| Field | Type | Description |
+|---|---|---|
+| `object` | [ItemObject](#itemobject) |  |
+| `severity` | string | The highest that it had. |
+| `started_at` | string (RFC 3339) |  |
+| `ended_at` | string (RFC 3339) or null | Null when it still fired at the end. |
+| `end_reason` | string or null |  |
+| `highest` | [AlertValue](#alertvalue) or null |  |
+
+### AlertPreviewRequest
+
+The body of POST /alerts/rules/preview.
+
+| Field | Type | Description |
+|---|---|---|
+| `rule` | [AlertRule](#alertrule) | As it would be saved. Can be absent. |
+| `from` | string | Can be absent. |
+| `to` | string | Can be absent. |
+| `last` | string | Instead of from and to; the last 7 days by default, at most 30. Can be absent. |
+| `tz` | string | For times without an offset. Can be absent. |
+
+### AlertRule
+
+Says when there is an alert. What is absent has its default, which the methods give.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | Written by the collector. Can be absent. |
+| `name` | string |  |
+| `template` | string | That it comes from. Can be absent. |
+| `enabled` | boolean | Can be absent. |
+| `type` | string |  |
+| `parameters` | [AlertParameters](#alertparameters) | Can be absent. |
+| `limits` | [AlertLimits](#alertlimits) | Can be absent. |
+| `by` | string | `all`, `trunk`, `node`, `tenant` or `destination`. Can be absent. |
+| `window` | integer | Seconds. Can be absent. |
+| `for` | integer | Seconds that the condition must hold. Can be absent. |
+| `recover_after` | integer | Seconds on the other side of the threshold. Can be absent. |
+| `warning` | number | Can be absent. |
+| `critical` | number | Can be absent. |
+| `severity` | string | Of a type without a value. Can be absent. |
+| `minimum_calls` | integer | Can be absent. |
+| `destinations` | list of string | Names of the configuration. Can be absent. |
+| `schedule` | list of [AlertSchedule](#alertschedule) | Can be absent. |
+| `reminder` | integer | Seconds. Can be absent. |
+| `note` | string | Can be absent. |
+
+### AlertRuleChanged
+
+The answer to a change of a rule.
+
+| Field | Type | Description |
+|---|---|---|
+| `definitions_version` | integer | After the change. |
+| `rule` | [AlertRule](#alertrule) or null | Null when it was deleted. |
+| `ended` | list of [EndedAlert](#endedalert) | Alerts that end because of the change. |
+
+### AlertRuleRequest
+
+The body of POST /alerts/rules and PUT /alerts/rules/{id}: a rule and the version of the definitions that was read.
+
+| Field | Type | Description |
+|---|---|---|
+| `definitions_version` | integer | Can be absent. |
+| `id` | string | Written by the collector. Can be absent. |
+| `name` | string | Can be absent. |
+| `template` | string | That it comes from. Can be absent. |
+| `enabled` | boolean | Can be absent. |
+| `type` | string | Can be absent. |
+| `parameters` | [AlertParameters](#alertparameters) | Can be absent. |
+| `limits` | [AlertLimits](#alertlimits) | Can be absent. |
+| `by` | string | `all`, `trunk`, `node`, `tenant` or `destination`. Can be absent. |
+| `window` | integer | Seconds. Can be absent. |
+| `for` | integer | Seconds that the condition must hold. Can be absent. |
+| `recover_after` | integer | Seconds on the other side of the threshold. Can be absent. |
+| `warning` | number | Can be absent. |
+| `critical` | number | Can be absent. |
+| `severity` | string | Of a type without a value. Can be absent. |
+| `minimum_calls` | integer | Can be absent. |
+| `destinations` | list of string | Names of the configuration. Can be absent. |
+| `schedule` | list of [AlertSchedule](#alertschedule) | Can be absent. |
+| `reminder` | integer | Seconds. Can be absent. |
+| `note` | string | Can be absent. |
+
+### AlertRules
+
+The answer of GET /alerts/rules.
+
+| Field | Type | Description |
+|---|---|---|
+| `definitions_version` | integer | For a change. |
+| `rules` | list of [EvaluatedAlertRule](#evaluatedalertrule) |  |
+
+### AlertSchedule
+
+A part of the week, in the time of its zone. When To is not after From, it ends the next day.
+
+| Field | Type | Description |
+|---|---|---|
+| `days` | list of string | `mon` to `sun`. |
+| `from` | string | As 08:30. |
+| `to` | string |  |
+| `zone` | string |  |
+
+### AlertSilence
+
+Stops the notifications of some alerts for a time. Of the lists that have names, all must match.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `state` | string | `planned`, `active` or `ended`. |
+| `rules` | list of [SilenceRule](#silencerule) |  |
+| `trunks` | list of string |  |
+| `nodes` | list of string |  |
+| `tenants` | list of string |  |
+| `everything` | boolean |  |
+| `minimum_severity` | string or null | Of the alerts that it covers; null for all. |
+| `starts_at` | string (RFC 3339) |  |
+| `ends_at` | string (RFC 3339) |  |
+| `reason` | string or null | Null when it is not complete. |
+| `created_by` | string or null | Name of the person or token. |
+| `ended_at` | string (RFC 3339) or null | When somebody ended it before. |
+| `ended_by` | string or null |  |
+| `complete` | boolean | False when it also has to do with others than those that you can see. |
+
+### AlertSilenceRequest
+
+The body of POST /alerts/silences. It needs a rule, trunk, node or tenant, or everything.
+
+| Field | Type | Description |
+|---|---|---|
+| `rules` | list of string | IDs. Can be absent. |
+| `trunks` | list of string | Can be absent. |
+| `nodes` | list of string | Can be absent. |
+| `tenants` | list of string | Can be absent. |
+| `everything` | boolean | Can be absent. |
+| `minimum_severity` | string | Can be absent. |
+| `starts_at` | string (RFC 3339) or null | Now by default; at most 90 days ahead. Can be absent. |
+| `ends_at` | string (RFC 3339) | At most 30 days after the start. Can be absent. |
+| `reason` | string | Up to 500 characters. Can be absent. |
+
+### AlertSilences
+
+The answer of GET /alerts/silences.
+
+| Field | Type | Description |
+|---|---|---|
+| `silences` | list of [AlertSilence](#alertsilence) | The latest start first; one leaves 90 days after its end. |
+
+### AlertTemplate
+
+A rule that comes with the product.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `title` | string |  |
+| `text` | string |  |
+| `system` | boolean | About Aztarn itself: these can be enabled together. |
+| `rule` | [AlertRule](#alertrule) | Without a name. |
+
+### AlertTemplates
+
+The answer of GET /alerts/templates.
+
+| Field | Type | Description |
+|---|---|---|
+| `templates` | list of [AlertTemplate](#alerttemplate) |  |
+
+### AlertTest
+
+The answer of POST /alerts/destinations/{name}/test.
+
+| Field | Type | Description |
+|---|---|---|
+| `delivered` | boolean |  |
+| `error` | string or null |  |
+| `took_ms` | integer |  |
+
+### AlertValue
+
+A value of an alert.
+
+| Field | Type | Description |
+|---|---|---|
+| `value` | number |  |
+| `unit` | string or null |  |
+| `calls` | integer or null | In which it was measured; null for the state of Aztarn. |
+| `matching` | integer or null | Those that the link shows. |
+| `measured` | number or null | Of a comparison: the value itself. |
+| `usual` | number or null | And what it was compared with. |
+| `at` | string (RFC 3339) |  |
+
+### Alerts
+
+The section of the alert rules (spec 009).
+
+| Field | Type | Description |
+|---|---|---|
+| `rules` | list of [AlertRule](#alertrule) | Can be absent. |
+| `setup_dismissed` | boolean | Somebody closed the offer to enable the rules about Aztarn itself. Can be absent. |
+
+### AlertsStatus
+
+The part of the alerts.
+
+| Field | Type | Description |
+|---|---|---|
+| `evaluated_at` | string (RFC 3339) or null | Null before the first evaluation. |
+| `rules` | object with values of type integer | By state; a state without any is absent. |
+| `active` | integer | That are not silenced. |
+| `silenced` | integer |  |
+| `destinations` | list of [DestinationStatus](#destinationstatus) |  |
 
 ### Analysis
 
@@ -1937,7 +2604,9 @@ The answer of GET /definitions: what an administrator defined. A value that nobo
 | `assistance` | [Assistance](#assistance) | Can be absent. |
 | `correlation` | [Correlation](#correlation) | Can be absent. |
 | `tenants` | list of [Tenant](#tenant) | Can be absent. |
+| `alerts` | [Alerts](#alerts) | Can be absent. |
 | `effective` | list of [EffectiveRule](#effectiverule) | With `effective=true`: the values in use of every rule, and of those that a node or trunk changes, with their origin. Can be absent. |
+| `alert_rules_losing` | list of string | The names of the alert rules that are limited to something that this change deletes. Can be absent. |
 
 ### Destination
 
@@ -1947,6 +2616,20 @@ Groups called numbers by how they begin.
 |---|---|---|
 | `name` | string |  |
 | `prefixes` | list of string |  |
+
+### DestinationStatus
+
+Where alerts are sent.
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string |  |
+| `kind` | string | `webhook`, `alertmanager` or `zabbix`. |
+| `state` | string | `answers`, `silent`, or `unknown` until it is tried. |
+| `since` | string (RFC 3339) | Of that state. Can be absent. |
+| `error` | string | The last one. Can be absent. |
+| `queued` | integer | That wait. |
+| `dropped` | integer | Since the start. |
 
 ### Document
 
@@ -1969,6 +2652,7 @@ What an administrator defined. A value that nobody set or confirmed is absent.
 | `assistance` | [Assistance](#assistance) | Can be absent. |
 | `correlation` | [Correlation](#correlation) | Can be absent. |
 | `tenants` | list of [Tenant](#tenant) | Can be absent. |
+| `alerts` | [Alerts](#alerts) | Can be absent. |
 
 ### Effective
 
@@ -1976,7 +2660,7 @@ What a token and its owner can do both.
 
 | Field | Type | Description |
 |---|---|---|
-| `permissions` | list of string | Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `permissions` | list of string | Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`. |
 | `limits` | list of [Limits](#limits) | Each one has to allow what is seen; empty for everything. |
 
 ### EffectiveRule
@@ -2032,6 +2716,15 @@ What a change ended or deleted.
 | `preferences` | integer | Deleted. |
 | `passed_on` | integer | Shared searches that have a new owner: who deleted the account. |
 | `tokens` | integer | API tokens of the account that was deleted, revoked. |
+
+### EndedAlert
+
+Names an alert.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `object` | [ItemObject](#itemobject) |  |
 
 ### EnrollmentRequest
 
@@ -2098,13 +2791,40 @@ A MOS from 1 to 5.
 | `delay` | string or null | Where it comes from: `measured`, `partial` (to one end only) or `assumed`. |
 | `reason` | string or null | Why there is no value. |
 
+### EvaluatedAlertRule
+
+An alert rule, as it is in the definitions, with how it is now. A value that nobody set is absent and has its default.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | Written by the collector. Can be absent. |
+| `name` | string |  |
+| `template` | string | That it comes from. Can be absent. |
+| `enabled` | boolean | Can be absent. |
+| `type` | string |  |
+| `parameters` | [AlertParameters](#alertparameters) | Can be absent. |
+| `limits` | [AlertLimits](#alertlimits) | Can be absent. |
+| `by` | string | `all`, `trunk`, `node`, `tenant` or `destination`. Can be absent. |
+| `window` | integer | Seconds. Can be absent. |
+| `for` | integer | Seconds that the condition must hold. Can be absent. |
+| `recover_after` | integer | Seconds on the other side of the threshold. Can be absent. |
+| `warning` | number | Can be absent. |
+| `critical` | number | Can be absent. |
+| `severity` | string | Of a type without a value. Can be absent. |
+| `minimum_calls` | integer | Can be absent. |
+| `destinations` | list of string | Names of the configuration. Can be absent. |
+| `schedule` | list of [AlertSchedule](#alertschedule) | Can be absent. |
+| `reminder` | integer | Seconds. Can be absent. |
+| `note` | string | Can be absent. |
+| `evaluation` | [AlertEvaluation](#alertevaluation) |  |
+
 ### Event
 
 Something that the collector measured: the value is shown next to its threshold.
 
 | Field | Type | Description |
 |---|---|---|
-| `type` | string | Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`, `header_value_set_aside`, `correlation_memory`, `platform_refused`, `platform_silent`, `platform_no_call_id`, `provider_state`, `record_altered`, `records_expired`, `records_not_forwarded`, `accounts_unreadable`. |
+| `type` | string | Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`, `header_value_set_aside`, `correlation_memory`, `platform_refused`, `platform_silent`, `platform_no_call_id`, `provider_state`, `record_altered`, `records_expired`, `records_not_forwarded`, `accounts_unreadable`, `alert_destination`, `alerts_dropped`, `alert_rule_memory`, `alerts_limit`, `alert_history_deleted`, `alert_state_unreadable`, `metrics_folded`. |
 | `subject` | string | What it is about, such as a node or a day. |
 | `value` | number |  |
 | `threshold` | number |  |
@@ -2128,7 +2848,7 @@ An entry of the catalog of fields.
 |---|---|---|
 | `name` | string |  |
 | `aliases` | list of string |  |
-| `type` | string | Known values: `number`, `text`, `address`, `integer`, `decimal`, `duration`, `enum`. |
+| `type` | string | Known values: `number`, `text`, `address`, `integer`, `decimal`, `duration`, `enum`, `time`. |
 | `operators` | list of string | Known values: `none`, `exists`, `equal`, `prefix`, `suffix`, `contains`, `block`, `greater`, `greater_equal`, `less`, `less_equal`, `range`. |
 | `values` | list of string | Of an enum; empty for the others. |
 | `where` | list of string | The places in which it works. Known values: `calls`, `live`, `transactions`, `deep_search`. |
@@ -2355,6 +3075,27 @@ A header whose value names a call.
 | `name` | string |  |
 | `compare` | string | Text (the default) or session_id. Can be absent. |
 | `ignore_trunks` | list of string | Can be absent. |
+
+### ItemObject
+
+What the alert is about.
+
+| Field | Type | Description |
+|---|---|---|
+| `kind` | string |  |
+| `name` | string or null |  |
+| `tenant` | string or null |  |
+
+### ItemRule
+
+Names the rule.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `name` | string |  |
+| `type` | string |  |
+| `note` | string or null |  |
 
 ### JSONEntry
 
@@ -2775,7 +3516,7 @@ The answer of GET /me: who asks.
 | `display_name` | string or null |  |
 | `provider` | string or null | That confirms who the person is; null for a local account and a token. |
 | `roles` | list of string | IDs; empty for a token. |
-| `permissions` | list of string | That who asks has now. Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `permissions` | list of string | That who asks has now. Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`. |
 | `limits` | [Limits](#limits) | Of its own. |
 | `second_factor` | boolean |  |
 | `expires_at` | string (RFC 3339) or null | Of a token. |
@@ -2872,6 +3613,15 @@ The thresholds of the views, by metric.
 |---|---|---|
 | `all` | object with values of type [MetricChange](#metricchange) | Can be absent. |
 | `trunks` | object with values of type object with values of type [MetricChange](#metricchange) | Can be absent. |
+
+### MetricsStatus
+
+About `/metrics`.
+
+| Field | Type | Description |
+|---|---|---|
+| `names` | string | Who sees the names of trunks and tenants, besides those with the token: `local`, `token` for nobody else, or `off` for nobody. |
+| `plain_token` | boolean | It arrived from another host without encryption. Can be absent. |
 
 ### Node
 
@@ -2989,6 +3739,42 @@ The body of POST /correlation/pairs.
 | Field | Type | Description |
 |---|---|---|
 | `pairs` | list of [Pair](#pair) | 1 to 500. Can be absent. |
+
+### PastAlert
+
+An alert that ended.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `change` | integer |  |
+| `event` | string | Can be absent. |
+| `severity` | string |  |
+| `rule` | [ItemRule](#itemrule) |  |
+| `object` | [ItemObject](#itemobject) |  |
+| `metric` | string or null |  |
+| `value` | number or null |  |
+| `unit` | string or null |  |
+| `threshold` | number or null |  |
+| `direction` | string or null |  |
+| `calls` | integer | Can be absent. |
+| `matching` | integer | Can be absent. |
+| `basis` | string |  |
+| `window_s` | integer or null |  |
+| `started_at` | string (RFC 3339) |  |
+| `ended_at` | string (RFC 3339) or null |  |
+| `end_reason` | string or null |  |
+| `summary` | string |  |
+| `url` | string or null |  |
+| `state` | string | `firing`, `silenced` or `ended`. |
+| `condition_since` | string (RFC 3339) | Before `started_at`, by the duration of the rule. |
+| `silence` | string or null | ID of the one that covers it. |
+| `first` | [AlertValue](#alertvalue) or null |  |
+| `highest` | [AlertValue](#alertvalue) or null | The furthest from the threshold. |
+| `last` | [AlertValue](#alertvalue) or null |  |
+| `link` | string or null | Page of the web interface with what is behind `last`. |
+| `highest_link` | string or null | And behind `highest`. |
+| `highest_severity` | string |  |
 
 ### Phase
 
@@ -3466,6 +4252,7 @@ The answer of POST /nodes/{id}/revoke.
 |---|---|---|
 | `node` | string |  |
 | `revoked_at` | string (RFC 3339) |  |
+| `alert_rules` | list of string | Names of the alert rules that are limited to it. |
 
 ### Role
 
@@ -3475,7 +4262,7 @@ A set of permissions.
 |---|---|---|
 | `id` | string |  |
 | `name` | string |  |
-| `permissions` | list of string | Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `permissions` | list of string | Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`. |
 | `second_factor` | boolean | Whether it requires one. |
 | `built_in` | boolean | It cannot be changed; another one can be made like it. |
 | `users` | integer | That have it. |
@@ -3489,7 +4276,7 @@ The body of POST /roles and PUT /roles/{id}.
 | Field | Type | Description |
 |---|---|---|
 | `name` | string | Can be absent. |
-| `permissions` | list of string | With those that each one needs. Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. Can be absent. |
+| `permissions` | list of string | With those that each one needs. Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`. Can be absent. |
 | `second_factor` | boolean | Can be absent. |
 | `version` | integer | The one that was read; not for a new role. Can be absent. |
 
@@ -3776,6 +4563,15 @@ Who may sign in to the web interface with an API token.
 |---|---|---|
 | `state` | string | `until_first_admin`, `monitoring` or `always`. Can be absent. |
 
+### SilenceRule
+
+Names a rule of a silence.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string |  |
+| `name` | string or null | Null when it was deleted. |
+
 ### SimilarityLimits
 
 Of the comparison of behavior.
@@ -3818,6 +4614,8 @@ The status view of `aztarn collector status`. JSON field names are stable and ne
 | `ui` | [UIStatus](#uistatus) | Absent while the API is turned off. Can be absent. |
 | `analysis` | [AnalysisStatus](#analysisstatus) | What calls are analyzed with. |
 | `correlation` | [CorrelationStatus](#correlationstatus) | How the legs of the same call are being joined. |
+| `alerts` | [AlertsStatus](#alertsstatus) | The rules, the active alerts and where they are sent. |
+| `metrics` | [MetricsStatus](#metricsstatus) | Who sees the names in them. |
 | `events` | list of [Event](#event) | The latest ones. |
 
 ### StorageStatus
@@ -3876,6 +4674,25 @@ The answer of GET /suppressions.
 | Field | Type | Description |
 |---|---|---|
 | `suppressions` | list of [Suppression](#suppression) | The newest first; one leaves 30 days after its end. |
+
+### SystemRules
+
+Its answer.
+
+| Field | Type | Description |
+|---|---|---|
+| `definitions_version` | integer | After the change. |
+| `rules` | list of [AlertRule](#alertrule) | Those that were enabled. |
+
+### SystemRulesRequest
+
+The body of POST /alerts/system-rules.
+
+| Field | Type | Description |
+|---|---|---|
+| `definitions_version` | integer | That was read. Can be absent. |
+| `rules` | list of string | Names of templates about Aztarn itself. Can be absent. |
+| `destinations` | list of string | Of all of them; can be empty. Can be absent. |
 
 ### Tenant
 
@@ -4169,7 +4986,7 @@ What a person of a provider would get with a sign-in.
 | `mappings` | list of string | IDs; none: they cannot enter. |
 | `roles` | list of string |  |
 | `limits` | [Limits](#limits) |  |
-| `permissions` | list of string | Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`. |
+| `permissions` | list of string | Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`. |
 
 ### WriteQueue
 
@@ -4204,6 +5021,7 @@ The fields of the search language, which `GET /fields` also lists. Those marked 
 | `ua` | text | `contains`, `prefix`, `suffix`, `none` | `calls`, `deep_search` | - | Any User-Agent of the call. Without wildcards, a part of it is enough. |
 | `codec` | text | `equal`, `prefix`, `suffix`, `contains`, `none` | `calls`, `deep_search` | - | Any negotiated codec. |
 | `duration` | duration | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `deep_search` | s | Time from the answer to the end. |
+| `ended` | time | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `deep_search` | - | When the last message or packet of the call was seen, for calls that ended. A time without an offset is in UTC. |
 | `srd`, `pdd` | duration | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `deep_search` | s | Session request delay: from the INVITE to 180, 183 or 200. |
 | `release` | enum | `equal`, `none` | `calls`, `deep_search` | - | Who ended the call (caller, callee, network), or its Q.850 cause. Known values: `caller`, `callee`, `network`. |
 | `loss` | decimal | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `range`, `none` | `calls`, `deep_search` | % | RTP packets lost of those expected, in percent, in either direction. |

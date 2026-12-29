@@ -2,7 +2,7 @@
 title: Usuarios y roles
 section: 7
 status: complete
-source_sha256: 857a7cac8190e2290987294a10472cd7e2a69da4f5a99ec5e48fbd4522b5478c
+source_sha256: cae9b2cfb631442d3af3cd7d65ca89960b48a9ad6123d756c445e0f4240ad4da
 ---
 
 # Usuarios y roles
@@ -67,6 +67,8 @@ sudo aztarn collector user unlock ana
 | `nodes.manage` | Inscribir y revocar nodos | – | no |
 | `settings.manage` | Ver el estado del collector, y definir troncales y números | – | no |
 | `rules.manage` | Cambiar las reglas de análisis | `calls.view` | no |
+| `alerts.silence` | Silenciar alertas y terminar silencios | `calls.view` | lo suyo |
+| `alerts.manage` | Cambiar las reglas de alerta y probar los destinos | `calls.view` | no |
 | `users.manage` | Administrar cuentas, roles, tokens y quién inicia sesión | – | no |
 | `audit.view` | Leer y exportar la auditoría | – | no |
 
@@ -79,7 +81,7 @@ La última columna indica si alguien con límites puede tenerlo. Los que no se p
 | Rol | Permite |
 |---|---|
 | Consulta | `calls.view` |
-| Operador | Lo de consulta, y `calls.view_raw`, `deep_search`, `findings.acknowledge` |
+| Operador | Lo de consulta, y `calls.view_raw`, `deep_search`, `findings.acknowledge`, `alerts.silence` |
 | Escucha | Lo del operador, y `audio.listen` |
 | Administrador | Todo. Exige el segundo factor |
 

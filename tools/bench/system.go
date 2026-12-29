@@ -72,6 +72,8 @@ type Rates struct {
 	OneWay float64 `yaml:"one_way"`
 	// Tenants divide the trunks (spec 008).
 	Tenants int `yaml:"tenants"`
+	// AlertRules are evaluated for every trunk (spec 009).
+	AlertRules int `yaml:"alert_rules"`
 	// Legs is 2 when every two of the collector's calls are the legs of one
 	// through a B2BUA (spec 007).
 	Legs int `yaml:"legs"`

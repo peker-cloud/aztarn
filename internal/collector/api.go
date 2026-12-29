@@ -60,7 +60,7 @@ func (rt *Runtime) openAPI(cfg *config.Config) (func(), error) {
 		Opener: &search.Opener{Index: rt.Index, Shards: rt.Shards, Closer: rt.Closer, Queue: rt.Queue, Clock: rt.Clock},
 		Groups: &search.Groups{Memory: rt.correlator.engine, Said: func(id correlation.ID) []correlation.Outcome { return rt.correlator.Outcomes(assembly.UUID(id)) }, Index: rt.Index, Queue: rt.Queue},
 		Nodes:  rt.Nodes, Admin: rt.Admin, Collector: rt, Live: rt.Hub, Current: rt.identity, Accounts: rt.Accounts, SSO: rt.SignOn, Audit: records{rt.Verifier, audit.NewReader(cfg.State.Dir, rt.Clock)},
-		Definitions: rt.Definitions, Suppressions: rt.Suppressions, Forms: rt.Names.Forms,
+		Definitions: rt.Definitions, Suppressions: rt.Suppressions, Forms: rt.Names.Forms, Alerts: rt.alerting.forAPI(), Collected: rt.Observe.ServeEncrypted,
 	}
 	if rt.store != nil {
 		o.Groups.Storage = rt.store

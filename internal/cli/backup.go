@@ -124,6 +124,12 @@ func runBackup(ctx context.Context, env *Env, args []string) int {
 		fmt.Fprintln(info, env.Loc.T("cli.backup.left_out"))
 		printKeyFiles(info, rep.LeftOut)
 	}
+	if l := c.AlertSecretNames(); len(l) > 0 {
+		fmt.Fprintln(info, env.Loc.T("cli.backup.alert_secrets"))
+		for _, s := range l {
+			fmt.Fprintln(info, "  "+s)
+		}
+	}
 	return ExitOK
 }
 
@@ -259,6 +265,9 @@ func runRestore(ctx context.Context, env *Env, args []string) int {
 	}
 	if l := res.AccountsDeleted; len(l) > 0 {
 		say("accounts_deleted", strings.Join(l, ", "))
+	}
+	if res.AlertsEnded > 0 {
+		say("alerts_ended", res.AlertsEnded)
 	}
 	if len(res.Missing) > 0 {
 		say("missing")

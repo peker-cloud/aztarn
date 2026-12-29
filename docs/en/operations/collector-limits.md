@@ -48,6 +48,16 @@ Every table and queue of the collector has a bound, so its memory stays bounded 
 | Roles of your own, mappings of groups | 100, 500 | fixed | A new one is refused (AZ-1711) |
 | Roles of a person, and limits of each kind | 16, 100 | fixed | The change is refused |
 | Providers of single sign-on | 8 | fixed | The configuration is refused |
+| Alert rules | 500, of them 50 enabled with a search | fixed | A new one is refused (AZ-1803) |
+| Active alerts of a rule | 100 | `alerts.max_per_rule` | One more alert says how many are missing |
+| Active alerts in all | 2,000 | fixed | The same |
+| Trunks, nodes, tenants or groups of a rule | 1,000 | fixed | Those that arrive later are one, `other` |
+| Memory of the alert rules | 64 MiB | `alerts.max_bytes` | The rule is shown as not evaluated |
+| Silences in force or planned | 1,000 | fixed | A new one is refused |
+| History of alerts | 256 MiB, and 90 days | `alerts.history_max_bytes`, `storage.retention.alerts` | The oldest days are deleted |
+| Destinations of alerts | 16 | fixed | The configuration is refused |
+| Notifications that wait for a destination | 1,000 | fixed | It gets the present state when it answers; `collector_alert_dropped_total` |
+| Series of the metrics of calls | 25,000 | `observe.max_series` | New names are counted under `other` |
 | Passwords verified at the same time | 2 | fixed | The next ones wait, and after 5 seconds are refused (AZ-1702) |
 
 ## Eviction at the active-call cap

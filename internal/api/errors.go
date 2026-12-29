@@ -131,6 +131,17 @@ var statuses = map[errcode.Code]int{
 	errcode.ProviderFailed:      http.StatusBadGateway,
 	errcode.SignInBusy:          http.StatusServiceUnavailable,
 	errcode.AccountsUnreadable:  http.StatusServiceUnavailable,
+
+	errcode.AlertRuleInvalid:        http.StatusBadRequest,
+	errcode.AlertRuleExists:         http.StatusConflict,
+	errcode.AlertRuleLimit:          http.StatusConflict,
+	errcode.AlertDestinationTenants: http.StatusConflict,
+	errcode.AlertNotFound:           http.StatusNotFound,
+	errcode.SilenceInvalid:          http.StatusBadRequest,
+	errcode.SilenceEnded:            http.StatusConflict,
+	errcode.AlertWithoutPreview:     http.StatusUnprocessableEntity,
+	errcode.AlertBusy:               http.StatusTooManyRequests,
+	errcode.AlertTenantsChange:      http.StatusConflict,
 }
 
 // statusError changes the status that the code of an error has.

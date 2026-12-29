@@ -23,7 +23,7 @@ import (
 // AZ-1151; an error reply becomes its *errcode.Error.
 func Query(ctx context.Context, path string, req Request) ([]byte, error) {
 	limit := Timeout
-	if req.Cmd == CmdStatisticsRecompute {
+	if req.Cmd == CmdStatisticsRecompute || req.Cmd == CmdAlertTest {
 		limit = LongTimeout
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit)

@@ -66,6 +66,8 @@ sudo aztarn collector user unlock ana
 | `nodes.manage` | Enroll and revoke nodes | – | no |
 | `settings.manage` | See the state of the collector, and define trunks and numbers | – | no |
 | `rules.manage` | Change the analysis rules | `calls.view` | no |
+| `alerts.silence` | Silence alerts, and end silences | `calls.view` | their own |
+| `alerts.manage` | Change alert rules, and test destinations | `calls.view` | no |
 | `users.manage` | Manage accounts, roles, tokens and who signs in | – | no |
 | `audit.view` | Read and export the audit | – | no |
 
@@ -78,7 +80,7 @@ The last column says whether somebody with limits can have it. The ones that can
 | Role | Allows |
 |---|---|
 | Viewer | `calls.view` |
-| Operator | The viewer, and `calls.view_raw`, `deep_search`, `findings.acknowledge` |
+| Operator | The viewer, and `calls.view_raw`, `deep_search`, `findings.acknowledge`, `alerts.silence` |
 | Listener | The operator, and `audio.listen` |
 | Administrator | Everything. It requires the second factor |
 

@@ -71,6 +71,10 @@ func (q *request) navigation() html.Part {
 	}
 	return html.Nav(html.AriaLabel(html.T("ui.navigation")), html.Ul(html.Each(list, func(p *page) html.Node {
 		link := []html.Part{html.Href(q.to(p.path)), html.Icon(p.navigation.icon), html.T(cmp.Or(p.navigation.title, p.title))}
+		if p.group == "alerts" {
+			n := q.activeAlerts()
+			link = append(link, html.Span(html.ID("alert-count"), html.Class("count"), html.If(n == 0, html.Hidden), html.Span(html.Class("unseen"), html.T("ui.alerts.count"), html.Data(" ")), html.Span(html.Data(q.format.Number(int64(n))))))
+		}
 		if p == q.page || q.page != nil && p.group != "" && p.group == q.page.group {
 			link = append(link, html.Aria("current", "page"))
 		}

@@ -2,7 +2,7 @@
 title: Modelo de amenazas
 section: 9
 status: complete
-source_sha256: 11753ed4ac6f2a8ec885bddd408ee21bc87d11759822a85be6ac691723e86863
+source_sha256: 4d6e43575d26295a02d35c527d5c1f10ae6a8dbe95182af15058761916ee6be2
 ---
 
 # Modelo de amenazas
@@ -81,6 +81,14 @@ Con SQLite no hay roles: quien controla el usuario del servicio controla los dat
 - **Nada se carga de otros servidores**: ni fuentes, ni scripts, ni imágenes. Nadie de afuera se entera de que alguien la usa.
 
 [Endurecimiento](hardening.md#la-interfaz-web) tiene los ajustes.
+
+## Alertas y métricas
+
+- **Una notificación sale de la instalación.** Tiene los nombres de la regla y de la troncal, el nodo o el tenant, lo que se midió y la nota de la regla. Nunca tiene números, Call-ID ni mensajes. El vínculo no abre nada sin iniciar sesión.
+- **Solo el archivo de configuración tiene las direcciones y los secretos de los destinos.** Nadie puede hacer que el colector se conecte a otra dirección desde la interfaz web o la API, ni siquiera un administrador. La página muestra la dirección de un webhook sin su ruta, que muchas veces es en sí misma un secreto.
+- **Un webhook va firmado**, con la hora, para que su receptor sepa quién lo envió y que no es uno viejo. Zabbix no: sin certificados acepta valores de quien tenga una de las direcciones que permite.
+- **Un destino reservado para un tenant** no recibe nada sobre otros, tampoco cuando una troncal cambia de dueño después de crear la regla.
+- **Las métricas tienen nombres de troncales y tenants**, solo para el mismo equipo o con el token. Un proxy en el mismo equipo parece el propio equipo: use allí `observe.names: token`. Quien tiene acceso a su Prometheus o a su Zabbix ve los nombres de todos los clientes.
 
 ## El archivo
 
