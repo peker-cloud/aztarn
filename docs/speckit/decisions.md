@@ -162,3 +162,11 @@ Short records of the main decisions behind the constitution and specifications. 
 - **Trade-off**: With OIDC only a sign-in or an open session confirms the groups, so a person who only uses tokens has to sign in once a month. A program that must not depend on a person uses a token without an owner.
 - **Specifications reviewed**: 003 (FR-005), 004 (FR-034, FR-037, unchanged), 008 (FR-011, FR-017, FR-018).
 - **Revisit if**: Providers offer a standard way to say that an account was withdrawn that most of them support.
+
+## D26. Alert rules in the web interface, destinations in the configuration file, no email yet
+
+- **Decision**: Alert rules and silences are changed in the UI and the API, as D20 does for analysis rules. The address and secret of each destination stay in the configuration file, as those of platforms and providers. Aztarn sends alerts to Alertmanager, Zabbix and webhooks, and not by email in this version. Operators can silence alerts.
+- **Why**: A threshold is adjusted while looking at the calls. An address in the file cannot be changed by somebody who took over a session, to receive the alerts or to reach other services through the server. The other tools already send email and know about shifts. Whoever is on duty needs to silence planned work without waiting for an administrator.
+- **Trade-off**: A new destination needs access to the server. An installation without any of those tools sees its alerts only on screen.
+- **Specifications reviewed**: 003 (FR-005, unchanged), 005 (FR-015, unchanged), 008 (FR-007 and FR-008: two more permissions, one of them for the built-in operator and listener, which FR-008 allows), 009 (FR-016 to FR-018, FR-023), 014 (its rules use this engine, unchanged).
+- **Revisit if**: Small installations without other tools ask for email.
