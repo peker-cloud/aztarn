@@ -4,7 +4,7 @@ title: Glosario
 section: 13
 status: complete
 generated: docgen:glossary
-source_sha256: 421a7909ab06f4669ddc9908847247d40528ba40f5640b2ca21ca12bd6e61499
+source_sha256: 6cd4522f311913bcf7164503e17d3501e71baf1469626ab6753bc685356f608a
 ---
 
 # Glosario
@@ -95,4 +95,9 @@ Generado a partir de la terminología del proyecto. Estos términos se usan en l
 | Single sign-on (SSO); provider; mapping of a group; trial sign-in | Inicio de sesión único (SSO); proveedor; asignación de un grupo; ingreso de prueba |
 | Administrative record (audit log) | Registro administrativo (registro de auditoría) |
 | Access record (who searched or read what; separate from the audit of administrative actions) | Registro de accesos |
+| Alert rule; alert; active alert | Regla de alerta; alerta; alerta activa |
+| Silence (stop the notifications of some alerts for a time) | Silencio; silenciar |
+| Destination (of alerts); notification; reminder; test | Destino (de alertas); notificación; recordatorio; prueba |
+| Window; duration to start; duration to recover | Ventana; duración para iniciar; duración para recuperarse |
+| Periodic signal (Aztarn is running) | Señal periódica (Aztarn está en funcionamiento) |
 | Enrollment | Enrolamiento |
