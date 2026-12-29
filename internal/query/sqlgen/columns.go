@@ -56,6 +56,7 @@ func callColumns(d Dialect) map[string]column {
 		"ua":          {kind: inList, of: []place{{value: "user_agents"}}},
 		"codec":       {kind: inList, of: []place{{value: "codecs"}}},
 		"duration":    {kind: inMillis, of: []place{{value: "duration_ms"}}},
+		"ended":       {kind: inTime, of: []place{{value: "end_at"}}},
 		"srd":         {kind: inMillis, of: []place{{value: "setup_ms"}}},
 		"release":     {kind: inRelease, of: []place{{value: "q850_cause"}, {value: "released_by"}}},
 		"loss":        {kind: inReal, of: []place{{value: lossOf(real, "rtp_fwd_lost", "rtp_fwd_packets")}, {value: lossOf(real, "rtp_rev_lost", "rtp_rev_packets")}}},

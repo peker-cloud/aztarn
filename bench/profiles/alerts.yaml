@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Benjamín Peker and Aztarn contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# 100 alert rules over 200 trunks (spec 009 SC-002, SC-010): what evaluating
+# them and the metrics of calls add, in simulated time, and then the load of
+# collector-sustain with those rules, for what is dropped.
+# AZTARN_BENCH_COLLECTOR_WINDOW_S changes the window of the load.
+schema: 1
+name: alerts
+hardware: {arch: amd64, cores_physical: 4, min_base_ghz: 2.5, microarch_min_year: 2020, memory_gb: 16, disk: nvme, kernel_major: 6}
+collector_limits: {cpus: 2, memory_gb: 4}
+rates: {collector_concurrent_calls: 5000, collector_new_cps: 50, duration_s: 600, trunks: 200, tenants: 20, alert_rules: 100, one_way: 0.02, legs: 2}
+systems: [alerts, collector-sustain]

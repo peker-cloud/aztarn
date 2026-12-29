@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -67,6 +68,8 @@ var contractNames = []string{
 	"collector_audit_bytes",
 	"collector_audit_forward_dropped_total",
 	"collector_access_scope_total",
+	"collector_alert_rules", "collector_alerts_active", "collector_alert_evaluation_seconds", "collector_alert_evaluations_skipped_total", "collector_alert_bytes", "collector_alert_deliveries_total",
+	"collector_alert_queue", "collector_alert_dropped_total", "collector_alert_destination_up", "collector_metrics_series", "collector_metrics_folded_total",
 }
 
 // The labels of search, API and web UI have fixed sets of values: none of them can
@@ -173,7 +176,29 @@ func TestAccountLabels(t *testing.T) {
 	}
 }
 
-// Requirements: 002/FR-022, 003/FR-024, 004/FR-031, 005/FR-031, 006/FR-040, 007/FR-010, 008/FR-028
+// destination is a name of the configuration, 16 at most, and the others have
+// fixed values. A rule, trunk or tenant is never one.
+//
+// Requirements: 009/FR-010
+func TestAlertLabels(t *testing.T) {
+	n := 0
+	for _, f := range Families {
+		if !strings.HasPrefix(f.Name, "collector_alert") && !strings.HasPrefix(f.Name, "collector_metrics_") {
+			continue
+		}
+		n++
+		for _, l := range f.Labels {
+			if !slices.Contains([]string{"state", "severity", "silenced", "destination", "result"}, l) {
+				t.Errorf("%s has the label %s", f.Name, l)
+			}
+		}
+	}
+	if n != 11 {
+		t.Errorf("%d metrics, want 11", n)
+	}
+}
+
+// Requirements: 002/FR-022, 003/FR-024, 004/FR-031, 005/FR-031, 006/FR-040, 007/FR-010, 008/FR-028, 009/FR-010
 func TestFamiliesMatchContract(t *testing.T) {
 	if len(Families) != len(contractNames) {
 		t.Fatalf("%d families, contract lists %d", len(Families), len(contractNames))

@@ -106,6 +106,10 @@ func runCollector(ctx context.Context, env *Env, args []string) int {
 		return runCollectorSignIn(ctx, env, args[1:])
 	case "statistics":
 		return runCollectorStatistics(ctx, env, args[1:])
+	case "alerts":
+		return runCollectorAlerts(ctx, env, args[1:])
+	case "integration-file":
+		return runIntegrationFile(env, args[1:])
 	case "definitions":
 		return runCollectorDefinitions(ctx, env, args[1:])
 	case "access-record":
@@ -219,7 +223,7 @@ func admin(ctx context.Context, env *Env, socket string, req AdminRequest) ([]by
 			exit = CollectorExitDenied
 		case errcode.CollectorTokenLimit.Number, errcode.APITokenLimit.Number, errcode.AccountsLimit.Number, errcode.LastAdministrator.Number:
 			exit = CollectorExitLimit
-		case errcode.CollectorNodeUnknown.Number, errcode.APITokenUnknown.Number, errcode.APITokenNoRenewal.Number, errcode.AccountUnknown.Number:
+		case errcode.CollectorNodeUnknown.Number, errcode.APITokenUnknown.Number, errcode.APITokenNoRenewal.Number, errcode.AccountUnknown.Number, errcode.AlertNotFound.Number:
 			exit = CollectorExitUnknown
 		case errcode.CollectorAuditUnwritable.Number:
 			exit = CollectorExitAudit

@@ -46,12 +46,16 @@ const (
 	// signs in; ViewAudit, for reading what everybody did.
 	ManageUsers Permission = "users.manage"
 	ViewAudit   Permission = "audit.view"
+	// ManageAlerts is for alert rules and destinations; SilenceAlerts, for
+	// stopping their notifications for a time, also with a limit (009).
+	ManageAlerts  Permission = "alerts.manage"
+	SilenceAlerts Permission = "alerts.silence"
 )
 
 // Permissions lists them all.
 var Permissions = []Permission{
 	ViewCalls, ViewRaw, DeepSearch, ManageNodes, ManageSettings, ManageRules, Acknowledge, ManageCorrelation, SendPairs,
-	ListenAudio, ManageUsers, ViewAudit,
+	ListenAudio, ManageUsers, ViewAudit, ManageAlerts, SilenceAlerts,
 }
 
 // Ordered returns the permissions of a set in the order of Permissions, each
@@ -70,7 +74,7 @@ func Ordered(set []Permission) []Permission {
 // so that it cannot be given together with a limit (008 FR-022).
 func OfInstallation(p Permission) bool {
 	switch p {
-	case ManageNodes, ManageSettings, ManageRules, SendPairs, ManageUsers, ViewAudit:
+	case ManageNodes, ManageSettings, ManageRules, SendPairs, ManageUsers, ViewAudit, ManageAlerts:
 		return true
 	}
 	return false

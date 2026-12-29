@@ -34,7 +34,7 @@ const (
 // permission of a later version enters here, and in no role of somebody.
 var BuiltIn = func() []Role {
 	viewer := []access.Permission{access.ViewCalls}
-	operator := append(slices.Clone(viewer), access.ViewRaw, access.DeepSearch, access.Acknowledge)
+	operator := append(slices.Clone(viewer), access.ViewRaw, access.DeepSearch, access.Acknowledge, access.SilenceAlerts)
 	listener := append(slices.Clone(operator), access.ListenAudio)
 	out := []Role{
 		{ID: RoleViewer, Name: RoleViewer, Permissions: viewer},

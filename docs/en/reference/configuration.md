@@ -137,6 +137,7 @@ Every configuration key, generated from the configuration structs. Every key can
 | `storage.retention.non_invite_tx` | `AZTARN_COLLECTOR_STORAGE_RETENTION_NON_INVITE_TX` | duration | `3d` | `SIGHUP` | How long transactions outside calls, stored in full, are kept. |
 | `storage.retention.audit` | `AZTARN_COLLECTOR_STORAGE_RETENTION_AUDIT` | duration | `365d` | `SIGHUP` | How long the audit log is kept; at least 30 days. |
 | `storage.retention.rehydrated` | `AZTARN_COLLECTOR_STORAGE_RETENTION_REHYDRATED` | duration | `7d` | `SIGHUP` | How long a day brought back from the archive stays readable, unless the command says otherwise. |
+| `storage.retention.alerts` | `AZTARN_COLLECTOR_STORAGE_RETENTION_ALERTS` | duration | `90d` | `SIGHUP` | How long the history of alerts is kept. |
 | `storage.non_invite_tx.max_per_day` | `AZTARN_COLLECTOR_STORAGE_NON_INVITE_TX_MAX_PER_DAY` | integer | `1000000` | `SIGHUP` | Transactions outside calls stored in full per day; the rest are only counted. |
 | `storage.maintenance.at` | `AZTARN_COLLECTOR_STORAGE_MAINTENANCE_AT` | string | `03:30` | `SIGHUP` | Local time of the daily maintenance and archive. |
 | `storage.maintenance.prepare_days` | `AZTARN_COLLECTOR_STORAGE_MAINTENANCE_PREPARE_DAYS` | integer | `7` | `SIGHUP` | Coming days prepared in advance. |
@@ -219,9 +220,20 @@ Every configuration key, generated from the configuration structs. Every key can
 | `audit.max_bytes` | `AZTARN_COLLECTOR_AUDIT_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Disk space of the administrative record. The oldest files leave first, and a record says which period they had. |
 | `audit.syslog.address` | `AZTARN_COLLECTOR_AUDIT_SYSLOG_ADDRESS` | string | - | `SIGHUP` | Syslog server that gets a copy of both records: udp://, tcp:// or tls:// with host and port. Empty: none. |
 | `audit.syslog.ca_file` | `AZTARN_COLLECTOR_AUDIT_SYSLOG_CA_FILE` | string | - | `SIGHUP` | Authority of the certificate of the syslog server. Empty: those of the system. |
+| `alerts.interval` | `AZTARN_COLLECTOR_ALERTS_INTERVAL` | duration | `15s` | `SIGHUP` | How often the alert rules are evaluated. |
+| `alerts.max_bytes` | `AZTARN_COLLECTOR_ALERTS_MAX_BYTES` | size | `64MiB` | `SIGHUP` | Memory of the windows of the alert rules. A rule that does not fit is shown as not evaluated. |
+| `alerts.max_per_rule` | `AZTARN_COLLECTOR_ALERTS_MAX_PER_RULE` | integer | `100` | `SIGHUP` | Active alerts of one rule. Above it, one alert says how many are missing. |
+| `alerts.history_max_bytes` | `AZTARN_COLLECTOR_ALERTS_HISTORY_MAX_BYTES` | size | `256MiB` | `SIGHUP` | Disk space of the history of alerts. The oldest days leave first. |
+| `alerts.language` | `AZTARN_COLLECTOR_ALERTS_LANGUAGE` | string | `en` | `SIGHUP` | Language of the texts of notifications. |
+| `alerts.public_url` | `AZTARN_COLLECTOR_ALERTS_PUBLIC_URL` | string | - | `SIGHUP` | Address of this installation for the links of notifications; that of sso.public_url when empty. Without any, they have no link. |
+| `alerts.destinations` | `AZTARN_COLLECTOR_ALERTS_DESTINATIONS` | list of objects | - | `SIGHUP` | Where alerts are sent: Alertmanager, Zabbix or webhooks. Rules choose among them. |
 | `server.source_url` | `AZTARN_COLLECTOR_SERVER_SOURCE_URL` | string | `https://github.com/peker-cloud/aztarn` | restart | Address of the source code of this version. The default leads to the release or commit that runs. Who serves a modified version must point it to the modified source. |
 | `observe.listen` | `AZTARN_COLLECTOR_OBSERVE_LISTEN` | string | `127.0.0.1:9062` | restart | Address of /healthz, /readyz and /metrics. |
 | `observe.ready_queue_pct` | `AZTARN_COLLECTOR_OBSERVE_READY_QUEUE_PCT` | integer | `80` | `SIGHUP` | Write queue fill, in percent, above which /readyz reports not ready. |
+| `observe.names` | `AZTARN_COLLECTOR_OBSERVE_NAMES` | string | `local` | `SIGHUP` | Who sees the names of trunks and tenants in /metrics: local (this server, or with the token), token or off. |
+| `observe.token_env` | `AZTARN_COLLECTOR_OBSERVE_TOKEN_ENV` | string | - | `SIGHUP` | Environment variable with the token of the metrics, of at least 32 characters. |
+| `observe.token_file` | `AZTARN_COLLECTOR_OBSERVE_TOKEN_FILE` | string | - | `SIGHUP` | File with the token of the metrics, of at least 32 characters. |
+| `observe.max_series` | `AZTARN_COLLECTOR_OBSERVE_MAX_SERIES` | integer | `25000` | `SIGHUP` | Series of the metrics of calls by trunk, node and tenant. Above it, new ones count under "other". |
 | `admin.socket` | `AZTARN_COLLECTOR_ADMIN_SOCKET` | string | `/run/aztarn/collector.sock` | restart | Path of the local admin socket. |
 | `admin.group` | `AZTARN_COLLECTOR_ADMIN_GROUP` | string | `aztarn` | restart | Group allowed to read the status through the admin socket. |
 | `shutdown.timeout` | `AZTARN_COLLECTOR_SHUTDOWN_TIMEOUT` | duration | `30s` | `SIGHUP` | Time to close calls and flush the write queue on stop. |

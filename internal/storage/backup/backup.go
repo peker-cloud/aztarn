@@ -19,6 +19,7 @@ import (
 	"filippo.io/age"
 
 	"github.com/peker-cloud/aztarn/internal/accesslog"
+	"github.com/peker-cloud/aztarn/internal/alerts"
 	"github.com/peker-cloud/aztarn/internal/chain"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
@@ -75,6 +76,8 @@ func keyFiles(c *config.Config) (out []KeyFile) {
 			switch {
 			case f.Kind() == reflect.Struct:
 				walk(key, f)
+			case f.Kind() == reflect.Pointer && f.Type().Elem().Kind() == reflect.Struct && !f.IsNil():
+				walk(key, f.Elem())
 			case f.Kind() == reflect.String && strings.HasSuffix(name, "_file") && f.String() != "":
 				out = append(out, KeyFile{Key: key, Path: f.String()})
 			case f.Kind() == reflect.Slice && f.Type().Elem().Kind() == reflect.Struct:
@@ -209,7 +212,8 @@ func write(ctx context.Context, w io.Writer, o *Options) (rep *Report, err error
 const tempPrefix = ".tmp-" // of the state package
 
 // stateFile is a file of the state directory; its content is nil for a
-// record file: those of the audit and of the access record only grow, and
+// record file: those of the audit, of the access record and of the history of
+// the alerts only grow, and
 // the ones that a restore set aside do not change.
 type stateFile struct {
 	name string
@@ -268,6 +272,10 @@ func isEnd(root, p string) bool {
 func isAudit(name string) bool  { return strings.HasPrefix(name, admin.AuditDir+"/") }
 func isAccess(name string) bool { return strings.HasPrefix(name, accesslog.Dir+"/") }
 
+// isLines reports whether a file has a line for each record, and only grows:
+// the access record and the history of the alerts.
+func isLines(name string) bool { return isAccess(name) || alerts.IsHistory(name) }
+
 // setAside reports whether a restore gave this name to records that were
 // there before.
 func setAside(name string) bool {
@@ -287,7 +295,7 @@ func readState(ctx context.Context, o *Options) ([]stateFile, error) {
 		list, err := lockedList(ctx, o)
 		for i := 0; err == nil && i < len(list); i++ {
 			f := &list[i]
-			if isAudit(f.name) || isAccess(f.name) || setAside(f.name) {
+			if isAudit(f.name) || isLines(f.name) || setAside(f.name) {
 				continue
 			}
 			if f.size > maxState {
@@ -335,7 +343,7 @@ func sameState(a, b []stateFile) bool {
 
 func withoutGrowing(l []stateFile) (out []stateFile) {
 	for _, f := range l {
-		if !isAudit(f.name) && !isAccess(f.name) {
+		if !isAudit(f.name) && !isLines(f.name) {
 			out = append(out, f)
 		}
 	}
@@ -362,7 +370,7 @@ func writeState(ctx context.Context, out *writer, o *Options) error {
 	for i := range list {
 		f := &list[i]
 		p := storage.Part{Name: statePrefix + f.name, Size: f.size}
-		if isAccess(f.name) {
+		if isLines(f.name) {
 			r, n, err := wholeRecords(filepath.Join(o.Config.State.Dir, filepath.FromSlash(f.name)), f.size)
 			if errors.Is(err, fs.ErrNotExist) {
 				continue // the retention deleted it since

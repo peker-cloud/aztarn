@@ -15,10 +15,34 @@
 | `media_in_progress` | Number of calls with one-way media or none so far, not suppressed | above | now | all but destination |
 | `change_before` | Change in percent of a metric, attempts or codes against the window before | above or below | that of the value | all |
 | `change_weeks` | The same against the average of 1–4 previous weeks | above or below | that of the value | all |
-| `destination_spike` | Attempts to a destination group, as a multiple of its previous weeks, with a minimum number of attempts | above | started | destination, or destination of one trunk |
+| `destination_spike` | Attempts to a destination group, as a multiple of its previous weeks, with a minimum number of attempts | above | started | destination |
 | `no_calls` | No attempts in the window, where previous weeks had at least `usual` | – | started | trunk, node, tenant, all |
 
 "All" under *Divided by* means every division, and also none.
+
+**Limited by a search**: only types of basis *ended*, and not `change_weeks`: the search is evaluated on the call at its close, and the stored statistics have no calls to search in.
+
+**Comparison with previous weeks** (`change_weeks`, `destination_spike`, `no_calls`): the window is 15 minutes to 1 hour. The stored statistics have neither a trunk with a destination group, nor a tenant with a node and one of both, so the limits and the division together cannot ask for them. The time of the week is that of the zone of the schedule, or of the server. Fewer usual attempts than one count as one.
+
+**Change of a number of attempts** (`change_before`, `change_weeks`): the minimum number of calls is needed in one of both times, so that a fall to none counts. For the other values it is needed in both.
+
+### Parameters
+
+| Parameter | Types | Value |
+|---|---|---|
+| `metric` | `metric`, and `change_before` and `change_weeks`, which also take `attempts` and `codes` | A name of the first two rows |
+| `percentile` | `srd`, `jitter` | 50–99, `95` |
+| `direction` | `attempts`, `concurrency`, `change_before`, `change_weeks` | `above` or `below` |
+| `codes` | `codes`, and a change of `codes` | 1–20 of `503` or `5xx` |
+| `share` | `codes`, `findings`, and a change of `codes` | `true`: percent of the calls; `false`: their number |
+| `finding`, `at_least` | `findings` | ID of a rule of 006, or any; a severity, `info` |
+| `weeks`, `minimum_weeks` | Comparison with previous weeks | 1–4, `4`; 1–4, `2` |
+| `usual` | `no_calls` | Attempts in the same window of previous weeks, `20` |
+| `attempts` | `destination_spike` | At least so many in the window, `50` |
+| `after`, `above`, `below`, `within` | Those of the state of Aztarn that name them | Seconds; ms or %; %; seconds |
+| `leave_out` | `node_silent` | Nodes, up to 100 |
+
+Durations are numbers of seconds, as in the rest of the definitions (006).
 
 ## Calls behind an alert
 
@@ -62,7 +86,7 @@ The numbers and the search come from one definition in the code. `finding:` and 
 | `destination_silent` | A destination of alerts does not answer; sent to the others | It does |
 | `record_altered` | A record of the audit was found altered | After one hour |
 
-A type whose feature is not in use (no archive, no platforms) is shown as not applicable.
+A type whose feature is not in use (no archive, no platforms) is shown as not applicable, and its alerts end. What the collector does not know yet after a start is not evaluated, and its alerts go on.
 
 ## Templates
 

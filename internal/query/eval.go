@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/peker-cloud/aztarn/internal/access"
 )
@@ -59,6 +60,7 @@ type Values struct {
 	Code        *int
 	Method      *string
 	Duration    *int64      // milliseconds
+	Ended       *time.Time  // compared in microseconds, as it is stored
 	SRD         *int64      // milliseconds
 	Jitter      [2]*int64   // microseconds, per direction
 	Loss        [2]*float64 // percent, per direction
@@ -202,6 +204,8 @@ func (c *Condition) collect(v *Values, f *found) {
 		c.list(f, v.Codecs)
 	case "duration":
 		c.millis(f, v.Duration)
+	case "ended":
+		f.add(v.Ended != nil, v.Ended != nil && c.Int64(v.Ended.UnixMicro()))
 	case "srd":
 		c.millis(f, v.SRD)
 	case "release":
@@ -282,7 +286,7 @@ func (c *Condition) millis(f *found, ms *int64) {
 	f.add(true, c.Int64(us))
 }
 
-// Int64 tests an integer, or a duration in microseconds.
+// Int64 tests an integer, or a duration or time in microseconds.
 func (c *Condition) Int64(n int64) bool { return compare(c.Op, n, c.Int[0], c.Int[1]) }
 
 // Float64 tests a decimal.

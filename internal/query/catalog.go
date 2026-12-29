@@ -23,6 +23,7 @@ const (
 	TypeDecimal  Type = "decimal"
 	TypeDuration Type = "duration"
 	TypeEnum     Type = "enum"
+	TypeTime     Type = "time"
 )
 
 // Operator compares a field with a value.
@@ -114,6 +115,7 @@ var fields = []Field{
 	{Name: "ua", Type: TypeText, Operators: []Operator{OpContains, OpPrefix, OpSuffix, OpNone}, Where: stored, Measured: true, Description: i18n.Key("query.field.ua")},
 	{Name: "codec", Type: TypeText, Operators: textOps, Where: stored, Measured: true, Description: i18n.Key("query.field.codec")},
 	{Name: "duration", Type: TypeDuration, Operators: numberOps, Where: stored, Measured: true, Unit: "s", Description: i18n.Key("query.field.duration")},
+	{Name: "ended", Type: TypeTime, Operators: numberOps, Where: stored, Measured: true, Description: i18n.Key("query.field.ended")},
 	{Name: "srd", Aliases: []string{"pdd"}, Type: TypeDuration, Operators: numberOps, Where: stored, Measured: true, Unit: "s", Description: i18n.Key("query.field.srd")},
 	{Name: "release", Type: TypeEnum, Operators: equalOps, Where: stored, Measured: true, Description: i18n.Key("query.field.release"), Values: []string{"caller", "callee", "network"}},
 	{Name: "loss", Type: TypeDecimal, Operators: numberOps, Where: stored, Measured: true, Unit: "%", Description: i18n.Key("query.field.loss")},

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Requires tells whether every match of q meets a condition that ok
@@ -213,7 +214,7 @@ func (c *Condition) write(b *strings.Builder) {
 		b.WriteString("<=")
 	}
 	switch c.Field.Type {
-	case TypeInteger, TypeDecimal, TypeDuration:
+	case TypeInteger, TypeDecimal, TypeDuration, TypeTime:
 		b.WriteString(c.number(0))
 		if c.Op == OpRange {
 			b.WriteString("..")
@@ -251,6 +252,8 @@ func (c *Condition) number(i int) string {
 		return strconv.FormatInt(n, 10)
 	case TypeDecimal:
 		return strconv.FormatFloat(c.Dec[i], 'f', -1, 64)
+	case TypeTime:
+		return time.UnixMicro(n).UTC().Format(time.RFC3339Nano)
 	}
 	switch {
 	case n%1_000_000 == 0:

@@ -98,6 +98,8 @@ func (rt *Runtime) StatusView() Status {
 			s.HEP = append(s.HEP, HEPSource{Name: n.ID, Auth: n.Auth, State: n.Connection})
 		}
 	}
+	s.Alerts = rt.alerting.status()
+	s.Metrics = statusview.MetricsStatus{Names: cfg.Observe.Names, PlainToken: rt.Observe != nil && rt.Observe.PlainToken()}
 	if s.Events == nil {
 		s.Events = []observe.Event{}
 	}

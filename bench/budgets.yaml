@@ -58,4 +58,9 @@ budgets:
   - {id: access.audit_search,     metric: access_audit_search_max,   comparator: lt, value: 10000, unit: ms,             source: spec 008 FR-025}
   - {id: access.sign_in_drops,    metric: access_sign_in_drops,      comparator: eq, value: 0,    unit: count,           source: spec 008 SC-008}
   - {id: access.sign_in_live,     metric: access_sign_in_live_p99,   comparator: lt, value: 2000, unit: ms,              source: spec 008 SC-008}
+  - {id: alerts.evaluation_p95,   metric: alerts_evaluation_p95,     comparator: lt, value: 50,   unit: ms,              source: spec 009 SC-002}
+  - {id: alerts.cpu,              metric: alerts_cpu,                comparator: lt, value: 2,    unit: percent_of_core, source: spec 009 SC-002}
+  - {id: alerts.idle_cpu,         metric: alerts_idle_cpu,           comparator: lt, value: 0.1,  unit: percent_of_core, source: spec 009 SC-010}
+  - {id: alerts.metrics_cpu,      metric: alerts_metrics_cpu,        comparator: lt, value: 0.5,  unit: percent_of_core, source: spec 009 SC-010}
+  - {id: alerts.metrics_memory,   metric: alerts_metrics_memory,     comparator: lt, value: 16,   unit: MiB,             source: spec 009 SC-010}
   - {id: deep.drops,              metric: deep_search_drops,         comparator: eq, value: 0,    unit: count,           source: spec 004 SC-003}

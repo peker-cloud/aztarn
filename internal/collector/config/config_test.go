@@ -144,8 +144,8 @@ func TestReloadClasses(t *testing.T) {
 		"sso.public_url": true, "sso.oidc": true, "sso.ldap": true,
 	}
 	fields := Schema.Fields(Defaults())
-	if len(fields) != 44+49+33+3+4+6+11 {
-		t.Errorf("%d keys, want 44 of 002, 49 of 003, 33 of 004, 3 of 005, 4 of 006, 6 of 007 and 11 of 008 contracts/configuration.md", len(fields))
+	if len(fields) != 44+49+33+3+4+6+11+12 {
+		t.Errorf("%d keys, want 44 of 002, 49 of 003, 33 of 004, 3 of 005, 4 of 006, 6 of 007, 11 of 008 and 12 of 009 contracts/configuration.md", len(fields))
 	}
 	for _, f := range fields {
 		want := "sighup"
@@ -290,7 +290,7 @@ func TestTestdataFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	c = mustParse(t, string(b), testEnv(nil, nil))
-	if errs := Check(c, testEnv(nil, nil), runtime.NumCPU()); len(errs) != 20 {
-		t.Errorf("invalid.yaml: %d errors, want 20:\n%s", len(errs), keys(errs))
+	if errs := Check(c, testEnv(nil, nil), runtime.NumCPU()); len(errs) != 22 {
+		t.Errorf("invalid.yaml: %d errors, want 22:\n%s", len(errs), keys(errs))
 	}
 }

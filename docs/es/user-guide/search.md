@@ -2,7 +2,7 @@
 title: Lenguaje de búsqueda
 section: 6
 status: complete
-source_sha256: 527a9938a5713cfdbc3845d0f64dcd482f2d7a709cd68be861ce0018bbec7094
+source_sha256: 4377b2f5e38efa27c9d3af3cac042ab16526d7591305584b46cadf4ce6612d14
 ---
 
 # Lenguaje de búsqueda
@@ -72,6 +72,12 @@ srd:>=250ms
 ```
 
 Las duraciones se escriben con `ms`, `s`, `m` o `h`. Sin unidad son segundos.
+
+**El fin de una llamada** tiene un campo propio. El período de una búsqueda es sobre cuándo comenzaron las llamadas; `ended` encuentra las que terminaron en un período, sin importar cuándo comenzaron. Lo usan los vínculos de las [alertas](../administration/alerts.md):
+
+```text
+ended:2026-01-05T10:00:00Z..2026-01-05T10:05:00Z
+```
 
 **Las direcciones** pueden ser una sola o un bloque, de IPv4 o IPv6:
 

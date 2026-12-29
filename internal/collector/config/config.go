@@ -130,12 +130,17 @@ type Config struct {
 	SignIn      SignIn      `yaml:"sign_in"`
 	SSO         SSO         `yaml:"sso"`
 	Audit       Audit       `yaml:"audit"`
+	Alerts      Alerts      `yaml:"alerts"`
 	Server      struct {
 		SourceURL string `yaml:"source_url" default:"https://github.com/peker-cloud/aztarn" reload:"restart" doc:"cfg.collector.server.source_url"`
 	} `yaml:"server"`
 	Observe struct {
 		Listen        string `yaml:"listen" default:"127.0.0.1:9062" reload:"restart" doc:"cfg.collector.observe.listen"`
 		ReadyQueuePct int    `yaml:"ready_queue_pct" default:"80" reload:"sighup" doc:"cfg.collector.observe.ready_queue_pct"`
+		Names         string `yaml:"names" default:"local" reload:"sighup" doc:"cfg.collector.observe.names"`
+		TokenEnv      string `yaml:"token_env" reload:"sighup" doc:"cfg.collector.observe.token_env"`
+		TokenFile     string `yaml:"token_file" reload:"sighup" doc:"cfg.collector.observe.token_file"`
+		MaxSeries     int    `yaml:"max_series" default:"25000" reload:"sighup" doc:"cfg.collector.observe.max_series"`
 	} `yaml:"observe"`
 	Admin struct {
 		Socket string `yaml:"socket" default:"/run/aztarn/collector.sock" reload:"restart" doc:"cfg.collector.admin.socket"`
@@ -279,6 +284,7 @@ func Check(c *Config, env Env, cpus int) Errors {
 	errs = append(errs, checkAPIKey(c, env)...)
 	errs = append(errs, checkPlatforms(c, env)...)
 	errs = append(errs, checkProviders(c, env)...)
+	errs = append(errs, checkDestinations(c, env)...)
 	return append(errs, checkSecrets(c, env, false)...)
 }
 

@@ -44,7 +44,7 @@ type collectorDouble struct {
 }
 
 func (c *collectorDouble) StatusView() statusview.Status {
-	return statusview.Status{V: 1, Version: "test", HEP: []statusview.HEPSource{}, Events: []observe.Event{}, Storage: c.StorageView(), Correlation: c.CorrelationStatus()}
+	return statusview.Status{V: 1, Version: "test", HEP: []statusview.HEPSource{}, Events: []observe.Event{}, Alerts: statusview.AlertsStatus{Rules: map[string]int{}, Destinations: []statusview.DestinationStatus{}}, Storage: c.StorageView(), Correlation: c.CorrelationStatus()}
 }
 
 func (c *collectorDouble) StorageView() *statusview.StorageStatus {
@@ -155,7 +155,7 @@ func TestNodeEndpoints(t *testing.T) {
 		t.Error("revoked without its record")
 	}
 	a.fail = nil
-	if v := answer[RevokedNode](r, post("/nodes/edge-b/revoke", "")); v.Node != "edge-b" || !store.Revoked("edge-b") || ended != "edge-b" {
+	if v := answer[RevokedNode](r, post("/nodes/edge-b/revoke", "")); v.Node != "edge-b" || v.AlertRules == nil || !store.Revoked("edge-b") || ended != "edge-b" {
 		t.Errorf("%+v", v)
 	}
 	// Also without a session that ends.

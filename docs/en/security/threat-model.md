@@ -81,6 +81,14 @@ With SQLite there are no roles: whoever controls the service user controls the d
 
 [Hardening](hardening.md#the-web-interface) has the settings.
 
+## Alerts and metrics
+
+- **A notification leaves the installation.** It has the names of the rule and of the trunk, node or tenant, what was measured, and the note of the rule. It never has numbers, Call-IDs or messages. The link opens nothing without signing in.
+- **Only the configuration file has addresses and secrets of destinations.** Nobody can make the collector connect to another address from the web interface or the API, not even an administrator. The page shows the address of a webhook without its path, which often is a secret itself.
+- **A webhook is signed**, with the time, so its receiver can tell who sent it and that it is not an old one. Zabbix is not: without certificates it accepts values from whoever has one of the addresses that it allows.
+- **A destination reserved for a tenant** gets nothing about others, also when a trunk changes hands after the rule was made.
+- **The metrics have names of trunks and tenants**, only for the same host or with the token. A proxy on the same host looks like the host: use `observe.names: token` there. Whoever has access to your Prometheus or Zabbix sees the names of all customers.
+
 ## The archive
 
 The credentials that upload can only write. They cannot list, read or delete, so a stolen one exposes no calls. It could overwrite objects: turn on versioning or object lock in the bucket if that matters to you. The credentials that read are separate, and are needed only on the day somebody brings data back.

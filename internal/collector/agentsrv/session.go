@@ -564,7 +564,9 @@ func agentMetrics(m *agentv1.AgentMetrics) *nodes.AgentMetrics {
 			if len(r) >= nodes.MaxAgentSeries {
 				break
 			}
-			r[seriesKey(x)] = x.GetValue()
+			if k, ok := seriesKey(x); ok {
+				r[k] = x.GetValue()
+			}
 		}
 		return r
 	}
@@ -572,8 +574,18 @@ func agentMetrics(m *agentv1.AgentMetrics) *nodes.AgentMetrics {
 	return out
 }
 
-func seriesKey(x *agentv1.Metric) string {
+var inValue = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
+
+// seriesKey is as in the Prometheus text format. Names that it does not
+// accept, or that the collector adds, have none.
+func seriesKey(x *agentv1.Metric) (string, bool) {
 	var b strings.Builder
+	valid := func(s string) bool {
+		return s != "" && s != "node" && !strings.ContainsFunc(s, func(r rune) bool { return (r < 'a' || r > 'z') && r != '_' })
+	}
+	if !valid(x.GetName()) {
+		return "", false
+	}
 	b.WriteString(x.GetName())
 	if len(x.GetLabels()) > 0 {
 		b.WriteByte('{')
@@ -581,12 +593,15 @@ func seriesKey(x *agentv1.Metric) string {
 			if i > 0 {
 				b.WriteByte(',')
 			}
+			if !valid(l.GetName()) {
+				return "", false
+			}
 			b.WriteString(l.GetName())
 			b.WriteString(`="`)
-			b.WriteString(l.GetValue())
+			b.WriteString(inValue.Replace(l.GetValue()))
 			b.WriteByte('"')
 		}
 		b.WriteByte('}')
 	}
-	return b.String()
+	return b.String(), true
 }

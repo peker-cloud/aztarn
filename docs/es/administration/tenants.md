@@ -2,7 +2,7 @@
 title: Tenants
 section: 7
 status: complete
-source_sha256: 40a842baf38e112195de769edb0a23ef4074b9eabd97f29f9483eb4f9a89ba1b
+source_sha256: 9f30173f59352ad22cc8d71bc21461c79715ba36dccd5441f5a03958866d3d3e
 ---
 
 # Tenants
@@ -68,6 +68,14 @@ Con cualquier límite, una persona tiene además estas diferencias:
 - Un límite por troncales no tiene cifras por destino, porque no se guardan para los dos a la vez.
 
 Las reglas de análisis pueden tener otros valores para un tenant: vea [Reglas de análisis](analysis-rules.md#valores-para-un-tenant-un-nodo-una-troncal-o-un-perfil).
+
+## Alertas de cada tenant
+
+Las [reglas de alerta](alerts.md) pueden ser por tenant, o solo para algunos. Las personas con límites ven las alertas sobre sus tenants, troncales y nodos, también en el historial, y el número junto a **Alertas** cuenta solo esas. Nada indica que haya otras. No ven las reglas, y con `alerts.silence` pueden silenciar solo lo suyo.
+
+Para enviar a un cliente sus propias alertas, [reserve un destino](alerts.md#reservado-para-algunos-tenants) para él. Lo que recibe nunca tiene el nombre de otro cliente ni de sus troncales.
+
+En Prometheus y Grafana los nombres de todos los tenants están juntos, y los tableros no tienen límites por persona: no dé acceso a ellos a los clientes.
 
 ## Cambiar o eliminar un tenant
 

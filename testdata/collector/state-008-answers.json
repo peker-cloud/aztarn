@@ -1,0 +1,103 @@
+[
+  {
+    "id": "612eb490f2d97cfc",
+    "name": "on-duty",
+    "built_in": true,
+    "permissions": [
+      "calls.view",
+      "calls.view_raw",
+      "deep_search",
+      "findings.acknowledge"
+    ]
+  },
+  {
+    "id": "9bd5b2f737ce3856",
+    "name": "night",
+    "permissions": [
+      "calls.view",
+      "calls.view_raw"
+    ]
+  },
+  {
+    "id": "65be49c3d1a99c9a",
+    "name": "customer",
+    "built_in": true,
+    "permissions": [
+      "calls.view"
+    ],
+    "limits": [
+      {
+        "Tenants": [
+          "customer-b"
+        ],
+        "Trunks": null,
+        "Nodes": null
+      }
+    ]
+  },
+  {
+    "id": "df3740fbe9ba0ebb",
+    "name": "of-one-node",
+    "built_in": true,
+    "permissions": [
+      "calls.view",
+      "calls.view_raw",
+      "deep_search",
+      "findings.acknowledge"
+    ],
+    "limits": [
+      {
+        "Tenants": null,
+        "Trunks": null,
+        "Nodes": [
+          "edge-1"
+        ]
+      }
+    ]
+  },
+  {
+    "token": "aztapi_5475a4bd2166122b_eb50c49252677e3d44792e9f8468cc57606adc54c9f765d6c145d59a02498c94",
+    "id": "5475a4bd2166122b",
+    "name": "everything",
+    "permissions": [
+      "calls.view",
+      "calls.view_raw",
+      "deep_search",
+      "nodes.manage",
+      "settings.manage",
+      "rules.manage",
+      "findings.acknowledge",
+      "correlation.manage",
+      "correlation.send",
+      "audio.listen",
+      "users.manage",
+      "audit.view"
+    ]
+  },
+  {
+    "token": "aztapi_631f96ab01344cd4_61df10bfcbf2782d416e74646675a1e2aa2af7733287549205407a1d089f386e",
+    "id": "631f96ab01344cd4",
+    "name": "monitoring",
+    "permissions": [
+      "calls.view"
+    ]
+  },
+  {
+    "token": "aztapi_cd6b1a15a79b5430_ca512126ef70bb7168bb14e5ec738f7aaf57dfc3827c73ac96b8fc0e4df12d49",
+    "id": "cd6b1a15a79b5430",
+    "name": "one node",
+    "permissions": [
+      "calls.view",
+      "calls.view_raw"
+    ],
+    "limits": [
+      {
+        "Tenants": null,
+        "Trunks": null,
+        "Nodes": [
+          "edge-1"
+        ]
+      }
+    ]
+  }
+]

@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/netip"
 	"testing"
+	"time"
 )
 
 // The table of research R-02.
@@ -62,6 +63,7 @@ func TestMatch(t *testing.T) {
 		Src: &src, Dst: &dst, Nodes: []string{"sbc-1", "sbc-2"}, UserAgents: []string{"Phone/1.0", "Gateway É"}, Codecs: []string{"PCMA", "opus"},
 		Code: new(486), Duration: new(int64(3000)), SRD: new(int64(0)), Jitter: [2]*int64{new(int64(1500)), nil},
 		Loss: [2]*float64{Loss(999, 1), Loss(0, 0)}, ReleasedBy: new("callee"), Q850Cause: new(16), Partial: new(false),
+		Ended: new(time.Date(2026, 1, 5, 10, 0, 0, 123_456_789, time.UTC)),
 	}
 	live := &Values{From: NewParty("1000"), CallID: new("x"), Partial: new(true), State: new("early")}
 	soFar := &Values{State: new("confirmed"), Findings: []string{"media.one-way"}, Severity: new(3)}
@@ -76,6 +78,14 @@ func TestMatch(t *testing.T) {
 	}{
 		{"", empty, true},
 		{"from:541144448888", full, true},
+		{"ended:>=2026-01-05T10:00:00.123456Z ended:<=2026-01-05T10:00:00.123456Z", full, true},
+		{"ended:2026-01-05T10:00:00.123456Z", full, true},
+		{"ended:>2026-01-05T10:00:00.123456Z", full, false},
+		{"ended:2026-01-05T07:00:00-03:00..2026-01-05T07:00:01-03:00", full, true},
+		{"-ended:<2026-01-05T10:00", full, true},
+		{"ended:none", full, false},
+		{"ended:none", empty, true},
+		{"-ended:<2026-01-05T10:00", empty, false},
 		{`from:"54 11 4444-8888"`, full, true},
 		{"from:1144448888", full, false},
 		{"from:+54*", full, true},

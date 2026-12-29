@@ -66,6 +66,7 @@ const (
 	CorrelationPairs   Action = "correlation.pairs"
 	AuditSearch        Action = "audit.search" // 008
 	SSOTest            Action = "sso.test"
+	AlertView          Action = "alert.view" // 009
 	RecordsExpired     Action = "records.expired"
 )
 
@@ -110,6 +111,7 @@ type Object struct {
 	Text   string `json:"text,omitempty"`
 	Header string `json:"header,omitempty"`
 	Call   string `json:"call,omitempty"`
+	Alert  string `json:"alert,omitempty"` // ID (009)
 	// Rule of a finding, and what else the list of findings was asked for (006).
 	Rule  string `json:"rule,omitempty"`
 	State string `json:"state,omitempty"`

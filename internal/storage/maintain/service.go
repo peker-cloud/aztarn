@@ -32,8 +32,13 @@ type Service struct {
 	At      func() string  // storage.maintenance.at
 	Local   *time.Location // of At; nil is the zone of the host
 
+	// Last summarizes the newest maintenance; nil: it is not known.
+	Last func(ctx context.Context) (*storage.JobSummary, error)
+
 	kick    chan struct{}
 	waiting atomic.Int64
+	health  atomic.Pointer[Health]
+	refused atomic.Bool // an upload failed, and days still wait for theirs
 	raised  map[observe.EventType]time.Time
 }
 
@@ -43,7 +48,46 @@ func NewService(s *Service) *Service {
 	if s.Local == nil {
 		s.Local = time.Local
 	}
+	if tell := s.Events; tell != nil {
+		s.Events = func(e observe.Event) {
+			if e.Type == observe.EventArchiveFailed {
+				s.refused.Store(true)
+			}
+			tell(e)
+		}
+	}
 	return s
+}
+
+// Health is what an alert can be about.
+type Health struct {
+	Failed   bool // the last maintenance
+	Overdue  bool
+	Archives bool // the archive is on
+	// Unarchived are the complete days without an upload, once one failed or
+	// more than a day passed.
+	Unarchived int
+}
+
+// uploadWithin is how long after a day is complete it has its upload: maintenance
+// archives once a day.
+const uploadWithin = 36 * time.Hour
+
+// Health returns what the last look found; nil before the first one.
+func (s *Service) Health() *Health { return s.health.Load() }
+
+func (s *Service) unarchived(plan *storage.Plan, now time.Time) (n int) {
+	if len(plan.Archive) == 0 {
+		s.refused.Store(false)
+		return 0
+	}
+	days := map[storage.Date]bool{}
+	for _, d := range plan.Archive {
+		if s.refused.Load() || now.Sub(s.Policy().Rule.CompleteAt(d.Day)) > uploadWithin {
+			days[d.Day] = true
+		}
+	}
+	return len(days)
 }
 
 // Kick makes the service apply a changed configuration now.
@@ -191,6 +235,13 @@ func (s *Service) watch(ctx context.Context, days []storage.Day) {
 	}
 	overdue.Type = observe.EventMaintenanceOverdue
 	s.raise(s.Open == nil && (few || late), overdue, now)
+	h := &Health{Overdue: few || late, Archives: len(p.Archive) > 0, Unarchived: s.unarchived(&plan, now)}
+	if s.Last != nil {
+		if j, err := s.Last(ctx); err == nil && j != nil {
+			h.Failed = j.Failed > 0
+		}
+	}
+	s.health.Store(h)
 }
 
 // raise records a condition when it begins, and again while it lasts.

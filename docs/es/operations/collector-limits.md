@@ -2,7 +2,7 @@
 title: Límites del colector
 section: 8
 status: complete
-source_sha256: ee0985e1dc5519867ba61d5b64868a11e6071454d39abfd6c4b5d3e21a50d493
+source_sha256: bb9c5acfb716f0193c41bdaeef6bb91c570e892a05ac7478c8e8ab0b5ee99ed4
 ---
 
 # Límites del colector
@@ -49,6 +49,16 @@ Cada tabla y cada cola del colector tiene un límite, así su memoria se mantien
 | Roles propios, asignaciones de grupos | 100, 500 | fijo | Uno nuevo se rechaza (AZ-1711) |
 | Roles de una persona, y límites de cada clase | 16, 100 | fijo | El cambio se rechaza |
 | Proveedores de inicio de sesión único | 8 | fijo | La configuración se rechaza |
+| Reglas de alerta | 500, de ellas 50 habilitadas con una búsqueda | fijo | Se rechaza una nueva (AZ-1803) |
+| Alertas activas de una regla | 100 | `alerts.max_per_rule` | Una alerta más indica cuántas faltan |
+| Alertas activas en total | 2.000 | fijo | Lo mismo |
+| Troncales, nodos, tenants o grupos de una regla | 1.000 | fijo | Los que llegan después son uno solo, `other` |
+| Memoria de las reglas de alerta | 64 MiB | `alerts.max_bytes` | La regla se muestra como sin evaluar |
+| Silencios vigentes o planificados | 1.000 | fijo | Se rechaza uno nuevo |
+| Historial de alertas | 256 MiB, y 90 días | `alerts.history_max_bytes`, `storage.retention.alerts` | Se eliminan los días más antiguos |
+| Destinos de alertas | 16 | fijo | Se rechaza la configuración |
+| Notificaciones que esperan por un destino | 1.000 | fijo | Recibe el estado actual cuando responde; `collector_alert_dropped_total` |
+| Series de las métricas de llamadas | 25.000 | `observe.max_series` | Los nombres nuevos se cuentan en `other` |
 | Contraseñas que se verifican a la vez | 2 | fijo | Las siguientes esperan, y después de 5 segundos se rechazan (AZ-1702) |
 
 ## Desalojo en el límite de llamadas activas

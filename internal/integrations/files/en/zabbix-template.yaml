@@ -1,0 +1,299 @@
+zabbix_export:
+  version: "6.0"
+  groups:
+    - uuid: c9078a0167b14dc99be2152e2368bea5
+      name: Templates/Aztarn
+  templates:
+    - uuid: 27b6a24e5ced4c6095d40f0fa382a40d
+      template: Aztarn
+      name: Aztarn
+      description: Trunks, nodes and alerts of Aztarn, which sends the values. The thresholds are those of its alert rules.
+      groups:
+        - name: Templates/Aztarn
+      items:
+        - uuid: 40b71921b5e241eab136ac35eb900d31
+          name: Active alerts
+          type: TRAP
+          key: aztarn.alerts
+          delay: "0"
+          tags:
+            - tag: aztarn
+              value: installation
+          allowed_hosts: '{$AZTARN.HOSTS}'
+        - uuid: 0431d38b71c54278b993228e28badf86
+          name: Highest severity of an active alert
+          type: TRAP
+          key: aztarn.severity
+          delay: "0"
+          valuemap:
+            name: Aztarn severity
+          tags:
+            - tag: aztarn
+              value: installation
+          allowed_hosts: '{$AZTARN.HOSTS}'
+        - uuid: 5c16f692e0d84e1196b964faf6f1a29d
+          name: Active alert
+          type: TRAP
+          key: aztarn.alert
+          delay: "0"
+          trends: "0"
+          value_type: TEXT
+          tags:
+            - tag: aztarn
+              value: installation
+          allowed_hosts: '{$AZTARN.HOSTS}'
+        - uuid: 02476cbf168649fe9e233726e9153739
+          name: Last test
+          type: TRAP
+          key: aztarn.test
+          delay: "0"
+          trends: "0"
+          value_type: TEXT
+          tags:
+            - tag: aztarn
+              value: installation
+          allowed_hosts: '{$AZTARN.HOSTS}'
+        - uuid: 49c55fe402284a74b275eff21ba2f889
+          name: Aztarn is running
+          type: TRAP
+          key: aztarn.running
+          delay: "0"
+          tags:
+            - tag: aztarn
+              value: installation
+          triggers:
+            - uuid: 449ee0343dc542a498d3fc9821271e66
+              expression: nodata(/Aztarn/aztarn.running,5m)=1
+              name: Aztarn sent nothing for 5 minutes
+              status: DISABLED
+              priority: HIGH
+              description: Enable it on one host to know when Aztarn does not run, or cannot reach Zabbix.
+          allowed_hosts: '{$AZTARN.HOSTS}'
+      discovery_rules:
+        - uuid: ee8fe154947849079c5b31e44fcd26e3
+          name: Trunks
+          type: TRAP
+          key: aztarn.trunks
+          delay: "0"
+          lifetime: 30d
+          allowed_hosts: '{$AZTARN.HOSTS}'
+          item_prototypes:
+            - uuid: 0ddc9cc355ba495cbefe1776f3bfab47
+              name: '{#TRUNK}: Attempts in 5 minutes'
+              type: TRAP
+              key: aztarn.trunk.attempts["{#TRUNK}"]
+              delay: "0"
+              tags:
+                - tag: trunk
+                  value: '{#TRUNK}'
+                - tag: tenant
+                  value: '{#TENANT}'
+              allowed_hosts: '{$AZTARN.HOSTS}'
+            - uuid: 4aa74f42c5ba43199eeab6ad43378d9f
+              name: '{#TRUNK}: Calls in progress'
+              type: TRAP
+              key: aztarn.trunk.in_progress["{#TRUNK}"]
+              delay: "0"
+              tags:
+                - tag: trunk
+                  value: '{#TRUNK}'
+                - tag: tenant
+                  value: '{#TENANT}'
+              allowed_hosts: '{$AZTARN.HOSTS}'
+            - uuid: 90b3331bdcbc4396964a08049e1fb5c7
+              name: '{#TRUNK}: ASR in 5 minutes'
+              type: TRAP
+              key: aztarn.trunk.asr["{#TRUNK}"]
+              delay: "0"
+              value_type: FLOAT
+              units: '%'
+              tags:
+                - tag: trunk
+                  value: '{#TRUNK}'
+                - tag: tenant
+                  value: '{#TENANT}'
+              allowed_hosts: '{$AZTARN.HOSTS}'
+            - uuid: 44d28e98941d47228254ba5683ef30c0
+              name: '{#TRUNK}: NER in 5 minutes'
+              type: TRAP
+              key: aztarn.trunk.ner["{#TRUNK}"]
+              delay: "0"
+              value_type: FLOAT
+              units: '%'
+              tags:
+                - tag: trunk
+                  value: '{#TRUNK}'
+                - tag: tenant
+                  value: '{#TENANT}'
+              allowed_hosts: '{$AZTARN.HOSTS}'
+            - uuid: 2df1eb3780f5412ab2ac844cff42fe85
+              name: '{#TRUNK}: One-way media in 5 minutes'
+              type: TRAP
+              key: aztarn.trunk.one_way["{#TRUNK}"]
+              delay: "0"
+              value_type: FLOAT
+              units: '%'
+              tags:
+                - tag: trunk
+                  value: '{#TRUNK}'
+                - tag: tenant
+                  value: '{#TENANT}'
+              allowed_hosts: '{$AZTARN.HOSTS}'
+            - uuid: fe56bbb28f4a4619a4f2ab30a4eec8d3
+              name: '{#TRUNK}: Highest severity of an active alert'
+              type: TRAP
+              key: aztarn.trunk.severity["{#TRUNK}"]
+              delay: "0"
+              valuemap:
+                name: Aztarn severity
+              tags:
+                - tag: trunk
+                  value: '{#TRUNK}'
+                - tag: tenant
+                  value: '{#TENANT}'
+              allowed_hosts: '{$AZTARN.HOSTS}'
+            - uuid: 77682e0fdafe491493654b49b815ac9b
+              name: '{#TRUNK}: Active alert'
+              type: TRAP
+              key: aztarn.trunk.alert["{#TRUNK}"]
+              delay: "0"
+              trends: "0"
+              value_type: TEXT
+              tags:
+                - tag: trunk
+                  value: '{#TRUNK}'
+                - tag: tenant
+                  value: '{#TENANT}'
+              allowed_hosts: '{$AZTARN.HOSTS}'
+          trigger_prototypes:
+            - uuid: 75b56ce4276c4386b730155b2647bcd7
+              expression: last(/Aztarn/aztarn.trunk.severity["{#TRUNK}"])=1 and length(last(/Aztarn/aztarn.trunk.alert["{#TRUNK}"]))>=0
+              name: Alert on trunk {#TRUNK} (Info)
+              opdata: '{ITEM.LASTVALUE2}'
+              priority: INFO
+            - uuid: 8fdc7c788136466bbdd8eddde19868dc
+              expression: last(/Aztarn/aztarn.trunk.severity["{#TRUNK}"])=2 and length(last(/Aztarn/aztarn.trunk.alert["{#TRUNK}"]))>=0
+              name: Alert on trunk {#TRUNK} (Notice)
+              opdata: '{ITEM.LASTVALUE2}'
+              priority: WARNING
+            - uuid: 397969eb098b45c2926c1633deacecb0
+              expression: last(/Aztarn/aztarn.trunk.severity["{#TRUNK}"])=3 and length(last(/Aztarn/aztarn.trunk.alert["{#TRUNK}"]))>=0
+              name: Alert on trunk {#TRUNK} (Warning)
+              opdata: '{ITEM.LASTVALUE2}'
+              priority: AVERAGE
+            - uuid: 010ad7631dd74b439744e0fa7ed47543
+              expression: last(/Aztarn/aztarn.trunk.severity["{#TRUNK}"])=4 and length(last(/Aztarn/aztarn.trunk.alert["{#TRUNK}"]))>=0
+              name: Alert on trunk {#TRUNK} (Critical)
+              opdata: '{ITEM.LASTVALUE2}'
+              priority: HIGH
+        - uuid: e8c68615bca04ea3b654de0777c25f64
+          name: Nodes
+          type: TRAP
+          key: aztarn.nodes
+          delay: "0"
+          lifetime: 30d
+          allowed_hosts: '{$AZTARN.HOSTS}'
+          item_prototypes:
+            - uuid: e56f9a9cff1d417fa921b2cde2ad7607
+              name: '{#NODE}: Connection'
+              type: TRAP
+              key: aztarn.node.state["{#NODE}"]
+              delay: "0"
+              trends: "0"
+              value_type: CHAR
+              tags:
+                - tag: node
+                  value: '{#NODE}'
+              allowed_hosts: '{$AZTARN.HOSTS}'
+            - uuid: 08a382b4b7544852898c079d78663fbc
+              name: '{#NODE}: Time without data'
+              type: TRAP
+              key: aztarn.node.silent_s["{#NODE}"]
+              delay: "0"
+              units: s
+              tags:
+                - tag: node
+                  value: '{#NODE}'
+              allowed_hosts: '{$AZTARN.HOSTS}'
+            - uuid: 0b867facb52b489d8f805cfba37985cd
+              name: '{#NODE}: Highest severity of an active alert'
+              type: TRAP
+              key: aztarn.node.severity["{#NODE}"]
+              delay: "0"
+              valuemap:
+                name: Aztarn severity
+              tags:
+                - tag: node
+                  value: '{#NODE}'
+              allowed_hosts: '{$AZTARN.HOSTS}'
+            - uuid: 843a414d74e346e3b198ea1567617889
+              name: '{#NODE}: Active alert'
+              type: TRAP
+              key: aztarn.node.alert["{#NODE}"]
+              delay: "0"
+              trends: "0"
+              value_type: TEXT
+              tags:
+                - tag: node
+                  value: '{#NODE}'
+              allowed_hosts: '{$AZTARN.HOSTS}'
+          trigger_prototypes:
+            - uuid: 53611b4ac5194394a11a2b5f63d72bb7
+              expression: last(/Aztarn/aztarn.node.severity["{#NODE}"])=1 and length(last(/Aztarn/aztarn.node.alert["{#NODE}"]))>=0
+              name: Alert on node {#NODE} (Info)
+              opdata: '{ITEM.LASTVALUE2}'
+              priority: INFO
+            - uuid: 61fe3f52d863462db3a305690aa6a960
+              expression: last(/Aztarn/aztarn.node.severity["{#NODE}"])=2 and length(last(/Aztarn/aztarn.node.alert["{#NODE}"]))>=0
+              name: Alert on node {#NODE} (Notice)
+              opdata: '{ITEM.LASTVALUE2}'
+              priority: WARNING
+            - uuid: 3e2993337c7c4cba93b6c563aedeb984
+              expression: last(/Aztarn/aztarn.node.severity["{#NODE}"])=3 and length(last(/Aztarn/aztarn.node.alert["{#NODE}"]))>=0
+              name: Alert on node {#NODE} (Warning)
+              opdata: '{ITEM.LASTVALUE2}'
+              priority: AVERAGE
+            - uuid: a5c9c7ad5ceb4eada142f37e2dd91d2f
+              expression: last(/Aztarn/aztarn.node.severity["{#NODE}"])=4 and length(last(/Aztarn/aztarn.node.alert["{#NODE}"]))>=0
+              name: Alert on node {#NODE} (Critical)
+              opdata: '{ITEM.LASTVALUE2}'
+              priority: HIGH
+      macros:
+        - macro: '{$AZTARN.HOSTS}'
+          value: 127.0.0.1,::1
+          description: 'Addresses of the collector, separated by commas: Zabbix takes the values only from them.'
+      valuemaps:
+        - uuid: 2a2de0c48e4547f1ad25d9831cc35640
+          name: Aztarn severity
+          mappings:
+            - value: "0"
+              newvalue: None
+            - value: "1"
+              newvalue: Info
+            - value: "2"
+              newvalue: Notice
+            - value: "3"
+              newvalue: Warning
+            - value: "4"
+              newvalue: Critical
+  triggers:
+    - uuid: 2074ca98625d49f697fcfa17ef3fd178
+      expression: last(/Aztarn/aztarn.severity)=1 and length(last(/Aztarn/aztarn.alert))>=0
+      name: Alert of Aztarn (Info)
+      opdata: '{ITEM.LASTVALUE2}'
+      priority: INFO
+    - uuid: b94e1255c774458ca5d8177315d74552
+      expression: last(/Aztarn/aztarn.severity)=2 and length(last(/Aztarn/aztarn.alert))>=0
+      name: Alert of Aztarn (Notice)
+      opdata: '{ITEM.LASTVALUE2}'
+      priority: WARNING
+    - uuid: 53e37a72d81e446893fc588a38388546
+      expression: last(/Aztarn/aztarn.severity)=3 and length(last(/Aztarn/aztarn.alert))>=0
+      name: Alert of Aztarn (Warning)
+      opdata: '{ITEM.LASTVALUE2}'
+      priority: AVERAGE
+    - uuid: 6252f24bb5f2430eaf6aabcd3da47ef3
+      expression: last(/Aztarn/aztarn.severity)=4 and length(last(/Aztarn/aztarn.alert))>=0
+      name: Alert of Aztarn (Critical)
+      opdata: '{ITEM.LASTVALUE2}'
+      priority: HIGH

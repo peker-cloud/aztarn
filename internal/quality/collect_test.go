@@ -6,6 +6,8 @@ package quality
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -378,4 +380,59 @@ func TestRowIdentifiers(t *testing.T) {
 		}
 		seen[r.ID] = true
 	}
+}
+
+type watcher struct{ said []string }
+
+func (w *watcher) Ended(r *writeq.CallRecord, v *Values) {
+	w.said = append(w.said, fmt.Sprintf("ended %s %d", r.CallID, v.Counts[Calls]))
+}
+
+func (w *watcher) Moved(before, after *Presence) {
+	name := func(p *Presence) string {
+		if p == nil {
+			return "-"
+		}
+		return p.TrunkIn + "/" + p.Destination
+	}
+	w.said = append(w.said, name(before)+" > "+name(after))
+}
+
+// Several can be told, each one from when it subscribes, and then it gets the
+// calls that are in progress. Without anybody, a call that moves between known
+// places costs no memory.
+//
+// Requirements: 009/FR-001, 009/FR-027
+func TestObservers(t *testing.T) {
+	c := NewCollector(Options{Push: func(writeq.Record) {}, Clock: clock.NewFake(time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC))})
+	a, b := &Presence{Node: "n", TrunkIn: "a"}, &Presence{Node: "n", TrunkIn: "a", Destination: "mobile"}
+	c.Moved(nil, a)
+	c.Moved(nil, a)
+	c.Moved(a, b)
+	if n := testing.AllocsPerRun(1000, func() { c.Moved(a, b); c.Moved(b, a) }); n > 4 { // those of the places, as before
+		t.Errorf("%v allocations without anybody", n)
+	}
+	first, second := &watcher{}, &watcher{}
+	var had map[Presence]int
+	c.Subscribe(first, func(calls map[Presence]int) { had = maps.Clone(calls) })
+	if len(had) != 2 || had[*a] != 1 || had[*b] != 1 {
+		t.Errorf("in progress: %v", had)
+	}
+	c.Moved(b, nil)
+	cancel := c.Subscribe(second, nil)
+	c.Call(&writeq.CallRecord{CallID: "x"})
+	cancel()
+	cancel()
+	c.Moved(a, nil)
+	if want := []string{"a/mobile > -", "ended x 1", "a/ > -"}; !slices.Equal(first.said, want) {
+		t.Errorf("%q", first.said)
+	}
+	if want := []string{"ended x 1"}; !slices.Equal(second.said, want) {
+		t.Errorf("%q", second.said)
+	}
+	c.Present(func(calls map[Presence]int) {
+		if len(calls) != 0 {
+			t.Errorf("left: %v", calls)
+		}
+	})
 }

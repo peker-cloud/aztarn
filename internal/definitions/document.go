@@ -36,6 +36,7 @@ type Document struct {
 	Assistance   Assistance            `json:"assistance,omitzero"`
 	Correlation  Correlation           `json:"correlation,omitzero"`
 	Tenants      []Tenant              `json:"tenants,omitempty"`
+	Alerts       Alerts                `json:"alerts,omitzero"`
 }
 
 // Trunk is a carrier or customer connection, known by its addresses.
@@ -151,19 +152,21 @@ const (
 type Section string
 
 // Sections that need settings.manage, those that need rules.manage, those that
-// need correlation.manage and those that need users.manage, because they say
-// who sees which calls.
+// need correlation.manage, those that need users.manage, because they say who
+// sees which calls, and those that need alerts.manage.
 var (
 	SettingsSections    = []Section{"trunks", "destinations", "numbers"}
 	RulesSections       = []Section{"profile", "profiles", "rules", "overrides", "metrics", "assistance"}
 	CorrelationSections = []Section{"correlation"}
 	TenantSections      = []Section{"tenants"}
+	AlertSections       = []Section{"alerts"}
 )
 
 func (d *Document) sections() map[Section]any {
 	return map[Section]any{
 		"trunks": d.Trunks, "destinations": d.Destinations, "numbers": d.Numbers, "profile": d.Profile, "profiles": d.Profiles,
 		"rules": d.Rules, "overrides": d.Overrides, "metrics": d.Metrics, "assistance": d.Assistance, "correlation": d.Correlation, "tenants": withoutSince(d.Tenants),
+		"alerts": d.Alerts,
 	}
 }
 
@@ -172,7 +175,7 @@ func (d *Document) sections() map[Section]any {
 func Changed(a, b *Document) (out []Section) {
 	// As they are written: an empty list is the same as none.
 	x, y := a.Clone().sections(), b.Clone().sections()
-	for _, list := range [][]Section{SettingsSections, RulesSections, CorrelationSections, TenantSections} {
+	for _, list := range [][]Section{SettingsSections, RulesSections, CorrelationSections, TenantSections, AlertSections} {
 		for _, s := range list {
 			if !reflect.DeepEqual(x[s], y[s]) {
 				out = append(out, s)
@@ -202,7 +205,7 @@ func (d *Document) Clone() *Document {
 // error, so that a typing mistake is not taken for a value that was set.
 func Parse(b []byte) (*Document, error) {
 	if len(b) > MaxBytes {
-		return nil, Errors{{Key: i18n.Key("definitions.error.too_large"), Args: []any{MaxBytes >> 20}, Limit: true}}.Err()
+		return nil, tooLarge().Err()
 	}
 	d := &Document{}
 	dec := json.NewDecoder(bytes.NewReader(b))

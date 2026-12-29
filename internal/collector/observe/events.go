@@ -61,6 +61,15 @@ const (
 	EventRecordsExpired      EventType = "records_expired"       // AZ-1722
 	EventRecordsNotForwarded EventType = "records_not_forwarded" // AZ-1723
 	EventAccountsUnreadable  EventType = "accounts_unreadable"   // AZ-1724
+
+	// Alerts and metrics (spec 009).
+	EventAlertDestination     EventType = "alert_destination"      // AZ-1820
+	EventAlertsDropped        EventType = "alerts_dropped"         // AZ-1821
+	EventAlertRuleMemory      EventType = "alert_rule_memory"      // AZ-1822
+	EventAlertsLimit          EventType = "alerts_limit"           // AZ-1823
+	EventAlertHistoryDeleted  EventType = "alert_history_deleted"  // AZ-1824
+	EventAlertStateUnreadable EventType = "alert_state_unreadable" // AZ-1825
+	EventMetricsFolded        EventType = "metrics_folded"         // AZ-1826
 )
 
 // EventTypes lists every type.
@@ -71,6 +80,7 @@ var EventTypes = []EventType{
 	EventQualityFolded, EventRuleFailed, EventRulesSkipped,
 	EventValueSetAside, EventCorrelationMemory, EventPlatformRefused, EventPlatformSilent, EventPlatformNoCallID,
 	EventProviderState, EventRecordAltered, EventRecordsExpired, EventRecordsNotForwarded, EventAccountsUnreadable,
+	EventAlertDestination, EventAlertsDropped, EventAlertRuleMemory, EventAlertsLimit, EventAlertHistoryDeleted, EventAlertStateUnreadable, EventMetricsFolded,
 }
 
 // Code returns the error code of the type.
@@ -134,6 +144,20 @@ func (t EventType) Code() errcode.Code {
 		return errcode.RecordsNotForwarded
 	case EventAccountsUnreadable:
 		return errcode.AccountsUnreadable
+	case EventAlertDestination:
+		return errcode.AlertDestinationState
+	case EventAlertsDropped:
+		return errcode.AlertsDropped
+	case EventAlertRuleMemory:
+		return errcode.AlertRuleMemory
+	case EventAlertsLimit:
+		return errcode.AlertsLimit
+	case EventAlertHistoryDeleted:
+		return errcode.AlertHistoryDeleted
+	case EventAlertStateUnreadable:
+		return errcode.AlertStateUnreadable
+	case EventMetricsFolded:
+		return errcode.MetricsFolded
 	}
 	return errcode.CollectorSinkFailing
 }

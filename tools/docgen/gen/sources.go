@@ -19,6 +19,9 @@ func init() {
 	for _, f := range agentmetrics.Families {
 		RegisterMetrics(Metric{Name: agentmetrics.Prefix + f.Name, Type: string(f.Kind), Labels: f.Labels, HelpKey: f.HelpKey()})
 	}
+	for _, f := range collectormetrics.CallFamilies() {
+		RegisterMetrics(Metric{Name: f.Name, Type: string(f.Kind), Labels: f.Labels, HelpKey: f.Help})
+	}
 	for _, f := range collectormetrics.Families {
 		RegisterMetrics(Metric{Name: f.Name, Type: string(f.Kind), Labels: f.Labels, HelpKey: f.HelpKey()})
 	}

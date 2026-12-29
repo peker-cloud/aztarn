@@ -138,7 +138,7 @@ func TestValidateCorrelation(t *testing.T) {
 //
 // Requirements: 007/FR-007
 func TestPreviousSimilarity(t *testing.T) {
-	st, err := state.Open(t.TempDir())
+	st, err := state.Open(private(t))
 	if err != nil {
 		t.Fatal(err)
 	}

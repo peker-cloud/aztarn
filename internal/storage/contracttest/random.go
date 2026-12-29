@@ -113,8 +113,27 @@ func (w *writer) value(f *query.Field, op query.Operator) string {
 		return w.address(op)
 	case query.TypeInteger, query.TypeDecimal, query.TypeDuration:
 		return w.measure(f, op)
+	case query.TypeTime:
+		return w.moment(op)
 	}
 	return w.text(f.Name, op)
+}
+
+func (w *writer) moment(op query.Operator) string {
+	at := func() time.Time {
+		return pick(w, w.recs).LastAt.Add(pick(w, []time.Duration{0, 0, time.Microsecond, -time.Second})).Truncate(time.Microsecond)
+	}
+	write := func(t time.Time) string {
+		return t.In(time.FixedZone("", 3600*(w.IntN(24)-12))).Format("2006-01-02T15:04:05.999999Z07:00")
+	}
+	a, b := at(), at()
+	if b.Before(a) {
+		a, b = b, a
+	}
+	if op == query.OpRange {
+		return write(a) + ".." + write(b)
+	}
+	return map[query.Operator]string{query.OpGreater: ">", query.OpGreaterEqual: ">=", query.OpLess: "<", query.OpLessEqual: "<="}[op] + write(a)
 }
 
 func (w *writer) address(op query.Operator) string {

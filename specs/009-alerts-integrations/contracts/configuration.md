@@ -51,9 +51,9 @@ alerts:
 |---|---|
 | `aztarn collector alerts list [--json]` | Active alerts and silences |
 | `aztarn collector alerts test DESTINATION` | A test, with its result |
-| `aztarn collector integration-file NAME` | Writes a dashboard or the template to standard output |
+| `aztarn collector integration-file [NAME] [--url ADDRESS]` | Writes a dashboard or the template to standard output, in the language of the terminal and with the address of Aztarn in its links; without a name, the list. It needs neither the collector nor its configuration |
 
-By the admin socket, with a record. The state (`status`) gains rules by state, active alerts and destinations.
+The first two by the admin socket, for root; a test leaves a record. The state (`status`) gains rules by state, active alerts and destinations.
 
 ## Backup and restore
 

@@ -32,7 +32,11 @@ type Status struct {
 	Analysis AnalysisStatus `json:"analysis"`
 	// Correlation is how the legs of the same call are being joined.
 	Correlation CorrelationStatus `json:"correlation"`
-	Events      []observe.Event   `json:"events"` // the latest ones
+	// Alerts are the rules, the active alerts and where they are sent.
+	Alerts AlertsStatus `json:"alerts"`
+	// Metrics is who sees the names in them.
+	Metrics MetricsStatus   `json:"metrics"`
+	Events  []observe.Event `json:"events"` // the latest ones
 }
 
 // CorrelationStatus is the correlation part of the status view (007
@@ -49,6 +53,34 @@ type CorrelationStatus struct {
 	Pending  *int64           `json:"pending,omitempty"`
 	SetAside int              `json:"set_aside"` // header values that are not used, because calls that are not related have them
 	Sources  []PlatformStatus `json:"sources"`   // platforms of the configuration, and those that sent pairs
+}
+
+// AlertsStatus is the part of the alerts (009 contracts/configuration.md).
+type AlertsStatus struct {
+	EvaluatedAt  *time.Time          `json:"evaluated_at"` // null before the first evaluation
+	Rules        map[string]int      `json:"rules"`        // by state; a state without any is absent
+	Active       int                 `json:"active"`       // that are not silenced
+	Silenced     int                 `json:"silenced"`
+	Destinations []DestinationStatus `json:"destinations"`
+}
+
+// DestinationStatus is where alerts are sent.
+type DestinationStatus struct {
+	Name    string     `json:"name"`
+	Kind    string     `json:"kind"`            // `webhook`, `alertmanager` or `zabbix`
+	State   string     `json:"state"`           // `answers`, `silent`, or `unknown` until it is tried
+	Since   *time.Time `json:"since,omitempty"` // of that state
+	Error   string     `json:"error,omitempty"` // the last one
+	Queued  int        `json:"queued"`          // that wait
+	Dropped uint64     `json:"dropped"`         // since the start
+}
+
+// MetricsStatus is about `/metrics`.
+type MetricsStatus struct {
+	// Names is who sees the names of trunks and tenants, besides those with
+	// the token: `local`, `token` for nobody else, or `off` for nobody.
+	Names      string `json:"names"`
+	PlainToken bool   `json:"plain_token,omitempty"` // it arrived from another host without encryption
 }
 
 // PlatformStatus is a platform that says which channels belong together.

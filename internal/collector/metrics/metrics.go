@@ -183,6 +183,20 @@ var Families = []Family{
 	{Name: "collector_audit_bytes", Kind: KindGauge, Labels: []string{"record"}},
 	{Name: "collector_audit_forward_dropped_total", Kind: KindCounter},
 	{Name: "collector_access_scope_total", Kind: KindCounter, Labels: []string{"limit"}},
+
+	// Alerts (spec 009 contracts/metrics.md). destination is a name of the
+	// configuration.
+	{Name: "collector_alert_rules", Kind: KindGauge, Labels: []string{"state"}},
+	{Name: "collector_alerts_active", Kind: KindGauge, Labels: []string{"severity", "silenced"}},
+	{Name: "collector_alert_evaluation_seconds", Kind: KindHistogram, Buckets: secondsBuckets},
+	{Name: "collector_alert_evaluations_skipped_total", Kind: KindCounter},
+	{Name: "collector_alert_bytes", Kind: KindGauge},
+	{Name: "collector_alert_deliveries_total", Kind: KindCounter, Labels: []string{"destination", "result"}},
+	{Name: "collector_alert_queue", Kind: KindGauge, Labels: []string{"destination"}},
+	{Name: "collector_alert_dropped_total", Kind: KindCounter, Labels: []string{"destination"}},
+	{Name: "collector_alert_destination_up", Kind: KindGauge, Labels: []string{"destination"}},
+	{Name: "collector_metrics_series", Kind: KindGauge},
+	{Name: "collector_metrics_folded_total", Kind: KindCounter},
 }
 
 // milliseconds names the counters that hold milliseconds and are written in
@@ -377,7 +391,21 @@ func (r *Registry) UpdateProcess() {
 }
 
 // WriteText writes every series in the Prometheus text format 0.0.4.
-func (r *Registry) WriteText(w io.Writer) error {
+func (r *Registry) WriteText(w io.Writer) error { return r.write(w, nil) }
+
+// count is how many series are written.
+func (r *Registry) count() (n int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, s := range r.series {
+		if n++; s.h != nil {
+			n += len(s.h.bounds) + 2
+		}
+	}
+	return n
+}
+
+func (r *Registry) write(w io.Writer, without func(*Family) bool) error {
 	r.mu.Lock()
 	keys := slices.Clone(r.order)
 	r.mu.Unlock()
@@ -390,6 +418,9 @@ func (r *Registry) WriteText(w io.Writer) error {
 		r.mu.Unlock()
 		name, _, _ := strings.Cut(key, "\x00")
 		f := r.byName[name]
+		if without != nil && without(f) {
+			continue
+		}
 		if name != last {
 			fmt.Fprintf(bw, "# TYPE %s %s\n", name, f.Kind)
 			last = name

@@ -309,7 +309,7 @@ func (q *request) trunkView(status int, name string, sent *typed, p *api.Preview
 	default:
 		remove = html.Form(
 			html.Class("card body form"), html.ID("remove"), html.Method("post"), html.Action(q.to("/trunks")), hidden("version", strconv.FormatInt(d.Version, 10)), hidden("of", "trunk"), hidden("trunk", name), hidden("remove", "1"),
-			html.P(html.Class("secondary"), html.T("ui.trunks.remove.about")),
+			html.P(html.Class("secondary"), html.T("ui.trunks.remove.about")), q.usedByAlerts(definitions.ByTrunk, name),
 			html.P(html.Button(html.Type("submit"), html.Icon("trash"), html.T("ui.trunks.remove"))),
 		)
 	}
@@ -339,7 +339,7 @@ func (q *request) numbersView(status int, sent *typed, p *api.Preview) error {
 			html.Class("card body form"), html.ID("numbers-form"), html.Method("post"), html.Action(q.to("/numbers")), hidden("version", q.shownVersion(sent)), hidden("of", "numbers"),
 			html.P(html.Class("secondary"), html.T("ui.numbers.about")),
 			q.lines("numbers", html.T("ui.numbers.rules"), html.T("ui.trunks.numbers.about"), written(d.Numbers, writeNumberRule), sent),
-			q.lines("destinations", html.T("ui.numbers.destinations"), html.T("ui.numbers.destinations.about"), written(d.Destinations, writeDestination), sent),
+			q.lines("destinations", html.T("ui.numbers.destinations"), html.T("ui.numbers.destinations.about"), written(d.Destinations, writeDestination), sent), q.groupsOfAlerts(),
 			q.previewButtons(sent, "/trunks", html.T("ui.trunks.back")),
 		),
 	}})

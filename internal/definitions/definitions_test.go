@@ -41,7 +41,8 @@ const every = `{"format": 1, "version": 3,
  "metrics": {"all": {"ner": {"warning": 95, "critical": 85, "minimum_calls": 50}, "asr": {"warning": 40}}, "trunks": {"carrier-a": {"ner": {"warning": 97}}}},
  "assistance": {"default": "metrics", "maximum": "findings", "suggestions": false},
  "correlation": {"methods": {"similarity": true}},
- "tenants": [{"name": "customer-a", "label": "Customer A", "trunks": ["carrier-a"], "nodes": ["edge-a"], "since": "2026-12-01T10:00:00Z"}]}`
+ "tenants": [{"name": "customer-a", "label": "Customer A", "trunks": ["carrier-a"], "nodes": ["edge-a"], "since": "2026-12-01T10:00:00Z"}],
+ "alerts": {"setup_dismissed": true, "rules": [` + everyAlert + `]}}`
 
 func parse(t *testing.T, text string) *Document {
 	t.Helper()
@@ -73,7 +74,7 @@ func TestDocument(t *testing.T) {
 	if got := Changed(&Document{Format: Format}, empty); got != nil {
 		t.Errorf("nothing is the same as an empty list: %q", got)
 	}
-	all := slices.Concat(SettingsSections, RulesSections, CorrelationSections, TenantSections)
+	all := slices.Concat(SettingsSections, RulesSections, CorrelationSections, TenantSections, AlertSections)
 	if got := Changed(&Document{}, d); !slices.Equal(got, all) || len(d.sections()) != len(all) {
 		t.Errorf("sections %q", got)
 	}
@@ -231,7 +232,7 @@ func TestParseRefuses(t *testing.T) {
 	}
 	big := `{"format": 1, "changed_by": "` + strings.Repeat("a", MaxBytes) + `"}`
 	if _, err := Parse([]byte(big)); !errcode.Is(err, errcode.DefinitionsLimit) {
-		t.Error("over 1 MiB")
+		t.Error("over 1.5 MiB")
 	}
 }
 
@@ -382,12 +383,19 @@ func TestConfirm(t *testing.T) {
 	}
 }
 
-func store(t *testing.T, content string) (s *Store, dir string) {
+// private is a directory that only its owner reads, as that of the state is.
+func private(t *testing.T) string {
 	t.Helper()
-	dir = t.TempDir()
+	dir := t.TempDir()
 	if err := os.Chmod(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	return dir
+}
+
+func store(t *testing.T, content string) (s *Store, dir string) {
+	t.Helper()
+	dir = private(t)
 	if content != "" {
 		if err := os.WriteFile(filepath.Join(dir, state.FileDefinitions), []byte(content), 0o600); err != nil {
 			t.Fatal(err)

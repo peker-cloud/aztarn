@@ -2,7 +2,7 @@
 title: Registro de auditoría
 section: 9
 status: complete
-source_sha256: f0699850ed35a73444692c4b092bcfb81e85d52d463e40fb7379762855bc80f5
+source_sha256: fcf232c193678f10865d322cc28d487ce4d4bc1e2aeddcf0960e14f9731af42a
 ---
 
 # Registro de auditoría
@@ -43,6 +43,8 @@ Los programas usan `GET /api/v1/audit` y `GET /api/v1/audit/export`; vea la [API
 | `api_token.create`, `api_token.renew`, `api_token.revoke` | Se creó, se renovó o se revocó un token de la API. `api_token` tiene su nombre, permisos, nodos y vencimiento | El ID del token, nunca su secreto |
 | `api_token.permissions` | Se cambiaron los permisos de un token de API. `api_token` los tiene antes y después | El ID del token |
 | `definitions.change`, `definitions.confirm`, `definitions.reset` | Se cambiaron, confirmaron o devolvieron a sus valores predeterminados troncales, números, reglas o umbrales. `changes` lista cada valor antes y después | La versión nueva |
+| `alert_silence.create`, `alert_silence.end` | Se silenciaron alertas, o alguien terminó el silencio antes. `changes` tiene lo que cubre el silencio, las horas y el motivo | El ID del silencio |
+| `alert_destination.test` | Se envió una prueba a un destino de alertas | El destino |
 | `suppression.create`, `suppression.end` | Se suprimió una regla por un tiempo, o alguien la terminó antes. `changes` tiene la regla, el alcance, las horas y el motivo | El ID de la supresión |
 | `link.review` | Alguien confirmó o rechazó un vínculo entre dos legs, o deshizo la revisión. `changes` tiene el estado antes y después | Ambas llamadas, por su ID interno |
 | `statistics.recompute` | Se contaron de nuevo las estadísticas de un día | El día |
@@ -140,6 +142,7 @@ sudo jq -r 'select(.object.call == "CALL_UUID") | [.at, .who.name, .action] | @t
 | `deep_search.create`, `deep_search.cancel`, `deep_search.read_matches` | Búsquedas profundas |
 | `correlation.pairs` | Un programa envió pares de Call-ID. De los pares solo queda cuántos eran |
 | `finding.acknowledge`, `finding.undo` | Alguien [reconoció](../user-guide/findings.md) los hallazgos de una regla en una llamada, o los dejó pendientes otra vez |
+| `alert.view` | Alguien abrió una alerta o el historial |
 | `session.begin`, `session.end` | Alguien inició sesión en la interfaz web, y la sesión terminó. `object` tiene cómo inició sesión, el tipo de sesión y el motivo del fin |
 | `audit.search` | Alguien leyó la auditoría, con los filtros |
 | `sso.test` | Alguien consultó qué obtendría una persona de un proveedor |

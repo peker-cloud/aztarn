@@ -1,0 +1,62 @@
+[
+  {
+    "id": "5475a4bd2166122b",
+    "secret_sha256": "2zJolD/fRJSQmYz5fpZQS8By0fRazXFp71FRKHK48Sc=",
+    "name": "everything",
+    "permissions": [
+      "calls.view",
+      "calls.view_raw",
+      "deep_search",
+      "nodes.manage",
+      "settings.manage",
+      "rules.manage",
+      "findings.acknowledge",
+      "correlation.manage",
+      "correlation.send",
+      "audio.listen",
+      "users.manage",
+      "audit.view"
+    ],
+    "created_at": "2026-12-20T09:05:00Z",
+    "created_by": {
+      "kind": "process",
+      "uid": 0,
+      "user": "root"
+    },
+    "expires_at": "2027-12-20T09:05:00Z"
+  },
+  {
+    "id": "631f96ab01344cd4",
+    "secret_sha256": "mhULGwCGuOhacVRT08H/sDtswmVlpqAa8PlRgxCNxYU=",
+    "name": "monitoring",
+    "permissions": [
+      "calls.view"
+    ],
+    "created_at": "2026-12-20T09:05:00Z",
+    "created_by": {
+      "kind": "process",
+      "uid": 0,
+      "user": "root"
+    },
+    "expires_at": "2027-12-20T09:05:00Z"
+  },
+  {
+    "id": "cd6b1a15a79b5430",
+    "secret_sha256": "iuW5EyAGXbTphzATQkKoYkTV1MmyH5tyT+EndzhJ3AQ=",
+    "name": "one node",
+    "permissions": [
+      "calls.view",
+      "calls.view_raw"
+    ],
+    "nodes": [
+      "edge-1"
+    ],
+    "created_at": "2026-12-20T09:05:00Z",
+    "created_by": {
+      "kind": "process",
+      "uid": 0,
+      "user": "root"
+    },
+    "expires_at": "2027-12-20T09:05:00Z"
+  }
+]

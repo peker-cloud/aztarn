@@ -11,7 +11,7 @@ The agent opens no port. The collector opens these, and the rest of this page is
 | Port | Who needs it | Protected by |
 |---|---|---|
 | TCP 9060 | Agents | TLS 1.3 with a certificate of the internal authority |
-| TCP 9062 | Your monitoring, from the same host by default | Nothing: do not open it to others |
+| TCP 9062 | Your monitoring, from the same host by default | The names of trunks and tenants, by a [token](../integrations/prometheus-grafana.md#prometheus-on-another-host); the rest by nothing: open it only to Prometheus |
 | TCP 9063 | Programs that use the API, from the same host by default | A token, and encryption outside the host |
 | HEP, closed by default | The declared sources | Their address and, if configured, a key |
 
@@ -23,6 +23,7 @@ The collector opens connections only to what you configure. Where the firewall a
 | The OIDC provider | TCP 443 | With [single sign-on](../administration/sso-and-tokens.md#single-sign-on); the browsers of people need to reach it too |
 | The directory | TCP 636, or 389 with `starttls` | With a directory; only the collector |
 | The syslog server of the audit log | The one of `audit.syslog.address` | With [forwarding](audit-log.md) |
+| The [destinations of alerts](../integrations/alerting.md) | The one of each address: 9093 for Alertmanager, 10051 for Zabbix, 443 for most webhooks | With `alerts.destinations` |
 | Your PBX | The one of its source, 5038 for Asterisk | With a [source that says which legs are of a call](../administration/correlation-settings.md) |
 
 More examples, with iptables and for containers, arrive with specification 011.

@@ -181,6 +181,7 @@ func TestEachPermissionAlone(t *testing.T) {
 func TestEndpointsAsInContract(t *testing.T) {
 	asInContract(t, "006-quality-analytics", 17)
 	asInContract(t, "007-leg-correlation", 8)
+	asInContract(t, "009-alerts-integrations", 17)
 }
 
 func asInContract(t *testing.T, spec string, least int) {

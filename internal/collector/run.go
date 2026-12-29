@@ -23,6 +23,8 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/accounts"
+	"github.com/peker-cloud/aztarn/internal/alerts"
+	"github.com/peker-cloud/aztarn/internal/alerts/notify"
 	"github.com/peker-cloud/aztarn/internal/api"
 	"github.com/peker-cloud/aztarn/internal/audit"
 	"github.com/peker-cloud/aztarn/internal/cli"
@@ -68,6 +70,7 @@ type Runtime struct {
 	State   state.State
 	Router  *ingest.Router
 	Observe *observe.Server
+	page    *metrics.Page // of /metrics
 	Started time.Time
 
 	// Assembly: clock correction, the live index and hub, and one shard
@@ -132,6 +135,9 @@ type Runtime struct {
 	Aggregates   *aggregate.Aggregator
 	Quality      *quality.Collector
 	correlator   *correlator
+	alerting     *alerting
+	Alerts       *alerts.Engine
+	Destinations *notify.Hub // of the alerts
 	lateLimits   *closer.LateLimits
 
 	cfg     atomic.Pointer[config.Config]
@@ -252,8 +258,17 @@ func New(cfg *config.Config, path string, stderr io.Writer, clk clock.Clock) (*R
 	rt.Admin = admin.New(admin.Deps{
 		Status: func() any { return rt.StatusView() }, Diag: func() any { return rt.DiagView() },
 		Tokens: rt.Tokens, APITokens: rt.APITokens, Accounts: rt.Accounts, Definitions: rt.Definitions, Store: rt.NodeStore, Nodes: rt.Nodes, Disconnect: rt.Agents.Disconnect, Pin: rt.Authority.Pin,
+		Alerts: func() admin.AlertsReply { return rt.alerting.list() },
+		TestDestination: func(ctx context.Context, name string, record func() error) (notify.Tested, error) {
+			return rt.alerting.hub.Test(ctx, name, record)
+		},
 		Recompute: rt.recompute, TokenDefaults: rt.tokenDefaults, Audit: rt.Audit, Clock: clk, Log: rt.Log,
 	})
+	if rt.alerting, err = rt.newAlerting(); err != nil {
+		return nil, err
+	}
+	rt.page = rt.countCalls()
+	rt.Alerts, rt.Destinations = rt.alerting.engine, rt.alerting.hub
 	return rt, nil
 }
 
@@ -390,12 +405,15 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	if err := rt.listenHEP(cfg); err != nil {
 		return err
 	}
+	rt.Observe = observe.NewServer(rt.Metrics, rt.failing)
+	rt.Observe.Log = rt.Log
+	rt.Observe.SetPage(rt.page)
+	rt.setNames(cfg)
 	closeAPI, err := rt.openAPI(cfg)
 	if err != nil {
 		return err
 	}
 	defer closeAPI()
-	rt.Observe = observe.NewServer(rt.Metrics, rt.failing)
 	if err := rt.Observe.Listen(cfg.Observe.Listen); err != nil {
 		return err
 	}
@@ -433,6 +451,7 @@ func (rt *Runtime) Serve(ctx context.Context) error {
 	tokens.Go(func() { rt.SignOn.run(ctx) })
 	tokens.Go(func() { rt.Forwarder.Run(ctx) })
 	tokens.Go(func() { rt.Verifier.Run(ctx) })
+	tokens.Go(func() { rt.alerting.run(ctx) })
 	// Deep searches stop with ctx; closing the storage waits for them.
 	var searches sync.WaitGroup
 	defer searches.Wait()

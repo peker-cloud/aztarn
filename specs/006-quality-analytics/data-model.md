@@ -101,6 +101,8 @@ pending ──acknowledge──> acknowledged ──undo──> pending
 | `metrics` | Thresholds of the views, for all or by trunk: `warning`, `critical`, `minimum_calls` (20) | `rules.manage` |
 | `assistance` | `default` (`findings`), `maximum` (`suggestions`), `suggestions` (true) | `rules.manage` |
 
+> **Added by 009**: the section `alerts`, with the permission `alerts.manage` ([data model](../009-alerts-integrations/data-model.md#rule-definitionsjson-section-alertsrules)). It has at most 512 KiB, and the whole document 1.5 MiB instead of 1 MiB.
+
 > **Added by 007**: the section `correlation`, with the permission `correlation.manage` ([data model](../007-leg-correlation/data-model.md#definitions-006-section-correlation)).
 
 - **Rule change**: `enabled`, `severity`, `parameters`; each optional. Only what differs from the default or was confirmed is present.
@@ -139,7 +141,7 @@ planned ──from──> active ──until──> expired
 | Drops kept per node | the latest 64 intervals | The two oldest join in one that covers both; `collector_node_drop_intervals_joined_total` |
 | Coverage, drops, outcomes in a block | 64 each | Drops join; the others are marked as cut, and the rules that need them are not evaluated (`overflow`) |
 | Findings of a call | 32, 8 KiB | Evidence is shortened, then the lowest severities are left out and counted in the outcome |
-| `definitions.json`, `suppressions.json` | 1 MiB each | Refused (AZ-1503) |
+| `definitions.json`, `suppressions.json` | 1.5 MiB (since 009; the section `alerts` 512 KiB); 1 MiB | Refused (AZ-1503) |
 | Trunks, matches of one, destination groups, prefixes of one | 500, 64, 200, 200 | Refused (AZ-1503) |
 | Normalization rules, general and by trunk | 100, 50 | Refused (AZ-1503) |
 | Cloned profiles, overrides | 20, 1,000 | Refused (AZ-1503) |

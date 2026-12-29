@@ -82,7 +82,7 @@ func (s *site) do(a asked) *http.Response {
 	for k, v := range a.header {
 		r.Header.Set(k, v)
 	}
-	if strings.HasPrefix(a.path, "/live/panel") { // a stream ends when the browser leaves
+	if strings.HasPrefix(a.path, "/live/panel") || strings.HasPrefix(a.path, "/alerts/live") { // a stream ends when the browser leaves
 		ctx, leave := context.WithTimeout(s.t.Context(), 100*time.Millisecond)
 		defer leave()
 		r = r.WithContext(ctx)

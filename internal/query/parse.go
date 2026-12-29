@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/peker-cloud/aztarn/internal/errcode"
@@ -354,7 +355,7 @@ var comparisons = []struct {
 
 func (x *parser) value(c *Condition) *Error {
 	f, start := c.Field, x.i
-	ranged := f.Type == TypeInteger || f.Type == TypeDecimal || f.Type == TypeDuration
+	ranged := f.Type == TypeInteger || f.Type == TypeDecimal || f.Type == TypeDuration || f.Type == TypeTime
 	c.Op = OpEqual
 	for _, s := range comparisons {
 		if strings.HasPrefix(x.s[x.i:], s.sign) {
@@ -409,7 +410,7 @@ func operators(f *Field) []string {
 	return out
 }
 
-// measure reads integers, decimals and durations.
+// measure reads integers, decimals, durations and times.
 func (x *parser) measure(c *Condition, t token, start int) *Error {
 	if err := number(c, 0, t); err != nil {
 		return err
@@ -450,6 +451,12 @@ func number(c *Condition, i int, t token) *Error {
 			return bad
 		}
 		c.Dec[i], _ = strconv.ParseFloat(t.text, 64)
+	case TypeTime:
+		at, err := moment(t.text, time.UTC)
+		if err != nil {
+			return bad
+		}
+		c.Int[i] = at.UnixMicro()
 	default:
 		n, ok := duration(t.text)
 		if !ok {
@@ -466,6 +473,8 @@ func example(t Type) []string {
 		return []string{"486", ">=500", "400..499"}
 	case TypeDecimal:
 		return []string{"1.5", ">1.5", "1..2.5"}
+	case TypeTime:
+		return []string{">=2026-01-05T10:00:00Z", "2026-01-05T10:00..2026-01-05T11:00"}
 	}
 	return []string{"3s", "250ms", "5m", "1h", ">3s"}
 }

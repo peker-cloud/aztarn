@@ -29,6 +29,7 @@ value     = word | '"' text '"'               \" and \\ inside quotes
 | address | `192.0.2.10`, `192.0.2.0/24`, `2001:db8::/32` | |
 | integer, decimal | `486`, `>=500`, `400..499`, `>1.5` | |
 | duration | `3s`, `250ms`, `5m`, `1h` | A number without unit is in seconds |
+| time | `2026-01-05T10:00:00Z`, `"2026-01-05 07:00"`, `2026-01-05T07:00:00-03:00` | Since 009. Without an offset it is in UTC. Compared in microseconds |
 | enum | one of the listed values | Another value is refused with the list |
 
 `ua` differs: without wildcards it matches when the value **contains** the text, because its values are long.
@@ -60,6 +61,7 @@ A field with two sides (`number`, `ip`, `port`, `loss`, `jitter`) or a list (`no
 | `ua` | text | C | no | Any User-Agent of the call |
 | `codec` | text | C | no | Any negotiated codec |
 | `duration` | duration | C | no | From answer to end |
+| `ended` | time | C | no | Since 009. When the last message or packet of the call was seen. The range of the search is by the start |
 | `srd` (`pdd`) | duration | C | no | From INVITE to 180, 183 or 200 |
 | `release` | enum or integer | C | no | `caller`, `callee`, `network`, or a Q.850 cause |
 | `loss` | decimal, % | C | no | RTP packets lost of those expected, in either direction |

@@ -71,6 +71,11 @@ const (
 	ActionAuditExport      = "audit.export"
 	ActionAuditExpired     = "audit.expired"
 
+	// 009 contracts/rest-api.md. Rules are a part of the definitions.
+	ActionSilenceCreate   = "alert_silence.create"
+	ActionSilenceEnd      = "alert_silence.end"
+	ActionDestinationTest = "alert_destination.test"
+
 	ResultOK      = "ok"
 	ResultRefused = "refused"
 )

@@ -2856,12 +2856,13 @@
     "/definitions": {
       "get": {
         "operationId": "getDefinitions",
-        "summary": "What an administrator defined: trunks, numbers, rules, thresholds, the correlation of legs and tenants. The ETag of the answer is its version.",
+        "summary": "What an administrator defined: trunks, numbers, rules, thresholds, the correlation of legs, tenants and alert rules. The ETag of the answer is its version.",
         "x-aztarn-permission": "rules.manage",
         "x-aztarn-permission-or": [
           "settings.manage",
           "correlation.manage",
-          "users.manage"
+          "users.manage",
+          "alerts.manage"
         ],
         "x-aztarn-node-tokens": false,
         "parameters": [
@@ -2907,12 +2908,13 @@
       },
       "put": {
         "operationId": "putDefinitions",
-        "summary": "Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, tenants users.manage, and the rest rules.manage. It leaves an audit record with the values before and after.",
+        "summary": "Replaces the definitions. If-Match has the version that was read, as its ETag. Trunks, destinations and numbers need settings.manage, the correlation of legs correlation.manage, tenants users.manage, alert rules alerts.manage, and the rest rules.manage. It leaves an audit record with the values before and after.",
         "x-aztarn-permission": "rules.manage",
         "x-aztarn-permission-or": [
           "settings.manage",
           "correlation.manage",
-          "users.manage"
+          "users.manage",
+          "alerts.manage"
         ],
         "x-aztarn-node-tokens": false,
         "parameters": [
@@ -4613,7 +4615,7 @@
             "name": "name",
             "in": "path",
             "required": true,
-            "description": "Name of a provider in the configuration.",
+            "description": "Name in the configuration, or of a file.",
             "schema": {
               "type": "string"
             }
@@ -5141,6 +5143,971 @@
           }
         }
       }
+    },
+    "/alerts/active": {
+      "get": {
+        "operationId": "getAlertsActive",
+        "summary": "The alerts that fire now, also the silenced ones. Whoever has limits sees those about their tenants, trunks and nodes.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "severity",
+            "in": "query",
+            "description": "`info`, `notice`, `warning` or `critical`.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "rule",
+            "in": "query",
+            "description": "ID or name of a rule.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "trunk",
+            "in": "query",
+            "description": "Name of a trunk.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "node",
+            "in": "query",
+            "description": "Name of a node.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "tenant",
+            "in": "query",
+            "description": "Name of a tenant.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveAlerts"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/alerts/{id}": {
+      "get": {
+        "operationId": "getAlertsById",
+        "summary": "An alert that fires or that ended, with its values, silences and deliveries.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "alert.view"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/alerts/rules": {
+      "get": {
+        "operationId": "getAlertsRules",
+        "summary": "The alert rules, with how each one is now.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRules"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postAlertsRules",
+        "summary": "Adds an alert rule. The collector writes its ID. It leaves an audit record.",
+        "x-aztarn-permission": "alerts.manage",
+        "x-aztarn-node-tokens": false,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertRuleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRuleChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/alerts/rules/{id}": {
+      "get": {
+        "operationId": "getAlertsRulesById",
+        "summary": "An alert rule with the present value of each object.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluatedAlertRule"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putAlertsRulesById",
+        "summary": "Replaces an alert rule. Its alerts go on when nothing that it measures changes. It leaves an audit record.",
+        "x-aztarn-permission": "alerts.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertRuleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRuleChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAlertsRulesById",
+        "summary": "Deletes an alert rule and ends its alerts. It leaves an audit record.",
+        "x-aztarn-permission": "alerts.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "definitions_version",
+            "in": "query",
+            "description": "Version of the definitions that was read.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRuleChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/alerts/rules/preview": {
+      "post": {
+        "operationId": "postAlertsRulesPreview",
+        "summary": "The alerts that a rule would have had, from the stored statistics. Nothing is saved or sent.",
+        "x-aztarn-permission": "alerts.manage",
+        "x-aztarn-node-tokens": false,
+        "x-aztarn-access-record": [
+          "search"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/alerts/templates": {
+      "get": {
+        "operationId": "getAlertsTemplates",
+        "summary": "The rules that come with the product, to begin with. None does anything until it is saved as a rule.",
+        "x-aztarn-permission": "alerts.manage",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertTemplates"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/alerts/destinations": {
+      "get": {
+        "operationId": "getAlertsDestinations",
+        "summary": "Where alerts can be sent, and how each destination is. The configuration has them.",
+        "x-aztarn-permission": "alerts.manage",
+        "x-aztarn-node-tokens": false,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertDestinations"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/alerts/destinations/{name}/test": {
+      "post": {
+        "operationId": "postAlertsDestinationsByNameTest",
+        "summary": "Sends a test to a destination and waits for its result, 10 seconds at most. It leaves an audit record.",
+        "x-aztarn-permission": "alerts.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "Name in the configuration, or of a file.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertTest"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/alerts/history": {
+      "get": {
+        "operationId": "getAlertsHistory",
+        "summary": "The alerts that ended in a time, the last 7 days by default. Whoever has limits sees those about their tenants, trunks and nodes.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "x-aztarn-access-record": [
+          "alert.view"
+        ],
+        "parameters": [
+          {
+            "name": "severity",
+            "in": "query",
+            "description": "`info`, `notice`, `warning` or `critical`.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "rule",
+            "in": "query",
+            "description": "ID or name of a rule.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "trunk",
+            "in": "query",
+            "description": "Name of a trunk.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "node",
+            "in": "query",
+            "description": "Name of a node.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "tenant",
+            "in": "query",
+            "description": "Name of a tenant.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "end_reason",
+            "in": "query",
+            "description": "Why it ended: `recovered`, `without_data`, `outside_schedule`, `rule_changed`, `object_removed`, `expired`, `restored`.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Begin of the range, by the end of the alerts.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End of the range; now by default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "description": "A duration before now instead of from and to, such as 24h.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA time zone of from and to without an offset.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Alerts of a page, up to 1000; 100 by default.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The alerts after those of the page that gave it. The other parameters must be the same.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertHistory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/alerts/silences": {
+      "get": {
+        "operationId": "getAlertsSilences",
+        "summary": "The silences: now, planned, and those that ended in the last 90 days. Whoever has limits sees those that have to do with their tenants, trunks and nodes.",
+        "x-aztarn-permission": "calls.view",
+        "x-aztarn-node-tokens": true,
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertSilences"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postAlertsSilences",
+        "summary": "Silences alerts for a time: they are evaluated and shown, and nobody is told of them. Whoever has limits names something of theirs. It leaves an audit record.",
+        "x-aztarn-permission": "alerts.silence",
+        "x-aztarn-node-tokens": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertSilenceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertSilence"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/alerts/silences/{id}/end": {
+      "post": {
+        "operationId": "postAlertsSilencesByIdEnd",
+        "summary": "Ends a silence now, or takes back one that is planned. The alerts that still fire are notified. It leaves an audit record.",
+        "x-aztarn-permission": "alerts.silence",
+        "x-aztarn-node-tokens": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID, as a list returns it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertSilence"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/alerts/system-rules": {
+      "post": {
+        "operationId": "postAlertsSystemRules",
+        "summary": "Enables rules about Aztarn itself together, all or none, with the values of their templates. One that exists already is enabled with its own values. It leaves one audit record.",
+        "x-aztarn-permission": "alerts.manage",
+        "x-aztarn-node-tokens": false,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemRulesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemRules"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/integration-files/{name}": {
+      "get": {
+        "operationId": "getIntegrationFilesByName",
+        "summary": "A Grafana dashboard or the Zabbix template, with the public address of Aztarn in its links: `grafana-traffic.json`, `grafana-quality.json`, `grafana-reception.json`, `grafana-nodes.json`, `zabbix-template.yaml`.",
+        "x-aztarn-permission": "alerts.manage",
+        "x-aztarn-node-tokens": false,
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "Name in the configuration, or of a file.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "Of its titles: `en`, which is the default, or `es`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/yaml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5329,7 +6296,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`."
+            "description": "Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`."
           },
           "limits": {
             "$ref": "#/components/schemas/Limits"
@@ -5450,6 +6417,35 @@
           "note": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "ActiveAlerts": {
+        "type": "object",
+        "description": "The answer of GET /alerts/active.",
+        "required": [
+          "evaluated_at",
+          "highest_severity",
+          "alerts"
+        ],
+        "properties": {
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null before the first evaluation."
+          },
+          "highest_severity": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of those that are not silenced."
+          },
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "description": "The latest first."
           }
         }
       },
@@ -5579,6 +6575,1454 @@
               "$ref": "#/components/schemas/Point"
             },
             "description": "By time and group; what has no count is absent."
+          }
+        }
+      },
+      "Alert": {
+        "type": "object",
+        "description": "A rule that fires about one object, or that did.",
+        "required": [
+          "id",
+          "change",
+          "severity",
+          "rule",
+          "object",
+          "metric",
+          "value",
+          "unit",
+          "threshold",
+          "direction",
+          "basis",
+          "window_s",
+          "started_at",
+          "ended_at",
+          "end_reason",
+          "summary",
+          "url",
+          "state",
+          "condition_since",
+          "silence",
+          "first",
+          "highest",
+          "last",
+          "link",
+          "highest_link"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "change": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "event": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/ItemRule"
+          },
+          "object": {
+            "$ref": "#/components/schemas/ItemObject"
+          },
+          "metric": {
+            "type": "string",
+            "nullable": true
+          },
+          "value": {
+            "type": "number",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "threshold": {
+            "type": "number",
+            "nullable": true
+          },
+          "direction": {
+            "type": "string",
+            "nullable": true
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "matching": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "window_s": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "end_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "summary": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "description": "`firing`, `silenced` or `ended`."
+          },
+          "condition_since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Before `started_at`, by the duration of the rule."
+          },
+          "silence": {
+            "type": "string",
+            "nullable": true,
+            "description": "ID of the one that covers it."
+          },
+          "first": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertValue"
+              }
+            ],
+            "nullable": true
+          },
+          "highest": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertValue"
+              }
+            ],
+            "nullable": true,
+            "description": "The furthest from the threshold."
+          },
+          "last": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertValue"
+              }
+            ],
+            "nullable": true
+          },
+          "link": {
+            "type": "string",
+            "nullable": true,
+            "description": "Page of the web interface with what is behind `last`."
+          },
+          "highest_link": {
+            "type": "string",
+            "nullable": true,
+            "description": "And behind `highest`."
+          }
+        }
+      },
+      "AlertDelivery": {
+        "type": "object",
+        "description": "What a destination got of an alert, or did not.",
+        "required": [
+          "destination",
+          "change",
+          "event",
+          "at",
+          "result",
+          "attempts",
+          "error"
+        ],
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "change": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "event": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "type": "string",
+            "description": "`delivered`, `refused` or `failed`."
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "AlertDestination": {
+        "type": "object",
+        "description": "Where alerts are sent. The configuration has it.",
+        "required": [
+          "name",
+          "kind",
+          "address",
+          "unencrypted",
+          "tenants",
+          "running_signal",
+          "state",
+          "since",
+          "error",
+          "error_at",
+          "queued",
+          "dropped",
+          "rules",
+          "not_allowed"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "nullable": true,
+            "description": "`alertmanager`, `zabbix` or `webhook`; null when it is not in the configuration any more."
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "Without what can be a secret."
+          },
+          "unencrypted": {
+            "type": "boolean",
+            "description": "It crosses the network without encryption."
+          },
+          "tenants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "For which it is reserved; empty for all."
+          },
+          "running_signal": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "description": "`answers`, `silent`, `refuses`, `unknown` until something was sent, or `missing`."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "The last one."
+          },
+          "error_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "queued": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "dropped": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of those that use it."
+          },
+          "not_allowed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Of these, those that could send something beyond its tenants: it gets nothing of them."
+          }
+        }
+      },
+      "AlertDestinations": {
+        "type": "object",
+        "description": "The answer of GET /alerts/destinations.",
+        "required": [
+          "destinations"
+        ],
+        "properties": {
+          "destinations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertDestination"
+            }
+          }
+        }
+      },
+      "AlertDetail": {
+        "type": "object",
+        "description": "The answer of GET /alerts/{id}.",
+        "required": [
+          "id",
+          "change",
+          "severity",
+          "rule",
+          "object",
+          "metric",
+          "value",
+          "unit",
+          "threshold",
+          "direction",
+          "basis",
+          "window_s",
+          "started_at",
+          "ended_at",
+          "end_reason",
+          "summary",
+          "url",
+          "state",
+          "condition_since",
+          "silence",
+          "first",
+          "highest",
+          "last",
+          "link",
+          "highest_link",
+          "highest_severity",
+          "silences",
+          "deliveries",
+          "more_deliveries"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "change": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "event": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/ItemRule"
+          },
+          "object": {
+            "$ref": "#/components/schemas/ItemObject"
+          },
+          "metric": {
+            "type": "string",
+            "nullable": true
+          },
+          "value": {
+            "type": "number",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "threshold": {
+            "type": "number",
+            "nullable": true
+          },
+          "direction": {
+            "type": "string",
+            "nullable": true
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "matching": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "window_s": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "end_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "summary": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "description": "`firing`, `silenced` or `ended`."
+          },
+          "condition_since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Before `started_at`, by the duration of the rule."
+          },
+          "silence": {
+            "type": "string",
+            "nullable": true,
+            "description": "ID of the one that covers it."
+          },
+          "first": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertValue"
+              }
+            ],
+            "nullable": true
+          },
+          "highest": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertValue"
+              }
+            ],
+            "nullable": true,
+            "description": "The furthest from the threshold."
+          },
+          "last": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertValue"
+              }
+            ],
+            "nullable": true
+          },
+          "link": {
+            "type": "string",
+            "nullable": true,
+            "description": "Page of the web interface with what is behind `last`."
+          },
+          "highest_link": {
+            "type": "string",
+            "nullable": true,
+            "description": "And behind `highest`."
+          },
+          "highest_severity": {
+            "type": "string"
+          },
+          "silences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of those that covered it, up to 20."
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertDelivery"
+            },
+            "description": "Empty without `alerts.manage`."
+          },
+          "more_deliveries": {
+            "type": "integer",
+            "format": "int64",
+            "description": "That are not in the list."
+          }
+        }
+      },
+      "AlertEvaluation": {
+        "type": "object",
+        "description": "How a rule is now.",
+        "required": [
+          "state",
+          "reason",
+          "basis",
+          "from",
+          "next",
+          "missing",
+          "weeks",
+          "active",
+          "over",
+          "objects"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "`within` only when the value is within the threshold."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of `not_evaluated`: `memory`, `weeks`, `storage` or `missing_object`."
+          },
+          "basis": {
+            "type": "string",
+            "description": "Which calls it counts: `ended`, `started` or `now`; `state` for that of Aztarn."
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When one that is collecting evaluates."
+          },
+          "next": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When its schedule begins or ends."
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of its limits that do not exist."
+          },
+          "weeks": {
+            "type": "integer",
+            "format": "int64",
+            "description": "With data, of those that it compares with."
+          },
+          "active": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Alerts."
+          },
+          "over": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Objects beyond the limit of alerts."
+          },
+          "objects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertObject"
+            },
+            "description": "Up to 1000, only in the answer about one rule."
+          }
+        }
+      },
+      "AlertHistory": {
+        "type": "object",
+        "description": "The answer of GET /alerts/history.",
+        "required": [
+          "from",
+          "to",
+          "alerts",
+          "next"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PastAlert"
+            },
+            "description": "The latest end first."
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next page."
+          }
+        }
+      },
+      "AlertLimits": {
+        "type": "object",
+        "description": "What a rule looks at: everything when empty. One name of each list that is present must agree.",
+        "properties": {
+          "tenants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "trunks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Groups of called numbers."
+          },
+          "query": {
+            "type": "string",
+            "description": "A search instead of names."
+          }
+        }
+      },
+      "AlertObject": {
+        "type": "object",
+        "description": "How a rule is for one trunk, node, tenant or group.",
+        "required": [
+          "object",
+          "state",
+          "since",
+          "value",
+          "alert"
+        ],
+        "properties": {
+          "object": {
+            "$ref": "#/components/schemas/ItemObject"
+          },
+          "state": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "value": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertValue"
+              }
+            ],
+            "nullable": true,
+            "description": "Now; null when nothing was measured."
+          },
+          "alert": {
+            "type": "string",
+            "nullable": true,
+            "description": "ID."
+          }
+        }
+      },
+      "AlertParameters": {
+        "type": "object",
+        "description": "Those of the types.",
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "percentile": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "direction": {
+            "type": "string",
+            "description": "`above` or `below`."
+          },
+          "codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "As 503 or 5xx."
+          },
+          "share": {
+            "type": "boolean",
+            "description": "Percent of the calls instead of their number."
+          },
+          "finding": {
+            "type": "string",
+            "description": "Rule of the analysis; any when absent."
+          },
+          "at_least": {
+            "type": "string",
+            "description": "Severity of a finding."
+          },
+          "weeks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "minimum_weeks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usual": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Attempts of previous weeks."
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int64",
+            "description": "At least, in the window."
+          },
+          "after": {
+            "type": "number",
+            "description": "Seconds."
+          },
+          "above": {
+            "type": "number"
+          },
+          "below": {
+            "type": "number"
+          },
+          "within": {
+            "type": "number",
+            "description": "Seconds."
+          },
+          "leave_out": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Nodes."
+          }
+        }
+      },
+      "AlertPreview": {
+        "type": "object",
+        "description": "Its answer: the alerts that the rule would have had. It is approximate, because the statistics are by when the calls started.",
+        "required": [
+          "from",
+          "to",
+          "step_s",
+          "basis",
+          "alerts",
+          "more"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "step_s": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of the statistics."
+          },
+          "basis": {
+            "type": "string",
+            "description": "`started`."
+          },
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertPreviewAlert"
+            },
+            "description": "From the oldest one."
+          },
+          "more": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Left out."
+          }
+        }
+      },
+      "AlertPreviewAlert": {
+        "type": "object",
+        "description": "An alert that there would have been.",
+        "required": [
+          "object",
+          "severity",
+          "started_at",
+          "ended_at",
+          "end_reason",
+          "highest"
+        ],
+        "properties": {
+          "object": {
+            "$ref": "#/components/schemas/ItemObject"
+          },
+          "severity": {
+            "type": "string",
+            "description": "The highest that it had."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null when it still fired at the end."
+          },
+          "end_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "highest": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertValue"
+              }
+            ],
+            "nullable": true
+          }
+        }
+      },
+      "AlertPreviewRequest": {
+        "type": "object",
+        "description": "The body of POST /alerts/rules/preview.",
+        "properties": {
+          "rule": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertRule"
+              }
+            ],
+            "description": "As it would be saved."
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "last": {
+            "type": "string",
+            "description": "Instead of from and to; the last 7 days by default, at most 30."
+          },
+          "tz": {
+            "type": "string",
+            "description": "For times without an offset."
+          }
+        }
+      },
+      "AlertRule": {
+        "type": "object",
+        "description": "Says when there is an alert. What is absent has its default, which the methods give.",
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Written by the collector."
+          },
+          "name": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string",
+            "description": "That it comes from."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/AlertParameters"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/AlertLimits"
+          },
+          "by": {
+            "type": "string",
+            "description": "`all`, `trunk`, `node`, `tenant` or `destination`."
+          },
+          "window": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds."
+          },
+          "for": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds that the condition must hold."
+          },
+          "recover_after": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds on the other side of the threshold."
+          },
+          "warning": {
+            "type": "number"
+          },
+          "critical": {
+            "type": "number"
+          },
+          "severity": {
+            "type": "string",
+            "description": "Of a type without a value."
+          },
+          "minimum_calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the configuration."
+          },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertSchedule"
+            }
+          },
+          "reminder": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds."
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "AlertRuleChanged": {
+        "type": "object",
+        "description": "The answer to a change of a rule.",
+        "required": [
+          "definitions_version",
+          "rule",
+          "ended"
+        ],
+        "properties": {
+          "definitions_version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "After the change."
+          },
+          "rule": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertRule"
+              }
+            ],
+            "nullable": true,
+            "description": "Null when it was deleted."
+          },
+          "ended": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EndedAlert"
+            },
+            "description": "Alerts that end because of the change."
+          }
+        }
+      },
+      "AlertRuleRequest": {
+        "type": "object",
+        "description": "The body of POST /alerts/rules and PUT /alerts/rules/{id}: a rule and the version of the definitions that was read.",
+        "properties": {
+          "definitions_version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "description": "Written by the collector."
+          },
+          "name": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string",
+            "description": "That it comes from."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/AlertParameters"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/AlertLimits"
+          },
+          "by": {
+            "type": "string",
+            "description": "`all`, `trunk`, `node`, `tenant` or `destination`."
+          },
+          "window": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds."
+          },
+          "for": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds that the condition must hold."
+          },
+          "recover_after": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds on the other side of the threshold."
+          },
+          "warning": {
+            "type": "number"
+          },
+          "critical": {
+            "type": "number"
+          },
+          "severity": {
+            "type": "string",
+            "description": "Of a type without a value."
+          },
+          "minimum_calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the configuration."
+          },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertSchedule"
+            }
+          },
+          "reminder": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds."
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "AlertRules": {
+        "type": "object",
+        "description": "The answer of GET /alerts/rules.",
+        "required": [
+          "definitions_version",
+          "rules"
+        ],
+        "properties": {
+          "definitions_version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "For a change."
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvaluatedAlertRule"
+            }
+          }
+        }
+      },
+      "AlertSchedule": {
+        "type": "object",
+        "description": "A part of the week, in the time of its zone. When To is not after From, it ends the next day.",
+        "required": [
+          "days",
+          "from",
+          "to",
+          "zone"
+        ],
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`mon` to `sun`."
+          },
+          "from": {
+            "type": "string",
+            "description": "As 08:30."
+          },
+          "to": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          }
+        }
+      },
+      "AlertSilence": {
+        "type": "object",
+        "description": "Stops the notifications of some alerts for a time. Of the lists that have names, all must match.",
+        "required": [
+          "id",
+          "state",
+          "rules",
+          "trunks",
+          "nodes",
+          "tenants",
+          "everything",
+          "minimum_severity",
+          "starts_at",
+          "ends_at",
+          "reason",
+          "created_by",
+          "ended_at",
+          "ended_by",
+          "complete"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "description": "`planned`, `active` or `ended`."
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SilenceRule"
+            }
+          },
+          "trunks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tenants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "everything": {
+            "type": "boolean"
+          },
+          "minimum_severity": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the alerts that it covers; null for all."
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null when it is not complete."
+          },
+          "created_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the person or token."
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When somebody ended it before."
+          },
+          "ended_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False when it also has to do with others than those that you can see."
+          }
+        }
+      },
+      "AlertSilenceRequest": {
+        "type": "object",
+        "description": "The body of POST /alerts/silences. It needs a rule, trunk, node or tenant, or everything.",
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs."
+          },
+          "trunks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tenants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "everything": {
+            "type": "boolean"
+          },
+          "minimum_severity": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Now by default; at most 90 days ahead."
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "At most 30 days after the start."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Up to 500 characters."
+          }
+        }
+      },
+      "AlertSilences": {
+        "type": "object",
+        "description": "The answer of GET /alerts/silences.",
+        "required": [
+          "silences"
+        ],
+        "properties": {
+          "silences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertSilence"
+            },
+            "description": "The latest start first; one leaves 90 days after its end."
+          }
+        }
+      },
+      "AlertTemplate": {
+        "type": "object",
+        "description": "A rule that comes with the product.",
+        "required": [
+          "name",
+          "title",
+          "text",
+          "system",
+          "rule"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "system": {
+            "type": "boolean",
+            "description": "About Aztarn itself: these can be enabled together."
+          },
+          "rule": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertRule"
+              }
+            ],
+            "description": "Without a name."
+          }
+        }
+      },
+      "AlertTemplates": {
+        "type": "object",
+        "description": "The answer of GET /alerts/templates.",
+        "required": [
+          "templates"
+        ],
+        "properties": {
+          "templates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertTemplate"
+            }
+          }
+        }
+      },
+      "AlertTest": {
+        "type": "object",
+        "description": "The answer of POST /alerts/destinations/{name}/test.",
+        "required": [
+          "delivered",
+          "error",
+          "took_ms"
+        ],
+        "properties": {
+          "delivered": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "took_ms": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AlertValue": {
+        "type": "object",
+        "description": "A value of an alert.",
+        "required": [
+          "value",
+          "unit",
+          "calls",
+          "matching",
+          "measured",
+          "usual",
+          "at"
+        ],
+        "properties": {
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "In which it was measured; null for the state of Aztarn."
+          },
+          "matching": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Those that the link shows."
+          },
+          "measured": {
+            "type": "number",
+            "nullable": true,
+            "description": "Of a comparison: the value itself."
+          },
+          "usual": {
+            "type": "number",
+            "nullable": true,
+            "description": "And what it was compared with."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Alerts": {
+        "type": "object",
+        "description": "The section of the alert rules (spec 009).",
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertRule"
+            }
+          },
+          "setup_dismissed": {
+            "type": "boolean",
+            "description": "Somebody closed the offer to enable the rules about Aztarn itself."
+          }
+        }
+      },
+      "AlertsStatus": {
+        "type": "object",
+        "description": "The part of the alerts.",
+        "required": [
+          "evaluated_at",
+          "rules",
+          "active",
+          "silenced",
+          "destinations"
+        ],
+        "properties": {
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null before the first evaluation."
+          },
+          "rules": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "By state; a state without any is absent."
+          },
+          "active": {
+            "type": "integer",
+            "format": "int64",
+            "description": "That are not silenced."
+          },
+          "silenced": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DestinationStatus"
+            }
           }
         }
       },
@@ -7645,12 +10089,22 @@
               "$ref": "#/components/schemas/Tenant"
             }
           },
+          "alerts": {
+            "$ref": "#/components/schemas/Alerts"
+          },
           "effective": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/EffectiveRule"
             },
             "description": "With `effective=true`: the values in use of every rule, and of those that a node or trunk changes, with their origin."
+          },
+          "alert_rules_losing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the alert rules that are limited to something that this change deletes."
           }
         }
       },
@@ -7670,6 +10124,50 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "DestinationStatus": {
+        "type": "object",
+        "description": "Where alerts are sent.",
+        "required": [
+          "name",
+          "kind",
+          "state",
+          "queued",
+          "dropped"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`webhook`, `alertmanager` or `zabbix`."
+          },
+          "state": {
+            "type": "string",
+            "description": "`answers`, `silent`, or `unknown` until it is tried."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Of that state."
+          },
+          "error": {
+            "type": "string",
+            "description": "The last one."
+          },
+          "queued": {
+            "type": "integer",
+            "format": "int64",
+            "description": "That wait."
+          },
+          "dropped": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Since the start."
           }
         }
       },
@@ -7745,6 +10243,9 @@
             "items": {
               "$ref": "#/components/schemas/Tenant"
             }
+          },
+          "alerts": {
+            "$ref": "#/components/schemas/Alerts"
           }
         }
       },
@@ -7761,7 +10262,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`."
+            "description": "Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`."
           },
           "limits": {
             "type": "array",
@@ -7950,6 +10451,22 @@
           }
         }
       },
+      "EndedAlert": {
+        "type": "object",
+        "description": "Names an alert.",
+        "required": [
+          "id",
+          "object"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "object": {
+            "$ref": "#/components/schemas/ItemObject"
+          }
+        }
+      },
       "EnrollmentRequest": {
         "type": "object",
         "description": "The body of POST /enrollment-tokens.",
@@ -8115,6 +10632,97 @@
           }
         }
       },
+      "EvaluatedAlertRule": {
+        "type": "object",
+        "description": "An alert rule, as it is in the definitions, with how it is now. A value that nobody set is absent and has its default.",
+        "required": [
+          "name",
+          "type",
+          "evaluation"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Written by the collector."
+          },
+          "name": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string",
+            "description": "That it comes from."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/AlertParameters"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/AlertLimits"
+          },
+          "by": {
+            "type": "string",
+            "description": "`all`, `trunk`, `node`, `tenant` or `destination`."
+          },
+          "window": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds."
+          },
+          "for": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds that the condition must hold."
+          },
+          "recover_after": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds on the other side of the threshold."
+          },
+          "warning": {
+            "type": "number"
+          },
+          "critical": {
+            "type": "number"
+          },
+          "severity": {
+            "type": "string",
+            "description": "Of a type without a value."
+          },
+          "minimum_calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the configuration."
+          },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertSchedule"
+            }
+          },
+          "reminder": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds."
+          },
+          "note": {
+            "type": "string"
+          },
+          "evaluation": {
+            "$ref": "#/components/schemas/AlertEvaluation"
+          }
+        }
+      },
       "Event": {
         "type": "object",
         "description": "Something that the collector measured: the value is shown next to its threshold.",
@@ -8128,7 +10736,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`, `header_value_set_aside`, `correlation_memory`, `platform_refused`, `platform_silent`, `platform_no_call_id`, `provider_state`, `record_altered`, `records_expired`, `records_not_forwarded`, `accounts_unreadable`."
+            "description": "Known values: `clock_offset`, `clock_step`, `write_queue_full`, `cap_reached`, `node_replaced`, `sink_failing`, `storage_days_not_prepared`, `storage_step_failed`, `storage_dropped_unarchived`, `storage_paused`, `storage_early_drop`, `storage_maintenance_overdue`, `storage_archive_failed`, `api_certificate_unusable`, `api_certificate_expiring`, `access_log_deleted`, `definitions_defaulted`, `quality_folded`, `rule_failed`, `rules_skipped`, `header_value_set_aside`, `correlation_memory`, `platform_refused`, `platform_silent`, `platform_no_call_id`, `provider_state`, `record_altered`, `records_expired`, `records_not_forwarded`, `accounts_unreadable`, `alert_destination`, `alerts_dropped`, `alert_rule_memory`, `alerts_limit`, `alert_history_deleted`, `alert_state_unreadable`, `metrics_folded`."
           },
           "subject": {
             "type": "string",
@@ -8196,7 +10804,7 @@
           },
           "type": {
             "type": "string",
-            "description": "Known values: `number`, `text`, `address`, `integer`, `decimal`, `duration`, `enum`."
+            "description": "Known values: `number`, `text`, `address`, `integer`, `decimal`, `duration`, `enum`, `time`."
           },
           "operators": {
             "type": "array",
@@ -9158,6 +11766,53 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "ItemObject": {
+        "type": "object",
+        "description": "What the alert is about.",
+        "required": [
+          "kind",
+          "name",
+          "tenant"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "tenant": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "ItemRule": {
+        "type": "object",
+        "description": "Names the rule.",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -10512,7 +13167,7 @@
             "items": {
               "type": "string"
             },
-            "description": "That who asks has now. Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`."
+            "description": "That who asks has now. Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`."
           },
           "limits": {
             "allOf": [
@@ -10830,6 +13485,23 @@
           }
         }
       },
+      "MetricsStatus": {
+        "type": "object",
+        "description": "About `/metrics`.",
+        "required": [
+          "names"
+        ],
+        "properties": {
+          "names": {
+            "type": "string",
+            "description": "Who sees the names of trunks and tenants, besides those with the token: `local`, `token` for nobody else, or `off` for nobody."
+          },
+          "plain_token": {
+            "type": "boolean",
+            "description": "It arrived from another host without encryption."
+          }
+        }
+      },
       "Node": {
         "type": "object",
         "description": "An agent or a HEP source.",
@@ -11128,6 +13800,167 @@
               "$ref": "#/components/schemas/Pair"
             },
             "description": "1 to 500."
+          }
+        }
+      },
+      "PastAlert": {
+        "type": "object",
+        "description": "An alert that ended.",
+        "required": [
+          "id",
+          "change",
+          "severity",
+          "rule",
+          "object",
+          "metric",
+          "value",
+          "unit",
+          "threshold",
+          "direction",
+          "basis",
+          "window_s",
+          "started_at",
+          "ended_at",
+          "end_reason",
+          "summary",
+          "url",
+          "state",
+          "condition_since",
+          "silence",
+          "first",
+          "highest",
+          "last",
+          "link",
+          "highest_link",
+          "highest_severity"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "change": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "event": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/ItemRule"
+          },
+          "object": {
+            "$ref": "#/components/schemas/ItemObject"
+          },
+          "metric": {
+            "type": "string",
+            "nullable": true
+          },
+          "value": {
+            "type": "number",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "threshold": {
+            "type": "number",
+            "nullable": true
+          },
+          "direction": {
+            "type": "string",
+            "nullable": true
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "matching": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "window_s": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "end_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "summary": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "description": "`firing`, `silenced` or `ended`."
+          },
+          "condition_since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Before `started_at`, by the duration of the rule."
+          },
+          "silence": {
+            "type": "string",
+            "nullable": true,
+            "description": "ID of the one that covers it."
+          },
+          "first": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertValue"
+              }
+            ],
+            "nullable": true
+          },
+          "highest": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertValue"
+              }
+            ],
+            "nullable": true,
+            "description": "The furthest from the threshold."
+          },
+          "last": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertValue"
+              }
+            ],
+            "nullable": true
+          },
+          "link": {
+            "type": "string",
+            "nullable": true,
+            "description": "Page of the web interface with what is behind `last`."
+          },
+          "highest_link": {
+            "type": "string",
+            "nullable": true,
+            "description": "And behind `highest`."
+          },
+          "highest_severity": {
+            "type": "string"
           }
         }
       },
@@ -12539,7 +15372,8 @@
         "description": "The answer of POST /nodes/{id}/revoke.",
         "required": [
           "node",
-          "revoked_at"
+          "revoked_at",
+          "alert_rules"
         ],
         "properties": {
           "node": {
@@ -12548,6 +15382,13 @@
           "revoked_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "alert_rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the alert rules that are limited to it."
           }
         }
       },
@@ -12576,7 +15417,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`."
+            "description": "Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`."
           },
           "second_factor": {
             "type": "boolean",
@@ -12614,7 +15455,7 @@
             "items": {
               "type": "string"
             },
-            "description": "With those that each one needs. Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`."
+            "description": "With those that each one needs. Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`."
           },
           "second_factor": {
             "type": "boolean"
@@ -13477,6 +16318,24 @@
           }
         }
       },
+      "SilenceRule": {
+        "type": "object",
+        "description": "Names a rule of a silence.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null when it was deleted."
+          }
+        }
+      },
       "SimilarityLimits": {
         "type": "object",
         "description": "Of the comparison of behavior.",
@@ -13554,6 +16413,8 @@
           "storage",
           "analysis",
           "correlation",
+          "alerts",
+          "metrics",
           "events"
         ],
         "properties": {
@@ -13635,6 +16496,22 @@
               }
             ],
             "description": "How the legs of the same call are being joined."
+          },
+          "alerts": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertsStatus"
+              }
+            ],
+            "description": "The rules, the active alerts and where they are sent."
+          },
+          "metrics": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetricsStatus"
+              }
+            ],
+            "description": "Who sees the names in them."
           },
           "events": {
             "type": "array",
@@ -13814,6 +16691,53 @@
               "$ref": "#/components/schemas/Suppression"
             },
             "description": "The newest first; one leaves 30 days after its end."
+          }
+        }
+      },
+      "SystemRules": {
+        "type": "object",
+        "description": "Its answer.",
+        "required": [
+          "definitions_version",
+          "rules"
+        ],
+        "properties": {
+          "definitions_version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "After the change."
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertRule"
+            },
+            "description": "Those that were enabled."
+          }
+        }
+      },
+      "SystemRulesRequest": {
+        "type": "object",
+        "description": "The body of POST /alerts/system-rules.",
+        "properties": {
+          "definitions_version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "That was read."
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of templates about Aztarn itself."
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Of all of them; can be empty."
           }
         }
       },
@@ -14673,7 +17597,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`."
+            "description": "Known values: `calls.view`, `calls.view_raw`, `deep_search`, `nodes.manage`, `settings.manage`, `rules.manage`, `findings.acknowledge`, `correlation.manage`, `correlation.send`, `audio.listen`, `users.manage`, `audit.view`, `alerts.manage`, `alerts.silence`."
           }
         }
       },

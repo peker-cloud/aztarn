@@ -29,11 +29,15 @@ import (
 
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accounts"
+	"github.com/peker-cloud/aztarn/internal/alerts"
+	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/observe"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
+	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/testkit/browser"
 	"github.com/peker-cloud/aztarn/internal/testkit/ldap"
+	"github.com/peker-cloud/aztarn/internal/testkit/receivers"
 	"github.com/peker-cloud/aztarn/internal/testkit/stage"
 	"github.com/peker-cloud/aztarn/internal/testkit/webrig"
 )
@@ -149,6 +153,7 @@ var people = []image{
 		browser.Eval[any](p, `(() => { const s = document.querySelector("#owner"); s.value = s.options[s.options.length - 1].value; return null })()`)
 		p.Follow("#choose-owner button")
 	}},
+	{"alerts-setup", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/alerts/setup") }},
 	{"roles", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/roles") }},
 	{"sso", func(p *browser.Page, r *webrig.Rig) {
 		if len(r.Accounts.Mappings()) == 0 {
@@ -183,6 +188,80 @@ var busy = []image{
 	}},
 }
 
+// watch are the images of the alerts, for an administrator.
+var watch = []image{
+	{"alerts", func(p *browser.Page, r *webrig.Rig) {
+		p.Go(r.URL + "/alerts")
+		p.Until(`document.getElementById("current").hidden`)
+	}},
+	{"alert", func(p *browser.Page, r *webrig.Rig) {
+		p.Go(r.URL + "/alerts")
+		p.Follow("#active [data-row]:last-child a")
+	}},
+	{"alert-rules", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/alerts/rules") }},
+	{"alert-rule", func(p *browser.Page, r *webrig.Rig) {
+		p.Go(r.URL + "/alerts/rules/edit?rule=" + r.Definitions.Current().Document().Alerts.Rules[1].ID)
+		p.Follow("#see")
+		scrollTo(p, "#preview")
+	}},
+	{"alerts-silences", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/alerts/silences") }},
+	{"alerts-history", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/alerts/history") }},
+	{"alerts-destinations", func(p *browser.Page, r *webrig.Rig) { p.Go(r.URL + "/alerts/destinations") }},
+}
+
+// watched has alerts about trunks and about a node, one that ended and a
+// silence.
+func watched(r *webrig.Rig) {
+	r.Clock.Forward(5 * time.Hour)
+	r.Traffic()
+	connected(r)
+	minute := new(60)
+	ids := r.AlertRules(
+		definitions.AlertRule{Name: "One-way media by trunk", Enabled: true, Type: "metric", Parameters: definitions.AlertParameters{Metric: "one_way"}, By: "trunk", Window: 300, For: minute, RecoverAfter: minute, Warning: new(3.0), Critical: new(10.0), Destinations: []string{"chat"}, Note: "Tell the carrier which calls, with the link."},
+		definitions.AlertRule{Name: "Server responses (5xx) by trunk", Enabled: true, Type: "codes", Parameters: definitions.AlertParameters{Codes: []string{"5xx"}, Share: true}, By: "trunk", Window: 1800, MinimumCalls: 20, Warning: new(10.0), Critical: new(30.0), Destinations: []string{"chat"}},
+		definitions.AlertRule{Name: "NER by trunk", Enabled: true, Type: "metric", Parameters: definitions.AlertParameters{Metric: "ner"}, By: "trunk", Window: 300, For: minute, RecoverAfter: minute, Warning: new(90.0), Critical: new(80.0), Destinations: []string{"chat"}, Schedule: []definitions.AlertSchedule{{Days: []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}, From: "00:00", To: "00:00", Zone: "UTC"}}},
+		definitions.AlertRule{Name: "Clocks of the nodes", Enabled: true, Type: definitions.AlertClockOffset, Severity: "warning", For: minute, RecoverAfter: minute},
+		definitions.AlertRule{Name: "Attempts by destination group", Type: definitions.AlertDestinationSpike, Warning: new(3.0), Critical: new(10.0), Destinations: []string{"chat"}},
+	)
+	r.Offset("edge-a", 340*time.Millisecond)
+	r.Evaluate(2 * time.Minute)
+	r.Offset("edge-a", time.Millisecond)
+	r.Evaluate(4 * time.Minute)
+	now := r.Clock.Now()
+	if _, err := r.Alerts.AddSilence(alerts.Silence{Rules: ids[3:4], Nodes: []string{"edge-b"}, StartsAt: now, EndsAt: now.Add(2 * time.Hour), Reason: "The NTP server of edge-b is being changed", CreatedBy: state.Actor{User: "bruno"}}, func(*alerts.Silence) error { return nil }); err != nil {
+		panic(err)
+	}
+	var calls []*writeq.CallRecord
+	for n := range 143 { // 125 of them through carrier-a
+		at := r.Clock.Now().Add(-time.Duration(100+n) * time.Second)
+		c := &writeq.CallRecord{
+			CallID: fmt.Sprintf("watched-%d@example.com", n), FirstAt: at, LastAt: r.Clock.Now(), Nodes: []string{"edge-a"}, CountNode: new("edge-a"), Trunk: new("customer"), TrunkOut: new("carrier-a"), Destination: new("national"),
+			FinalStatus: new(200), SetupMS: new(int64(1400)), AnswerAt: new(at.Add(8 * time.Second)), DurationMS: new(int64(92_000)), Outcome: new("answered"), MediaClass: new(writeq.MediaBoth), RTPFwd: &writeq.RTPTotals{Packets: 4600}, RTPRev: &writeq.RTPTotals{Packets: 4600},
+		}
+		if n%23 == 1 {
+			c.MediaClass, c.RTPRev = new(writeq.MediaOneWay), nil
+		}
+		if n%8 == 0 {
+			c.TrunkOut = new("carrier-b")
+		}
+		calls = append(calls, c)
+	}
+	r.Count(calls...)
+	r.Evaluate(90 * time.Second)
+}
+
+// destinations of alerts are in the configuration.
+func destinations(address string) func(*config.Config) {
+	if err := os.Setenv("AZTARN_SCREENSHOTS_SECRET", secretOfAlerts); err != nil {
+		panic(err)
+	}
+	return func(c *config.Config) {
+		c.Alerts.Destinations = []config.AlertDestination{{Name: "chat", Kind: config.KindWebhook, URL: address, AllowUnencrypted: true, SecretEnv: "AZTARN_SCREENSHOTS_SECRET"}}
+	}
+}
+
+const secretOfAlerts = "a secret of the images, 32 characters"
+
 // programs makes the tokens of a team that begins with accounts, once.
 func programs(r *webrig.Rig) {
 	if slices.ContainsFunc(r.APITokens.List(false), func(t access.Token) bool { return t.Name == "wall display" }) {
@@ -216,7 +295,7 @@ func asAdministrator(r *webrig.Rig) func(*browser.Page, string) {
 		p.Go(r.URL + "/sign-in")
 		p.Type("#name", ana.Name)
 		p.Type("#password", webrig.Password)
-		browser.Eval[any](p, `(() => { document.querySelector("#with").value = ""; return null })()`)
+		browser.Eval[any](p, `(() => { const s = document.querySelector("#with"); if (s) s.value = ""; return null })()`)
 		p.Follow("#person button.primary")
 		p.Type("#code", r.Next(ana.Key))
 		p.Follow("#step button.primary")
@@ -343,10 +422,10 @@ func Run(root string, args []string, stdout, stderr io.Writer) int {
 	defer browser.Stop()
 	n := 0
 	err = stage.Run(context.Background(), stderr, func(t testing.TB) {
-		draw := func(r *webrig.Rig, images []image) {
+		draw := func(r *webrig.Rig, administrator bool, images []image) {
 			_, secret := r.Token("operator", nil)
 			enter := signIn
-			if images[0].name == people[0].name {
+			if administrator {
 				enter = asAdministrator(r)
 			}
 			for _, lang := range []string{"en", "es"} {
@@ -381,20 +460,27 @@ func Run(root string, args []string, stdout, stderr io.Writer) int {
 		}
 		corpus := filepath.Join(root, "testdata", "golden")
 		if some(images, *only) {
-			draw(webrig.Start(t, corpus), images)
+			draw(webrig.Start(t, corpus), false, images)
 		}
 		if some(people, *only) {
 			org := webrig.NewSSO(t)
 			org.LDAP.Person("elena", "noc", "sales")
-			r := webrig.Start(t, corpus, org.Config)
+			r := webrig.Start(t, corpus, org.Config, destinations("https://hooks.example.com/aztarn"))
 			org.Join(r)
-			draw(r, people)
+			draw(r, true, people)
 		}
 		if some(busy, *only) {
 			r := webrig.Start(t, corpus)
 			r.Clock.Forward(5 * time.Hour) // away from the golden calls
 			r.Traffic()
-			draw(r, busy)
+			draw(r, false, busy)
+		}
+		if some(watch, *only) {
+			hook := receivers.NewWebhook(secretOfAlerts, false)
+			defer hook.Close()
+			r := webrig.Start(t, "", destinations(hook.URL+"/aztarn"))
+			watched(r)
+			draw(r, true, watch)
 		}
 	})
 	if err != nil {
@@ -433,7 +519,7 @@ func known(only string) error {
 		return nil
 	}
 	var names []string
-	for _, im := range slices.Concat(images, people, busy) {
+	for _, im := range slices.Concat(images, people, busy, watch) {
 		names = append(names, im.name)
 	}
 	all := strings.Join(names, ",")

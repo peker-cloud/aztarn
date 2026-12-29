@@ -247,6 +247,8 @@ func field(c *query.Condition, r *writeq.CallRecord) (values []string, test func
 		number(wide(r.FinalStatus))
 	case "duration":
 		number(r.DurationMS)
+	case "ended":
+		number(new(r.LastAt.UnixMicro()))
 	case "srd":
 		number(r.SetupMS)
 	case "release":
@@ -281,7 +283,7 @@ func tester(c *query.Condition) func(string) bool {
 			a, b := netip.MustParseAddr(v), c.Block.Addr()
 			return a.BitLen() == b.BitLen() && bits(a)[:c.Block.Bits()] == bits(b)[:c.Block.Bits()]
 		}
-	case query.TypeInteger, query.TypeDuration, query.TypeDecimal:
+	case query.TypeInteger, query.TypeDuration, query.TypeDecimal, query.TypeTime:
 		scale := big.NewRat(1, 1)
 		if c.Field.Name == "duration" || c.Field.Name == "srd" {
 			scale = big.NewRat(1000, 1) // the row has milliseconds

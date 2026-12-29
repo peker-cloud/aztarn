@@ -251,11 +251,15 @@ func TestParameters(t *testing.T) {
 		t.Fatal(err)
 	}
 	token, _ := r.Token("another", nil)
-	var addresses []string
+	var addresses, streams []string
 	address := strings.NewReplacer("/users/{id}", "/users/"+who.ID, "/roles/{id}", "/roles/"+role.ID, "/sso-mappings/{id}", "/sso-mappings/"+mapping.ID, "/tokens/{id}", "/tokens/"+token, "/nodes/{id}", "/nodes/edge-x", "{uuid}", uuid, "{seq}", "1", "{rule}", "media.loss", "/saved-searches/{id}", "/saved-searches/"+saved, "/deep-searches/{id}", "/deep-searches/"+job).Replace
 	for _, row := range ui.List() {
 		// The answers of files that do not exist have no body.
 		if row.Method != "GET" || strings.HasPrefix(row.Path, "/assets/") {
+			continue
+		}
+		if row.Path == "/alerts/live" { // it does not end: a browser would wait for the rest
+			streams = append(streams, row.Params...)
 			continue
 		}
 		for i, x := range corpus(t) {
@@ -307,6 +311,44 @@ func TestParameters(t *testing.T) {
 			}
 		})
 	}
+	// The page of the same address reads the stream. What it answers here must
+	// never be a document.
+	t.Run("streams", func(t *testing.T) {
+		t.Parallel()
+		if len(streams) == 0 {
+			t.Fatal("there is no stream of alerts")
+		}
+		c := &client{t: t, url: r.URL}
+		c.ask(http.MethodPost, "/sign-in", url.Values{"token": {secret}})
+		for _, x := range corpus(t) {
+			for _, name := range streams {
+				at := "/alerts/live?" + url.Values{name: {x}}.Encode()
+				req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, r.URL+at, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				req.Header.Set("Cookie", c.cookie)
+				res, err := http.DefaultClient.Do(req)
+				// The collector notices a moment later that the stream before was left.
+				for range 100 {
+					if err != nil || res.StatusCode != http.StatusTooManyRequests {
+						break
+					}
+					_ = res.Body.Close()
+					time.Sleep(10 * time.Millisecond) //aztarn:allow-sleep waits for another goroutine or program
+					res, err = http.DefaultClient.Do(req)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				_ = res.Body.Close()
+				if kind := res.Header.Get("Content-Type"); res.StatusCode == http.StatusOK && !strings.HasPrefix(kind, "text/event-stream") || res.Header.Get("X-Content-Type-Options") != "nosniff" || res.StatusCode != http.StatusOK && res.StatusCode != http.StatusBadRequest {
+					t.Errorf("%s answers %d, %s", at, res.StatusCode, kind)
+				}
+				r.Clock.Forward(2 * time.Second)
+			}
+		}
+	})
 	// A form that this site sends itself, with what a person can put in it:
 	// every text in all its fields at once, which a refused form shows again,
 	// and a third of them in each field alone, for what is said about it;

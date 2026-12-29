@@ -471,7 +471,7 @@ func TestRolesPages(t *testing.T) {
 		t.Errorf("%s", page)
 	}
 	page = text(s.do(asked{path: "/roles?like=operator", cookie: cookie}))
-	if !strings.Contains(page, `value="Operator (copy)"`) || strings.Count(page, " checked") != 4 {
+	if !strings.Contains(page, `value="Operator (copy)"`) || strings.Count(page, " checked") != 5 {
 		t.Errorf("a copy: %s", page)
 	}
 	refused := func(name string, r *http.Response, status int, code string) {

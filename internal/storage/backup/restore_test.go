@@ -25,6 +25,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accesslog"
 	"github.com/peker-cloud/aztarn/internal/accounts"
+	"github.com/peker-cloud/aztarn/internal/alerts"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
 	"github.com/peker-cloud/aztarn/internal/collector/config"
@@ -648,6 +649,51 @@ func TestRestoreAccounts(t *testing.T) {
 		}
 		if _, err := other.people(t).SignIn(t.Context(), "gone", first["gone"]); err != nil {
 			t.Errorf("with the password of the backup: %v", err)
+		}
+	})
+}
+
+// The alerts of a backup are of the past: they end, nobody is told, and the
+// silences and the history are back.
+//
+// Requirements: 009/FR-028
+func TestRestoreAlerts(t *testing.T) {
+	eachEngine(t, func(t *testing.T, e engine) {
+		h := newHost(t, e)
+		h.fill(t, 1)
+		const (
+			file = "state/" + alerts.Directory + "/" + alerts.FileState
+			line = `{"id":"x"}` + "\n"
+		)
+		h.put(t, file, `{"format":1,"alerts":[
+			{"id":"a","severity":"critical","state":"firing","change":3,"started_at":"2026-12-01T00:00:00Z","sent":{"noc":{"change":3,"severity":"critical","at":"2026-12-01T00:00:00Z","result":"delivered"}}},
+			{"id":"b","severity":"warning","state":"ended","change":2,"started_at":"2026-12-01T00:00:00Z","ended_at":"2026-12-02T00:00:00Z","end_reason":"recovered","sent":{"noc":{"change":1,"severity":"warning","at":"2026-12-01T00:00:00Z","result":"delivered"}}}],
+			"silences":[{"id":"s","everything":true}]}`)
+		h.put(t, "state/"+alerts.Directory+"/history-2026-12-02.jsonl", line+`{"id":"cut`)
+		b, _ := h.backup(t, nil)
+		h.put(t, file, `{"format":1}`)
+		res, err := h.restore(t, b, true)
+		if err != nil || res.AlertsEnded != 1 {
+			t.Fatalf("%+v %v", res, err)
+		}
+		var got struct {
+			Alerts   []alerts.Alert
+			Silences []alerts.Silence
+		}
+		if err := json.Unmarshal([]byte(h.get(t, file)), &got); err != nil {
+			t.Fatal(err)
+		}
+		if a, x := got.Alerts[0], got.Alerts[1]; !a.Ended() || a.EndReason != alerts.EndRestored || a.Change != 4 || a.Sent != nil || x.EndReason != alerts.EndRecovered || x.Sent != nil || len(got.Silences) != 1 {
+			t.Errorf("%+v", got)
+		}
+		if got := h.get(t, "state/"+alerts.Directory+"/history-2026-12-02.jsonl"); got != line {
+			t.Errorf("history %q", got)
+		}
+		// A file of another version goes as it is: the start says so.
+		h.put(t, file, `{"format":99}`)
+		b, _ = h.backup(t, nil)
+		if res, err := h.restore(t, b, true); err != nil || res.AlertsEnded != 0 || h.get(t, file) != `{"format":99}` {
+			t.Errorf("%+v %v", res, err)
 		}
 	})
 }

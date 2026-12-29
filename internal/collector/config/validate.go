@@ -108,6 +108,7 @@ func Validate(c *Config, cpus int) Errors {
 	validateAnalysis(c, rng, between)
 	validateCorrelation(c, bad, rng, between)
 	validateAccounts(c, bad, rng, between)
+	validateAlerts(c, bad, rng, between)
 
 	rng("writeq.max_bytes", c.WriteQ.MaxBytes >= 1<<20 && c.WriteQ.MaxBytes <= 64<<30, "must be 1MiB–64GiB")
 	rng("writeq.batch", c.WriteQ.Batch >= 1 && c.WriteQ.Batch <= 10_000, "must be 1–10000")

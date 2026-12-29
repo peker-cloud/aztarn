@@ -44,8 +44,8 @@ GET /nodes calls.view
 POST /enrollment-tokens nodes.manage whole
 POST /nodes/{id}/revoke nodes.manage whole
 GET /rules calls.view
-GET /definitions rules.manage settings.manage correlation.manage users.manage whole
-PUT /definitions rules.manage settings.manage correlation.manage users.manage whole
+GET /definitions rules.manage settings.manage correlation.manage users.manage alerts.manage whole
+PUT /definitions rules.manage settings.manage correlation.manage users.manage alerts.manage whole
 POST /definitions/confirm rules.manage whole
 GET /trunks calls.view
 GET /trunks/candidates settings.manage whole
@@ -89,3 +89,20 @@ PUT /sso/mappings/{id} users.manage whole
 DELETE /sso/mappings/{id} users.manage whole
 GET /audit audit.view whole
 GET /audit/export audit.view whole
+GET /alerts/active calls.view
+GET /alerts/{id} calls.view
+GET /alerts/rules calls.view whole
+POST /alerts/rules alerts.manage whole
+GET /alerts/rules/{id} calls.view whole
+PUT /alerts/rules/{id} alerts.manage whole
+DELETE /alerts/rules/{id} alerts.manage whole
+POST /alerts/rules/preview alerts.manage whole
+GET /alerts/history calls.view
+GET /alerts/silences calls.view
+POST /alerts/silences alerts.silence
+POST /alerts/silences/{id}/end alerts.silence
+POST /alerts/system-rules alerts.manage whole
+GET /alerts/templates alerts.manage whole
+GET /alerts/destinations alerts.manage whole
+POST /alerts/destinations/{name}/test alerts.manage whole
+GET /integration-files/{name} alerts.manage whole

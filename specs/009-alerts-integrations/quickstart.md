@@ -16,7 +16,7 @@ Start a standalone collector without `alerts` in its configuration. Expected: `/
 
 ## 3. One-way media on a trunk (SC-001, SC-007)
 
-Enable the first template with a window of 1 minute, duration 1 minute and 10 calls, and a webhook of `tools/alerts-lab`. Replay calls on four trunks, with one-way media on one.
+Enable the first template with a window of 1 minute, duration 1 minute and 10 calls, and a webhook to `go run ./tools/alerts-lab`, which writes what arrives. Replay calls on four trunks, with one-way media on one.
 
 | Look at | Must be true |
 |---|---|
@@ -53,7 +53,7 @@ With 200 trunks and 50 nodes: under 25,000 series, under 1 second.
 
 ## 9. The real tools
 
-`tools/alerts-lab/run.sh alertmanager`, then `zabbix60`, `zabbix80`, `prometheus` and `grafana`, one at a time. Expected: alerts start and end in each one; the template is imported in both versions of Zabbix; each panel has data. The script removes its containers.
+`go test -tags alertslab ./tools/alerts-lab -run NAME`, with `Alertmanager`, `Zabbix60`, `Zabbix80` and `Prometheus` (with Grafana), one at a time. Expected: alerts start and end in each one; the template is imported in both versions of Zabbix; each panel has data. Each one removes its containers.
 
 ## 10. Load (SC-002, SC-008)
 

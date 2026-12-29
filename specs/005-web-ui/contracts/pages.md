@@ -66,6 +66,8 @@ On every page of a person with `settings.manage` and no limit to nodes, never on
 
 The keys of a letter or a sign are off with the preference; the arrows, `Enter`, `Home` and `End` always work in a list that has the focus. None works while a field has the focus: `/` search, `j` `k` or arrows next and previous row, `Enter` open, `Esc` back (first it closes the raw SIP), `r` raw SIP, arrows right and left unfold and fold a message that several nodes saw, `g l` live, `g s` search, `g d` deep search, `g n` nodes, `?` help, a dialog with the keys that the person can use here. Every function has a visible control as well.
 
+> **Added by 009**: alerts, their history, silences, rules and destinations ([contract](../../009-alerts-integrations/contracts/pages.md)).
+
 > **Added by 007**: legs of a call, whole call, links pending review and correlation settings ([contract](../../007-leg-correlation/contracts/pages.md)).
 
 > **Added by 006**: quality, concurrency, findings, trunks and analysis rules, and the diagnostics panel of a call ([contract](../../006-quality-analytics/contracts/pages.md)).

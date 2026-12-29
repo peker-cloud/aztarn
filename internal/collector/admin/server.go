@@ -23,6 +23,7 @@ import (
 	"github.com/peker-cloud/aztarn/internal/access"
 	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/agent/enroll"
+	"github.com/peker-cloud/aztarn/internal/alerts/notify"
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/nodes"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
@@ -39,7 +40,7 @@ const (
 	MaxRequest     = 64 << 10
 	MaxDefinitions = 2 << 20 // of a request of root, which can have the definitions
 	Timeout        = 5 * time.Second
-	// LongTimeout is that of CmdStatisticsRecompute.
+	// LongTimeout is that of CmdStatisticsRecompute and CmdAlertTest.
 	LongTimeout = time.Minute
 )
 
@@ -148,8 +149,12 @@ type Deps struct {
 	Definitions *definitions.Store
 	// Recompute computes a part of the statistics of a day again.
 	Recompute func(ctx context.Context, day writeq.Date, part int, dry bool) (quality.Recomputed, error)
-	Store     *state.NodeStore
-	Nodes     *nodes.Registry
+	// Alerts are those that are active, and TestDestination sends a test to
+	// one after record, which writes who asked (spec 009).
+	Alerts          func() AlertsReply
+	TestDestination func(ctx context.Context, name string, record func() error) (notify.Tested, error)
+	Store           *state.NodeStore
+	Nodes           *nodes.Registry
 	// Disconnect ends the session of a revoked node at once.
 	Disconnect func(node string)
 	// Pin is the CA pin embedded in tokens.
@@ -214,7 +219,7 @@ func (s *Server) serve(c net.Conn) {
 		writeLine(c, errReply(errcode.Wrap(errcode.CollectorAdminDenied, perr)))
 		return
 	}
-	if bytes.Contains(line, []byte(CmdStatisticsRecompute)) {
+	if bytes.Contains(line, []byte(CmdStatisticsRecompute)) || bytes.Contains(line, []byte(CmdAlertTest)) {
 		_ = c.SetDeadline(time.Now().Add(LongTimeout))
 	}
 	writeLine(c, s.Handle(p, line))
@@ -268,10 +273,10 @@ func (s *Server) Handle(p Peer, line []byte) any {
 		}
 		return s.d.Diag()
 	case CmdTokenCreate, CmdAgentRevoke, CmdAgentList, CmdAPITokenCreate, CmdAPITokenList, CmdAPITokenRevoke, CmdAPITokenRenew, CmdAPITokenPermissions, CmdAPITokenOwner,
-		CmdDefinitionsShow, CmdDefinitionsApply, CmdDefinitionsReset, CmdStatisticsRecompute,
+		CmdDefinitionsShow, CmdDefinitionsApply, CmdDefinitionsReset, CmdStatisticsRecompute, CmdAlertList, CmdAlertTest,
 		CmdUserCreateAdmin, CmdUserRecover, CmdUserUnlock, CmdUserList, CmdUserDisable, CmdUserEnable, CmdSignInTokens:
 		if !p.Root {
-			if req.Cmd != CmdAgentList && req.Cmd != CmdAPITokenList && req.Cmd != CmdDefinitionsShow && req.Cmd != CmdUserList {
+			if req.Cmd != CmdAgentList && req.Cmd != CmdAPITokenList && req.Cmd != CmdDefinitionsShow && req.Cmd != CmdUserList && req.Cmd != CmdAlertList {
 				s.audit(p, req.Cmd, cmp.Or(req.Node, idOnly(req.ID), dayOnly(req.Day)), errcode.CollectorAdminDenied)
 			}
 			return errReply(errcode.New(errcode.CollectorAdminDenied))
@@ -307,6 +312,10 @@ func (s *Server) Handle(p Peer, line []byte) any {
 		reply, err = s.statisticsRecompute(p, req)
 	case CmdDefinitionsReset:
 		reply, err = s.definitionsReset(p)
+	case CmdAlertList:
+		reply = s.d.Alerts()
+	case CmdAlertTest:
+		reply, err = s.alertTest(p, req.Name)
 	case CmdUserList:
 		reply = s.userList()
 	case CmdUserCreateAdmin, CmdUserRecover, CmdUserUnlock, CmdUserDisable, CmdUserEnable:
@@ -418,7 +427,7 @@ func (s *Server) agentList() any {
 func (s *Server) audit(p Peer, cmd, target string, code errcode.Code) error {
 	action := map[string]string{
 		CmdTokenCreate: ActionTokenCreate, CmdAgentRevoke: ActionAgentRevoke, CmdAPITokenCreate: ActionAPITokenCreate, CmdAPITokenRevoke: ActionAPITokenRevoke, CmdAPITokenRenew: ActionAPITokenRenew, CmdAPITokenPermissions: ActionAPITokenPermissions, CmdAPITokenOwner: ActionAPITokenOwner,
-		CmdDefinitionsApply: ActionDefinitionsChange, CmdDefinitionsReset: ActionDefinitionsReset, CmdStatisticsRecompute: ActionStatisticsRecompute,
+		CmdDefinitionsApply: ActionDefinitionsChange, CmdDefinitionsReset: ActionDefinitionsReset, CmdStatisticsRecompute: ActionStatisticsRecompute, CmdAlertTest: ActionDestinationTest,
 	}[cmd]
 	action = cmp.Or(action, userActions[cmd])
 	err := s.d.Audit.Write(Record{At: s.d.Clock.Now(), Actor: p.actor(), Action: action, Target: target, Result: ResultRefused, Code: code.ID()})

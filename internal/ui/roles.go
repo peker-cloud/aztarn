@@ -34,6 +34,7 @@ var permissionGroups = []struct {
 }{
 	{i18n.Key("ui.roles.group.calls"), []access.Permission{access.ViewCalls, access.ViewRaw, access.DeepSearch, access.ListenAudio}},
 	{i18n.Key("ui.roles.group.analysis"), []access.Permission{access.Acknowledge, access.ManageCorrelation, access.ManageRules}},
+	{i18n.Key("ui.roles.group.alerts"), []access.Permission{access.SilenceAlerts, access.ManageAlerts}},
 	{i18n.Key("ui.roles.group.installation"), []access.Permission{access.ManageNodes, access.ManageSettings}},
 	{i18n.Key("ui.roles.group.access"), []access.Permission{access.ManageUsers, access.ViewAudit}},
 	{i18n.Key("ui.roles.group.programs"), []access.Permission{access.SendPairs}},
@@ -45,6 +46,7 @@ var permissionAbout = map[access.Permission]string{
 	access.ListenAudio: i18n.Key("ui.permission.audio_listen"), access.Acknowledge: i18n.Key("ui.permission.findings_acknowledge"), access.ManageCorrelation: i18n.Key("ui.permission.correlation_manage"),
 	access.ManageRules: i18n.Key("ui.permission.rules_manage"), access.ManageNodes: i18n.Key("ui.permission.nodes_manage"), access.ManageSettings: i18n.Key("ui.permission.settings_manage"),
 	access.ManageUsers: i18n.Key("ui.permission.users_manage"), access.ViewAudit: i18n.Key("ui.permission.audit_view"), access.SendPairs: i18n.Key("ui.permission.correlation_send"),
+	access.ManageAlerts: i18n.Key("ui.permission.alerts_manage"), access.SilenceAlerts: i18n.Key("ui.permission.alerts_silence"),
 }
 
 // permissionText is what a permission allows, its name in the API, and what

@@ -79,15 +79,18 @@ func (q *request) usersView(sent url.Values, why *api.Refusal) error {
 }
 
 // accessPages leads to the pages about who has access.
-func (q *request) accessPages() html.Node {
+func (q *request) accessPages() html.Node { return q.tabs("access", html.T("ui.access.title")) }
+
+// tabs leads to the pages of a group.
+func (q *request) tabs(group string, title html.Text) html.Node {
 	var links []html.Part
 	for _, p := range q.s.pages.rows {
-		if p.group != "access" || !p.open(q.Who, q.monitoring()) {
+		if p.group != group || !p.open(q.Who, q.monitoring()) {
 			continue
 		}
 		links = append(links, html.A(html.Href(q.to(p.path)), html.If(p.path == q.page.path, html.Aria("current", "page")), html.T(p.title)))
 	}
-	return html.Nav(append([]html.Part{html.Class("segmented tabs"), html.AriaLabel(html.T("ui.access.title"))}, links...)...)
+	return html.Nav(append([]html.Part{html.Class("segmented tabs"), html.AriaLabel(title)}, links...)...)
 }
 
 func (q *request) stateText(s string) html.Node {

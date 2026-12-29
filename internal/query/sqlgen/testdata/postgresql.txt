@@ -298,6 +298,18 @@ calls: trunk:none
 calls: mos:>3.5
 	(((mos_x100::float8 / 100) > $1::float8))
 	[3.5]
+calls: ended:>=2026-01-05T10:00:00Z
+	((end_at >= $1::timestamptz))
+	[2026-01-05 10:00:00 +0000 UTC]
+calls: ended:2026-01-05T10:00:00.5Z..2026-01-05T12:00:00-03:00
+	(((end_at >= $1::timestamptz AND end_at <= $2::timestamptz)))
+	[2026-01-05 10:00:00.5 +0000 UTC 2026-01-05 15:00:00 +0000 UTC]
+calls: -ended:<2026-01-05
+	(((end_at IS NOT NULL) AND (end_at < $1::timestamptz) IS NOT TRUE))
+	[2026-01-05 00:00:00 +0000 UTC]
+calls: ended:none
+	(NOT (end_at IS NOT NULL))
+	[]
 calls: finding:media.loss
 	(((position($1::text IN lower(array_to_string(finding_rules, chr(31)) COLLATE "C")) > 0 AND EXISTS (SELECT 1 FROM unnest(finding_rules) AS e(v) WHERE lower(v COLLATE "C") = $2::text))))
 	[media.loss media.loss]

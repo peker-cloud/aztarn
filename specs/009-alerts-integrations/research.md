@@ -33,7 +33,7 @@ Decisions of the plan of [spec.md](./spec.md). Measured on a laptop with 4 cores
 
 ## R-04. Comparison (FR-002)
 
-- **With the minutes before**: the ring has twice the slots; the rule gives a change in percent and a minimum number of calls in both halves.
+- **With the minutes before**: the ring has twice the slots; the rule gives a change in percent and a minimum number of calls in both halves (for the attempts themselves, in one of them).
 - **With previous weeks**: the stored quarters of the same weekday and time in up to 4 weeks, as in 006 R-13, read in the background each quarter of an hour, one query at a time, with the limits of a search. The window is 15 minutes to 1 hour. The rule needs data of at least 2 weeks by default; with fewer it is shown as not evaluated, with how many there are.
 - **Previous weeks count by start, and rates by end** (R-01). In quarters that are complete the difference is small, because both have the long and the short calls of a stable traffic. The screen names it. Traffic rules have no difference.
 - **If the storage does not answer**, the values read for the next two quarters are used, then the rule is not evaluated.
@@ -71,7 +71,7 @@ Decisions of the plan of [spec.md](./spec.md). Measured on a laptop with 4 cores
 
 ## R-09. Delivery (FR-008, FR-021, SC-005)
 
-- **Decision**: One goroutine and one queue of 1,000 changes for each destination. For the same alert, a newer change replaces the one that waits. After three failed attempts the destination is "silent": its queue is emptied, it is tried again every 5 s to 5 min, and on the first success it gets the present state: alerts that fire, and the end of those that it knew.
+- **Decision**: One goroutine and one queue of 1,000 changes for each destination. For the same alert, a newer change replaces the one that waits. After three failed attempts the destination is "silent": its queue is emptied, it is tried again every 5 s to 5 min, and on the first success it gets the present state: alerts that fire, and the end of those that it knew. An attempt without an answer can have arrived, so an alert of any attempt counts as known, also of those while it was silent and of one that a stop of the collector cut.
 - **Limits**: 10 s for each attempt, answers of at most 64 KiB, 100 alerts in each webhook request and Alertmanager request.
 - **Together**: changes of one evaluation go in one request, so 200 trunks that fire at once are two webhook requests. Above 100 active alerts of a rule, the rest is one alert that says how many there are.
 - **Refused by the destination** (4xx except 408 and 429): not repeated; shown with the answer. Alertmanager does not document that a request with one refused alert keeps the others, so after a 400 the alerts are sent one by one.
@@ -91,7 +91,8 @@ Decisions of the plan of [spec.md](./spec.md). Measured on a laptop with 4 cores
 - **Template**, for one host "Aztarn": discovery of trunks and of nodes, and items by trunk (attempts, calls in progress, ASR, NER, one-way media, highest severity of an active alert, text of that alert), by node (state, seconds without data, highest severity) and of the installation. Triggers read the highest severity, so the thresholds have one home: Aztarn. Values each minute, discovery each hour and when it changes.
 - **Encryption**: with certificates, TLS 1.2 or 1.3. Zabbix can also use a shared key (PSK), which the library of Go does not offer; a TLS implementation of a third party, only for this, is not worth its risk. The documentation says to use certificates, or a tunnel, or a proxy of Zabbix on the same host. Accepted in the review of the plan.
 - **Versions**: 6.0, 7.0, 7.4 and 8.0 are supported by their maker today. The template is written in the format of 6.0. Its documentation says that newer versions import older formats, but some imports failed in its bug tracker, so the test imports it in the oldest and the newest one.
-- Not found in the documentation: that discovery accepts values from the trapper in the same way in all those versions, and the largest packet of a trapper. We send at most 250 values, under 128 KiB, and the test against a real Zabbix confirms both (step 5 of the plan).
+- Not found in the documentation, and confirmed with real servers 6.0 and 8.0 (`tools/alerts-lab`): discovery takes values from the trapper in both; packets of 250 values are taken; the template of the format 6.0 is imported in both, also a second time over itself; names with quotes and commas work in the keys; the text of the alert shows in the problem.
+- Found by that test: an item without *allowed hosts* takes values from everywhere in 6.0, and only from the server itself in 8.0, where the import writes `127.0.0.1,::1`. **Decision**: the template has a macro `{$AZTARN.HOSTS}` with that value, so that both versions behave the same and nobody is open without knowing. Whoever imports it writes the address of the collector there.
 - **By HTTP**: Zabbix reads `GET /api/v1/alerts/active` with a token that has only `calls.view`. An example of the item is in the documentation, not a second template.
 - Sources: [sender protocol](https://www.zabbix.com/documentation/current/en/manual/concepts/sender/sender_protocol), [header](https://www.zabbix.com/documentation/7.4/en/manual/appendix/protocols/header_datalen), [encryption](https://www.zabbix.com/documentation/current/en/manual/encryption), [discovery](https://www.zabbix.com/documentation/current/en/manual/discovery/low_level_discovery), [trapper items](https://www.zabbix.com/documentation/current/en/manual/config/items/itemtypes/trapper), [compatibility](https://www.zabbix.com/documentation/7.0/en/manual/appendix/compatibility).
 
@@ -131,10 +132,10 @@ Decisions of the plan of [spec.md](./spec.md). Measured on a laptop with 4 cores
 
 ## R-14. Dashboards and template (FR-006, FR-011)
 
-- **Decision**: Written by hand once as data in Go beside the list of metrics, and generated by `tools/docgen` into `internal/integrations/files/`, embedded in the binary. A check fails when a file is not the generated one, or a query names a metric or label that does not exist.
+- **Decision**: Written by hand once as data in Go beside the list of metrics, and generated by `tools/docgen` into `internal/integrations/files/{en,es}/`, for whoever takes them from the repository. The binary makes them from the same data when somebody asks for one, in the language of that person, so it carries no copy. A check fails when a file is not the generated one, or a query names a metric or label that does not exist.
 - Obtained from the screen of destinations, the API, or `aztarn collector integration-file NAME`.
 - Links use a variable `aztarn_url` of the dashboard, which the download fills with the public address when there is one, and the search language with the trunk and the times of the panel.
-- Valid for Grafana 10 and newer, with panels that it has without plugins. The test imports them into a real Grafana and runs each query.
+- Valid for Grafana 10 and newer, with panels that it has without plugins. The test imports them into a real Grafana, runs each query, and follows the link of a point with a browser: the name of the trunk and the times arrive (`tools/alerts-lab`).
 
 ## R-15. Link to the calls (FR-013, SC-007)
 

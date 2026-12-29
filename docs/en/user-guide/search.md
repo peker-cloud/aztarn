@@ -72,6 +72,12 @@ srd:>=250ms
 
 Durations are written with `ms`, `s`, `m` or `h`. Without a unit they are seconds.
 
+**The end of a call** has a field of its own. The time range of a search is about when calls began; `ended` finds those that ended in a time, whenever they began. The links of [alerts](../administration/alerts.md) use it:
+
+```text
+ended:2026-01-05T10:00:00Z..2026-01-05T10:05:00Z
+```
+
 **Addresses** can be a single one or a block, of IPv4 or IPv6:
 
 ```text

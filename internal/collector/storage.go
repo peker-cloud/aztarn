@@ -116,7 +116,7 @@ func (rt *Runtime) openStorage(ctx context.Context) (func(), error) {
 	}
 	rt.store, rt.schema = s, s.schema
 	rt.maintenance = maintain.NewService(&maintain.Service{
-		Runner: runner, Open: s.maintain, Days: s.Days, Measure: s.Measure,
+		Runner: runner, Open: s.maintain, Days: s.Days, Measure: s.Measure, Last: s.LastJobs,
 		At: func() string { return rt.Config().Storage.Maintenance.At },
 	})
 	rt.disk.Stored = func(ctx context.Context) (int64, error) { return total(s.Measure(ctx)) }

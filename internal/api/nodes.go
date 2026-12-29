@@ -78,8 +78,9 @@ type EnrollmentToken struct {
 
 // RevokedNode is the answer of POST /nodes/{id}/revoke.
 type RevokedNode struct {
-	Node      string    `json:"node"`
-	RevokedAt time.Time `json:"revoked_at"`
+	Node       string    `json:"node"`
+	RevokedAt  time.Time `json:"revoked_at"`
+	AlertRules []string  `json:"alert_rules"` // names of the alert rules that are limited to it
 }
 
 func nodeEndpoints() []endpoint {

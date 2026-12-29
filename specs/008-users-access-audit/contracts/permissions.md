@@ -16,6 +16,8 @@
 | `rules.manage` | As in 006 | `calls.view` | no |
 | `users.manage` (new) | Users, roles, tenants, tokens of others, mappings, who signs in with a token | – | no |
 | `audit.view` (new) | Audit viewer and its export | – | no |
+| `alerts.manage` (since 009) | Alert rules, group action, test of destinations | `calls.view` | no |
+| `alerts.silence` (since 009) | Create and end silences | `calls.view` | yes, only what is theirs |
 
 "No" means: refused when it is saved for a user, mapping or new token with a limit (AZ-1707). A token from before keeps what it has, and the answer to such a request is still AZ-1322.
 
@@ -26,7 +28,7 @@ A role itself has no limits, so the combination is checked when it reaches a per
 | | viewer | operator | listener | admin |
 |---|---|---|---|---|
 | `calls.view` | ● | ● | ● | ● |
-| `calls.view_raw`, `deep_search`, `findings.acknowledge` | | ● | ● | ● |
+| `calls.view_raw`, `deep_search`, `findings.acknowledge`, `alerts.silence` | | ● | ● | ● |
 | `audio.listen` | | | ● | ● |
 | The others | | | | ● |
 | Second factor required | | | | ● |

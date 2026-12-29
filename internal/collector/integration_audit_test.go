@@ -26,8 +26,10 @@ import (
 	"github.com/peker-cloud/aztarn/internal/accounts"
 	"github.com/peker-cloud/aztarn/internal/audit"
 	"github.com/peker-cloud/aztarn/internal/collector/admin"
+	"github.com/peker-cloud/aztarn/internal/collector/config"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/definitions"
+	"github.com/peker-cloud/aztarn/internal/testkit/receivers"
 	"github.com/peker-cloud/aztarn/internal/testkit/webrig"
 )
 
@@ -46,7 +48,17 @@ type acts struct {
 func newActs(t *testing.T) *acts {
 	providers := webrig.NewSSO(t)
 	providers.LDAP.Person("carla", "noc")
-	r := webrig.Start(t, "../../testdata/golden", providers.Config)
+	secret := strings.Repeat("s", 32)
+	hook := receivers.NewWebhook(secret, false)
+	t.Cleanup(hook.Close)
+	file := filepath.Join(t.TempDir(), "webhook.secret")
+	if err := os.WriteFile(file, []byte(secret), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := webrig.Start(t, "../../testdata/golden", func(c *config.Config) {
+		providers.Config(c)
+		c.Alerts.Destinations = []config.AlertDestination{{Name: "chat", Kind: "webhook", URL: hook.URL, SecretFile: file, AllowUnencrypted: true}}
+	})
 	a := &acts{Rig: r, t: t, seen: map[string]bool{}, reader: audit.NewReader(r.Config().State.Dir, r.Clock)}
 	_, a.key = r.Token("admin", nil)
 	for _, n := range []string{"edge-1", "edge-2", "edge-3"} {
@@ -314,6 +326,15 @@ func (a *acts) administrative(node string) {
 	if !a.unwritable {
 		a.api(admin.ActionSuppressionEnd, "POST", "/suppressions/"+quiet.ID+"/end", nil, nil)
 	}
+	trunk := map[bool]string{false: "carrier-" + node, true: "carrier-a"}[a.unwritable]
+	silence := struct {
+		ID string `json:"id"`
+	}{}
+	a.api(admin.ActionSilenceCreate, "POST", "/alerts/silences", map[string]any{"trunks": []string{trunk}, "ends_at": a.Clock.Now().Add(time.Hour).UTC(), "reason": "a new link"}, &silence)
+	if !a.unwritable {
+		a.api(admin.ActionSilenceEnd, "POST", "/alerts/silences/"+silence.ID+"/end", nil, nil)
+	}
+	a.api(admin.ActionDestinationTest, "POST", "/alerts/destinations/chat/test", nil, nil)
 	since := a.Clock.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
 	a.one("API", admin.ActionAuditExport, "token", func() bool {
 		return a.send("GET", "/api/v1/audit/export?format=json&from="+since, nil, nil, nil).StatusCode < 300
@@ -370,6 +391,8 @@ func (a *acts) administrative(node string) {
 	a.page(admin.ActionDefinitionsChange, "/tenants", url.Values{"version": {a.version()}, "name": {"north" + node}, "node": {"edge-" + node}})
 	a.page(admin.ActionDefinitionsConfirm, "/rules/confirm", url.Values{"version": {a.version()}, "rule": {"media.loss"}})
 	a.page(admin.ActionSuppressionCreate, "/suppressions", url.Values{"rule": {"media.jitter"}, "scope": {"node:edge-b"}, "for": {"1d"}, "reason": {"a new link"}})
+	a.page(admin.ActionSilenceCreate, "/alerts/silences", url.Values{"trunk": {trunk}, "for": {"1h"}, "reason": {"a new link"}})
+	a.page(admin.ActionDestinationTest, "/alerts/destinations/chat/test", url.Values{})
 	a.one("page", admin.ActionAuditExport, "token", func() bool { return a.send("GET", "/audit/export?from="+since, nil, nil, nil).StatusCode < 300 })
 
 	a.page(admin.ActionSignInTokens, "/users/sign-in-tokens", url.Values{"state": {"monitoring"}})
@@ -410,6 +433,7 @@ func (a *acts) accesses(call string) {
 	a.api(string(accesslog.LiveSearch), "GET", "/live/calls", nil, nil)
 	a.api(string(accesslog.TransactionsSearch), "GET", "/transactions?"+last, nil, nil)
 	a.api(string(accesslog.AuditSearch), "GET", "/audit?"+last, nil, nil)
+	a.api(string(accesslog.AlertView), "GET", "/alerts/history?"+last, nil, nil)
 	job := struct {
 		ID string `json:"id"`
 	}{}
@@ -428,6 +452,7 @@ func (a *acts) accesses(call string) {
 	}
 	see(accesslog.Search, "/search?from="+since+"&to="+to)
 	see(accesslog.AuditSearch, "/audit?from="+since+"&to="+to)
+	see(accesslog.AlertView, "/alerts/history?from="+since+"&to="+to)
 	see(accesslog.CallReadRaw, "/calls/"+call+"/messages/1")
 	see(accesslog.CallReadRaw, "/calls/"+call+"/raw?visit=00112233445566778899aabbccddeeff")
 }

@@ -19,12 +19,14 @@ The navigation gains "Alerts" with the number of active alerts that are not sile
 
 | Method and path | Permission | Whole | Record | What |
 |---|---|---|---|---|
-| `GET /alerts`, `GET /alerts/live` | `calls.view` | no | – | List; and its changes, by the stream of 005 |
-| `GET /alerts/{id}`, `GET /alerts/history` | `calls.view` | no | `alert.view` | |
-| `GET /alerts/silences` | `calls.view` | no | – | |
-| `POST /alerts/silences`, `POST /alerts/silences/{id}/end` | `alerts.silence` | no | – (audit) | `rule`, `trunk`, `node`, `tenant`, `everything`, `severity`, `from`, `to`, `reason` |
-| `GET /alerts/rules` | `calls.view` | yes | – | |
-| `GET /alerts/rules/edit`, `GET /alerts/setup`, `GET /alerts/destinations` | `alerts.manage` | yes | – | `rule`, `template` |
+| `GET /alerts` | `calls.view` | no | – | List; `severity`, `rule`, `trunk`, `node`, `tenant` |
+| `GET /alerts/live` | `calls.view` | no | `live.subscribe`, `live.end` | Its changes, with the same filters, by the stream of 005: event `alerts` with the list as `GET /alerts` has it, as data and not as markup (`list`: texts, and lists with the name of an element, its attributes and what it has inside; the script makes only the elements and attributes that it knows, 005 FR-004), the number for the navigation (`active`), what to announce (`said`) and the `version` of the pages. Passive: it does not keep a session open |
+| `GET /alerts/{id}` | `calls.view` | no | `alert.view` | |
+| `GET /alerts/history` | `calls.view` | no | `alert.view` | The filters, `reason`, `from`, `to`, `last`, `cursor` |
+| `GET /alerts/silences` | `calls.view` | no | – | `rule`, `trunk`, `node`, `tenant` fill in the form, from the "Silence…" of an alert |
+| `POST /alerts/silences`, `POST /alerts/silences/{id}/end` | `alerts.silence` | no | – (audit) | `rule`, `trunk`, `node`, `tenant`, `everything`, `severity`, `for`, `from`, `to`, `reason`. `for` is 1h, 2h, 4h or 8h, or empty to use `to` |
+| `GET /alerts/rules` | `calls.view` | yes | – | With `rule`, also the present value of each of its objects |
+| `GET /alerts/rules/edit`, `GET /alerts/setup`, `GET /alerts/destinations` | `alerts.manage` | yes | – | The form is that of a `rule`, a `template` or a `type`; its fields depend on the type, which does not change afterwards |
 | `POST /alerts/rules`, `POST /alerts/rules/{id}/action` | `alerts.manage` | yes | – (audit) | The fields of a rule and `version`; `do` is `enable`, `disable` or `delete` |
 | `POST /alerts/rules/preview` | `alerts.manage` | yes | `search` | |
 | `POST /alerts/setup`, `POST /alerts/setup/dismiss` | `alerts.manage` | yes | – (audit) | `rule`, `destination`, `version` |
@@ -42,3 +44,5 @@ The navigation gains "Alerts" with the number of active alerts that are not sile
 - **Quick silence**: 1, 2, 4 or 8 hours, or until a time; the reason is required.
 - **A limited person** sees the count of their own alerts in the navigation, and nothing says that there are others.
 - **The forms work without scripts**, with a keyboard and a screen reader. A change of the list is announced politely, without sound.
+- **What is hidden**: a link whose search names a trunk, node or tenant of others is not shown to a limited person, who sees the numbers without it.
+- **No page of these is for a monitoring screen**: it has no navigation and shows `/live` only (005).

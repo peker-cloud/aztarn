@@ -68,6 +68,14 @@ With any limit, a person also has these differences:
 
 Analysis rules can have other values for one tenant: see [Analysis rules](analysis-rules.md#values-for-a-tenant-a-node-a-trunk-or-a-profile).
 
+## Alerts of each tenant
+
+[Alert rules](alerts.md) can be for each tenant, or only for some. People with limits see the alerts about their tenants, trunks and nodes, also in the history, and the number beside **Alerts** counts only those. Nothing says that there are others. They do not see the rules, and with `alerts.silence` they can silence only what is theirs.
+
+To send a customer their own alerts, [reserve a destination](alerts.md#reserved-for-some-tenants) for them. What it gets never has the name of another customer or of their trunks.
+
+In Prometheus and Grafana the names of all tenants are together, and the dashboards have no limits by person: do not give customers access to them.
+
 ## Change or delete a tenant
 
 A change applies to the calls that begin from then on, and to those in progress as they go on. People with limits who have the live panel open connect again by themselves.

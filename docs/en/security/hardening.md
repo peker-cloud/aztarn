@@ -29,6 +29,14 @@ The first one shows the address, whether the collector encrypts, until when the 
 
 The limits of requests, connections, streams and searches in `api` and `search` bound what one token can take from the server. Raise them only for a program that needs it.
 
+## Metrics and alerts
+
+- **Leave `observe.listen` on the host** if Prometheus runs there. Otherwise use an internal address, a `token_file`, and a firewall rule for Prometheus alone.
+- **`observe.names: token`** when a proxy runs on the same host, and `off` if nobody needs the values by trunk.
+- **HTTPS for webhooks and Alertmanager, certificates for Zabbix.** `allow_unencrypted` is for a program on the same host.
+- **A secret for each webhook**, checked by its receiver. [Check the signature](../integrations/alerting.md#check-the-signature) has the code, and how to change the secret without losing alerts.
+- **No secrets in the note of a rule**: it goes with each alert.
+
 ## The web interface
 
 It uses the address, the certificate and the limits of the API. If nobody uses it, `ui.enabled: false` turns it off.

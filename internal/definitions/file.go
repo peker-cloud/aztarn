@@ -16,7 +16,6 @@ import (
 	"github.com/peker-cloud/aztarn/internal/clock"
 	"github.com/peker-cloud/aztarn/internal/collector/state"
 	"github.com/peker-cloud/aztarn/internal/errcode"
-	"github.com/peker-cloud/aztarn/internal/i18n"
 )
 
 // Store keeps the definitions in the state directory and in memory. Those in
@@ -27,7 +26,9 @@ type Store struct {
 	mu    sync.Mutex // one change at a time
 	set   atomic.Pointer[Set]
 	fault atomic.Pointer[error]
-	watch []func(*Set) // told of every one in use
+	// reserved are the destinations of alerts that are only for some tenants.
+	reserved atomic.Pointer[func() map[string][]string]
+	watch    []func(*Set) // told of every one in use
 }
 
 // Watch tells f what is in use now, and after each change.
@@ -108,8 +109,21 @@ func (s *Store) Check(version int64, next *Document) error {
 	case version != cur.Version:
 		return errcode.New(errcode.DefinitionsChanged)
 	}
-	return Validate(next)
+	if err := Validate(next); err != nil {
+		return err
+	}
+	if err := checkAlertNames(cur, next); err != nil {
+		return err
+	}
+	if f := s.reserved.Load(); f != nil {
+		return checkReserved(s.Current(), next, (*f)())
+	}
+	return nil
 }
+
+// Reserve gives the destinations of alerts that only some tenants can use: the
+// tenants of each. The configuration has them, and can change.
+func (s *Store) Reserve(of func() map[string][]string) { s.reserved.Store(&of) }
 
 // Change replaces the document whose version is given. record writes the
 // audit record of it, with the document before and after; the change is not
@@ -124,6 +138,7 @@ func (s *Store) Change(version int64, by string, next *Document, record func(bef
 	next = next.Clone()
 	next.Correlation.keepPrevious(&cur.doc.Correlation, version, now)
 	next.keepSince(cur.doc, now)
+	next.Alerts.giveIDs()
 	if len(Changed(cur.doc, next)) == 0 {
 		return cur, nil
 	}
@@ -133,7 +148,7 @@ func (s *Store) Change(version int64, by string, next *Document, record func(bef
 		return nil, err
 	}
 	if b = append(b, '\n'); len(b) > MaxBytes {
-		return nil, Errors{{Key: i18n.Key("definitions.error.too_large"), Args: []any{MaxBytes >> 20}, Limit: true}}.Err()
+		return nil, tooLarge().Err()
 	}
 	if err := record(cur.doc, next); err != nil {
 		return nil, err

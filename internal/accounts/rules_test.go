@@ -14,7 +14,7 @@ import (
 
 func okRole(ChangedRole) error { return nil }
 
-// Requirements: 008/FR-007, 008/FR-008
+// Requirements: 008/FR-007, 008/FR-008, 009/FR-023
 func TestBuiltInRoles(t *testing.T) {
 	r := newRig(t)
 	have := func(id string, want ...access.Permission) {
@@ -25,8 +25,8 @@ func TestBuiltInRoles(t *testing.T) {
 		}
 	}
 	have(RoleViewer, access.ViewCalls)
-	have(RoleOperator, access.ViewCalls, access.ViewRaw, access.DeepSearch, access.Acknowledge)
-	have(RoleListener, access.ViewCalls, access.ViewRaw, access.DeepSearch, access.Acknowledge, access.ListenAudio)
+	have(RoleOperator, access.ViewCalls, access.ViewRaw, access.DeepSearch, access.Acknowledge, access.SilenceAlerts)
+	have(RoleListener, access.ViewCalls, access.ViewRaw, access.DeepSearch, access.Acknowledge, access.SilenceAlerts, access.ListenAudio)
 	have(RoleAdmin, access.Permissions...)
 	for _, b := range BuiltIn {
 		_, _, err := r.ChangeRole(By{}, b.ID, 1, RoleValues{Name: "x", Permissions: b.Permissions}, okRole)

@@ -16,3 +16,5 @@ func focusOn(css string) chromedp.Action[chromedp.Void] { return chromedp.Focus(
 func back() chromedp.Action[chromedp.Void] {
 	return chromedp.Evaluate[chromedp.Void]("setTimeout(() => history.back())")
 }
+
+func clear(css string) chromedp.Action[chromedp.Void] { return chromedp.Clear(chromedp.CSS(css)) }

@@ -5,6 +5,7 @@ package quality
 
 import (
 	"slices"
+	"time"
 
 	"github.com/peker-cloud/aztarn/internal/collector/writeq"
 	"github.com/peker-cloud/aztarn/internal/definitions"
@@ -87,6 +88,18 @@ func (v *Values) attempt(r *writeq.CallRecord) {
 	}
 }
 
+// Jitter is that of the direction of a call that is further from none;
+// negative when it is not known.
+func Jitter(r *writeq.CallRecord) time.Duration {
+	out := -time.Second
+	for _, d := range [...]*writeq.RTPTotals{r.RTPFwd, r.RTPRev} {
+		if d != nil && d.JitterUS != nil {
+			out = max(out, time.Duration(*d.JitterUS)*time.Microsecond)
+		}
+	}
+	return out
+}
+
 func (v *Values) media(r *writeq.CallRecord) {
 	n := &v.Counts
 	if r.MediaClass != nil && r.AnswerAt != nil {
@@ -95,7 +108,7 @@ func (v *Values) media(r *writeq.CallRecord) {
 		n[MediaNone] = int64(flag(*r.MediaClass == writeq.MediaNone))
 	}
 	// Of each call, the direction that is further from none.
-	loss, jitter := -1.0, -1.0
+	loss := -1.0
 	for _, d := range [...]*writeq.RTPTotals{r.RTPFwd, r.RTPRev} {
 		if d == nil {
 			continue
@@ -105,15 +118,12 @@ func (v *Values) media(r *writeq.CallRecord) {
 			n[PacketsLost] += int64(d.Lost)
 			loss = max(loss, 100*float64(d.Lost)/float64(expected))
 		}
-		if d.JitterUS != nil {
-			jitter = max(jitter, float64(*d.JitterUS)/1000)
-		}
 	}
 	if loss >= 0 {
 		v.Loss.Count(LossScale.Position(loss), 1)
 	}
-	if jitter >= 0 {
-		v.Jitter.Count(JitterScale.Position(jitter), 1)
+	if j := Jitter(r); j >= 0 {
+		v.Jitter.Count(JitterScale.Position(float64(j/time.Microsecond)/1000), 1)
 	}
 	if r.MOSx100 != nil {
 		v.MOS.Count(MOSScale.Position(float64(*r.MOSx100)/100), 1)
